@@ -1,0 +1,138 @@
+import Link from "next/link";
+import { IoArrowBack } from "react-icons/io5";
+import CoinDetailsPage from "@/components/CoinDetailsPage";
+import GeckoTerminal from "@/components/GeckoTerminal";
+import Navbar from "@/components/NavBar";
+import { notFound } from "next/navigation";
+import { FiArrowUpRight } from "react-icons/fi";
+
+type ParamsPromise = Promise<{ id: string }>;
+type Props = { params: ParamsPromise };
+
+interface ClankerApiToken {
+  contract_address: string;
+  pool_address: string;
+  name: string;
+  symbol: string;
+  description: string;
+  img_url: string | null;
+  chain_id: number;
+  deployed_at: string;
+  pair: string;
+  supply: string;
+  starting_market_cap?: number;
+  priceUsd?: number;
+  socialLinks?: Array<{ name: string; link: string }>;
+  related?: {
+    user?: { pfp_url?: string; username?: string; display_name?: string };
+    market?: {
+      marketCap?: number;
+      volume24h?: number;
+      priceChangePercent24h?: number;
+      priceChangePercent1h?: number;
+      priceChangePercent6h?: number;
+    };
+  };
+}
+
+async function fetchToken(address: string): Promise<ClankerApiToken | null> {
+  const res = await fetch(
+    `https://www.clanker.world/api/tokens?q=${address}&includeMarket=true&includeUser=true`,
+    { next: { revalidate: 60 } }
+  );
+  if (!res.ok) return null;
+  const json = await res.json();
+  return json.data?.find(
+    (t: ClankerApiToken) => t.contract_address.toLowerCase() === address.toLowerCase()
+  ) ?? null;
+}
+
+export default async function CoinPage({ params }: Props) {
+  const { id } = await params;
+
+  const token = await fetchToken(id);
+  if (!token) notFound();
+
+  const market = token.related?.market;
+  const user = token.related?.user;
+
+  // Format market cap
+  const formatNumber = (num: number) => {
+    if (num >= 1_000_000) return `$${(num / 1_000_000).toFixed(2)}M`;
+    if (num >= 1_000) return `$${(num / 1_000).toFixed(2)}k`;
+    return `$${num.toFixed(2)}`;
+  };
+
+  const marketCap = market?.marketCap ?? 0;
+  const volume24h = market?.volume24h ?? 0;
+  const priceChange24h = market?.priceChangePercent24h ?? 0;
+
+  const data = {
+    id: token.contract_address,
+    position: 1,
+    appName: token.name,
+    authorHandle: user?.username ?? `${token.contract_address.slice(0, 6)}...${token.contract_address.slice(-4)}`,
+    authorAvatar: user?.pfp_url ?? token.img_url ?? undefined,
+    description: token.description || `${token.symbol} token`,
+    stats: [
+      { id: "mktcap", label: "Market Cap", value: marketCap > 0 ? formatNumber(marketCap) : "—" },
+      { id: "24h", label: "24h Volume", value: volume24h > 0 ? formatNumber(volume24h) : "—" },
+      { id: "24h△", label: "24h Change", value: priceChange24h.toFixed(2) },
+    ],
+  };
+
+  // Token details for the details tab
+  const tokenDetails = {
+    contractAddress: token.contract_address,
+    poolAddress: token.pool_address,
+    chainId: token.chain_id,
+    symbol: token.symbol,
+    pair: token.pair,
+    supply: token.supply,
+    deployedAt: token.deployed_at,
+    startingMarketCap: token.starting_market_cap,
+    priceUsd: token.priceUsd,
+    socialLinks: token.socialLinks,
+    market: market,
+    user: user,
+  };
+
+  return (
+    <div className="min-h-screen w-full">
+      <Navbar />
+
+      <div className="flex justify-between px-5 pt-3">
+        <Link href="/">
+          <button
+            className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh]
+      inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-gray-400"
+          >
+            <IoArrowBack /> Back
+          </button>
+        </Link>
+
+        <button
+          className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh]
+    inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400"
+        >
+          Admin <FiArrowUpRight />
+        </button>
+      </div>
+
+      {/* 2-column layout */}
+      <main className="grid grid-cols-1 md:grid-cols-[1fr_480px] gap-6 w-full p-5 pt-4 md:h-[78vh]">
+        {/* LEFT: GeckoTerminal */}
+        <section className="">
+          <GeckoTerminal poolAddress={token.pool_address} chainId={token.chain_id} />
+        </section>
+
+        {/* RIGHT: Coin Details */}
+        <aside className="h-[80vh] lg:h-full overflow-hidden flex flex-col">
+          <div className="h-full overflow-y-auto pr-1 scrollbar-hide">
+            <CoinDetailsPage data={data} tokenDetails={tokenDetails} />
+          </div>
+        </aside>
+      </main>
+    </div>
+  );
+}

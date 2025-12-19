@@ -1,0 +1,223 @@
+import { NextRequest, NextResponse } from "next/server";
+import { Clanker } from "clanker-sdk/v4";
+import {
+  createWalletClient,
+  createPublicClient,
+  http,
+  type Hex,
+} from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { base } from "viem/chains";
+
+// Admin wallet address - receives 50% of rewards
+const ADMIN_WALLET = process.env.ADMIN_WALLET_ADDRESS as Hex;
+
+if (!ADMIN_WALLET) {
+  console.warn("Warning: ADMIN_WALLET_ADDRESS not set in environment variables");
+}
+
+interface DeployTokenRequest {
+  name: string;
+  symbol: string;
+  privateKey: string;
+  userWalletAddress: string;
+  description?: string;
+  socialMediaUrls?: string[];
+  imageUrl?: string;
+  context?: {
+    interface?: string;
+    platform?: string;
+    messageId?: string;
+    id?: string;
+  };
+  devBuy?: {
+    ethAmount: number;
+  };
+}
+
+// Standard pool positions for meme/community tokens
+const STANDARD_POSITIONS = [
+  {
+    tickLower: -423_800,
+    tickUpper: -318_400,
+    positionBps: 9500, // 95% of liquidity
+  },
+  {
+    tickLower: -318_400,
+    tickUpper: -100_000,
+    positionBps: 500, // 5% of liquidity
+  },
+];
+
+export async function POST(request: NextRequest) {
+  try {
+    const body: DeployTokenRequest = await request.json();
+
+    // Validate required fields
+    if (!body.name || !body.symbol || !body.privateKey || !body.userWalletAddress) {
+      return NextResponse.json(
+        { error: "Missing required fields: name, symbol, privateKey, userWalletAddress" },
+        { status: 400 }
+      );
+    }
+
+    // Validate private key format
+    if (!body.privateKey.startsWith("0x")) {
+      return NextResponse.json(
+        { error: "Private key must start with 0x" },
+        { status: 400 }
+      );
+    }
+
+    // Validate wallet address format
+    if (!body.userWalletAddress.startsWith("0x")) {
+      return NextResponse.json(
+        { error: "Wallet address must start with 0x" },
+        { status: 400 }
+      );
+    }
+
+    // Create account from private key
+    const account = privateKeyToAccount(body.privateKey as Hex);
+
+    // Create clients
+    const publicClient = createPublicClient({
+      chain: base,
+      transport: http(),
+    });
+
+    const walletClient = createWalletClient({
+      account,
+      chain: base,
+      transport: http(),
+    });
+
+    // Initialize Clanker SDK - use any to bypass strict type checking
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const clanker = new Clanker({
+      publicClient: publicClient as any,
+      wallet: walletClient as any,
+    });
+
+    // Build token configuration
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const tokenConfig: any = {
+      // Basic token parameters
+      name: body.name,
+      symbol: body.symbol,
+      tokenAdmin: account.address,
+
+      // Static fees - 1% (not configurable as per requirements)
+      fees: {
+        type: "static",
+        clankerFee: 100, // 1% when buying
+        pairedFee: 100,  // 1% when selling
+      },
+
+      // Pool configuration - WETH with ~10 ETH market cap (not user configurable)
+      pool: {
+        pairedToken: "0x4200000000000000000000000000000000000006", // WETH on Base
+        tickIfToken0IsClanker: -423_800, // ~10 ETH market cap
+        positions: STANDARD_POSITIONS,
+      },
+
+      // Rewards split: 50% to user, 50% to admin
+      rewards: {
+        recipients: [
+          {
+            recipient: body.userWalletAddress as Hex,
+            admin: body.userWalletAddress as Hex,
+            bps: 5_000, // 50%
+            token: "Both",
+          },
+          {
+            recipient: ADMIN_WALLET || account.address,
+            admin: ADMIN_WALLET || account.address,
+            bps: 5_000, // 50%
+            token: "Both",
+          },
+        ],
+      },
+    };
+
+    // Add image if provided
+    if (body.imageUrl) {
+      tokenConfig.image = body.imageUrl;
+    }
+
+    // Add metadata if provided
+    if (body.description || (body.socialMediaUrls && body.socialMediaUrls.length > 0)) {
+      tokenConfig.metadata = {
+        description: body.description,
+        socialMediaUrls: body.socialMediaUrls
+          ?.filter((url) => url.trim())
+          .map((url) => ({ platform: "other", url })),
+      };
+    }
+
+    // Add context if provided
+    if (body.context) {
+      tokenConfig.context = {
+        interface: body.context.interface || "Crystals",
+        platform: body.context.platform || undefined,
+        messageId: body.context.messageId || undefined,
+        id: body.context.id || undefined,
+      };
+    }
+
+    // Add dev buy if enabled
+    if (body.devBuy && body.devBuy.ethAmount > 0) {
+      tokenConfig.devBuy = {
+        ethAmount: body.devBuy.ethAmount,
+      };
+    }
+
+    // No vesting by default (keeping code structure for future use)
+    // tokenConfig.vault = {
+    //   percentage: 10,
+    //   lockupDuration: 2592000, // 30 days
+    //   vestingDuration: 2592000, // 30 days
+    //   recipient: account.address,
+    // };
+
+    console.log("Deploying token with config:", {
+      name: tokenConfig.name,
+      symbol: tokenConfig.symbol,
+      admin: tokenConfig.tokenAdmin,
+    });
+
+    // Deploy the token
+    const { txHash, waitForTransaction, error } = await clanker.deploy(tokenConfig);
+
+    if (error) {
+      console.error("Deployment error:", error);
+      return NextResponse.json(
+        { error: `Deployment failed: ${error}` },
+        { status: 500 }
+      );
+    }
+
+    console.log("Transaction submitted:", txHash);
+
+    // Wait for transaction confirmation
+    const { address } = await waitForTransaction();
+
+    console.log("Token deployed at:", address);
+
+    return NextResponse.json({
+      success: true,
+      address,
+      txHash,
+      clankerWorldUrl: `https://clanker.world/clanker/${address}`,
+      basescanUrl: `https://basescan.org/address/${address}`,
+    });
+  } catch (error) {
+    console.error("Token deployment error:", error);
+    return NextResponse.json(
+      {
+        error: error instanceof Error ? error.message : "Unknown error occurred",
+      },
+      { status: 500 }
+    );
+  }
+}
