@@ -17,9 +17,6 @@ interface TokenFormData {
   // User Wallet (for rewards split)
   userWalletAddress: string;
   
-  // Private Key for deployment
-  privateKey: string;
-  
   // Metadata
   description: string;
   socialMediaUrls: string[];
@@ -42,7 +39,6 @@ const initialFormData: TokenFormData = {
   name: "",
   symbol: "",
   userWalletAddress: "",
-  privateKey: "",
   description: "",
   socialMediaUrls: [""],
   imageUrl: "",
@@ -54,7 +50,7 @@ const initialFormData: TokenFormData = {
   devBuyEthAmount: "0.1",
 };
 
-// Admin wallet address - 50% of rewards go here
+// Admin wallet address - 60% of rewards go here
 const ADMIN_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET || "";
 
 export function ClankerTokenModal({ open, onClose }: Props) {
@@ -151,8 +147,6 @@ export function ClankerTokenModal({ open, onClose }: Props) {
     if (!formData.name.trim()) return "Token name is required";
     if (!formData.symbol.trim()) return "Token symbol is required";
     if (formData.symbol.length > 10) return "Symbol should be 10 characters or less";
-    if (!formData.privateKey.trim()) return "Private key is required for deployment";
-    if (!formData.privateKey.startsWith("0x")) return "Private key must start with 0x";
     if (!formData.userWalletAddress.trim()) return "Your wallet address is required for rewards";
     if (!formData.userWalletAddress.startsWith("0x")) return "Wallet address must start with 0x";
     
@@ -185,7 +179,6 @@ export function ClankerTokenModal({ open, onClose }: Props) {
         body: JSON.stringify({
           name: formData.name,
           symbol: formData.symbol,
-          privateKey: formData.privateKey,
           userWalletAddress: formData.userWalletAddress,
           description: formData.description || undefined,
           socialMediaUrls: formData.socialMediaUrls.filter((url) => url.trim()),
@@ -370,7 +363,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
             <h3 className="text-sm font-medium text-gray-700 px-1">Wallet Configuration</h3>
             
             <div className="rounded-2xl bg-gray-100 p-4">
-              <label className="text-sm text-gray-500">Your Wallet Address (for 50% rewards) *</label>
+              <label className="text-sm text-gray-500">Your Wallet Address (for 40% rewards) *</label>
               <input
                 value={formData.userWalletAddress}
                 onChange={(e) => updateField("userWalletAddress", e.target.value)}
@@ -379,17 +372,12 @@ export function ClankerTokenModal({ open, onClose }: Props) {
               />
             </div>
 
-            <div className="rounded-2xl bg-gray-100 p-4">
-              <label className="text-sm text-gray-500">Private Key (for deployment) *</label>
-              <input
-                type="password"
-                value={formData.privateKey}
-                onChange={(e) => updateField("privateKey", e.target.value)}
-                placeholder="0x..."
-                className="mt-1 w-full bg-transparent text-sm font-mono outline-none"
-              />
-              <p className="mt-2 text-xs text-gray-400">
-                ⚠️ Your private key is only used for this transaction and is never stored.
+            <div className="rounded-2xl bg-blue-50 border border-blue-200 p-4">
+              <p className="text-sm text-blue-700">
+                <strong>🔒 Secure Deployment</strong>
+              </p>
+              <p className="mt-1 text-xs text-blue-600">
+                Tokens are deployed using our secure admin wallet. You don't need to provide a private key!
               </p>
             </div>
           </div>
@@ -546,7 +534,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
             <p className="font-medium mb-1">Fee Structure</p>
             <ul className="text-xs space-y-1 text-blue-700">
               <li>• 1% static trading fee</li>
-              <li>• Rewards split: 50% to you, 50% to platform</li>
+              <li>• Rewards split: 40% to you, 60% to platform</li>
               <li>• Pool: WETH paired with ~10 ETH market cap</li>
             </ul>
           </div>

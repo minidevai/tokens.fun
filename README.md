@@ -23,8 +23,9 @@
    # Database (Neon PostgreSQL)
    DATABASE_URL=postgresql://user:password@host/database?sslmode=require
 
-   # Clanker Token Creation
-   ADMIN_WALLET_ADDRESS=0x...  # Admin wallet for 50% rewards split
+   # Clanker Token Creation (Server-side only)
+   ADMIN_WALLET_ADDRESS=0x...  # Admin wallet for 60% rewards split
+   ADMIN_PRIVATE_KEY=0x...     # Admin private key for deploying tokens (KEEP SECRET!)
 
    # Cloudinary (for token image uploads - server-side)
    CLOUDINARY_CLOUD_NAME=your_cloud_name

@@ -13,17 +13,21 @@ import { deployedTokens, users } from "@/db/schema";
 import { nanoid } from "nanoid";
 import { eq } from "drizzle-orm";
 
-// Admin wallet address - receives 60% of rewards
+// Admin wallet configuration
 const ADMIN_WALLET = process.env.ADMIN_WALLET_ADDRESS as Hex;
+const ADMIN_PRIVATE_KEY = process.env.ADMIN_PRIVATE_KEY as Hex;
 
 if (!ADMIN_WALLET) {
   console.warn("Warning: ADMIN_WALLET_ADDRESS not set in environment variables");
 }
 
+if (!ADMIN_PRIVATE_KEY) {
+  throw new Error("ADMIN_PRIVATE_KEY must be set in environment variables");
+}
+
 interface DeployTokenRequest {
   name: string;
   symbol: string;
-  privateKey: string;
   userWalletAddress: string;
   description?: string;
   socialMediaUrls?: string[];
@@ -64,17 +68,9 @@ export async function POST(request: NextRequest) {
     const body: DeployTokenRequest = await request.json();
 
     // Validate required fields
-    if (!body.name || !body.symbol || !body.privateKey || !body.userWalletAddress) {
+    if (!body.name || !body.symbol || !body.userWalletAddress) {
       return NextResponse.json(
-        { error: "Missing required fields: name, symbol, privateKey, userWalletAddress" },
-        { status: 400 }
-      );
-    }
-
-    // Validate private key format
-    if (!body.privateKey.startsWith("0x")) {
-      return NextResponse.json(
-        { error: "Private key must start with 0x" },
+        { error: "Missing required fields: name, symbol, userWalletAddress" },
         { status: 400 }
       );
     }
@@ -87,8 +83,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Create account from private key
-    const account = privateKeyToAccount(body.privateKey as Hex);
+    // Create account from admin private key
+    const account = privateKeyToAccount(ADMIN_PRIVATE_KEY);
 
     // Create clients
     const publicClient = createPublicClient({
