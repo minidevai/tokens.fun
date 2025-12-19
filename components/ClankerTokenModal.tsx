@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FiUpload, FiX, FiChevronDown, FiChevronUp } from "react-icons/fi";
+import { usePrivy } from "@privy-io/react-auth";
 
 interface Props {
   open: boolean;
@@ -59,6 +60,7 @@ const ADMIN_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET || "";
 export function ClankerTokenModal({ open, onClose }: Props) {
   const modalRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { user, authenticated } = usePrivy();
 
   const [formData, setFormData] = useState<TokenFormData>(initialFormData);
   const [error, setError] = useState<string | null>(null);
@@ -197,6 +199,13 @@ export function ClankerTokenModal({ open, onClose }: Props) {
           devBuy: formData.enableDevBuy
             ? { ethAmount: parseFloat(formData.devBuyEthAmount) }
             : undefined,
+          // Privy user info (optional - only if authenticated)
+          privyUser: authenticated && user ? {
+            id: user.id,
+            walletAddress: user.wallet?.address,
+            email: user.email?.address,
+            privyDid: user.id,
+          } : undefined,
         }),
       });
 

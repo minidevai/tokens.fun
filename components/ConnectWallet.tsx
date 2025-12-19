@@ -7,7 +7,14 @@ export default function ConnectWalletButton() {
   const { login, logout, user, ready } = usePrivy();
   const [showConfirm, setShowConfirm] = useState(false);
 
-  if (!ready) return null;
+  // Show loading state while Privy is initializing
+  if (!ready) {
+    return (
+      <div className="px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border rounded-full flex items-center justify-center text-sm md:text-base">
+        <span className="text-gray-400">Loading...</span>
+      </div>
+    );
+  }
 
   const handleLogoutClick = () => {
     setShowConfirm(true);
@@ -22,6 +29,12 @@ export default function ConnectWalletButton() {
     setShowConfirm(false);
   };
 
+  // Get wallet address for display
+  const walletAddress = user?.wallet?.address;
+  const shortAddress = walletAddress 
+    ? `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`
+    : null;
+
   return (
     <>
       <div className="px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border rounded-full flex items-center justify-center text-sm md:text-base hover:border-gray-400 hover:cursor-pointer">
@@ -30,7 +43,12 @@ export default function ConnectWalletButton() {
           {!user ? (
             <button onClick={login}>Connect Wallet</button>
           ) : (
-            <button onClick={handleLogoutClick}>Logout</button>
+            <div className="flex items-center gap-2">
+              <span className="text-gray-600">{shortAddress}</span>
+              <button onClick={handleLogoutClick} className="text-red-500 hover:text-red-600">
+                Logout
+              </button>
+            </div>
           )}
         </div>
 
@@ -39,7 +57,9 @@ export default function ConnectWalletButton() {
           {!user ? (
             <button onClick={login}>Connect</button>
           ) : (
-            <button onClick={handleLogoutClick}>Logout</button>
+            <button onClick={handleLogoutClick} className="text-red-500">
+              {shortAddress || "Logout"}
+            </button>
           )}
         </div>
       </div>

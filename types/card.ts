@@ -9,6 +9,9 @@ export type CardData = {
   id: string;
   position: number;
   appName: string;
+  symbol?: string; // Token symbol for trading
+  tokenAddress?: string; // Token contract address for trading
+  poolAddress?: string; // V4 pool address/ID
   authorHandle: string;
   authorAvatar?: string;
   tokenImage?: string; // Token logo/image URL

@@ -8,8 +8,12 @@ import {
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
+import { db } from "@/db";
+import { deployedTokens, users } from "@/db/schema";
+import { nanoid } from "nanoid";
+import { eq } from "drizzle-orm";
 
-// Admin wallet address - receives 50% of rewards
+// Admin wallet address - receives 60% of rewards
 const ADMIN_WALLET = process.env.ADMIN_WALLET_ADDRESS as Hex;
 
 if (!ADMIN_WALLET) {
@@ -32,6 +36,12 @@ interface DeployTokenRequest {
   };
   devBuy?: {
     ethAmount: number;
+  };
+  privyUser?: {
+    id: string;
+    walletAddress?: string;
+    email?: string;
+    privyDid?: string;
   };
 }
 
@@ -121,19 +131,19 @@ export async function POST(request: NextRequest) {
         positions: STANDARD_POSITIONS,
       },
 
-      // Rewards split: 50% to user, 50% to admin
+      // Rewards split: 40% to user, 60% to admin
       rewards: {
         recipients: [
           {
             recipient: body.userWalletAddress as Hex,
             admin: body.userWalletAddress as Hex,
-            bps: 5_000, // 50%
+            bps: 4_000, // 40%
             token: "Both",
           },
           {
             recipient: ADMIN_WALLET || account.address,
             admin: ADMIN_WALLET || account.address,
-            bps: 5_000, // 50%
+            bps: 6_000, // 60%
             token: "Both",
           },
         ],
@@ -203,6 +213,79 @@ export async function POST(request: NextRequest) {
     const { address } = await waitForTransaction();
 
     console.log("Token deployed at:", address);
+
+    // Save to database
+    try {
+      // Get or create user
+      let userId: string;
+      
+      if (body.privyUser?.id) {
+        // Check if user exists
+        const existingUser = await db
+          .select()
+          .from(users)
+          .where(eq(users.id, body.privyUser.id))
+          .limit(1);
+
+        if (existingUser.length > 0) {
+          userId = existingUser[0].id;
+          // Update last login
+          await db
+            .update(users)
+            .set({ lastLoginAt: new Date() })
+            .where(eq(users.id, userId));
+        } else {
+          // Create new user
+          const newUser = await db
+            .insert(users)
+            .values({
+              id: body.privyUser.id,
+              walletAddress: body.privyUser.walletAddress || body.userWalletAddress,
+              email: body.privyUser.email || null,
+              privyDid: body.privyUser.privyDid || body.privyUser.id,
+              lastLoginAt: new Date(),
+            })
+            .returning();
+          userId = newUser[0].id;
+          console.log("New user created:", userId);
+        }
+      } else {
+        // Fallback: create anonymous user with wallet address
+        const anonymousId = `anon_${nanoid()}`;
+        const newUser = await db
+          .insert(users)
+          .values({
+            id: anonymousId,
+            walletAddress: body.userWalletAddress,
+            lastLoginAt: new Date(),
+          })
+          .returning();
+        userId = newUser[0].id;
+        console.log("Anonymous user created:", userId);
+      }
+
+      // Save deployed token with user reference
+      await db.insert(deployedTokens).values({
+        id: nanoid(),
+        userId,
+        tokenAddress: address as string,
+        name: body.name,
+        symbol: body.symbol,
+        txHash: txHash as string,
+        deployerAddress: account.address as string,
+        userWalletAddress: body.userWalletAddress,
+        imageUrl: body.imageUrl || null,
+        description: body.description || null,
+        socialMediaUrls: body.socialMediaUrls?.filter((url) => url.trim()) || null,
+        contextPlatform: body.context?.platform || null,
+        contextMessageId: body.context?.messageId || null,
+        contextUserId: body.context?.id || null,
+      });
+      console.log("Token saved to database with userId:", userId);
+    } catch (dbError) {
+      console.error("Failed to save token to database:", dbError);
+      // Don't fail the request if DB save fails
+    }
 
     return NextResponse.json({
       success: true,

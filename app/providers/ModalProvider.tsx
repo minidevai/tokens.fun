@@ -4,31 +4,56 @@ import React, { createContext, useContext, useState } from "react";
 import { SwapModal } from "@/components/SwapModel";
 import { ClankerTokenModal } from "@/components/ClankerTokenModal";
 
+export interface SwapTokenInfo {
+  address: string;
+  symbol: string;
+  name: string;
+  imageUrl?: string;
+  poolAddress?: string;
+}
+
 type ModalContextType = {
-  openSwap: () => void;
+  openSwap: (token?: SwapTokenInfo) => void;
   closeSwap: () => void;
   openClankerToken: () => void;
   closeClankerToken: () => void;
+  swapToken: SwapTokenInfo | null;
 };
 
 const ModalContext = createContext<ModalContextType | null>(null);
 
 export function ModalProvider({ children }: { children: React.ReactNode }) {
   const [swapOpen, setSwapOpen] = useState(false);
+  const [swapToken, setSwapToken] = useState<SwapTokenInfo | null>(null);
   const [clankerTokenOpen, setClankerTokenOpen] = useState(false);
+
+  const openSwap = (token?: SwapTokenInfo) => {
+    setSwapToken(token || null);
+    setSwapOpen(true);
+  };
+
+  const closeSwap = () => {
+    setSwapOpen(false);
+    setSwapToken(null);
+  };
 
   return (
     <ModalContext.Provider
       value={{
-        openSwap: () => setSwapOpen(true),
-        closeSwap: () => setSwapOpen(false),
+        openSwap,
+        closeSwap,
         openClankerToken: () => setClankerTokenOpen(true),
         closeClankerToken: () => setClankerTokenOpen(false),
+        swapToken,
       }}
     >
       {children}
 
-      <SwapModal open={swapOpen} onClose={() => setSwapOpen(false)} />
+      <SwapModal 
+        open={swapOpen} 
+        onClose={closeSwap}
+        targetToken={swapToken}
+      />
       <ClankerTokenModal open={clankerTokenOpen} onClose={() => setClankerTokenOpen(false)} />
     </ModalContext.Provider>
   );

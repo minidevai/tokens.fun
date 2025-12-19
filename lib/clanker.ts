@@ -7,6 +7,7 @@ const MONAD_CHAIN_ID = 10143;
 export interface ClankerToken {
   id: number;
   contract_address: string;
+  pool_address: string;
   name: string;
   symbol: string;
   description: string;
@@ -95,16 +96,49 @@ export async function fetchBaseAndMonadTokens(limit = 8): Promise<ClankerToken[]
 }
 
 export async function fetchRecentTokens(limit = 8): Promise<ClankerToken[]> {
-  // Fetch recently deployed tokens sorted by deployment time
-  const [baseTokens, monadTokens] = await Promise.all([
-    fetchClankerTokens({ chainId: BASE_CHAIN_ID, sortBy: "deployed-at", limit }),
-    fetchClankerTokens({ chainId: MONAD_CHAIN_ID, sortBy: "deployed-at", limit }).catch(() => []),
-  ]);
+  // Fetch our deployed tokens from database with Clanker market data
+  try {
+    const res = await fetch(`/api/our-tokens?limit=${limit}`);
+    
+    if (!res.ok) {
+      throw new Error("Failed to fetch our tokens");
+    }
 
-  const all = [...baseTokens, ...monadTokens];
-  all.sort((a, b) => new Date(b.deployed_at).getTime() - new Date(a.deployed_at).getTime());
+    const json = await res.json();
+    
+    // Transform our database tokens to ClankerToken format
+    return json.tokens.map((token: any) => ({
+      id: 0, // Not used
+      contract_address: token.tokenAddress,
+      name: token.name,
+      symbol: token.symbol,
+      description: token.description || `${token.symbol} token`,
+      img_url: token.imageUrl,
+      chain_id: BASE_CHAIN_ID,
+      deployed_at: token.createdAt,
+      pair: "WETH",
+      type: "clanker",
+      related: {
+        market: token.marketData ? {
+          marketCap: token.marketData.marketCap,
+          volume24h: token.marketData.volume24h,
+          priceChangePercent24h: token.marketData.priceChange24h,
+        } : undefined,
+      },
+    }));
+  } catch (error) {
+    console.error("Error fetching our tokens, falling back to Clanker API:", error);
+    // Fallback to original behavior if our API fails
+    const [baseTokens, monadTokens] = await Promise.all([
+      fetchClankerTokens({ chainId: BASE_CHAIN_ID, sortBy: "deployed-at", limit }),
+      fetchClankerTokens({ chainId: MONAD_CHAIN_ID, sortBy: "deployed-at", limit }).catch(() => []),
+    ]);
 
-  return all.slice(0, limit);
+    const all = [...baseTokens, ...monadTokens];
+    all.sort((a, b) => new Date(b.deployed_at).getTime() - new Date(a.deployed_at).getTime());
+
+    return all.slice(0, limit);
+  }
 }
 
 export async function fetchTokenByAddress(address: string): Promise<ClankerToken | null> {
@@ -152,6 +186,9 @@ export function transformToCardData(tokens: ClankerToken[]): CardData[] {
       id: token.contract_address,
       position: index + 1,
       appName: token.name,
+      symbol: token.symbol,
+      tokenAddress: token.contract_address,
+      poolAddress: token.pool_address,
       authorHandle: user?.username ?? `${token.contract_address.slice(0, 6)}...${token.contract_address.slice(-4)}`,
       authorAvatar: user?.pfp_url,
       tokenImage: token.img_url ?? undefined,

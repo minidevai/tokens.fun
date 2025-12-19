@@ -20,6 +20,9 @@
    # Privy Authentication
    NEXT_PUBLIC_PRIVY_APP_ID=your_privy_app_id
 
+   # Database (Neon PostgreSQL)
+   DATABASE_URL=postgresql://user:password@host/database?sslmode=require
+
    # Clanker Token Creation
    ADMIN_WALLET_ADDRESS=0x...  # Admin wallet for 50% rewards split
 
@@ -29,13 +32,31 @@
    CLOUDINARY_API_SECRET=your_api_secret
    ```
 
-6. Start the development server  
+6. Push the database schema to Neon:
+   ```bash
+   npm run db:push
+   ```
+
+7. Start the development server  
    `npm run dev`
 
-7. Open the application in your browser  
+8. Open the application in your browser  
    `http://localhost:3000`
 
 ---
+
+## Features
+
+### Token Trading
+- **Uniswap Integration**: Swap ETH for any token on Base network
+- **Privy Wallet**: Connect wallet with Privy authentication
+- **Auto Network Switching**: Automatically switches to Base network when trading
+- **Real-time Quotes**: Get live swap quotes from Uniswap V3
+
+### Token Deployment
+- Deploy tokens using Clanker SDK on Base chain
+- Store deployed tokens in Neon PostgreSQL database
+- Track token creators with Privy authentication
 
 ## Tech Choices
 
@@ -44,6 +65,9 @@
 - Next.js (App Router) - webpack
 - TypeScript
 - Tailwind CSS
+- Privy (Wallet Authentication)
+- Uniswap V3 (Token Swaps on Base)
+- Drizzle ORM + Neon PostgreSQL
 
 ### Tooling
 

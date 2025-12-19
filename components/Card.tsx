@@ -18,12 +18,24 @@ export default React.memo(function Card({ data, className = "" }: Props) {
     id = "0",
     position = 0,
     appName = "Untitled App",
+    symbol,
+    tokenAddress,
+    poolAddress,
     authorHandle = "unknown",
     authorAvatar,
     tokenImage,
     description = "",
     stats = [],
   } = data ?? {};
+
+  // Token info for swap modal
+  const tokenInfo = tokenAddress ? {
+    address: tokenAddress,
+    symbol: symbol || appName,
+    name: appName,
+    imageUrl: tokenImage,
+    poolAddress,
+  } : undefined;
 
   // Helper to parse price change value (handles "+5.66" or "-10.41")
   const getPriceChangeNum = (value: string): number => {
@@ -158,7 +170,7 @@ export default React.memo(function Card({ data, className = "" }: Props) {
               ))}
             </div>
 
-            <CTAButton className="w-52" aria-label={`Trade ${appName}`}>
+            <CTAButton className="w-52" aria-label={`Trade ${appName}`} tokenInfo={tokenInfo}>
               Trade
             </CTAButton>
           </div>
@@ -228,7 +240,7 @@ export default React.memo(function Card({ data, className = "" }: Props) {
             ))}
           </div>
 
-          <CTAButton className="w-full">Trade</CTAButton>
+          <CTAButton className="w-full" tokenInfo={tokenInfo}>Trade</CTAButton>
         </div>
       </div>
     </article>

@@ -5,6 +5,8 @@ import { PrivyProvider } from "@privy-io/react-auth";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
+    console.log("Privy App ID:", process.env.NEXT_PUBLIC_PRIVY_APP_ID);
+    console.log("Privy App ID exists:", !!process.env.NEXT_PUBLIC_PRIVY_APP_ID);
     const origConsoleError = console.error;
 
     console.error = (...args: any[]) => {
@@ -73,15 +75,82 @@ export function Providers({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const privyAppId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
+
+  if (!privyAppId) {
+    console.error("NEXT_PUBLIC_PRIVY_APP_ID is not set!");
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-xl font-bold text-red-600 mb-4">Configuration Error</h2>
+          <p className="text-gray-600">NEXT_PUBLIC_PRIVY_APP_ID environment variable is not set.</p>
+          <p className="text-gray-500 text-sm mt-2">Please check your .env file and restart the server.</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <React.Fragment key="privy-root">
       <PrivyProvider
-        appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID!}
+        appId={privyAppId}
         config={{
           appearance: {
             theme: "light",
           },
           loginMethods: ["wallet"],
+          // Configure Base as the default network
+          defaultChain: {
+            id: 8453,
+            name: "Base",
+            network: "base",
+            nativeCurrency: {
+              name: "Ether",
+              symbol: "ETH",
+              decimals: 18,
+            },
+            rpcUrls: {
+              default: {
+                http: ["https://mainnet.base.org"],
+              },
+              public: {
+                http: ["https://mainnet.base.org"],
+              },
+            },
+            blockExplorers: {
+              default: {
+                name: "BaseScan",
+                url: "https://basescan.org",
+              },
+            },
+          },
+          // Supported chains
+          supportedChains: [
+            {
+              id: 8453,
+              name: "Base",
+              network: "base",
+              nativeCurrency: {
+                name: "Ether",
+                symbol: "ETH",
+                decimals: 18,
+              },
+              rpcUrls: {
+                default: {
+                  http: ["https://mainnet.base.org"],
+                },
+                public: {
+                  http: ["https://mainnet.base.org"],
+                },
+              },
+              blockExplorers: {
+                default: {
+                  name: "BaseScan",
+                  url: "https://basescan.org",
+                },
+              },
+            },
+          ],
         }}
       >
         {children}

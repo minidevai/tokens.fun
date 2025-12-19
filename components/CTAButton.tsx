@@ -1,16 +1,18 @@
 "use client";
 
 import React from "react";
-import { useModal } from "@/app/providers/ModalProvider";
+import { useModal, type SwapTokenInfo } from "@/app/providers/ModalProvider";
 
 type CTAButtonProps = {
   children: React.ReactNode;
   className?: string;
+  tokenInfo?: SwapTokenInfo;
 };
 
 export default function CTAButton({
   children,
   className = "",
+  tokenInfo,
 }: CTAButtonProps) {
   const { openSwap } = useModal();
 
@@ -19,7 +21,7 @@ export default function CTAButton({
       type="button"
       onClick={(e) => {
         e.stopPropagation();
-        openSwap();
+        openSwap(tokenInfo);
       }}
       className={`inline-flex items-center justify-center px-8 py-3 rounded-full font-semibold shadow-sm bg-primary text-white hover:bg-[#28a84d] ${className}`}
     >
