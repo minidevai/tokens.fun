@@ -108,37 +108,46 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
     tokenDetails.chainId
   );
 
+  // Token info for swap modal
+  const tokenInfo = {
+    address: tokenDetails.contractAddress,
+    symbol: tokenDetails.symbol || data.symbol || "TOKEN",
+    name: data.appName,
+    imageUrl: data.tokenImage,
+    poolAddress: tokenDetails.poolAddress,
+  };
+
   return (
     <div>
       <div className="rounded-[2.5rem] border overflow-hidden">
         <div className="h-full flex flex-col bg-bg text-text rounded-2xl p-6">
           {/* Header */}
-          <div className="mb-5">
-            <h1 className="text-3xl font-title leading-tight">
+          <div className="mb-5 min-w-0">
+            <h1 className="text-3xl font-title leading-tight break-words">
               {data.appName}
             </h1>
 
-            <div className="flex items-center gap-2 mt-1 ml-1">
-              <span className="text-sm text-text-muted">
+            <div className="flex items-center gap-2 mt-1 ml-1 min-w-0">
+              <span className="text-sm text-text-muted truncate max-w-[160px]">
                 by {data.authorHandle}
               </span>
 
-              <button className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary">
+              <button className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0">
                 <IoGlobeOutline />
               </button>
 
-              <button className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary">
+              <button className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0">
                 <FaDiscord />
               </button>
 
-              <button className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary">
+              <button className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0">
                 <FaXTwitter />
               </button>
             </div>
           </div>
 
           {/* Description */}
-          <p className="text-sm text-text-subtle mt-1 mb-6">
+          <p className="text-sm text-text-subtle mt-1 mb-6 break-words line-clamp-3">
             {data.description}
           </p>
 
@@ -147,21 +156,22 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
             {data.stats
               .filter((stat) => stat.id !== "eth")
               .map((stat) => (
-                <div key={stat.id} className="rounded-md p-3 bg-white/3">
-                  <div className="text-xs text-text-muted mb-1">
+                <div key={stat.id} className="rounded-md p-3 bg-white/3 min-w-0 overflow-hidden">
+                  <div className="text-xs text-text-muted mb-1 truncate">
                     {stat.label}
                   </div>
                   <div
                     className={clsx(
-                      "text-base font-semibold",
+                      "text-base font-semibold truncate",
                       stat.id === "24h△"
-                        ? Number(stat.value) >= 0
+                        ? parseFloat(stat.value) >= 0
                           ? "text-primary"
                           : "text-negative"
                         : "text-text"
                     )}
+                    title={stat.value}
                   >
-                    {stat.id === "24h△" ? `${stat.value}%` : stat.value}
+                    {stat.value}
                   </div>
                 </div>
               ))}
@@ -190,7 +200,7 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
                     onClick={() => setActiveTab(k)}
                     aria-pressed={active}
                     className={clsx(
-                      "flex-shrink-0 py-1 px-5 text-sm font-medium transition rounded-full",
+                      "flex-shrink-0 py-1 px-5 text-sm font-medium transition rounded-full truncate max-w-[140px]",
                       active
                         ? "text-bg bg-primary border border-primary"
                         : "text-text-muted hover:text-text"
@@ -204,7 +214,7 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
           </div>
 
           {/* Tab Content */}
-          <div className="flex-1 overflow-auto pr-2 text-sm text-text-muted">
+          <div className="flex-1 overflow-auto pr-2 text-sm text-text-muted break-words">
             {activeTab === "activity" && (
               activitiesLoading ? (
                 <div className="flex justify-center py-8">
@@ -227,13 +237,13 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
             )}
 
             {activeTab === "details" && (
-              <div className="">
+              <div className="min-w-0">
                 <DetailsList details={buildDetailsFromToken(tokenDetails)} />
               </div>
             )}
 
             {activeTab === "tokenomics" && (
-              <div className="">
+              <div className="min-w-0">
                 <TokenomicsList tokenomics={buildTokenomicsFromToken(tokenDetails, dexData)} />
               </div>
             )}
@@ -245,7 +255,9 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
 
       {/* Sticky CTA */}
       <div className="sticky bottom-0 pt-6 backdrop-blur-lg bg-bg">
-        <CTAButton className="w-full font-body">Trade</CTAButton>
+        <CTAButton className="w-full font-body truncate" tokenInfo={tokenInfo}>
+          Trade
+        </CTAButton>
       </div>
     </div>
   );

@@ -111,12 +111,14 @@ export default async function CoinPage({ params }: Props) {
           </button>
         </Link>
 
-        <button
-          className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh]
-    inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400"
-        >
-          Admin <FiArrowUpRight />
-        </button>
+        <Link href={`/coin/${id}/admin`}>
+          <button
+            className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh]
+              inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400"
+          >
+            Admin <FiArrowUpRight />
+          </button>
+        </Link>
       </div>
 
       {/* 2-column layout */}

@@ -1,0 +1,557 @@
+"use client";
+
+import { useState } from "react";
+import { usePrivy } from "@privy-io/react-auth";
+import { IoCopyOutline } from "react-icons/io5";
+import { LuSend, LuWallet, LuExternalLink } from "react-icons/lu";
+import { SiFarcaster } from "react-icons/si";
+import { BsTwitterX } from "react-icons/bs";
+import { FiGlobe } from "react-icons/fi";
+import { ethers } from "ethers";
+import AdminCard from "@/components/AdminCard";
+import { useClankerAdmin } from "@/hooks/useClankerAdmin";
+import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
+
+interface TokenData {
+  name: string;
+  symbol: string;
+  imageUrl?: string;
+  creatorHandle?: string;
+  creatorAvatar?: string;
+  websiteUrl?: string;
+  twitterUrl?: string;
+  farcasterUrl?: string;
+  telegramUrl?: string;
+}
+
+interface AdminPageClientProps {
+  tokenAddress: string;
+  tokenData: TokenData;
+}
+
+function formatAddress(address: string): string {
+  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+function formatTokenAmount(amount: bigint, decimals: number): string {
+  const formatted = ethers.utils.formatUnits(amount, decimals);
+  const num = parseFloat(formatted);
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
+  if (num >= 1_000) return `${(num / 1_000).toFixed(2)}k`;
+  return num.toFixed(4);
+}
+
+function copyToClipboard(text: string) {
+  navigator.clipboard.writeText(text);
+}
+
+export default function AdminPageClient({
+  tokenAddress,
+  tokenData,
+}: AdminPageClientProps) {
+  const { login, user, ready } = usePrivy();
+  const {
+    isConnected,
+    walletAddress,
+    rewardInfo,
+    vaultInfo,
+    claimableFees,
+    tokenBalance,
+    tokenSymbol,
+    tokenDecimals,
+    loading,
+    error,
+    txPending,
+    txHash,
+    txError,
+    claimFees,
+    updateRewardRecipient,
+    claimVaultTokens,
+    isRewardAdmin,
+    isVaultAdmin,
+    refresh,
+    clearTxState,
+  } = useClankerAdmin(tokenAddress);
+
+  // Local state for form inputs
+  const [selectedRecipientIndices, setSelectedRecipientIndices] = useState<number[]>([]);
+  const [newRecipientAddress, setNewRecipientAddress] = useState("");
+  const [selectedFeeToken, setSelectedFeeToken] = useState<"token" | "weth">("weth");
+
+  const shortAddress = formatAddress(tokenAddress);
+  const { name, symbol, imageUrl, creatorHandle } = tokenData;
+
+  // Toggle selection for reward recipient
+  const toggleRecipientSelection = (index: number) => {
+    setSelectedRecipientIndices((prev) =>
+      prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index]
+    );
+  };
+
+
+  // Handle update recipients
+  const handleUpdateRecipients = async () => {
+    if (selectedRecipientIndices.length === 0 || !newRecipientAddress) return;
+    
+    for (const index of selectedRecipientIndices) {
+      await updateRewardRecipient(index, newRecipientAddress);
+    }
+    setSelectedRecipientIndices([]);
+    setNewRecipientAddress("");
+  };
+
+
+  // Check claimable fees
+  const hasClaimableFees =
+    claimableFees.tokenFees > BigInt(0) || claimableFees.wethFees > BigInt(0);
+
+  // Check if user can claim (is a reward recipient)
+  const isRecipient = rewardInfo.some(
+    (r) => r.recipient.toLowerCase() === walletAddress?.toLowerCase()
+  );
+
+  return (
+    <div className="flex flex-col md:grid md:grid-cols-3 gap-6 p-5 w-full max-w-[1600px] mx-auto items-stretch">
+      {/* --- COLUMN 1 --- */}
+      <div className="flex flex-col w-full h-full">
+        {/* Card 1: Token Info Header */}
+        <AdminCard>
+          {/* User Header */}
+          <div className="flex justify-between items-center mb-2">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-full bg-purple-200 overflow-hidden">
+                <img
+                  src={
+                    tokenData.creatorAvatar ||
+                    `https://api.dicebear.com/9.x/avataaars/svg?seed=${creatorHandle || "anon"}`
+                  }
+                  alt="avatar"
+                />
+              </div>
+              <div className="text-sm font-medium text-gray-700">
+                @{creatorHandle || "anon"}
+              </div>
+            </div>
+            {isConnected && (
+              <span className="text-xs font-medium px-3 py-1 bg-blue-50 text-blue-600 rounded-lg border border-blue-100">
+                {isRewardAdmin(0) || isVaultAdmin() ? "Admin" : "Connected"}
+              </span>
+            )}
+          </div>
+
+          {/* Token Branding */}
+          <div className="flex items-start gap-4">
+            <div className="w-16 h-16 bg-slate-900 rounded-2xl flex items-center justify-center text-white font-bold text-2xl overflow-hidden shrink-0">
+              {imageUrl ? (
+                <img
+                  src={imageUrl}
+                  alt={name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span>{symbol ? symbol[0] : "?"}</span>
+              )}
+            </div>
+            <div>
+              <h1 className="font-title font-bold text-3xl text-gray-900">
+                {name}
+              </h1>
+              <span className="text-gray-500 font-medium text-lg">${symbol}</span>
+            </div>
+          </div>
+
+          {/* Social Buttons - only show if links exist */}
+          <div className="flex gap-3 mt-2">
+            {/* BaseScan - always show */}
+            <a
+              href={`https://basescan.org/token/${tokenAddress}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-10 h-10 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600"
+              title="View on BaseScan"
+            >
+              <FiGlobe size={20} />
+            </a>
+            {/* Website - only show if link exists */}
+            {tokenData.websiteUrl && (
+              <a
+                href={tokenData.websiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-10 h-10 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600"
+                title="Website"
+              >
+                <LuExternalLink size={20} />
+              </a>
+            )}
+            {/* Twitter - only show if link exists */}
+            {tokenData.twitterUrl && (
+              <a
+                href={tokenData.twitterUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-10 h-10 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600"
+                title="Twitter/X"
+              >
+                <BsTwitterX size={20} />
+              </a>
+            )}
+            {/* Farcaster - only show if link exists */}
+            {tokenData.farcasterUrl && (
+              <a
+                href={tokenData.farcasterUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-10 h-10 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600"
+                title="Farcaster"
+              >
+                <SiFarcaster size={20} />
+              </a>
+            )}
+          </div>
+        </AdminCard>
+
+        {/* Card 2: Contract / Base Info */}
+        <AdminCard className="!p-4 !rounded-[1.5rem]">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1 font-bold">
+                <img src="/images/base.png" className="h-4 mr-1" alt="Base" />
+                <span className="text-slate-800">Base</span>
+              </div>
+
+              {/* Address Pill */}
+              <div className="flex items-center gap-2 bg-gray-100 px-3 py-1.5 rounded-lg text-sm font-mono text-gray-700">
+                <span>{shortAddress}</span>
+                <IoCopyOutline
+                  className="cursor-pointer hover:text-black"
+                  onClick={() => copyToClipboard(tokenAddress)}
+                />
+              </div>
+
+              {/* V4 Badge */}
+              <span className="px-2 py-1 bg-gray-100 rounded text-xs font-bold text-gray-600 border border-gray-200">
+                V4
+              </span>
+            </div>
+          </div>
+        </AdminCard>
+
+        {/* Card 3: Claim Rewards */}
+        <AdminCard fillSpace={true} className="!mb-0 relative">
+          <div className="flex-1 flex flex-col justify-center items-center gap-4">
+            <h2 className="font-title font-bold text-2xl text-gray-900">
+              Claim Rewards
+            </h2>
+
+            {!isConnected ? (
+              <div className="text-center">
+                <p className="text-sm text-gray-500 mb-4">
+                  Connect your wallet to check claimable fees
+                </p>
+                <button
+                  onClick={login}
+                  className="px-6 py-3 bg-primary text-white font-semibold rounded-full text-sm hover:bg-green-700 transition-colors"
+                >
+                  Connect Wallet
+                </button>
+              </div>
+            ) : loading ? (
+              <div className="text-gray-500">Loading...</div>
+            ) : (
+              <div className="w-full">
+                {/* Fee Token Selector */}
+                <label className="text-sm text-gray-500 mb-2 block">
+                  Select fee token to claim
+                </label>
+                <div className="flex gap-2 mb-4">
+                  <button
+                    onClick={() => setSelectedFeeToken("weth")}
+                    className={`flex-1 p-3 rounded-lg border text-sm font-medium transition-colors ${
+                      selectedFeeToken === "weth"
+                        ? "border-primary bg-green-50 text-primary"
+                        : "border-gray-200 hover:bg-gray-50"
+                    }`}
+                  >
+                    WETH: {formatTokenAmount(claimableFees.wethFees, 18)}
+                  </button>
+                  <button
+                    onClick={() => setSelectedFeeToken("token")}
+                    className={`flex-1 p-3 rounded-lg border text-sm font-medium transition-colors ${
+                      selectedFeeToken === "token"
+                        ? "border-primary bg-green-50 text-primary"
+                        : "border-gray-200 hover:bg-gray-50"
+                    }`}
+                  >
+                    {tokenSymbol}: {formatTokenAmount(claimableFees.tokenFees, tokenDecimals)}
+                  </button>
+                </div>
+
+                {/* Connected wallet info */}
+                <div className="text-xs text-gray-500 mb-4">
+                  Connected: {formatAddress(walletAddress || "")}
+                </div>
+
+                <button
+                  onClick={() =>
+                    claimFees(
+                      selectedFeeToken === "weth"
+                        ? CLANKER_CONTRACTS.WETH
+                        : tokenAddress
+                    )
+                  }
+                  disabled={
+                    txPending ||
+                    (selectedFeeToken === "weth"
+                      ? claimableFees.wethFees === BigInt(0)
+                      : claimableFees.tokenFees === BigInt(0))
+                  }
+                  className="w-full px-6 py-3 bg-primary text-white font-semibold rounded-full text-sm hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
+                >
+                  {txPending ? "Claiming..." : "Claim Fees"}
+                </button>
+
+                {txHash && (
+                  <a
+                    href={`https://basescan.org/tx/${txHash}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 text-xs text-primary flex items-center gap-1 justify-center"
+                  >
+                    View transaction <LuExternalLink size={12} />
+                  </a>
+                )}
+
+                {txError && (
+                  <p className="mt-2 text-xs text-red-500 text-center">{txError}</p>
+                )}
+              </div>
+            )}
+          </div>
+        </AdminCard>
+      </div>
+
+      {/* --- COLUMN 2 --- */}
+      <div className="flex flex-col w-full h-full">
+        {/* Card: Update Reward Recipient */}
+        <AdminCard title="Update reward recipient">
+          <p className="text-sm text-gray-500">
+            {isConnected
+              ? "Select reward positions you manage to update their recipient."
+              : "Connect your wallet to update reward recipients."}
+          </p>
+
+          {isConnected && rewardInfo.length > 0 ? (
+            <>
+              <div className="border border-gray-400 rounded-[2.5rem] p-6 bg-white shadow-sm">
+                <h4 className="font-bold text-sm mb-3 text-black px-2">
+                  Reward Recipients
+                </h4>
+                {rewardInfo.map((reward, idx) => (
+                  <div
+                    key={idx}
+                    className={`border rounded-[1.5rem] p-4 flex items-start gap-3 mb-2 ${
+                      isRewardAdmin(idx)
+                        ? "border-gray-400 bg-gray-50"
+                        : "border-gray-200 bg-gray-100 opacity-60"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedRecipientIndices.includes(idx)}
+                      onChange={() => toggleRecipientSelection(idx)}
+                      disabled={!isRewardAdmin(idx)}
+                      className="mt-1 w-4 h-4 rounded border-gray-300 text-slate-800 focus:ring-slate-500"
+                    />
+                    <div className="flex flex-col text-sm">
+                      <span className="font-bold text-gray-900">
+                        Reward Index {idx}
+                      </span>
+                      <span className="text-gray-500 text-xs font-mono">
+                        {(reward.bps / 100).toFixed(2)}% • Recipient:{" "}
+                        {formatAddress(reward.recipient)}
+                      </span>
+                      {!isRewardAdmin(idx) && (
+                        <span className="text-xs text-amber-600 mt-1">
+                          Not admin for this position
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-2">
+                <label className="font-bold text-sm text-black block mb-1">
+                  New Recipient Address
+                </label>
+                <input
+                  type="text"
+                  placeholder="0x..."
+                  value={newRecipientAddress}
+                  onChange={(e) => setNewRecipientAddress(e.target.value)}
+                  disabled={selectedRecipientIndices.length === 0}
+                  className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 font-body text-sm disabled:opacity-50"
+                />
+              </div>
+
+              <button
+                onClick={handleUpdateRecipients}
+                disabled={
+                  txPending ||
+                  selectedRecipientIndices.length === 0 ||
+                  !newRecipientAddress
+                }
+                className="mt-2 px-4 py-2 bg-primary text-white font-medium text-sm rounded-full hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
+              >
+                {txPending ? "Updating..." : "Update Recipients"}
+              </button>
+            </>
+          ) : isConnected ? (
+            <div className="text-center py-4 text-gray-500 text-sm">
+              No reward positions found for this token
+            </div>
+          ) : (
+            <button
+              onClick={login}
+              className="w-full px-6 py-3 bg-primary text-white font-semibold rounded-full text-sm hover:bg-green-700 transition-colors"
+            >
+              Connect Wallet
+            </button>
+          )}
+        </AdminCard>
+
+      </div>
+
+      {/* --- COLUMN 3 --- */}
+      <div className="flex flex-col w-full h-full">
+        {/* Card: Claim Vaulted Tokens */}
+        <AdminCard title="Claim Vaulted Tokens">
+          {!isConnected ? (
+            <div className="text-center">
+              <p className="text-sm text-gray-500 mb-4">
+                Connect your wallet to check vaulted tokens
+              </p>
+              <button
+                onClick={login}
+                className="px-6 py-3 bg-primary text-white font-semibold rounded-full text-sm hover:bg-green-700 transition-colors"
+              >
+                Connect Wallet
+              </button>
+            </div>
+          ) : loading ? (
+            <div className="text-gray-500 text-center py-4">Loading...</div>
+          ) : vaultInfo ? (
+            <>
+              <div className="bg-gray-100 rounded-xl p-4 text-sm">
+                <div className="flex justify-between mb-2">
+                  <span className="text-gray-600">Total Vaulted:</span>
+                  <span className="font-medium">
+                    {formatTokenAmount(vaultInfo.totalAmount, tokenDecimals)}{" "}
+                    {tokenSymbol}
+                  </span>
+                </div>
+                <div className="flex justify-between mb-2">
+                  <span className="text-gray-600">Already Claimed:</span>
+                  <span className="font-medium">
+                    {formatTokenAmount(vaultInfo.claimedAmount, tokenDecimals)}{" "}
+                    {tokenSymbol}
+                  </span>
+                </div>
+                <div className="flex justify-between mb-2">
+                  <span className="text-gray-600">Available Now:</span>
+                  <span className="font-medium text-primary">
+                    {formatTokenAmount(vaultInfo.availableToClaim, tokenDecimals)}{" "}
+                    {tokenSymbol}
+                  </span>
+                </div>
+                <div className="flex justify-between mb-2">
+                  <span className="text-gray-600">Lockup Ends:</span>
+                  <span className="font-medium">
+                    {vaultInfo.lockupEnd > 0
+                      ? new Date(vaultInfo.lockupEnd * 1000).toLocaleDateString()
+                      : "N/A"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600">Vesting Ends:</span>
+                  <span className="font-medium">
+                    {vaultInfo.vestingEnd > 0
+                      ? new Date(vaultInfo.vestingEnd * 1000).toLocaleDateString()
+                      : "N/A"}
+                  </span>
+                </div>
+              </div>
+
+              {isVaultAdmin() ? (
+                <button
+                  onClick={claimVaultTokens}
+                  disabled={txPending || vaultInfo.availableToClaim === BigInt(0)}
+                  className="w-full bg-primary text-white font-medium py-3 rounded-full mt-2 hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
+                >
+                  {txPending ? "Claiming..." : "Claim Vault Tokens"}
+                </button>
+              ) : (
+                <div className="text-center py-2 text-amber-600 text-sm">
+                  Only vault admin ({formatAddress(vaultInfo.admin)}) can claim
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="bg-gray-100 rounded-xl py-5 text-center text-sm text-gray-600">
+              No vault configured for this token
+            </div>
+          )}
+        </AdminCard>
+
+        {/* Card: Bulk Distribute */}
+        <AdminCard title="Bulk Distribute" fillSpace={true} className="!mb-0">
+          <p className="text-sm text-gray-500">
+            Send {tokenSymbol || symbol} to multiple recipients at once via{" "}
+            <a
+              href="https://disperse.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline"
+            >
+              Disperse.app
+            </a>
+          </p>
+
+          {isConnected ? (
+            <>
+              <div className="flex items-center bg-gray-100 p-4 rounded-xl text-sm font-body">
+                <LuWallet className="mr-2" />
+                Your Balance:{" "}
+                <span className="ml-1 font-bold">
+                  {formatTokenAmount(tokenBalance, tokenDecimals)} {tokenSymbol || symbol}
+                </span>
+              </div>
+
+              <a
+                href={`https://disperse.app/?token=${tokenAddress}&network=base`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full bg-primary text-white font-medium py-3 rounded-full hover:bg-green-700 flex items-center justify-center gap-2 mt-2 transition-colors"
+              >
+                <LuSend className="text-sm" /> Distribute Tokens
+              </a>
+            </>
+          ) : (
+            <div className="text-center">
+              <p className="text-sm text-gray-500 mb-4">
+                Connect your wallet to see your balance
+              </p>
+              <button
+                onClick={login}
+                className="px-6 py-3 bg-primary text-white font-semibold rounded-full text-sm hover:bg-green-700 transition-colors"
+              >
+                Connect Wallet
+              </button>
+            </div>
+          )}
+        </AdminCard>
+      </div>
+    </div>
+  );
+}

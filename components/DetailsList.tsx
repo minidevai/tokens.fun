@@ -1,41 +1,71 @@
+"use client";
+
+import { useState } from "react";
+import { FiCopy } from "react-icons/fi";
+import { IoCheckmarkOutline } from "react-icons/io5";
 import { Details } from "@/types/details";
+
+/* -----------------------------------------------------
+ * Helpers
+ * --------------------------------------------------- */
+
+function shortenHash(value: string, start = 6, end = 4) {
+  if (!value || value.length < start + end + 3) return value;
+  return `${value.slice(0, start)}…${value.slice(-end)}`;
+}
+
+async function copyToClipboard(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (error) {
+    console.error("Copy failed:", error);
+  }
+}
+
+/* -----------------------------------------------------
+ * Row component
+ * --------------------------------------------------- */
 
 interface DetailsRowProps {
   label: string;
   value: string;
-  isAddress?: boolean;
-  isLink?: boolean;
+  copyable?: boolean;
 }
 
-function DetailsRow({ label, value, isAddress, isLink }: DetailsRowProps) {
+function DetailsRow({ label, value, copyable }: DetailsRowProps) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    await copyToClipboard(value);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
   return (
     <div className="flex items-center justify-between py-1">
       {/* Label */}
       <span className="text-sm text-text-muted">{label}</span>
-      <div className="flex items-center">
-        {/* Copy icon for addresses */}
-        {isAddress && (
-          <button
-            className="rounded-md border border-white/10 px-2 py-1 text-xs text-text-muted hover:text-text"
-            title="Copy"
-          >
-            ⧉
-          </button>
-        )}
-        {/* Value */}
-        <div className="flex items-center gap-2">
-          {isLink ? (
-            <a
-              href="#"
-              className="text-sm font-semibold text-text hover:underline"
-            >
-              {value}
-            </a>
+
+      {/* Value */}
+      {copyable ? (
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="flex items-center gap-2 text-sm font-semibold text-text hover:text-primary transition-colors group"
+          title="Click to copy"
+        >
+          <span className="truncate max-w-[140px]">{shortenHash(value)}</span>
+          {copied ? (
+            <IoCheckmarkOutline className="w-4 h-4 text-primary" />
           ) : (
-            <span className="text-sm font-semibold text-text">{value}</span>
+            <FiCopy className="w-4 h-4 opacity-50 group-hover:opacity-100" />
           )}
-        </div>
-      </div>
+        </button>
+      ) : (
+        <span className="text-sm font-semibold text-text truncate max-w-[160px]">
+          {value}
+        </span>
+      )}
     </div>
   );
 }
@@ -52,16 +82,16 @@ export default function DetailsList({ details }: DetailsListProps) {
       <DetailsRow
         label="Contract Address"
         value={details.contractAddress}
-        isAddress
+        copyable
       />
-      <DetailsRow label="Creator" value={details.creator} isAddress />
+      <DetailsRow label="Creator" value={details.creator} copyable />
       <DetailsRow
         label="Admin Address"
         value={details.adminAddress}
-        isAddress
+        copyable
       />
       <DetailsRow label="Created" value={details.created} />
-      <DetailsRow label="Cast Hash" value={details.castHash} isLink />
+      <DetailsRow label="Cast Hash" value={details.castHash} copyable />
     </div>
   );
 }
