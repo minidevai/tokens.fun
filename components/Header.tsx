@@ -44,11 +44,12 @@ export default function Header() {
             <div className="text-left px-4 sm:px-8 md:px-12">
               <h1
                 className="
-                  text-white font-title font-bold leading-tight
+                  text-[#E4FA84] font-title font-bold leading-tight
                   text-3xl sm:text-4xl md:text-6xl lg:text-7xl
                 "
               >
-                The Appcoin
+                The <br className="md:hidden" />
+                Appcoin
                 <br />
                 <span className="inline-block">Launchpad.</span>
               </h1>
