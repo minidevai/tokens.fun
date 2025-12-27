@@ -55,49 +55,16 @@ const ERC20_BALANCE_ABI = [
   "function decimals() view returns (uint8)",
 ];
 
-// Cha-ching sound effect (base64 encoded short beep/coin sound)
+// Cha-ching sound effect from MP3 file
 const playSuccessSound = () => {
   try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    
-    // Create a pleasant "cha-ching" sound using oscillators
-    const now = audioContext.currentTime;
-    
-    // First "cha" - higher pitch
-    const osc1 = audioContext.createOscillator();
-    const gain1 = audioContext.createGain();
-    osc1.connect(gain1);
-    gain1.connect(audioContext.destination);
-    osc1.frequency.setValueAtTime(1200, now);
-    osc1.frequency.exponentialRampToValueAtTime(800, now + 0.1);
-    gain1.gain.setValueAtTime(0.3, now);
-    gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
-    osc1.start(now);
-    osc1.stop(now + 0.1);
-    
-    // Second "ching" - coin sound
-    const osc2 = audioContext.createOscillator();
-    const gain2 = audioContext.createGain();
-    osc2.connect(gain2);
-    gain2.connect(audioContext.destination);
-    osc2.frequency.setValueAtTime(2400, now + 0.1);
-    osc2.frequency.exponentialRampToValueAtTime(1800, now + 0.3);
-    gain2.gain.setValueAtTime(0.4, now + 0.1);
-    gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
-    osc2.start(now + 0.1);
-    osc2.stop(now + 0.4);
-    
-    // Third shimmer
-    const osc3 = audioContext.createOscillator();
-    const gain3 = audioContext.createGain();
-    osc3.connect(gain3);
-    gain3.connect(audioContext.destination);
-    osc3.frequency.setValueAtTime(3000, now + 0.15);
-    osc3.frequency.exponentialRampToValueAtTime(2000, now + 0.5);
-    gain3.gain.setValueAtTime(0.2, now + 0.15);
-    gain3.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
-    osc3.start(now + 0.15);
-    osc3.stop(now + 0.5);
+    const audio = new Audio("/sounds/imnp0iyeqqr-cha-ching-sfx-10.mp3");
+    audio.currentTime = 2; // Start from 2 seconds
+    audio.volume = 0.5; // Set volume to 50%
+    audio.play().catch((err) => {
+      // Audio playback failed, silently fail
+      console.debug("Audio playback failed:", err);
+    });
   } catch (e) {
     // Audio not supported, silently fail
   }
