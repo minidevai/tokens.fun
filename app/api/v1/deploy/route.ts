@@ -67,7 +67,7 @@ const ADMIN_WALLET = process.env.ADMIN_WALLET_ADDRESS as Hex;
 const ADMIN_PRIVATE_KEY = process.env.ADMIN_PRIVATE_KEY as Hex;
 
 if (!ADMIN_PRIVATE_KEY) {
-  throw new Error("ADMIN_PRIVATE_KEY must be set in environment variables");
+  console.warn("Warning: ADMIN_PRIVATE_KEY not set in environment variables. This deprecated route will not function.");
 }
 
 // Rate limit configurations
