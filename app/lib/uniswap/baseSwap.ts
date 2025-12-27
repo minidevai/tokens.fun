@@ -1,4 +1,6 @@
 import { ethers } from "ethers";
+import { Actions, V4Planner } from "@uniswap/v4-sdk";
+import { CommandType, RoutePlanner } from "@uniswap/universal-router-sdk";
 
 /* -------------------------------------------------------------------------- */
 /*                              Base Chain Constants                           */
@@ -10,13 +12,35 @@ const BASE_CHAIN_ID = 8453;
 // Uniswap V4 contracts on Base
 const QUOTER = "0x0d5e0f971ed27fbff6c2837bf31316121532048d";
 const STATE_VIEW = "0xa3c0c9b65bad0b08107aa264b0f3db444b867a71";
+// Universal Router on Base - from https://docs.uniswap.org/contracts/v4/deployments
 const UNIVERSAL_ROUTER = "0x6ff5693b99212da76ad316178a184ab56d299b43";
+const PERMIT2_ADDRESS = "0x000000000022D473030F116dDEE9F6B43aC78BA3";
 
 // WETH on Base
 const WETH = "0x4200000000000000000000000000000000000006";
 
-// Slippage tolerance (2%)
+// Slippage tolerance (2% for normal pools, higher for dynamic fee pools)
 const SLIPPAGE_BPS = 200;
+const DYNAMIC_FEE_SLIPPAGE_BPS = 1000; // 10% for dynamic fee pools
+
+// Estimated dynamic fee for Clanker pools (5% = 50000 in hundredths of bips)
+// Dynamic fees can range from 0.25% to 30%, we use 5% as conservative estimate
+const ESTIMATED_DYNAMIC_FEE = 50000;
+
+// Zero address for hooks
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+
+// Clanker hook addresses on Base (from https://clanker.gitbook.io/clanker-documentation/references/deployed-contracts)
+const CLANKER_HOOKS = [
+  "0xb429d62f8f3bFFb98CdB9569533eA23bF0Ba28CC", // ClankerHookStaticFeeV2 (most common for new pools)
+  "0xd60D6B218116cFd801E28F78d011a203D2b068Cc", // ClankerHookDynamicFeeV2
+  "0xDd5EeaFf7BD481AD55Db083062b13a3cdf0A68CC", // ClankerHookStaticFee
+  "0x34a45c6B61876d739400Bd71228CbcbD4F53E8cC", // ClankerHookDynamicFee
+  ZERO_ADDRESS, // Also try zero address as fallback
+];
+
+// Dynamic fee flag for Uniswap V4 pools
+const DYNAMIC_FEE_FLAG = 0x800000;
 
 /* -------------------------------------------------------------------------- */
 /*                                   ABIs                                      */
@@ -33,6 +57,54 @@ const ERC20_ABI = [
   "function balanceOf(address owner) view returns (uint256)",
   "function decimals() view returns (uint8)",
   "function symbol() view returns (string)",
+];
+
+const UNIVERSAL_ROUTER_ABI = [
+  {
+    inputs: [
+      { internalType: "bytes", name: "commands", type: "bytes" },
+      { internalType: "bytes[]", name: "inputs", type: "bytes[]" },
+      { internalType: "uint256", name: "deadline", type: "uint256" },
+    ],
+    name: "execute",
+    outputs: [],
+    stateMutability: "payable",
+    type: "function",
+  },
+];
+
+const PERMIT2_ABI = [
+  "function approve(address token, address spender, uint160 amount, uint48 expiration) external",
+  "function allowance(address owner, address token, address spender) external view returns (uint160 amount, uint48 expiration, uint48 nonce)",
+];
+
+// V4 Quoter ABI for getting accurate quotes
+const QUOTER_ABI = [
+  {
+    inputs: [
+      {
+        components: [
+          { name: "currency0", type: "address" },
+          { name: "currency1", type: "address" },
+          { name: "fee", type: "uint24" },
+          { name: "tickSpacing", type: "int24" },
+          { name: "hooks", type: "address" },
+        ],
+        name: "poolKey",
+        type: "tuple",
+      },
+      { name: "zeroForOne", type: "bool" },
+      { name: "exactAmount", type: "int128" },
+      { name: "hookData", type: "bytes" },
+    ],
+    name: "quoteExactInputSingle",
+    outputs: [
+      { name: "amountOut", type: "int128" },
+      { name: "gasEstimate", type: "uint256" },
+    ],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -151,7 +223,7 @@ export async function getBaseQuote(
   amountIn: string,
   tokenInDecimals: number = 18,
   poolId?: string
-): Promise<{ amountOut: string; decimals: number; poolId: string } | null> {
+): Promise<{ amountOut: string; decimals: number; poolId: string; isDynamicFeePool?: boolean; poolKey?: any } | null> {
   try {
     if (!amountIn || Number(amountIn) <= 0) return null;
 
@@ -161,7 +233,7 @@ export async function getBaseQuote(
     console.log("Amount In:", amountIn);
     console.log("Pool ID provided:", poolId);
 
-    // If selling ETH, use WETH address
+    // If selling ETH, use WETH address for pool lookup
     const actualTokenIn = tokenInAddress === ethers.constants.AddressZero ? WETH : tokenInAddress;
     const actualTokenOut = tokenOutAddress === ethers.constants.AddressZero ? WETH : tokenOutAddress;
 
@@ -170,34 +242,16 @@ export async function getBaseQuote(
       ? actualTokenOut 
       : actualTokenIn;
 
-    // Get pool info from Clanker API if not provided
-    let poolInfo: ClankerPoolInfo | null = null;
+    // Get pool info from Clanker API
+    const poolInfo = poolId ? null : await getPoolInfoFromClanker(clankerToken, provider);
+    const actualPoolId = poolId || poolInfo?.poolId;
     
-    if (poolId) {
-      // Use provided pool ID
-      const stateView = new ethers.Contract(STATE_VIEW, STATE_VIEW_ABI, provider);
-      const slot0 = await stateView.getSlot0(poolId);
-      const liquidity = await stateView.getLiquidity(poolId);
-      
-      if (slot0.sqrtPriceX96.gt(0)) {
-        poolInfo = {
-          poolId,
-          lpFee: slot0.lpFee,
-          tick: slot0.tick,
-          liquidity: liquidity.toString(),
-          sqrtPriceX96: slot0.sqrtPriceX96.toString(),
-        };
-      }
-    } else {
-      poolInfo = await getPoolInfoFromClanker(clankerToken, provider);
-    }
-    
-    if (!poolInfo) {
-      console.error("Could not get pool info");
+    if (!actualPoolId) {
+      console.error("Could not get pool ID");
       return null;
     }
 
-    console.log("Pool Info:", poolInfo);
+    console.log("Pool ID:", actualPoolId);
 
     const parsedAmount = ethers.utils.parseUnits(amountIn, tokenInDecimals);
 
@@ -212,35 +266,130 @@ export async function getBaseQuote(
       }
     }
 
-    // Determine swap direction
-    // In Clanker pools, the ordering depends on address comparison
+    // Discover the pool key by trying combinations
+    const possibleTickSpacings = [200, 60, 100, 10, 1];
+    const possibleEthOptions = [WETH];
+    const possibleFees = [DYNAMIC_FEE_FLAG, 3000, 10000, 500, 100];
+    const nonEthToken = clankerToken;
+    
+    let discoveredPoolKey: any = null;
+    
+    outerLoop:
+    for (const ethOption of possibleEthOptions) {
+      const testCurrency0 = ethOption.toLowerCase() < nonEthToken.toLowerCase() ? ethOption : nonEthToken;
+      const testCurrency1 = ethOption.toLowerCase() < nonEthToken.toLowerCase() ? nonEthToken : ethOption;
+      
+      for (const testFee of possibleFees) {
+        for (const ts of possibleTickSpacings) {
+          for (const hook of CLANKER_HOOKS) {
+            const computedPoolId = ethers.utils.keccak256(
+              ethers.utils.defaultAbiCoder.encode(
+                ["address", "address", "uint24", "int24", "address"],
+                [testCurrency0, testCurrency1, testFee, ts, hook]
+              )
+            );
+            if (computedPoolId.toLowerCase() === actualPoolId.toLowerCase()) {
+              discoveredPoolKey = {
+                currency0: testCurrency0,
+                currency1: testCurrency1,
+                fee: testFee,
+                tickSpacing: ts,
+                hooks: hook,
+              };
+              console.log("Discovered pool key:", discoveredPoolKey);
+              break outerLoop;
+            }
+          }
+        }
+      }
+    }
+
+    if (!discoveredPoolKey) {
+      console.error("Could not discover pool key for pool ID:", actualPoolId);
+      return null;
+    }
+
+    // Determine swap direction based on discovered pool key
     const isWethIn = actualTokenIn.toLowerCase() === WETH.toLowerCase();
-    const zeroForOne = actualTokenIn.toLowerCase() < actualTokenOut.toLowerCase();
+    const zeroForOne = actualTokenIn.toLowerCase() === discoveredPoolKey.currency0.toLowerCase();
 
     console.log("Is WETH In:", isWethIn);
     console.log("Zero For One:", zeroForOne);
 
-    // Calculate quote from pool state
-    const sqrtPriceX96 = ethers.BigNumber.from(poolInfo.sqrtPriceX96);
-    const amountOutRaw = calculateQuoteFromPoolState(
-      sqrtPriceX96,
-      parsedAmount,
-      zeroForOne,
-      tokenInDecimals,
-      tokenOutDecimals
-    );
+    // Prepare hook data for Clanker hooks
+    const CLANKER_HOOK_ADDRESS = "0xd60D6B218116cFd801E28F78d011a203D2b068Cc";
+    const isClankerHook = discoveredPoolKey.hooks.toLowerCase() === CLANKER_HOOK_ADDRESS.toLowerCase();
+    let hookData = "0x";
+    if (isClankerHook) {
+      hookData = ethers.utils.defaultAbiCoder.encode(
+        ["address", "bytes"],
+        [ethers.constants.AddressZero, "0x"]
+      );
+    }
 
-    // Apply fee (lpFee is in hundredths of a bip, so divide by 1000000)
-    const feeMultiplier = 1000000 - poolInfo.lpFee;
-    const amountOutAfterFee = amountOutRaw.mul(feeMultiplier).div(1000000);
-
-    const amountOut = ethers.utils.formatUnits(amountOutAfterFee, tokenOutDecimals);
+    // Use the V4 Quoter contract for accurate quote
+    const quoter = new ethers.Contract(QUOTER, QUOTER_ABI, provider);
     
-    console.log("Amount Out (before fee):", ethers.utils.formatUnits(amountOutRaw, tokenOutDecimals));
-    console.log("Amount Out (after fee):", amountOut);
-    console.log("=== END V4 QUOTE DEBUG ===");
+    try {
+      // quoteExactInputSingle uses callStatic to simulate the swap
+      const quoteResult = await quoter.callStatic.quoteExactInputSingle(
+        discoveredPoolKey,
+        zeroForOne,
+        parsedAmount, // exactAmount (positive for exact input)
+        hookData
+      );
+      
+      const amountOutWei = ethers.BigNumber.from(quoteResult.amountOut).abs();
+      const amountOut = ethers.utils.formatUnits(amountOutWei, tokenOutDecimals);
+      
+      console.log("Quoter Result - Amount Out:", amountOut);
+      console.log("=== END V4 QUOTE DEBUG ===");
 
-    return { amountOut, decimals: tokenOutDecimals, poolId: poolInfo.poolId };
+      const isDynamicFeePool = discoveredPoolKey.fee === DYNAMIC_FEE_FLAG;
+      return { 
+        amountOut, 
+        decimals: tokenOutDecimals, 
+        poolId: actualPoolId, 
+        isDynamicFeePool,
+        poolKey: discoveredPoolKey 
+      };
+    } catch (quoterError: any) {
+      console.error("Quoter call failed:", quoterError?.message);
+      
+      // Fallback: Use manual calculation with very conservative estimate
+      console.log("Falling back to manual calculation...");
+      
+      const stateView = new ethers.Contract(STATE_VIEW, STATE_VIEW_ABI, provider);
+      const slot0 = await stateView.getSlot0(actualPoolId);
+      
+      const sqrtPriceX96 = ethers.BigNumber.from(slot0.sqrtPriceX96);
+      const amountOutRaw = calculateQuoteFromPoolState(
+        sqrtPriceX96,
+        parsedAmount,
+        zeroForOne,
+        tokenInDecimals,
+        tokenOutDecimals
+      );
+
+      // Apply very conservative fee estimate (30% for dynamic fee pools)
+      const isDynamicFeePool = discoveredPoolKey.fee === DYNAMIC_FEE_FLAG;
+      const effectiveFee = isDynamicFeePool ? 300000 : (slot0.lpFee || 3000); // 30% or actual fee
+      const feeMultiplier = 1000000 - effectiveFee;
+      const amountOutAfterFee = amountOutRaw.mul(feeMultiplier).div(1000000);
+
+      const amountOut = ethers.utils.formatUnits(amountOutAfterFee, tokenOutDecimals);
+      
+      console.log("Manual Quote - Amount Out:", amountOut);
+      console.log("=== END V4 QUOTE DEBUG ===");
+
+      return { 
+        amountOut, 
+        decimals: tokenOutDecimals, 
+        poolId: actualPoolId, 
+        isDynamicFeePool,
+        poolKey: discoveredPoolKey 
+      };
+    }
   } catch (error: any) {
     console.error("=== V4 QUOTE ERROR ===");
     console.error("Error:", error?.message);
@@ -265,10 +414,43 @@ export async function executeBaseSwap(
     const provider = signer.provider!;
     const user = await signer.getAddress();
 
+    console.log("=== EXECUTING SWAP ===");
+    console.log("User:", user);
+    console.log("Token In:", tokenInAddress);
+    console.log("Token Out:", tokenOutAddress);
+    console.log("Amount In:", amountIn);
+
     // Check we're on Base
     const network = await provider.getNetwork();
     if (network.chainId !== BASE_CHAIN_ID) {
       return { ok: false, reason: "Please switch to Base network" };
+    }
+
+    // Check balance before proceeding - use dedicated Base RPC for accurate balance
+    const isEthInput = tokenInAddress === ethers.constants.AddressZero;
+    const amountInWeiCheck = ethers.utils.parseUnits(amountIn, tokenInDecimals);
+    
+    // Use a dedicated Base RPC provider for balance check to ensure accuracy
+    const baseProvider = new ethers.providers.JsonRpcProvider("https://mainnet.base.org");
+    
+    if (isEthInput) {
+      const ethBalance = await baseProvider.getBalance(user);
+      console.log("ETH Balance on Base:", ethers.utils.formatEther(ethBalance));
+      // Need amount + some gas buffer (~0.0001 ETH for gas on Base - gas is cheap)
+      const gasBuffer = ethers.utils.parseEther("0.0001");
+      if (ethBalance.lt(amountInWeiCheck.add(gasBuffer))) {
+        const balanceEth = ethers.utils.formatEther(ethBalance);
+        return { ok: false, reason: `Insufficient ETH balance. You have ${parseFloat(balanceEth).toFixed(6)} ETH but need ${amountIn} ETH plus gas fees.` };
+      }
+    } else {
+      const tokenContract = new ethers.Contract(tokenInAddress, ERC20_ABI, baseProvider);
+      const tokenBalance = await tokenContract.balanceOf(user);
+      if (tokenBalance.lt(amountInWeiCheck)) {
+        const symbol = await tokenContract.symbol();
+        const decimals = await tokenContract.decimals();
+        const balanceFormatted = ethers.utils.formatUnits(tokenBalance, decimals);
+        return { ok: false, reason: `Insufficient ${symbol} balance. You have ${parseFloat(balanceFormatted).toFixed(6)} but need ${amountIn}.` };
+      }
     }
 
     // Get quote first (this also validates the pool exists)
@@ -285,20 +467,222 @@ export async function executeBaseSwap(
       return { ok: false, reason: "Failed to get quote. Pool may not exist or have no liquidity." };
     }
 
-    // For now, we'll use a simple swap via the Universal Router
-    // This requires more complex encoding - for MVP, show the quote and link to Uniswap
-    return {
-      ok: false,
-      reason: `Quote: ${quote.amountOut} tokens. Direct swap execution coming soon. Use Uniswap interface for now.`,
+    console.log("Quote received:", quote.amountOut, "tokens");
+    console.log("Is Dynamic Fee Pool:", quote.isDynamicFeePool);
+
+    // Parse amounts
+    const amountInWei = ethers.utils.parseUnits(amountIn, tokenInDecimals);
+    const amountOutWei = ethers.utils.parseUnits(quote.amountOut, quote.decimals);
+    
+    // For dynamic fee pools, the manual quote is unreliable
+    // Set minAmountOut to 0 to let the swap execute - user accepts market price
+    // For static fee pools, use normal slippage
+    let minAmountOut: ethers.BigNumber;
+    if (quote.isDynamicFeePool) {
+      // Dynamic fee pools: accept any output (user will see actual output in wallet)
+      minAmountOut = ethers.BigNumber.from(0);
+      console.log("Dynamic fee pool detected - using minAmountOut=0 (market order)");
+    } else {
+      const slippageBps = SLIPPAGE_BPS;
+      minAmountOut = amountOutWei.mul(10000 - slippageBps).div(10000);
+    }
+
+    console.log("Amount In (wei):", amountInWei.toString());
+    console.log("Expected Out (wei):", amountOutWei.toString());
+    console.log("Min Amount Out (wei):", minAmountOut.toString());
+
+    // If selling ETH, we send value directly
+    const isEthIn = tokenInAddress === ethers.constants.AddressZero;
+    
+    // Use actual addresses for WETH
+    const actualTokenIn = isEthIn ? WETH : tokenInAddress;
+    const actualTokenOut = tokenOutAddress === ethers.constants.AddressZero ? WETH : tokenOutAddress;
+
+    // Use pool key from quote if available
+    if (!quote.poolKey) {
+      return { ok: false, reason: "Could not determine pool parameters." };
+    }
+
+    const poolKey = quote.poolKey;
+    console.log("Using pool key from quote:", poolKey);
+
+    // Determine swap direction based on pool key
+    const finalZeroForOne = actualTokenIn.toLowerCase() === poolKey.currency0.toLowerCase();
+
+    // If not ETH, need to handle Permit2 approvals
+    if (!isEthIn) {
+      // First approve Permit2 to spend tokens
+      const tokenContract = new ethers.Contract(actualTokenIn, ERC20_ABI, signer);
+      const permit2Allowance = await tokenContract.allowance(user, PERMIT2_ADDRESS);
+      
+      if (permit2Allowance.lt(amountInWei)) {
+        console.log("Approving Permit2...");
+        const approveTx = await tokenContract.approve(PERMIT2_ADDRESS, ethers.constants.MaxUint256);
+        await approveTx.wait();
+        console.log("Permit2 approval confirmed");
+      }
+
+      // Then approve Universal Router on Permit2
+      const permit2Contract = new ethers.Contract(PERMIT2_ADDRESS, PERMIT2_ABI, signer);
+      const [currentAllowance] = await permit2Contract.allowance(user, actualTokenIn, UNIVERSAL_ROUTER);
+      
+      if (ethers.BigNumber.from(currentAllowance).lt(amountInWei)) {
+        console.log("Approving Universal Router on Permit2...");
+        const approvalDeadline = Math.floor(Date.now() / 1000) + 86400 * 30; // 30 days
+        const approveTx = await permit2Contract.approve(
+          actualTokenIn,
+          UNIVERSAL_ROUTER,
+          ethers.BigNumber.from(2).pow(160).sub(1), // MAX_UINT160
+          approvalDeadline
+        );
+        await approveTx.wait();
+        console.log("Universal Router approval on Permit2 confirmed");
+      }
+    }
+
+    // Set deadline (1 hour from now)
+    const deadline = Math.floor(Date.now() / 1000) + 3600;
+
+    console.log("Final zeroForOne:", finalZeroForOne);
+
+    // Use the SDK to properly encode the swap
+    const v4Planner = new V4Planner();
+    const routePlanner = new RoutePlanner();
+
+    // Check if this is a Clanker hook (known Clanker hook address)
+    const CLANKER_HOOK_ADDRESS = "0xd60D6B218116cFd801E28F78d011a203D2b068Cc";
+    const isClankerHook = poolKey.hooks.toLowerCase() === CLANKER_HOOK_ADDRESS.toLowerCase();
+    
+    // For Clanker hooks, we need to encode the hook data properly
+    let hookData = "0x";
+    if (isClankerHook) {
+      hookData = ethers.utils.defaultAbiCoder.encode(
+        ["address", "bytes"],
+        [ethers.constants.AddressZero, "0x"]
+      );
+      console.log("Using Clanker hook data:", hookData);
+    }
+
+    // Build the swap config object using pool key from quote
+    const swapConfig = {
+      poolKey: {
+        currency0: poolKey.currency0,
+        currency1: poolKey.currency1,
+        fee: poolKey.fee,
+        tickSpacing: poolKey.tickSpacing,
+        hooks: poolKey.hooks,
+      },
+      zeroForOne: finalZeroForOne,
+      amountIn: amountInWei.toString(),
+      amountOutMinimum: minAmountOut.toString(),
+      hookData: hookData,
     };
 
-  } catch (err: any) {
+    console.log("Swap config:", JSON.stringify(swapConfig, null, 2));
+
+    // Add actions using the SDK
+    v4Planner.addAction(Actions.SWAP_EXACT_IN_SINGLE, [swapConfig]);
+    
+    // Determine the input and output currencies for settlement
+    const inputCurrency = finalZeroForOne ? poolKey.currency0 : poolKey.currency1;
+    const outputCurrency = finalZeroForOne ? poolKey.currency1 : poolKey.currency0;
+    
+    // Check if output is ETH (need to unwrap WETH)
+    const isEthOut = tokenOutAddress === ethers.constants.AddressZero;
+    
+    // Universal Router constants - define early for use in V4 planner
+    const ADDRESS_THIS = "0x0000000000000000000000000000000000000002"; // Router's ADDRESS_THIS
+    const MSG_SENDER = "0x0000000000000000000000000000000000000001"; // MSG_SENDER constant
+    
+    // SETTLE params: (Currency currency, uint256 amount, bool payerIsUser)
+    // For native ETH input: payerIsUser=false (router pays from wrapped WETH)
+    // For ERC20 input: payerIsUser=true (user pays via Permit2)
+    v4Planner.addAction(Actions.SETTLE, [
+      inputCurrency,
+      amountInWei.toString(),
+      !isEthIn, // payerIsUser: false for ETH, true for ERC20
+    ]);
+    
+    // For ETH output: use TAKE with ADDRESS_THIS (router) as recipient, then UNWRAP_WETH
+    // For token output: use TAKE_ALL to send directly to user
+    if (isEthOut) {
+      // TAKE params: (Currency currency, address recipient, uint256 amount)
+      // Use 0 for amount to take the full delta (all available)
+      v4Planner.addAction(Actions.TAKE, [
+        outputCurrency,
+        ADDRESS_THIS, // Router receives WETH
+        0, // FULL_DELTA_AMOUNT - take all available
+      ]);
+    } else {
+      v4Planner.addAction(Actions.TAKE_ALL, [
+        outputCurrency,
+        minAmountOut.toString(),
+      ]);
+    }
+
+    // Finalize the V4 planner to get encoded actions
+    const encodedV4Actions = v4Planner.finalize();
+    
+    // For native ETH input, we need to WRAP_ETH first before V4_SWAP
+    // WRAP_ETH params: (address recipient, uint256 amount)
+    if (isEthIn) {
+      routePlanner.addCommand(CommandType.WRAP_ETH, [ADDRESS_THIS, amountInWei.toString()]);
+    }
+    
+    // Add the V4_SWAP command
+    routePlanner.addCommand(CommandType.V4_SWAP, [encodedV4Actions]);
+    
+    // For native ETH output, unwrap WETH to ETH and send to user
+    // UNWRAP_WETH params: (address recipient, uint256 amountMinimum)
+    if (isEthOut) {
+      routePlanner.addCommand(CommandType.UNWRAP_WETH, [MSG_SENDER, minAmountOut.toString()]);
+    }
+
+    console.log("Route commands:", routePlanner.commands);
+    console.log("Route inputs:", routePlanner.inputs);
+
+    // Create Universal Router contract
+    const router = new ethers.Contract(UNIVERSAL_ROUTER, UNIVERSAL_ROUTER_ABI, signer);
+
+    // Execute swap
+    console.log("Sending transaction...");
+    const tx = await router.execute(
+      routePlanner.commands,
+      routePlanner.inputs,
+      deadline,
+      {
+        value: isEthIn ? amountInWei : 0,
+        gasLimit: 500000,
+      }
+    );
+
+    console.log("Transaction sent:", tx.hash);
+    console.log("Waiting for confirmation...");
+    
+    const receipt = await tx.wait();
+    console.log("Transaction confirmed!");
+    console.log("=== SWAP COMPLETE ===");
+
+    return { ok: true, txHash: receipt.transactionHash };
+
+  } catch (error: any) {
     console.error("=== SWAP ERROR ===");
-    console.error("Error:", err?.message);
+    console.error("Error:", error);
+    console.error("Full error:", error);
     console.error("==================");
-    return {
-      ok: false,
-      reason: err?.reason || err?.message || "Swap failed",
+    
+    // Decode Clanker hook errors
+    let errorMessage = error?.message || "Swap failed";
+    if (error?.data && typeof error.data === "string") {
+      // Check for Clanker hook error 0x8b063d73 (insufficient output/slippage)
+      if (error.data.startsWith("0x8b063d73")) {
+        errorMessage = "Swap failed: Insufficient output amount. Try increasing your swap amount or slippage tolerance. Minimum recommended: 0.001 ETH.";
+      }
+    }
+    
+    return { 
+      ok: false, 
+      reason: errorMessage
     };
   }
 }

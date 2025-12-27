@@ -81,30 +81,56 @@ export async function GET(request: NextRequest) {
     }
 
     // Fetch trades/activity
-    if ((dataType === "all" || dataType === "trades") && poolAddress) {
-      const tradesData = await fetchGeckoTrades(poolAddress, network);
-      if (tradesData?.data) {
-        result.trades = tradesData.data.slice(0, 20).map((trade: {
-          attributes: {
-            tx_hash: string;
-            tx_from_address: string;
-            kind: string;
-            volume_in_usd: string;
-            from_token_amount: string;
-            to_token_amount: string;
-            price_from_in_usd: string;
-            block_timestamp: string;
-          };
-        }) => ({
-          txHash: trade.attributes.tx_hash,
-          from: trade.attributes.tx_from_address,
-          type: trade.attributes.kind, // "buy" or "sell"
-          volumeUsd: trade.attributes.volume_in_usd,
-          tokenAmount: trade.attributes.from_token_amount,
-          ethAmount: trade.attributes.to_token_amount,
-          priceUsd: trade.attributes.price_from_in_usd,
-          timestamp: trade.attributes.block_timestamp,
-        }));
+    if (dataType === "all" || dataType === "trades") {
+      let tradesFound = false;
+      
+      // Try GeckoTerminal first if poolAddress is provided
+      if (poolAddress) {
+        try {
+          const tradesData = await fetchGeckoTrades(poolAddress, network);
+          if (tradesData?.data && tradesData.data.length > 0) {
+            result.trades = tradesData.data.slice(0, 20).map((trade: {
+              attributes: {
+                tx_hash: string;
+                tx_from_address: string;
+                kind: string;
+                volume_in_usd: string;
+                from_token_amount: string;
+                to_token_amount: string;
+                price_from_in_usd: string;
+                block_timestamp: string;
+              };
+            }) => ({
+              txHash: trade.attributes.tx_hash,
+              from: trade.attributes.tx_from_address,
+              type: trade.attributes.kind, // "buy" or "sell"
+              volumeUsd: trade.attributes.volume_in_usd,
+              tokenAmount: trade.attributes.from_token_amount,
+              ethAmount: trade.attributes.to_token_amount,
+              priceUsd: trade.attributes.price_from_in_usd,
+              timestamp: trade.attributes.block_timestamp,
+            }));
+            tradesFound = true;
+          }
+        } catch (error) {
+          console.error("GeckoTerminal trades fetch failed:", error);
+        }
+      }
+      
+      // Fallback: Try to get transaction data from DexScreener
+      if (!tradesFound) {
+        try {
+          const dexData = await fetchDexScreenerData(contractAddress);
+          if (dexData?.pairs?.[0]) {
+            const pair = dexData.pairs[0];
+            // DexScreener doesn't provide individual trades, but we can show transaction counts
+            // Set empty trades array so UI knows we tried but found none
+            result.trades = [];
+            result.txnCounts = pair.txns; // Store txn counts for reference
+          }
+        } catch (error) {
+          console.error("DexScreener fallback failed:", error);
+        }
       }
     }
 

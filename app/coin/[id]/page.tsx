@@ -23,8 +23,9 @@ interface ClankerApiToken {
   starting_market_cap?: number;
   priceUsd?: number;
   socialLinks?: Array<{ name: string; link: string }>;
+  creator_address?: string;
   related?: {
-    user?: { pfp_url?: string; username?: string; display_name?: string };
+    user?: { pfp_url?: string; username?: string; display_name?: string; fid?: number };
     market?: {
       marketCap?: number;
       volume24h?: number;
@@ -67,11 +68,15 @@ export default async function CoinPage({ params }: Props) {
   const volume24h = market?.volume24h ?? 0;
   const priceChange24h = market?.priceChangePercent24h ?? 0;
 
+  // Use creator address for display, fallback to contract address
+  const creatorAddress = token.creator_address || token.contract_address;
+  const displayHandle = user?.username || user?.display_name || `${creatorAddress.slice(0, 6)}...${creatorAddress.slice(-4)}`;
+
   const data = {
     id: token.contract_address,
     position: 1,
     appName: token.name,
-    authorHandle: user?.username ?? `${token.contract_address.slice(0, 6)}...${token.contract_address.slice(-4)}`,
+    authorHandle: displayHandle,
     authorAvatar: user?.pfp_url ?? token.img_url ?? undefined,
     description: token.description || `${token.symbol} token`,
     stats: [

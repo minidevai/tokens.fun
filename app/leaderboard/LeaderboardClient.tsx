@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Leaderboard } from "@/types/leaderboard";
 import { TokenSortOption } from "@/app/lib/api";
 import { IoChevronBack, IoChevronForward } from "react-icons/io5";
@@ -18,6 +19,7 @@ export default function LeaderboardClient({
 }: {
   initialData: Record<string, Leaderboard[]>;
 }) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<TokenSortOption>("tx-h24");
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -107,7 +109,8 @@ export default function LeaderboardClient({
                 return (
                   <tr
                     key={token.id}
-                    className="hover:bg-bg-secondary/30 transition-colors group"
+                    onClick={() => router.push(`/coin/${token.id}`)}
+                    className="hover:bg-bg-secondary/30 transition-colors group cursor-pointer"
                   >
                     <td className="py-4 text-center">
                       <div className="flex justify-center items-center">

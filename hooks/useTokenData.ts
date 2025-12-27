@@ -105,7 +105,7 @@ export function useTokenData(
 
         if (!cancelled) {
           // Transform trades to activities
-          if (data.trades) {
+          if (data.trades && Array.isArray(data.trades) && data.trades.length > 0) {
             const transformedActivities: Activity[] = data.trades.map(
               (trade: Trade, index: number) => ({
                 id: trade.txHash || String(index),
@@ -117,6 +117,10 @@ export function useTokenData(
               })
             );
             setActivities(transformedActivities);
+          } else {
+            // No trades available - set empty array
+            setActivities([]);
+            console.log("No activity data available for token:", contractAddress);
           }
 
           // Set DexScreener data

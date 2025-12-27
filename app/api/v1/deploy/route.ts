@@ -22,7 +22,20 @@ import {
 /**
  * Public Token Deployment API
  * 
- * This endpoint allows external applications to deploy tokens through the Crystals platform.
+ * ⚠️ DEPRECATION NOTICE:
+ * This endpoint uses an admin private key for deployment, which means:
+ * - The admin wallet appears as the on-chain creator (not the user)
+ * - Users don't have direct control over their tokens
+ * - This is a centralized approach
+ * 
+ * RECOMMENDED ALTERNATIVE:
+ * For better security and user control, integrate with our client-side deployment:
+ * 1. Use Privy for wallet authentication
+ * 2. Import useTokenDeployment hook from @/hooks/useTokenDeployment
+ * 3. Let users sign transactions with their own wallets
+ * 4. Users appear as the actual on-chain creator
+ * 
+ * This endpoint is maintained for backward compatibility only.
  * 
  * Rate Limits:
  * - 5 requests per hour per IP address

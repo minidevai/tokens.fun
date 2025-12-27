@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FiUpload, FiX, FiChevronDown, FiChevronUp } from "react-icons/fi";
-import { usePrivy } from "@privy-io/react-auth";
+import { usePrivy, useWallets } from "@privy-io/react-auth";
+import { useTokenDeployment } from "@/hooks/useTokenDeployment";
 
 interface Props {
   open: boolean;
@@ -33,6 +34,16 @@ interface TokenFormData {
   // Dev Buy
   enableDevBuy: boolean;
   devBuyEthAmount: string;
+  
+  // Creator Vault
+  enableCreatorVault: boolean;
+  vaultAmount: string;
+  vestingDuration: string;
+  
+  // Sniper Tax
+  enableSniperTax: boolean;
+  sniperTaxRate: string;
+  sniperTaxDuration: string;
 }
 
 const initialFormData: TokenFormData = {
@@ -48,6 +59,12 @@ const initialFormData: TokenFormData = {
   contextUserId: "",
   enableDevBuy: false,
   devBuyEthAmount: "0.1",
+  enableCreatorVault: false,
+  vaultAmount: "10",
+  vestingDuration: "30",
+  enableSniperTax: false,
+  sniperTaxRate: "5",
+  sniperTaxDuration: "60",
 };
 
 // Admin wallet address - 60% of rewards go here
@@ -56,11 +73,12 @@ const ADMIN_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET || "";
 export function ClankerTokenModal({ open, onClose }: Props) {
   const modalRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { user, authenticated } = usePrivy();
+  const { user, authenticated, login } = usePrivy();
+  const { wallets } = useWallets();
+  const { deployToken, deploying, txHash: deployTxHash, error: deployError, clearError } = useTokenDeployment();
 
   const [formData, setFormData] = useState<TokenFormData>(initialFormData);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [deploymentResult, setDeploymentResult] = useState<{
     address: string;
@@ -71,11 +89,23 @@ export function ClankerTokenModal({ open, onClose }: Props) {
   const [showMetadata, setShowMetadata] = useState(false);
   const [showContext, setShowContext] = useState(false);
   const [showDevBuy, setShowDevBuy] = useState(false);
+  const [showCreatorVault, setShowCreatorVault] = useState(false);
+  const [showSniperTax, setShowSniperTax] = useState(false);
 
   useEffect(() => {
     document.body.classList.toggle("modal-open", open);
     return () => document.body.classList.remove("modal-open");
   }, [open]);
+
+  // Auto-fill wallet address from connected wallet
+  useEffect(() => {
+    if (authenticated && wallets.length > 0 && !formData.userWalletAddress) {
+      const walletAddress = wallets[0].address;
+      if (walletAddress) {
+        setFormData(prev => ({ ...prev, userWalletAddress: walletAddress }));
+      }
+    }
+  }, [authenticated, wallets, formData.userWalletAddress]);
 
   // Reset form when modal closes
   useEffect(() => {
@@ -83,8 +113,9 @@ export function ClankerTokenModal({ open, onClose }: Props) {
       setFormData(initialFormData);
       setError(null);
       setDeploymentResult(null);
+      clearError();
     }
-  }, [open]);
+  }, [open, clearError]);
 
   const updateField = <K extends keyof TokenFormData>(
     field: K,
@@ -161,6 +192,12 @@ export function ClankerTokenModal({ open, onClose }: Props) {
   };
 
   const handleDeploy = async () => {
+    // Check if wallet is connected
+    if (!authenticated || !wallets.length) {
+      login();
+      return;
+    }
+
     const validationError = validateForm();
     if (validationError) {
       setError(validationError);
@@ -168,54 +205,46 @@ export function ClankerTokenModal({ open, onClose }: Props) {
     }
 
     setError(null);
-    setLoading(true);
+    clearError();
 
-    try {
-      const response = await fetch("/api/deploy-token", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: formData.name,
-          symbol: formData.symbol,
-          userWalletAddress: formData.userWalletAddress,
-          description: formData.description || undefined,
-          socialMediaUrls: formData.socialMediaUrls.filter((url) => url.trim()),
-          imageUrl: formData.imageUrl || undefined,
-          context: {
-            interface: formData.contextInterface,
-            platform: formData.contextPlatform || undefined,
-            messageId: formData.contextMessageId || undefined,
-            id: formData.contextUserId || undefined,
-          },
-          devBuy: formData.enableDevBuy
-            ? { ethAmount: parseFloat(formData.devBuyEthAmount) }
-            : undefined,
-          // Privy user info (optional - only if authenticated)
-          privyUser: authenticated && user ? {
-            id: user.id,
-            walletAddress: user.wallet?.address,
-            email: user.email?.address,
-            privyDid: user.id,
-          } : undefined,
-        }),
-      });
+    // Deploy token using user's wallet (client-side)
+    const result = await deployToken({
+      name: formData.name,
+      symbol: formData.symbol,
+      userWalletAddress: formData.userWalletAddress,
+      description: formData.description || undefined,
+      socialMediaUrls: formData.socialMediaUrls.filter((url) => url.trim()),
+      imageUrl: formData.imageUrl || undefined,
+      context: {
+        interface: formData.contextInterface,
+        platform: formData.contextPlatform || undefined,
+        messageId: formData.contextMessageId || undefined,
+        id: formData.contextUserId || undefined,
+      },
+      devBuy: formData.enableDevBuy
+        ? { ethAmount: parseFloat(formData.devBuyEthAmount) }
+        : undefined,
+      creatorVault: formData.enableCreatorVault
+        ? { 
+            vaultAmount: parseFloat(formData.vaultAmount),
+            vestingDuration: parseInt(formData.vestingDuration)
+          }
+        : undefined,
+      sniperTax: formData.enableSniperTax
+        ? {
+            taxRate: parseFloat(formData.sniperTaxRate),
+            taxDuration: parseInt(formData.sniperTaxDuration)
+          }
+        : undefined,
+    });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Deployment failed");
-      }
-
+    if (result.success && result.tokenAddress && result.txHash) {
       setDeploymentResult({
-        address: data.address,
-        txHash: data.txHash,
+        address: result.tokenAddress,
+        txHash: result.txHash,
       });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Deployment failed");
-    } finally {
-      setLoading(false);
+    } else if (result.error) {
+      setError(result.error);
     }
   };
 
@@ -253,12 +282,10 @@ export function ClankerTokenModal({ open, onClose }: Props) {
 
             <div className="flex flex-col gap-2">
               <a
-                href={`https://clanker.world/clanker/${deploymentResult.address}`}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={`/coin/${deploymentResult.address}`}
                 className="w-full text-center rounded-2xl bg-primary py-3 text-bg font-medium hover:opacity-90 transition-opacity"
               >
-                View on Clanker World
+                View on Tokens.fun
               </a>
               <a
                 href={`https://basescan.org/address/${deploymentResult.address}`}
@@ -374,10 +401,10 @@ export function ClankerTokenModal({ open, onClose }: Props) {
 
             <div className="rounded-2xl bg-blue-50 border border-blue-200 p-4">
               <p className="text-sm text-blue-700">
-                <strong>🔒 Secure Deployment</strong>
+                <strong>🔒 User-Signed Deployment</strong>
               </p>
               <p className="mt-1 text-xs text-blue-600">
-                Tokens are deployed using our secure admin wallet. You don't need to provide a private key!
+                You'll sign the deployment transaction with your wallet. You'll appear as the on-chain creator and pay gas fees.
               </p>
             </div>
           </div>
@@ -529,27 +556,113 @@ export function ClankerTokenModal({ open, onClose }: Props) {
             )}
           </div>
 
-          {/* Info Box */}
-          <div className="rounded-2xl bg-blue-50 p-4 text-sm text-blue-800">
-            <p className="font-medium mb-1">Fee Structure</p>
-            <ul className="text-xs space-y-1 text-blue-700">
-              <li>• 1% static trading fee</li>
-              <li>• Rewards split: 40% to you, 60% to platform</li>
-              <li>• Pool: WETH paired with ~10 ETH market cap</li>
-            </ul>
+          {/* Creator Vault Accordion */}
+          <div className="rounded-2xl bg-gray-100 overflow-hidden">
+            <button
+              onClick={() => setShowCreatorVault(!showCreatorVault)}
+              className="w-full flex items-center justify-between p-4"
+            >
+              <span className="text-sm font-medium">Creator Vault (Optional)</span>
+              {showCreatorVault ? <FiChevronUp /> : <FiChevronDown />}
+            </button>
+            
+            {showCreatorVault && (
+              <div className="px-4 pb-4 space-y-3">
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.enableCreatorVault}
+                    onChange={(e) => updateField("enableCreatorVault", e.target.checked)}
+                    className="w-4 h-4 rounded"
+                  />
+                  <span className="text-sm">Enable creator vault with vesting</span>
+                </label>
+
+                {formData.enableCreatorVault && (
+                  <>
+                    <div>
+                      <label className="text-sm text-gray-500">Vault Amount (%)</label>
+                      <input
+                        type="number"
+                        step="1"
+                        min="0"
+                        max="100"
+                        value={formData.vaultAmount}
+                        onChange={(e) => updateField("vaultAmount", e.target.value)}
+                        placeholder="10"
+                        className="mt-1 w-full bg-white rounded-xl p-2 text-sm outline-none"
+                      />
+                      <p className="mt-1 text-xs text-gray-400">
+                        Percentage of tokens to lock in vault
+                      </p>
+                    </div>
+                    
+                    <div>
+                      <label className="text-sm text-gray-500">Vesting Duration (days)</label>
+                      <input
+                        type="number"
+                        step="1"
+                        min="1"
+                        value={formData.vestingDuration}
+                        onChange={(e) => updateField("vestingDuration", e.target.value)}
+                        placeholder="30"
+                        className="mt-1 w-full bg-white rounded-xl p-2 text-sm outline-none"
+                      />
+                      <p className="mt-1 text-xs text-gray-400">
+                        Number of days until tokens unlock
+                      </p>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
-          {error && (
-            <p className="text-sm text-red-500 px-1">{error}</p>
+          {/* Token Configuration Summary */}
+          <div className="rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 p-4">
+            <p className="font-semibold text-blue-900 mb-2 flex items-center gap-2">
+              <span className="text-lg">ℹ️</span> Configuration Summary
+            </p>
+            <div className="space-y-1 text-sm text-blue-800">
+              <p>• <strong>Fee Type:</strong> Dynamic (1% base)</p>
+              <p>• <strong>Rewards:</strong> 40% creator / 60% platform</p>
+              <p>• <strong>Pool:</strong> WETH paired, ~10 ETH starting mcap</p>
+              <p>• <strong>Network:</strong> Base (Mainnet)</p>
+              {formData.enableCreatorVault && (
+                <p>• <strong>Vault:</strong> {formData.vaultAmount}% locked for {formData.vestingDuration} days</p>
+              )}
+            </div>
+          </div>
+
+          {(error || deployError) && (
+            <p className="text-sm text-red-500 px-1">{error || deployError}</p>
+          )}
+
+          {deployTxHash && !deploymentResult && (
+            <div className="rounded-2xl bg-green-50 border border-green-200 p-4">
+              <p className="text-sm text-green-700">
+                <strong>✓ Transaction Submitted</strong>
+              </p>
+              <p className="mt-1 text-xs text-green-600 font-mono break-all">
+                {deployTxHash}
+              </p>
+              <p className="mt-1 text-xs text-green-600">
+                Waiting for confirmation...
+              </p>
+            </div>
           )}
 
           {/* Deploy Button */}
           <button
             onClick={handleDeploy}
-            disabled={loading}
+            disabled={deploying}
             className="w-full rounded-2xl bg-primary py-3 text-bg font-medium disabled:opacity-50 hover:opacity-90 transition-opacity"
           >
-            {loading ? "Deploying Token..." : "Deploy Token"}
+            {!authenticated || !wallets.length
+              ? "Connect Wallet to Deploy"
+              : deploying
+              ? "Deploying Token..."
+              : "Deploy Token"}
           </button>
         </div>
       </div>

@@ -224,7 +224,9 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
                 <ActivitiesList items={activities} />
               ) : (
                 <div className="text-center py-8 text-text-muted">
-                  No recent activity
+                  <p className="mb-2">Activity data not available yet</p>
+                  <p className="text-xs">This token may be too new or not indexed by data providers.</p>
+                  <p className="text-xs mt-3">View transactions on <a href={`https://basescan.org/token/${tokenDetails.contractAddress}`} target="_blank" rel="noopener noreferrer" className="text-primary underline">Basescan</a></p>
                 </div>
               )
             )}

@@ -1,3 +1,16 @@
+/**
+ * @deprecated This route uses admin private key for deployment.
+ * New deployments should use client-side signing via the ClankerTokenModal component.
+ * This route is kept for backward compatibility with existing integrations.
+ * 
+ * For new implementations, users should:
+ * 1. Connect their wallet via Privy
+ * 2. Use the useTokenDeployment hook for client-side deployment
+ * 3. Sign transactions with their own wallet
+ * 
+ * This ensures users appear as the on-chain creator and have full control.
+ */
+
 import { NextRequest, NextResponse } from "next/server";
 import { Clanker } from "clanker-sdk/v4";
 import {
@@ -64,6 +77,8 @@ const STANDARD_POSITIONS = [
 ];
 
 export async function POST(request: NextRequest) {
+  console.warn("[DEPRECATED] /api/deploy-token is deprecated. Use client-side deployment with user wallet signing instead.");
+  
   try {
     const body: DeployTokenRequest = await request.json();
 
@@ -289,6 +304,7 @@ export async function POST(request: NextRequest) {
       txHash,
       clankerWorldUrl: `https://clanker.world/clanker/${address}`,
       basescanUrl: `https://basescan.org/address/${address}`,
+      warning: "This endpoint is deprecated. Please migrate to client-side deployment for better security and user control.",
     });
   } catch (error) {
     console.error("Token deployment error:", error);
