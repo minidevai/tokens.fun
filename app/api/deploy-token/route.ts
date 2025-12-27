@@ -35,7 +35,7 @@ if (!ADMIN_WALLET) {
 }
 
 if (!ADMIN_PRIVATE_KEY) {
-  throw new Error("ADMIN_PRIVATE_KEY must be set in environment variables");
+  console.warn("Warning: ADMIN_PRIVATE_KEY not set in environment variables. This deprecated route will not function.");
 }
 
 interface DeployTokenRequest {
