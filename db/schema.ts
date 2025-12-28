@@ -42,6 +42,11 @@ export const deployedTokens = pgTable("deployed_tokens", {
   description: text("description"),
   socialMediaUrls: jsonb("social_media_urls").$type<string[]>(),
   
+  // Tokenomics
+  devBuyEthAmount: text("dev_buy_eth_amount"), // ETH amount used for dev buy
+  vaultPercentage: text("vault_percentage"), // Percentage of tokens vaulted
+  vaultLockupDays: text("vault_lockup_days"), // Number of days tokens are locked
+  
   // Context
   contextPlatform: varchar("context_platform", { length: 50 }),
   contextMessageId: text("context_message_id"),

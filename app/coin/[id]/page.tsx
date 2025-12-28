@@ -36,6 +36,20 @@ interface ClankerApiToken {
   };
 }
 
+interface OurTokenData {
+  tokenAddress: string;
+  name: string;
+  symbol: string;
+  description: string | null;
+  imageUrl: string | null;
+  devBuyEthAmount: string | null;
+  vaultPercentage: string | null;
+  vaultLockupDays: string | null;
+  deployedAt: string;
+  txHash: string;
+  deployerAddress: string;
+}
+
 async function fetchToken(address: string): Promise<ClankerApiToken | null> {
   const res = await fetch(
     `https://www.clanker.world/api/tokens?q=${address}&includeMarket=true&includeUser=true`,
@@ -48,11 +62,29 @@ async function fetchToken(address: string): Promise<ClankerApiToken | null> {
   ) ?? null;
 }
 
+async function fetchOurToken(address: string): Promise<OurTokenData | null> {
+  try {
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/our-token?contractAddress=${address}`,
+      { next: { revalidate: 60 } }
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json.success ? json.data : null;
+  } catch (error) {
+    console.error("Failed to fetch token from our database:", error);
+    return null;
+  }
+}
+
 export default async function CoinPage({ params }: Props) {
   const { id } = await params;
 
   const token = await fetchToken(id);
   if (!token) notFound();
+
+  // Fetch tokenomics from our database
+  const ourToken = await fetchOurToken(id);
 
   const market = token.related?.market;
   const user = token.related?.user;
@@ -100,6 +132,10 @@ export default async function CoinPage({ params }: Props) {
     socialLinks: token.socialLinks,
     market: market,
     user: user,
+    // Add our tokenomics data
+    devBuyEthAmount: ourToken?.devBuyEthAmount,
+    vaultPercentage: ourToken?.vaultPercentage,
+    vaultLockupDays: ourToken?.vaultLockupDays,
   };
 
   return (

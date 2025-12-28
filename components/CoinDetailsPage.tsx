@@ -2,7 +2,7 @@
 
 import { CardData } from "@/types/card";
 import { useState } from "react";
-import { useTokenData } from "@/hooks/useTokenData";
+import { useTokenData, type HolderData } from "@/hooks/useTokenData";
 import CTAButton from "./CTAButton";
 import clsx from "clsx";
 import { IoGlobeOutline } from "react-icons/io5";
@@ -38,6 +38,10 @@ export interface TokenDetails {
     username?: string;
     display_name?: string;
   };
+  // Tokenomics data from our database
+  devBuyEthAmount?: string | null;
+  vaultPercentage?: string | null;
+  vaultLockupDays?: string | null;
 }
 
 interface CoinDetailsPageProps {
@@ -66,31 +70,108 @@ function buildDetailsFromToken(token: TokenDetails): Details {
 }
 
 // Helper to build Tokenomics from token data
-function buildTokenomicsFromToken(token: TokenDetails, dexData?: { liquidity?: { usd?: number }; fdv?: number; marketCap?: number } | null): Tokenomics {
-  // Format supply (remove trailing zeros from wei)
-  const supplyNum = BigInt(token.supply);
-  const supplyFormatted = (Number(supplyNum) / 1e18).toLocaleString();
-  
+function buildTokenomicsFromToken(
+  token: TokenDetails, 
+  dexData?: { liquidity?: { usd?: number }; fdv?: number; marketCap?: number } | null,
+  vaultData?: { hasVault: boolean; vaultedPercentage?: string; isLocked?: boolean; isVesting?: boolean; isFullyVested?: boolean; lockupEnd?: number; vestingEnd?: number; remainingLocked?: string; totalAmount?: string; decimals?: number } | null,
+  holderData?: HolderData | null
+): Tokenomics {
   const startingMcap = token.startingMarketCap 
     ? `${token.startingMarketCap.toFixed(2)} ETH`
     : "—";
 
-  // Use DexScreener liquidity if available
-  const liquidityUsd = dexData?.liquidity?.usd;
-  const liquidityDisplay = liquidityUsd 
-    ? `$${liquidityUsd >= 1000 ? (liquidityUsd / 1000).toFixed(1) + "k" : liquidityUsd.toFixed(0)}`
-    : "—";
+  // Dev buy - use real data from our database (this is a one-time purchase at deployment)
+  const devBuyDisplay = token.devBuyEthAmount 
+    ? `${parseFloat(token.devBuyEthAmount).toFixed(4)} ETH`
+    : "0 ETH";
+
+  // Vault - use REAL-TIME data from Moralis holder data (more reliable than contract query)
+  let vaultDisplay = "0%";
+  let unlockDateDisplay = "N/A";
+  let fullyVestedDisplay = "N/A";
+  let warningLabel = "No vault";
+  
+  // First check Moralis holder data for vault percentage
+  if (holderData?.hasVault && holderData.vaultPercentage > 0) {
+    vaultDisplay = `${holderData.vaultPercentage.toFixed(2)}%`;
+    
+    // If we have vault contract data, use it for dates
+    if (vaultData?.hasVault) {
+      if (vaultData.lockupEnd) {
+        const lockupDate = new Date(vaultData.lockupEnd * 1000);
+        unlockDateDisplay = lockupDate.toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        });
+      }
+      
+      if (vaultData.vestingEnd) {
+        const vestingDate = new Date(vaultData.vestingEnd * 1000);
+        fullyVestedDisplay = vestingDate.toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        });
+      }
+      
+      // Set warning label based on lock status
+      if (vaultData.isLocked) {
+        warningLabel = "Creator vault locked";
+      } else if (vaultData.isVesting) {
+        warningLabel = "Vesting in progress";
+      } else if (vaultData.isFullyVested) {
+        warningLabel = holderData.vaultPercentage > 0 ? "Fully vested, unclaimed" : "Fully claimed";
+      }
+    } else {
+      warningLabel = "Vault active";
+    }
+  } else if (vaultData?.hasVault && vaultData.vaultedPercentage) {
+    // Fallback to contract data if Moralis doesn't have it
+    const vaultedPct = parseFloat(vaultData.vaultedPercentage);
+    vaultDisplay = `${vaultedPct.toFixed(2)}%`;
+    
+    if (vaultData.lockupEnd) {
+      const lockupDate = new Date(vaultData.lockupEnd * 1000);
+      unlockDateDisplay = lockupDate.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+    }
+    
+    if (vaultData.vestingEnd) {
+      const vestingDate = new Date(vaultData.vestingEnd * 1000);
+      fullyVestedDisplay = vestingDate.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+    }
+    
+    if (vaultData.isLocked) {
+      warningLabel = "Creator vault locked";
+    } else if (vaultData.isVesting) {
+      warningLabel = "Vesting in progress";
+    } else if (vaultData.isFullyVested) {
+      warningLabel = vaultedPct > 0 ? "Fully vested, unclaimed" : "Fully claimed";
+    }
+  }
+
+  // Use holder data for holders count and top 10
+  const holdersCount = holderData?.totalHolders || 0;
+  const top10Pct = holderData?.top10HoldersPercentage || "—";
 
   return {
-    devBuy: "0%", // Clanker tokens typically have no dev allocation
-    vaulted: liquidityDisplay, // Show actual liquidity
-    unlockDate: "Locked", // LP is permanently locked
-    fullyVested: "N/A",
-    holders: 0, // Would need separate API call
-    top10Holders: "—", // Would need separate API call
+    devBuy: devBuyDisplay,
+    vaulted: vaultDisplay,
+    unlockDate: unlockDateDisplay,
+    fullyVested: fullyVestedDisplay,
+    holders: holdersCount,
+    top10Holders: top10Pct !== "—" ? `${top10Pct}%` : "—",
     warnings: {
       status: "ok",
-      label: "Liquidity locked",
+      label: warningLabel,
     },
     startingMarketCap: startingMcap,
   };
@@ -101,8 +182,8 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
     "activity" | "holders" | "details" | "tokenomics"
   >("activity");
 
-  // Fetch live activity data from DexScreener/GeckoTerminal
-  const { activities, dexData, loading: activitiesLoading } = useTokenData(
+  // Fetch live activity data from DexScreener/GeckoTerminal, vault info, and holder data
+  const { activities, dexData, vaultData, holderData, loading: activitiesLoading } = useTokenData(
     tokenDetails.contractAddress,
     tokenDetails.poolAddress,
     tokenDetails.chainId
@@ -232,10 +313,57 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
             )}
 
             {activeTab === "holders" && (
-              <div className="text-center py-8 text-text-muted">
-                <p>Holder data coming soon</p>
-                <p className="text-xs mt-2">View on <a href={`https://basescan.org/token/${tokenDetails.contractAddress}#balances`} target="_blank" rel="noopener noreferrer" className="text-primary underline">Basescan</a></p>
-              </div>
+              holderData && holderData.holders.length > 0 ? (
+                <div className="space-y-2">
+                  <div className="text-xs text-text-muted mb-3">
+                    {holderData.totalHolders} holders • Top 10: {holderData.top10HoldersPercentage}%
+                  </div>
+                  {holderData.holders.map((holder, idx) => (
+                    <div key={holder.address} className="flex items-center justify-between py-2 border-b border-bg-tertiary last:border-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-xs text-text-muted w-5">{idx + 1}</span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <a 
+                              href={`https://basescan.org/address/${holder.address}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-sm text-primary hover:underline truncate max-w-[120px]"
+                            >
+                              {holder.label || `${holder.address.slice(0, 6)}...${holder.address.slice(-4)}`}
+                            </a>
+                            {holder.isVault && (
+                              <span className="px-1.5 py-0.5 bg-yellow-500/20 text-yellow-400 text-[10px] rounded-full">
+                                Vault
+                              </span>
+                            )}
+                            {holder.isContract && !holder.isVault && (
+                              <span className="px-1.5 py-0.5 bg-blue-500/20 text-blue-400 text-[10px] rounded-full">
+                                Contract
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-sm font-medium">{holder.percentage.toFixed(2)}%</div>
+                      </div>
+                    </div>
+                  ))}
+                  <p className="text-xs text-text-muted mt-4 text-center">
+                    View all on <a href={`https://basescan.org/token/${tokenDetails.contractAddress}#balances`} target="_blank" rel="noopener noreferrer" className="text-primary underline">Basescan</a>
+                  </p>
+                </div>
+              ) : activitiesLoading ? (
+                <div className="flex justify-center py-8">
+                  <div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full" />
+                </div>
+              ) : (
+                <div className="text-center py-8 text-text-muted">
+                  <p>No holder data available</p>
+                  <p className="text-xs mt-2">View on <a href={`https://basescan.org/token/${tokenDetails.contractAddress}#balances`} target="_blank" rel="noopener noreferrer" className="text-primary underline">Basescan</a></p>
+                </div>
+              )
             )}
 
             {activeTab === "details" && (
@@ -246,7 +374,7 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
 
             {activeTab === "tokenomics" && (
               <div className="min-w-0">
-                <TokenomicsList tokenomics={buildTokenomicsFromToken(tokenDetails, dexData)} />
+                <TokenomicsList tokenomics={buildTokenomicsFromToken(tokenDetails, dexData, vaultData, holderData)} />
               </div>
             )}
 

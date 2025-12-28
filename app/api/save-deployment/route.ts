@@ -17,6 +17,9 @@ interface SaveDeploymentRequest {
   contextPlatform?: string | null;
   contextMessageId?: string | null;
   contextUserId?: string | null;
+  devBuyEthAmount?: string | null;
+  vaultPercentage?: string | null;
+  vaultLockupDays?: string | null;
   privyUser?: {
     id: string;
     walletAddress?: string;
@@ -139,6 +142,9 @@ export async function POST(request: NextRequest) {
       imageUrl: body.imageUrl || null,
       description: body.description || null,
       socialMediaUrls: body.socialMediaUrls || null,
+      devBuyEthAmount: body.devBuyEthAmount || null,
+      vaultPercentage: body.vaultPercentage || null,
+      vaultLockupDays: body.vaultLockupDays || null,
       contextPlatform: body.contextPlatform || null,
       contextMessageId: body.contextMessageId || null,
       contextUserId: body.contextUserId || null,

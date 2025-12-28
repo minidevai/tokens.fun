@@ -38,9 +38,47 @@ interface DexScreenerData {
   marketCap: number;
 }
 
+export interface VaultData {
+  hasVault: boolean;
+  admin?: string;
+  totalAmount?: string;
+  claimedAmount?: string;
+  remainingLocked?: string;
+  availableToClaim?: string;
+  lockupEnd?: number;
+  vestingEnd?: number;
+  isLocked?: boolean;
+  isVesting?: boolean;
+  isFullyVested?: boolean;
+  vaultedPercentage?: string;
+  totalSupply?: string;
+  decimals?: number;
+}
+
+export interface HolderInfo {
+  address: string;
+  balance: string;
+  percentage: number;
+  isContract: boolean;
+  label: string | null;
+  isVault: boolean;
+}
+
+export interface HolderData {
+  totalHolders: number;
+  totalSupply: string;
+  hasVault: boolean;
+  vaultPercentage: number;
+  vaultBalance: string;
+  top10HoldersPercentage: string;
+  holders: HolderInfo[];
+}
+
 interface TokenDataResult {
   activities: Activity[];
   dexData: DexScreenerData | null;
+  vaultData: VaultData | null;
+  holderData: HolderData | null;
   loading: boolean;
   error: Error | null;
 }
@@ -77,6 +115,8 @@ export function useTokenData(
 ): TokenDataResult {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [dexData, setDexData] = useState<DexScreenerData | null>(null);
+  const [vaultData, setVaultData] = useState<VaultData | null>(null);
+  const [holderData, setHolderData] = useState<HolderData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
@@ -98,10 +138,45 @@ export function useTokenData(
           type: "all",
         });
 
-        const res = await fetch(`/api/token-data?${params.toString()}`);
-        if (!res.ok) throw new Error("Failed to fetch token data");
+        // Fetch token data, vault info, and holder data in parallel
+        const [tokenDataRes, vaultInfoRes, holderRes] = await Promise.all([
+          fetch(`/api/token-data?${params.toString()}`),
+          fetch(`/api/vault-info?tokenAddress=${contractAddress}`),
+          fetch(`/api/holders?tokenAddress=${contractAddress}&chainId=${chainId}`),
+        ]);
 
-        const data = await res.json();
+        if (!tokenDataRes.ok) throw new Error("Failed to fetch token data");
+
+        const data = await tokenDataRes.json();
+        
+        // Parse vault info (don't fail if this errors)
+        let vaultInfo: VaultData | null = null;
+        try {
+          if (vaultInfoRes.ok) {
+            const vaultJson = await vaultInfoRes.json();
+            if (vaultJson.success && vaultJson.hasVault) {
+              vaultInfo = { hasVault: true, ...vaultJson.data };
+            } else {
+              vaultInfo = { hasVault: false };
+            }
+          }
+        } catch (vaultError) {
+          console.warn("Failed to fetch vault info:", vaultError);
+          vaultInfo = { hasVault: false };
+        }
+
+        // Parse holder data (don't fail if this errors)
+        let holders: HolderData | null = null;
+        try {
+          if (holderRes.ok) {
+            const holderJson = await holderRes.json();
+            if (holderJson.success) {
+              holders = holderJson.data;
+            }
+          }
+        } catch (holderError) {
+          console.warn("Failed to fetch holder data:", holderError);
+        }
 
         if (!cancelled) {
           // Transform trades to activities
@@ -128,6 +203,12 @@ export function useTokenData(
             setDexData(data.dexscreener);
           }
 
+          // Set vault data
+          setVaultData(vaultInfo);
+
+          // Set holder data
+          setHolderData(holders);
+
           setError(null);
         }
       } catch (err) {
@@ -152,5 +233,5 @@ export function useTokenData(
     };
   }, [contractAddress, poolAddress, chainId]);
 
-  return { activities, dexData, loading, error };
+  return { activities, dexData, vaultData, holderData, loading, error };
 }

@@ -657,13 +657,20 @@ export async function executeBaseSwap(
     );
 
     console.log("Transaction sent:", tx.hash);
-    console.log("Waiting for confirmation...");
     
-    const receipt = await tx.wait();
-    console.log("Transaction confirmed!");
-    console.log("=== SWAP COMPLETE ===");
+    // Return immediately with txHash so UI can play sound right away
+    // Don't wait for confirmation here
+    const txHash = tx.hash;
+    
+    // Wait for confirmation in background
+    tx.wait().then(() => {
+      console.log("Transaction confirmed!");
+      console.log("=== SWAP COMPLETE ===");
+    }).catch((err: any) => {
+      console.error("Transaction failed:", err);
+    });
 
-    return { ok: true, txHash: receipt.transactionHash };
+    return { ok: true, txHash };
 
   } catch (error: any) {
     console.error("=== SWAP ERROR ===");

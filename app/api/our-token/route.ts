@@ -1,0 +1,64 @@
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/db";
+import { deployedTokens } from "@/db/schema";
+import { eq } from "drizzle-orm";
+
+/**
+ * Get token data from our database by contract address
+ * This includes tokenomics data like devBuy and vault that we store
+ */
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const contractAddress = searchParams.get("contractAddress");
+
+    if (!contractAddress) {
+      return NextResponse.json(
+        { error: "contractAddress parameter is required" },
+        { status: 400 }
+      );
+    }
+
+    // Query database for token
+    const tokens = await db
+      .select()
+      .from(deployedTokens)
+      .where(eq(deployedTokens.tokenAddress, contractAddress.toLowerCase()))
+      .limit(1);
+
+    if (tokens.length === 0) {
+      return NextResponse.json(
+        { error: "Token not found in database" },
+        { status: 404 }
+      );
+    }
+
+    const token = tokens[0];
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        tokenAddress: token.tokenAddress,
+        name: token.name,
+        symbol: token.symbol,
+        description: token.description,
+        imageUrl: token.imageUrl,
+        devBuyEthAmount: token.devBuyEthAmount,
+        vaultPercentage: token.vaultPercentage,
+        vaultLockupDays: token.vaultLockupDays,
+        deployedAt: token.createdAt,
+        txHash: token.txHash,
+        deployerAddress: token.deployerAddress,
+      },
+    });
+  } catch (error) {
+    console.error("Failed to fetch token from database:", error);
+    return NextResponse.json(
+      {
+        error: error instanceof Error ? error.message : "Failed to fetch token",
+      },
+      { status: 500 }
+    );
+  }
+}
+

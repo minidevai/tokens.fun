@@ -200,9 +200,13 @@ export function useTokenDeployment() {
 
         // Add vault extension if provided (correct field name is 'vault')
         if (config.creatorVault && config.creatorVault.vaultAmount > 0) {
+          // Convert days to seconds (minimum 7 days = 604800 seconds)
+          const lockupSeconds = config.creatorVault.vestingDuration * 24 * 60 * 60;
+          const minLockup = 604800; // 7 days in seconds
+          
           tokenConfig.vault = {
             percentage: config.creatorVault.vaultAmount,
-            lockupDuration: config.creatorVault.vestingDuration, // In days
+            lockupDuration: Math.max(lockupSeconds, minLockup), // Ensure minimum 7 days
             vestingDuration: 0, // Set to 0 for immediate unlock after lockup
           };
         }
@@ -273,6 +277,9 @@ export function useTokenDeployment() {
               imageUrl: config.imageUrl || null,
               description: config.description || null,
               socialMediaUrls: config.socialMediaUrls?.filter((url) => url.trim()) || null,
+              devBuyEthAmount: config.devBuy?.ethAmount ? String(config.devBuy.ethAmount) : null,
+              vaultPercentage: config.creatorVault?.vaultAmount ? String(config.creatorVault.vaultAmount) : null,
+              vaultLockupDays: config.creatorVault?.vestingDuration ? String(config.creatorVault.vestingDuration) : null,
               contextPlatform: config.context?.platform || null,
               contextMessageId: config.context?.messageId || null,
               contextUserId: config.context?.id || null,

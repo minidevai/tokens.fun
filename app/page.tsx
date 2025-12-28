@@ -28,7 +28,7 @@ async function getOurTokens(): Promise<CardData[]> {
       tokens.map(async (row) => {
         try {
           const clankerResponse = await fetch(
-            `https://www.clanker.world/api/tokens/${row.token.tokenAddress}?includeMarket=true`,
+            `https://www.clanker.world/api/tokens?q=${row.token.tokenAddress}&includeMarket=true`,
             {
               headers: { "Accept": "application/json" },
               next: { revalidate: 60 },
@@ -38,13 +38,20 @@ async function getOurTokens(): Promise<CardData[]> {
           let marketData = null;
           let poolAddress = undefined;
           if (clankerResponse.ok) {
-            const clankerData = await clankerResponse.json();
-            marketData = {
-              marketCap: clankerData.marketCap || 0,
-              volume24h: clankerData.volume24h || 0,
-              priceChange24h: clankerData.priceChange24h || 0,
-            };
-            poolAddress = clankerData.pool_address || clankerData.poolAddress;
+            const json = await clankerResponse.json();
+            const clankerData = json.data?.find(
+              (t: any) => t.contract_address.toLowerCase() === row.token.tokenAddress.toLowerCase()
+            );
+            
+            if (clankerData) {
+              const market = clankerData.related?.market;
+              marketData = {
+                marketCap: market?.marketCap || 0,
+                volume24h: market?.volume24h || 0,
+                priceChange24h: market?.priceChangePercent24h || 0,
+              };
+              poolAddress = clankerData.pool_address;
+            }
           }
 
           const mcap = marketData?.marketCap ?? 0;

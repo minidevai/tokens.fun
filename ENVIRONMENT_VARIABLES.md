@@ -64,6 +64,22 @@ CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 ```
 
+## Moralis (Holder Data)
+
+```env
+MORALIS_API_KEY=your_moralis_api_key
+```
+
+Get your Moralis API key from: https://admin.moralis.io/
+
+## Blockchain RPC
+
+```env
+BASE_RPC_URL=https://mainnet.base.org
+```
+
+Use a custom RPC URL for better reliability (e.g., Alchemy, Infura, or QuickNode).
+
 ## Complete Example
 
 ```env
@@ -80,6 +96,12 @@ DATABASE_URL=postgresql://user:password@host/database?sslmode=require
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
+
+# Moralis (Holder Data)
+MORALIS_API_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+# Blockchain RPC (optional)
+BASE_RPC_URL=https://mainnet.base.org
 
 # Legacy (only if you need backward compatibility)
 # ADMIN_PRIVATE_KEY=0x...

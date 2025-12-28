@@ -1,0 +1,131 @@
+import { NextRequest, NextResponse } from "next/server";
+import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
+
+const MORALIS_API_KEY = process.env.MORALIS_API_KEY;
+
+interface MoralisHolder {
+  balance: string;
+  balance_formatted: string;
+  is_contract: boolean;
+  owner_address: string;
+  owner_address_label: string | null;
+  entity: string | null;
+  entity_logo: string | null;
+  usd_value: string | null;
+  percentage_relative_to_total_supply: number;
+}
+
+interface MoralisResponse {
+  cursor: string | null;
+  totalSupply: string;
+  page: number;
+  page_size: number;
+  result: MoralisHolder[];
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const tokenAddress = searchParams.get("tokenAddress");
+    const chainId = searchParams.get("chainId") || "8453";
+
+    if (!tokenAddress) {
+      return NextResponse.json(
+        { error: "tokenAddress is required" },
+        { status: 400 }
+      );
+    }
+
+    if (!MORALIS_API_KEY) {
+      return NextResponse.json(
+        { error: "Moralis API key not configured" },
+        { status: 500 }
+      );
+    }
+
+    // Map chainId to Moralis chain name
+    const chainName = chainId === "8453" ? "base" : chainId === "1" ? "eth" : "base";
+
+    const res = await fetch(
+      `https://deep-index.moralis.io/api/v2.2/erc20/${tokenAddress}/owners?chain=${chainName}&limit=100`,
+      {
+        headers: {
+          "X-API-Key": MORALIS_API_KEY,
+        },
+        next: { revalidate: 60 }, // Cache for 60 seconds
+      }
+    );
+
+    if (!res.ok) {
+      const errorText = await res.text();
+      console.error("Moralis API error:", errorText);
+      return NextResponse.json(
+        { error: "Failed to fetch holder data from Moralis" },
+        { status: res.status }
+      );
+    }
+
+    const data: MoralisResponse = await res.json();
+
+    // Process holders
+    const holders = data.result || [];
+    const totalHolders = holders.length;
+
+    // Find vault holder (ClankerVault contract)
+    const vaultAddress = CLANKER_CONTRACTS.ClankerVault.toLowerCase();
+    const vaultHolder = holders.find(
+      (h) => h.owner_address.toLowerCase() === vaultAddress
+    );
+
+    // Calculate top 10 holders percentage (excluding vault and known contracts)
+    const nonContractHolders = holders.filter(
+      (h) => 
+        !h.is_contract && 
+        h.owner_address.toLowerCase() !== vaultAddress
+    );
+
+    const top10Holders = nonContractHolders.slice(0, 10);
+    const top10Percentage = top10Holders.reduce(
+      (sum, h) => sum + (h.percentage_relative_to_total_supply || 0),
+      0
+    );
+
+    // Prepare holder list for display
+    const holderList = holders.slice(0, 20).map((h) => ({
+      address: h.owner_address,
+      balance: h.balance_formatted,
+      percentage: h.percentage_relative_to_total_supply,
+      isContract: h.is_contract,
+      label: h.owner_address_label || h.entity || null,
+      isVault: h.owner_address.toLowerCase() === vaultAddress,
+    }));
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        totalHolders,
+        totalSupply: data.totalSupply,
+        
+        // Vault info
+        hasVault: !!vaultHolder,
+        vaultPercentage: vaultHolder?.percentage_relative_to_total_supply || 0,
+        vaultBalance: vaultHolder?.balance_formatted || "0",
+        
+        // Top holders
+        top10HoldersPercentage: top10Percentage.toFixed(2),
+        
+        // Holder list
+        holders: holderList,
+      },
+    });
+  } catch (error) {
+    console.error("Failed to fetch holders:", error);
+    return NextResponse.json(
+      {
+        error: error instanceof Error ? error.message : "Failed to fetch holders",
+      },
+      { status: 500 }
+    );
+  }
+}
+
