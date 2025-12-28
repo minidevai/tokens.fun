@@ -493,6 +493,17 @@ export async function executeBaseSwap(
     console.log("Token Out:", tokenOutAddress);
     console.log("Amount In:", amountIn);
 
+    // Validate input amount
+    const amountNum = parseFloat(amountIn);
+    if (isNaN(amountNum) || !isFinite(amountNum) || amountNum <= 0) {
+      return { ok: false, reason: "Invalid amount. Please enter a valid positive number." };
+    }
+
+    // Check for dust amounts (amounts too small to swap)
+    if (amountNum < 0.000001) {
+      return { ok: false, reason: "Amount too small. Please enter a larger amount." };
+    }
+
     // Check we're on Base
     const network = await provider.getNetwork();
     if (network.chainId !== BASE_CHAIN_ID) {
@@ -523,6 +534,13 @@ export async function executeBaseSwap(
         const decimals = await tokenContract.decimals();
         const balanceFormatted = ethers.utils.formatUnits(tokenBalance, decimals);
         return { ok: false, reason: `Insufficient ${symbol} balance. You have ${parseFloat(balanceFormatted).toFixed(6)} but need ${amountIn}.` };
+      }
+      
+      // When selling tokens, also check user has enough ETH for gas
+      const ethBalance = await baseProvider.getBalance(user);
+      const minGasRequired = ethers.utils.parseEther("0.0001");
+      if (ethBalance.lt(minGasRequired)) {
+        return { ok: false, reason: "Insufficient ETH for gas fees. You need at least 0.0001 ETH for transaction gas." };
       }
     }
 

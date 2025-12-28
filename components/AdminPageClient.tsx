@@ -36,8 +36,20 @@ function formatAddress(address: string): string {
 function formatTokenAmount(amount: bigint, decimals: number): string {
   const formatted = ethers.utils.formatUnits(amount, decimals);
   const num = parseFloat(formatted);
+  
+  // Handle zero
+  if (num === 0) return "0";
+  
+  // Handle large numbers
   if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(2)}M`;
   if (num >= 1_000) return `${(num / 1_000).toFixed(2)}k`;
+  
+  // Handle very small numbers with scientific notation
+  if (num < 0.0001 && num > 0) {
+    return num.toExponential(2);
+  }
+  
+  // Handle normal numbers
   return num.toFixed(4);
 }
 
@@ -49,7 +61,7 @@ export default function AdminPageClient({
   tokenAddress,
   tokenData,
 }: AdminPageClientProps) {
-  const { login, user, ready } = usePrivy();
+  const { login, user, ready, authenticated } = usePrivy();
   const {
     isConnected,
     walletAddress,
@@ -72,6 +84,10 @@ export default function AdminPageClient({
     refresh,
     clearTxState,
   } = useClankerAdmin(tokenAddress);
+  
+  // Use authenticated from Privy as the primary connection check
+  // This ensures the wallet connection state is accurate
+  const isWalletConnected = authenticated && ready;
 
   // Local state for form inputs
   const [selectedRecipientIndices, setSelectedRecipientIndices] = useState<number[]>([]);
@@ -132,7 +148,7 @@ export default function AdminPageClient({
                 @{creatorHandle || "anon"}
               </div>
             </div>
-            {isConnected && (
+            {isWalletConnected && (
               <span className="text-xs font-medium px-3 py-1 bg-blue-50 text-blue-600 rounded-lg border border-blue-100">
                 {isRewardAdmin(0) || isVaultAdmin() ? "Admin" : "Connected"}
               </span>
@@ -244,7 +260,7 @@ export default function AdminPageClient({
               Claim Rewards
             </h2>
 
-            {!isConnected ? (
+            {!isWalletConnected ? (
               <div className="text-center">
                 <p className="text-sm text-gray-500 mb-4">
                   Connect your wallet to check claimable fees
@@ -273,7 +289,10 @@ export default function AdminPageClient({
                         : "border-gray-200 hover:bg-gray-50"
                     }`}
                   >
-                    WETH: {formatTokenAmount(claimableFees.wethFees, 18)}
+                    <div className="text-left">
+                      <div>WETH: {formatTokenAmount(claimableFees.wethFees, 18)}</div>
+                      <div className="text-xs text-gray-400 mt-0.5">(Total across all tokens)</div>
+                    </div>
                   </button>
                   <button
                     onClick={() => setSelectedFeeToken("token")}
@@ -283,13 +302,21 @@ export default function AdminPageClient({
                         : "border-gray-200 hover:bg-gray-50"
                     }`}
                   >
-                    {tokenSymbol}: {formatTokenAmount(claimableFees.tokenFees, tokenDecimals)}
+                    <div className="text-left">
+                      <div>{tokenSymbol}: {formatTokenAmount(claimableFees.tokenFees, tokenDecimals)}</div>
+                      <div className="text-xs text-gray-400 mt-0.5">(This token only)</div>
+                    </div>
                   </button>
                 </div>
 
                 {/* Connected wallet info */}
                 <div className="text-xs text-gray-500 mb-4">
                   Connected: {formatAddress(walletAddress || "")}
+                  {claimableFees.wethFees > BigInt(0) && selectedFeeToken === "weth" && (
+                    <div className="mt-1 text-amber-600">
+                      ⚠️ WETH fees are your total claimable across all tokens
+                    </div>
+                  )}
                 </div>
 
                 <button
@@ -336,12 +363,12 @@ export default function AdminPageClient({
         {/* Card: Update Reward Recipient */}
         <AdminCard title="Update reward recipient">
           <p className="text-sm text-gray-500">
-            {isConnected
+            {isWalletConnected
               ? "Select reward positions you manage to update their recipient."
               : "Connect your wallet to update reward recipients."}
           </p>
 
-          {isConnected && rewardInfo.length > 0 ? (
+          {isWalletConnected && rewardInfo.length > 0 ? (
             <>
               <div className="border border-gray-400 rounded-[2.5rem] p-6 bg-white shadow-sm">
                 <h4 className="font-bold text-sm mb-3 text-black px-2">
@@ -407,7 +434,7 @@ export default function AdminPageClient({
                 {txPending ? "Updating..." : "Update Recipients"}
               </button>
             </>
-          ) : isConnected ? (
+          ) : isWalletConnected ? (
             <div className="text-center py-4 text-gray-500 text-sm">
               No reward positions found for this token
             </div>
@@ -427,7 +454,7 @@ export default function AdminPageClient({
       <div className="flex flex-col w-full h-full">
         {/* Card: Claim Vaulted Tokens */}
         <AdminCard title="Claim Vaulted Tokens">
-          {!isConnected ? (
+          {!isWalletConnected ? (
             <div className="text-center">
               <p className="text-sm text-gray-500 mb-4">
                 Connect your wallet to check vaulted tokens
@@ -518,7 +545,7 @@ export default function AdminPageClient({
             </a>
           </p>
 
-          {isConnected ? (
+          {isWalletConnected ? (
             <>
               <div className="flex items-center bg-gray-100 p-4 rounded-xl text-sm font-body">
                 <LuWallet className="mr-2" />
