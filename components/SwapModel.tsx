@@ -86,9 +86,12 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const [inputAmount, setInputAmount] = useState("");
   const [outputAmount, setOutputAmount] = useState("");
 
-  // Balances
+  // Balances (display values and raw values for max)
   const [ethBalance, setEthBalance] = useState<string>("0.00");
   const [tokenBalance, setTokenBalance] = useState<string>("0.00");
+  const [rawEthBalance, setRawEthBalance] = useState<string>("0");
+  const [rawTokenBalance, setRawTokenBalance] = useState<string>("0");
+  const [tokenDecimals, setTokenDecimals] = useState<number>(18);
   const [loadingBalances, setLoadingBalances] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
@@ -114,15 +117,20 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
       
       // Fetch ETH balance
       const ethBal = await baseProvider.getBalance(userAddress);
-      setEthBalance(parseFloat(ethers.utils.formatEther(ethBal)).toFixed(4));
+      const ethBalFormatted = ethers.utils.formatEther(ethBal);
+      setRawEthBalance(ethBalFormatted); // Store exact value
+      setEthBalance(parseFloat(ethBalFormatted).toFixed(4)); // Display value
       
       // Fetch token balance
       if (tokenInfo.address !== ethers.constants.AddressZero) {
         const tokenContract = new ethers.Contract(tokenInfo.address, ERC20_BALANCE_ABI, baseProvider);
         const tokenBal = await tokenContract.balanceOf(userAddress);
         const decimals = await tokenContract.decimals();
-        const formatted = parseFloat(ethers.utils.formatUnits(tokenBal, decimals));
-        setTokenBalance(formatted > 1000000 ? formatted.toExponential(2) : formatted.toFixed(2));
+        const tokenBalFormatted = ethers.utils.formatUnits(tokenBal, decimals);
+        setRawTokenBalance(tokenBalFormatted); // Store exact value
+        setTokenDecimals(decimals);
+        const formatted = parseFloat(tokenBalFormatted);
+        setTokenBalance(formatted > 1000000 ? formatted.toExponential(2) : formatted.toFixed(2)); // Display value
       }
     } catch (err) {
       console.error("Error fetching balances:", err);
@@ -224,11 +232,11 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   // Handle suggested amount click for ETH
   const handleSuggestedEthAmount = (amount: string) => {
     if (amount === "max") {
-      // Leave some for gas, round down to 6 decimal places
-      const maxAmount = Math.max(0, parseFloat(ethBalance) - 0.001);
-      // Floor to 6 decimal places to ensure we never exceed balance
-      const floored = Math.floor(maxAmount * 1000000) / 1000000;
-      setInputAmount(floored.toFixed(6));
+      // Use exact raw balance, leave some for gas
+      const rawBal = parseFloat(rawEthBalance);
+      const maxAmount = Math.max(0, rawBal - 0.0005); // Leave 0.0005 ETH for gas (Base has low fees)
+      // Use full precision for the swap
+      setInputAmount(maxAmount.toString());
     } else {
       setInputAmount(amount);
     }
@@ -236,18 +244,16 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
   // Handle suggested percentage click for token
   const handleSuggestedTokenPercentage = (percentage: number | "max") => {
-    const balance = parseFloat(tokenBalance.replace(/,/g, ""));
-    if (isNaN(balance) || balance <= 0) return;
+    const rawBal = parseFloat(rawTokenBalance);
+    if (isNaN(rawBal) || rawBal <= 0) return;
     
     if (percentage === "max") {
-      // Floor to 2 decimal places to ensure we never exceed balance
-      const floored = Math.floor(balance * 100) / 100;
-      setInputAmount(floored.toFixed(2));
+      // Use exact raw balance - no rounding!
+      setInputAmount(rawTokenBalance);
     } else {
-      const amount = balance * percentage / 100;
-      // Floor to 2 decimal places
-      const floored = Math.floor(amount * 100) / 100;
-      setInputAmount(floored.toFixed(2));
+      // For percentages, use the raw balance and calculate
+      const amount = rawBal * percentage / 100;
+      setInputAmount(amount.toString());
     }
   };
 

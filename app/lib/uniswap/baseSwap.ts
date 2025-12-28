@@ -23,9 +23,9 @@ const WETH = "0x4200000000000000000000000000000000000006";
 const SLIPPAGE_BPS = 200;
 const DYNAMIC_FEE_SLIPPAGE_BPS = 1000; // 10% for dynamic fee pools
 
-// Estimated dynamic fee for Clanker pools (5% = 50000 in hundredths of bips)
-// Dynamic fees can range from 0.25% to 30%, we use 5% as conservative estimate
-const ESTIMATED_DYNAMIC_FEE = 50000;
+// Estimated dynamic fee for Clanker pools (1% = 10000 in hundredths of bips)
+// Most Clanker pools use around 1% fee, we use 1% as typical estimate
+const ESTIMATED_DYNAMIC_FEE = 10000;
 
 // Zero address for hooks
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
@@ -316,11 +316,17 @@ export async function getBaseQuote(
     console.log("Is WETH In:", isWethIn);
     console.log("Zero For One:", zeroForOne);
 
-    // Prepare hook data for Clanker hooks
-    const CLANKER_HOOK_ADDRESS = "0xd60D6B218116cFd801E28F78d011a203D2b068Cc";
-    const isClankerHook = discoveredPoolKey.hooks.toLowerCase() === CLANKER_HOOK_ADDRESS.toLowerCase();
+    // Build hook data - try different formats for different Clanker hooks
+    const DYNAMIC_FEE_HOOK = "0xd60D6B218116cFd801E28F78d011a203D2b068Cc";
+    const STATIC_FEE_HOOK_V2 = "0xb429d62f8f3bFFb98CdB9569533eA23bF0Ba28CC";
+    
     let hookData = "0x";
-    if (isClankerHook) {
+    const hookAddress = discoveredPoolKey.hooks.toLowerCase();
+    
+    // Some hooks require specific data format
+    if (hookAddress === DYNAMIC_FEE_HOOK.toLowerCase() || 
+        hookAddress === STATIC_FEE_HOOK_V2.toLowerCase()) {
+      // Clanker hooks use (address referrer, bytes extra) format
       hookData = ethers.utils.defaultAbiCoder.encode(
         ["address", "bytes"],
         [ethers.constants.AddressZero, "0x"]
@@ -329,67 +335,134 @@ export async function getBaseQuote(
 
     // Use the V4 Quoter contract for accurate quote
     const quoter = new ethers.Contract(QUOTER, QUOTER_ABI, provider);
+    const isDynamicFeePool = discoveredPoolKey.fee === DYNAMIC_FEE_FLAG;
     
-    try {
-      // quoteExactInputSingle uses callStatic to simulate the swap
-      const quoteResult = await quoter.callStatic.quoteExactInputSingle(
-        discoveredPoolKey,
-        zeroForOne,
-        parsedAmount, // exactAmount (positive for exact input)
-        hookData
-      );
-      
-      const amountOutWei = ethers.BigNumber.from(quoteResult.amountOut).abs();
-      const amountOut = ethers.utils.formatUnits(amountOutWei, tokenOutDecimals);
-      
-      console.log("Quoter Result - Amount Out:", amountOut);
+    // Try quoter with hook data first, then without
+    const hookDataOptions = [hookData, "0x"];
+    let quoterSuccess = false;
+    let amountOutFromQuoter = "";
+    
+    for (const hd of hookDataOptions) {
+      try {
+        console.log("Trying quoter with hookData:", hd === "0x" ? "empty" : "encoded");
+        const quoteResult = await quoter.callStatic.quoteExactInputSingle(
+          discoveredPoolKey,
+          zeroForOne,
+          parsedAmount,
+          hd
+        );
+        
+        const amountOutWei = ethers.BigNumber.from(quoteResult.amountOut).abs();
+        amountOutFromQuoter = ethers.utils.formatUnits(amountOutWei, tokenOutDecimals);
+        quoterSuccess = true;
+        
+        console.log("Quoter Result - Amount Out:", amountOutFromQuoter);
+        break;
+      } catch (quoterError: any) {
+        console.log("Quoter attempt failed:", quoterError?.message?.slice(0, 100));
+        continue;
+      }
+    }
+    
+    if (quoterSuccess) {
       console.log("=== END V4 QUOTE DEBUG ===");
-
-      const isDynamicFeePool = discoveredPoolKey.fee === DYNAMIC_FEE_FLAG;
       return { 
-        amountOut, 
-        decimals: tokenOutDecimals, 
-        poolId: actualPoolId, 
-        isDynamicFeePool,
-        poolKey: discoveredPoolKey 
-      };
-    } catch (quoterError: any) {
-      console.error("Quoter call failed:", quoterError?.message);
-      
-      // Fallback: Use manual calculation with very conservative estimate
-      console.log("Falling back to manual calculation...");
-      
-      const stateView = new ethers.Contract(STATE_VIEW, STATE_VIEW_ABI, provider);
-      const slot0 = await stateView.getSlot0(actualPoolId);
-      
-      const sqrtPriceX96 = ethers.BigNumber.from(slot0.sqrtPriceX96);
-      const amountOutRaw = calculateQuoteFromPoolState(
-        sqrtPriceX96,
-        parsedAmount,
-        zeroForOne,
-        tokenInDecimals,
-        tokenOutDecimals
-      );
-
-      // Apply very conservative fee estimate (30% for dynamic fee pools)
-      const isDynamicFeePool = discoveredPoolKey.fee === DYNAMIC_FEE_FLAG;
-      const effectiveFee = isDynamicFeePool ? 300000 : (slot0.lpFee || 3000); // 30% or actual fee
-      const feeMultiplier = 1000000 - effectiveFee;
-      const amountOutAfterFee = amountOutRaw.mul(feeMultiplier).div(1000000);
-
-      const amountOut = ethers.utils.formatUnits(amountOutAfterFee, tokenOutDecimals);
-      
-      console.log("Manual Quote - Amount Out:", amountOut);
-      console.log("=== END V4 QUOTE DEBUG ===");
-
-      return { 
-        amountOut, 
+        amountOut: amountOutFromQuoter, 
         decimals: tokenOutDecimals, 
         poolId: actualPoolId, 
         isDynamicFeePool,
         poolKey: discoveredPoolKey 
       };
     }
+    
+    // Fallback 1: Try to get price from DexScreener for more accurate estimation
+    console.log("Falling back to DexScreener price estimation...");
+    
+    try {
+      const dexRes = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${clankerToken}`);
+      if (dexRes.ok) {
+        const dexData = await dexRes.json();
+        const pair = dexData.pairs?.[0];
+        
+        if (pair?.priceUsd && pair?.priceNative) {
+          // priceNative is the token price in ETH
+          const priceInEth = parseFloat(pair.priceNative);
+          const amountInNum = parseFloat(amountIn);
+          
+          let estimatedOut: number;
+          if (isWethIn) {
+            // Buying tokens with ETH: output = input / priceInEth
+            estimatedOut = amountInNum / priceInEth;
+          } else {
+            // Selling tokens for ETH: output = input * priceInEth
+            estimatedOut = amountInNum * priceInEth;
+          }
+          
+          // Apply estimated fee (1% for static, 1-2% for dynamic)
+          const feePercent = isDynamicFeePool ? 0.02 : 0.01;
+          estimatedOut = estimatedOut * (1 - feePercent);
+          
+          // Apply estimated price impact based on amount (rough estimate)
+          // Larger trades have more price impact
+          const estimatedImpact = Math.min(amountInNum * 0.001, 0.05); // Max 5% impact estimate
+          estimatedOut = estimatedOut * (1 - estimatedImpact);
+          
+          const amountOut = estimatedOut.toFixed(tokenOutDecimals === 18 ? 8 : 2);
+          
+          console.log("DexScreener Quote - Price in ETH:", priceInEth);
+          console.log("DexScreener Quote - Amount Out:", amountOut);
+          console.log("=== END V4 QUOTE DEBUG ===");
+          
+          return { 
+            amountOut, 
+            decimals: tokenOutDecimals, 
+            poolId: actualPoolId, 
+            isDynamicFeePool,
+            poolKey: discoveredPoolKey 
+          };
+        }
+      }
+    } catch (dexError) {
+      console.log("DexScreener fallback failed:", dexError);
+    }
+    
+    // Fallback 2: Use on-chain pool state with better fee estimation
+    console.log("Falling back to pool state calculation...");
+    
+    const stateView = new ethers.Contract(STATE_VIEW, STATE_VIEW_ABI, provider);
+    const slot0 = await stateView.getSlot0(actualPoolId);
+    
+    const sqrtPriceX96 = ethers.BigNumber.from(slot0.sqrtPriceX96);
+    const amountOutRaw = calculateQuoteFromPoolState(
+      sqrtPriceX96,
+      parsedAmount,
+      zeroForOne,
+      tokenInDecimals,
+      tokenOutDecimals
+    );
+
+    // Apply realistic fee estimate based on pool type
+    // Dynamic fee pools: typically 1-2%, use 2% to be slightly conservative
+    // Static fee pools: use the actual lpFee from slot0
+    const lpFeeFromPool = slot0.lpFee || 0;
+    const effectiveFee = isDynamicFeePool ? 20000 : (lpFeeFromPool || 10000); // 2% for dynamic, or actual
+    const feeMultiplier = 1000000 - effectiveFee;
+    const amountOutAfterFee = amountOutRaw.mul(feeMultiplier).div(1000000);
+
+    const amountOut = ethers.utils.formatUnits(amountOutAfterFee, tokenOutDecimals);
+    
+    console.log("Pool State Quote - Raw Amount:", ethers.utils.formatUnits(amountOutRaw, tokenOutDecimals));
+    console.log("Pool State Quote - After Fee:", amountOut);
+    console.log("Effective Fee (hundredths of bp):", effectiveFee);
+    console.log("=== END V4 QUOTE DEBUG ===");
+
+    return { 
+      amountOut, 
+      decimals: tokenOutDecimals, 
+      poolId: actualPoolId, 
+      isDynamicFeePool,
+      poolKey: discoveredPoolKey 
+    };
   } catch (error: any) {
     console.error("=== V4 QUOTE ERROR ===");
     console.error("Error:", error?.message);
