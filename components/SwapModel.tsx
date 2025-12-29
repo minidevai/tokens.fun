@@ -3,7 +3,13 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { Web3Provider } from "@ethersproject/providers";
-import { FiArrowDown, FiRefreshCw, FiCheckCircle, FiAlertCircle, FiExternalLink } from "react-icons/fi";
+import {
+  FiArrowDown,
+  FiRefreshCw,
+  FiCheckCircle,
+  FiAlertCircle,
+  FiExternalLink,
+} from "react-icons/fi";
 import { IoChevronDown, IoChevronUp, IoWallet } from "react-icons/io5";
 import { executeBaseSwap, getBaseQuote } from "@/app/lib/uniswap/baseSwap";
 import type { SwapTokenInfo } from "@/app/providers/ModalProvider";
@@ -109,28 +115,38 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   // Fetch balances
   const fetchBalances = useCallback(async () => {
     if (!wallets.length || !tokenInfo) return;
-    
+
     setLoadingBalances(true);
     try {
-      const baseProvider = new ethers.providers.JsonRpcProvider("https://mainnet.base.org");
+      const baseProvider = new ethers.providers.JsonRpcProvider(
+        "https://mainnet.base.org"
+      );
       const userAddress = await wallets[0].address;
-      
+
       // Fetch ETH balance
       const ethBal = await baseProvider.getBalance(userAddress);
       const ethBalFormatted = ethers.utils.formatEther(ethBal);
       setRawEthBalance(ethBalFormatted); // Store exact value
       setEthBalance(parseFloat(ethBalFormatted).toFixed(4)); // Display value
-      
+
       // Fetch token balance
       if (tokenInfo.address !== ethers.constants.AddressZero) {
-        const tokenContract = new ethers.Contract(tokenInfo.address, ERC20_BALANCE_ABI, baseProvider);
+        const tokenContract = new ethers.Contract(
+          tokenInfo.address,
+          ERC20_BALANCE_ABI,
+          baseProvider
+        );
         const tokenBal = await tokenContract.balanceOf(userAddress);
         const decimals = await tokenContract.decimals();
         const tokenBalFormatted = ethers.utils.formatUnits(tokenBal, decimals);
         setRawTokenBalance(tokenBalFormatted); // Store exact value
         setTokenDecimals(decimals);
         const formatted = parseFloat(tokenBalFormatted);
-        setTokenBalance(formatted > 1000000 ? formatted.toExponential(2) : formatted.toFixed(2)); // Display value
+        setTokenBalance(
+          formatted > 1000000
+            ? formatted.toExponential(2)
+            : formatted.toFixed(2)
+        ); // Display value
       }
     } catch (err) {
       console.error("Error fetching balances:", err);
@@ -159,14 +175,14 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     setError(null);
     setTxHash(null);
     setIsBuyMode(true);
-    
+
     // Reset balances to 0 immediately to avoid showing stale data
     setEthBalance("0.00");
     setTokenBalance("0.00");
     setRawEthBalance("0");
     setRawTokenBalance("0");
     setTokenDecimals(18);
-    
+
     // Set loading state to true so "Loading..." is shown until fetch completes
     if (targetToken) {
       setLoadingBalances(true);
@@ -212,9 +228,12 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
         );
 
         if (quote) {
-          const formatted = parseFloat(quote.amountOut).toLocaleString(undefined, {
-            maximumFractionDigits: 6,
-          });
+          const formatted = parseFloat(quote.amountOut).toLocaleString(
+            undefined,
+            {
+              maximumFractionDigits: 6,
+            }
+          );
           setOutputAmount(formatted);
           setIsDynamicFeePool(quote.isDynamicFeePool || false);
           setError(null);
@@ -258,13 +277,13 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const handleSuggestedTokenPercentage = (percentage: number | "max") => {
     const rawBal = parseFloat(rawTokenBalance);
     if (isNaN(rawBal) || rawBal <= 0) return;
-    
+
     if (percentage === "max") {
       // Use exact raw balance - no rounding!
       setInputAmount(rawTokenBalance);
     } else {
       // For percentages, use the raw balance and calculate
-      const amount = rawBal * percentage / 100;
+      const amount = (rawBal * percentage) / 100;
       setInputAmount(amount.toString());
     }
   };
@@ -276,7 +295,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     }
 
     const amountNum = parseFloat(inputAmount);
-    
+
     // Check for invalid number
     if (isNaN(amountNum) || !isFinite(amountNum)) {
       return "Please enter a valid amount";
@@ -298,13 +317,15 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     }
 
     // Check if user has sufficient balance
-    const rawBalance = isBuyMode ? parseFloat(rawEthBalance) : parseFloat(rawTokenBalance);
-    
+    const rawBalance = isBuyMode
+      ? parseFloat(rawEthBalance)
+      : parseFloat(rawTokenBalance);
+
     // Additional check for invalid balances
     if (isNaN(rawBalance) || rawBalance < 0) {
       return "Unable to fetch balance. Please refresh.";
     }
-    
+
     if (isBuyMode) {
       // Buying tokens with ETH - need ETH balance + gas
       const gasBuffer = 0.0001; // Small gas buffer for Base (gas is cheap)
@@ -333,17 +354,19 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
   // Check if swap button should be disabled
   const isSwapDisabled = (): boolean => {
-    if (!authenticated || wallets.length === 0 || !buyToken || !sellToken) return true;
+    if (!authenticated || wallets.length === 0 || !buyToken || !sellToken)
+      return true;
     if (!inputAmount || inputAmount.trim() === "") return true;
     if (!outputAmount) return true; // No quote available
     if (loading) return true;
-    
+
     const validationError = getValidationError();
     return validationError !== null;
   };
 
   const handleSwap = async () => {
-    if (!authenticated || wallets.length === 0 || !buyToken || !sellToken) return;
+    if (!authenticated || wallets.length === 0 || !buyToken || !sellToken)
+      return;
 
     // Run validation before proceeding
     const validationError = getValidationError();
@@ -359,17 +382,17 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     try {
       const eip1193Provider = await wallets[0].getEthereumProvider();
       const provider = new Web3Provider(eip1193Provider);
-      
+
       const network = await provider.getNetwork();
       const BASE_CHAIN_ID = 8453;
-      
+
       if (network.chainId !== BASE_CHAIN_ID) {
         try {
           await eip1193Provider.request({
             method: "wallet_switchEthereumChain",
             params: [{ chainId: `0x${BASE_CHAIN_ID.toString(16)}` }],
           });
-          await new Promise(resolve => setTimeout(resolve, 1000));
+          await new Promise((resolve) => setTimeout(resolve, 1000));
         } catch (switchError: any) {
           if (switchError.code === 4902) {
             try {
@@ -379,7 +402,11 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   {
                     chainId: `0x${BASE_CHAIN_ID.toString(16)}`,
                     chainName: "Base",
-                    nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+                    nativeCurrency: {
+                      name: "Ether",
+                      symbol: "ETH",
+                      decimals: 18,
+                    },
                     rpcUrls: ["https://mainnet.base.org"],
                     blockExplorerUrls: ["https://basescan.org"],
                   },
@@ -440,20 +467,20 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const actionLabel = isBuyMode ? "Buy" : "Sell";
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 p-4">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4">
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl bg-[#1a1a1a] p-5"
+        className="w-full max-w-md rounded-[2.5rem] lg:rounded-[3rem] bg-bg p-6"
       >
         {/* Header */}
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-white">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-lg font-semibold">
             Trade ${tokenInfo?.symbol || "Token"}
           </h2>
           <button
             onClick={handleClose}
-            className="text-gray-400 hover:text-white transition-colors text-xl"
+            className="p-1 hover:bg-gray-100 rounded-full transition-colors"
           >
             ✕
           </button>
@@ -466,34 +493,36 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
         ) : (
           <>
             {/* Sell Section */}
-            <div className="rounded-xl bg-[#252525] p-4 border border-gray-700">
-              <p className="text-sm text-gray-400 mb-2">Sell</p>
-              
-              <div className="flex items-center justify-between">
-                <input
-                  type="number"
-                  value={inputAmount}
-                  onChange={(e) => setInputAmount(e.target.value)}
-                  placeholder="0.0"
-                  className="w-full bg-transparent text-3xl text-white outline-none font-medium"
-                  min="0"
-                  step="any"
-                />
-                <div className="flex items-center gap-1 text-white font-medium ml-2">
-                  <button 
+            <div className="mt-4 rounded-[2rem] bg-gray-50 p-6 border border-gray-100">
+              <div className="flex justify-between items-center">
+                <p className="text-sm text-gray-500">Sell</p>
+                <div className="flex items-center gap-1">
+                  <button
                     onClick={toggleSwapDirection}
-                    className="flex items-center gap-1 hover:bg-gray-700 rounded px-2 py-1 transition-colors"
+                    className="flex items-center gap-0.5 rounded-full bg-white px-3 py-1 text-sm shadow-sm hover:shadow-md transition-shadow"
                   >
                     <IoChevronUp size={12} />
                     <IoChevronDown size={12} />
+                    <span className="font-semibold ml-0.5">
+                      {sellToken?.symbol}
+                    </span>
                   </button>
-                  <span>{sellToken?.symbol}</span>
                 </div>
               </div>
-              
+
+              <input
+                type="number"
+                value={inputAmount}
+                onChange={(e) => setInputAmount(e.target.value)}
+                placeholder="0.0"
+                className="mt-2 w-full bg-transparent text-3xl font-medium outline-none placeholder:text-gray-300"
+                min="0"
+                step="any"
+              />
+
               {/* Suggested amounts */}
               <div className="flex items-center justify-between mt-3">
-                <div className="flex gap-2 text-sm text-gray-400">
+                <div className="flex gap-2 text-sm text-gray-500">
                   {isBuyMode ? (
                     // ETH suggested amounts
                     <>
@@ -501,14 +530,14 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                         <button
                           key={amt}
                           onClick={() => handleSuggestedEthAmount(amt)}
-                          className="hover:text-white transition-colors"
+                          className="hover:text-primary transition-colors font-medium"
                         >
                           {amt}
                         </button>
                       ))}
                       <button
                         onClick={() => handleSuggestedEthAmount("max")}
-                        className="hover:text-white transition-colors"
+                        className="hover:text-primary transition-colors font-medium"
                       >
                         Max
                       </button>
@@ -520,14 +549,14 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                         <button
                           key={pct}
                           onClick={() => handleSuggestedTokenPercentage(pct)}
-                          className="hover:text-white transition-colors"
+                          className="hover:text-primary transition-colors font-medium"
                         >
                           {pct}%
                         </button>
                       ))}
                       <button
                         onClick={() => handleSuggestedTokenPercentage("max")}
-                        className="hover:text-white transition-colors"
+                        className="hover:text-primary transition-colors font-medium"
                       >
                         Max
                       </button>
@@ -535,86 +564,109 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   )}
                 </div>
                 <div className="flex items-center gap-1 text-sm">
-                  <span className={
-                    inputAmount && parseFloat(inputAmount) > (isBuyMode ? parseFloat(rawEthBalance) : parseFloat(rawTokenBalance))
-                      ? "text-red-400"
-                      : "text-gray-400"
-                  }>
-                    {loadingBalances ? "Balance: Loading..." : `Balance ${sellBalance}`}
+                  <span
+                    className={
+                      inputAmount &&
+                      parseFloat(inputAmount) >
+                        (isBuyMode
+                          ? parseFloat(rawEthBalance)
+                          : parseFloat(rawTokenBalance))
+                        ? "text-red-500"
+                        : "text-gray-500"
+                    }
+                  >
+                    {loadingBalances ? "Loading..." : `Balance ${sellBalance}`}
                   </span>
-                  <button 
+                  <button
                     onClick={fetchBalances}
-                    className="p-1 hover:text-white transition-colors border border-gray-600 rounded text-gray-400"
+                    className="p-1 hover:text-primary transition-colors"
                     disabled={loadingBalances}
                   >
-                    <FiRefreshCw size={12} className={loadingBalances ? "animate-spin" : ""} />
+                    <FiRefreshCw
+                      size={12}
+                      className={loadingBalances ? "animate-spin" : ""}
+                    />
                   </button>
                 </div>
               </div>
             </div>
 
             {/* Swap Direction Arrow */}
-            <div className="flex justify-center -my-2 z-10 relative">
+            <div className="flex justify-center -my-3 z-10 relative">
               <button
                 onClick={toggleSwapDirection}
-                className="rounded-lg bg-[#252525] p-2 border border-gray-700 hover:bg-gray-700 transition-colors"
+                className="rounded-full bg-white p-2 shadow-md border border-gray-100 hover:shadow-lg transition-shadow text-primary"
               >
-                <FiArrowDown size={18} className="text-gray-400" />
+                <FiArrowDown size={20} />
               </button>
             </div>
 
             {/* Buy Section */}
-            <div className="rounded-xl bg-[#252525] p-4 border border-gray-700">
-              <p className="text-sm text-gray-400 mb-2">Buy</p>
-              
-              <div className="flex items-center justify-between">
-                <input
-                  value={quoting ? "" : outputAmount}
-                  disabled
-                  placeholder="0.0"
-                  className="w-full bg-transparent text-3xl text-white outline-none font-medium"
-                />
-                <span className="text-white font-medium ml-2">{buyToken?.symbol}</span>
+            <div className="rounded-[2rem] bg-gray-50 p-6 border border-gray-100">
+              <div className="flex justify-between items-center">
+                <p className="text-sm text-gray-500">Buy</p>
+                <div className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm shadow-sm">
+                  <span className="font-semibold">{buyToken?.symbol}</span>
+                </div>
               </div>
-              
+
+              <input
+                value={quoting ? "..." : outputAmount}
+                disabled
+                placeholder="0.0"
+                className="mt-2 w-full bg-transparent text-3xl font-medium outline-none placeholder:text-gray-300 text-gray-500"
+              />
+
               {quoting && (
-                <p className="mt-2 text-xs text-gray-500">Fetching best price…</p>
-              )}
-              
-              {isDynamicFeePool && !quoting && outputAmount && (
-                <p className="mt-2 text-xs text-yellow-500">
-                  ⚠️ Dynamic fee pool - output is estimated. Actual amount may vary.
+                <p className="mt-2 text-xs text-gray-500">
+                  Fetching best price…
                 </p>
               )}
-              
-              {/* Buy token suggested percentages */}
+
+              {isDynamicFeePool && !quoting && outputAmount && (
+                <p className="mt-2 text-xs text-yellow-600">
+                  Dynamic fee pool - output is estimated. Actual amount may
+                  vary.
+                </p>
+              )}
+
+              {/* Buy token balance */}
               <div className="flex items-center justify-between mt-3">
                 <div className="flex gap-2 text-sm text-gray-400">
                   {!isBuyMode ? (
                     // When selling token, show ETH amounts for output reference
                     <>
                       {ETH_SUGGESTED_AMOUNTS.map((amt) => (
-                        <span key={amt} className="text-gray-500">{amt}</span>
+                        <span key={amt} className="text-gray-400">
+                          {amt}
+                        </span>
                       ))}
                     </>
                   ) : (
                     // When buying token, show percentage buttons
                     <>
                       {TOKEN_SUGGESTED_PERCENTAGES.map((pct) => (
-                        <span key={pct} className="text-gray-500">{pct}%</span>
+                        <span key={pct} className="text-gray-400">
+                          {pct}%
+                        </span>
                       ))}
                     </>
                   )}
-                  <span className="text-gray-500">Max</span>
+                  <span className="text-gray-400">Max</span>
                 </div>
-                <div className="flex items-center gap-1 text-sm text-gray-400">
-                  <span>{loadingBalances ? "Balance: Loading..." : `Balance ${buyBalance}`}</span>
-                  <button 
+                <div className="flex items-center gap-1 text-sm text-gray-500">
+                  <span>
+                    {loadingBalances ? "Loading..." : `Balance ${buyBalance}`}
+                  </span>
+                  <button
                     onClick={fetchBalances}
-                    className="p-1 hover:text-white transition-colors border border-gray-600 rounded"
+                    className="p-1 hover:text-primary transition-colors"
                     disabled={loadingBalances}
                   >
-                    <FiRefreshCw size={12} className={loadingBalances ? "animate-spin" : ""} />
+                    <FiRefreshCw
+                      size={12}
+                      className={loadingBalances ? "animate-spin" : ""}
+                    />
                   </button>
                 </div>
               </div>
@@ -622,21 +674,25 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
             {/* Success Message */}
             {txHash && (
-              <div className="mt-4 p-4 rounded-xl bg-gradient-to-r from-green-900/40 to-emerald-900/40 border border-green-500/50 animate-pulse">
+              <div className="mt-4 p-4 rounded-2xl bg-green-50 border border-green-200">
                 <div className="flex items-center gap-3">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
-                    <FiCheckCircle className="w-6 h-6 text-green-400" />
+                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
+                    <FiCheckCircle className="w-6 h-6 text-green-600" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-base font-semibold text-green-400">Transaction Successful! 🎉</p>
-                    <p className="text-xs text-green-500/80 mt-0.5">Your swap has been confirmed on Base</p>
+                    <p className="text-base font-semibold text-green-700">
+                      Transaction Successful!
+                    </p>
+                    <p className="text-xs text-green-600 mt-0.5">
+                      Your swap has been confirmed on Base
+                    </p>
                   </div>
                 </div>
                 <a
                   href={`https://basescan.org/tx/${txHash}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 flex items-center justify-center gap-2 w-full py-2 rounded-lg bg-green-500/20 hover:bg-green-500/30 transition-colors text-green-400 text-sm font-medium"
+                  className="mt-3 flex items-center justify-center gap-2 w-full py-2 rounded-xl bg-green-100 hover:bg-green-200 transition-colors text-green-700 text-sm font-medium"
                 >
                   <span>View on BaseScan</span>
                   <FiExternalLink className="w-4 h-4" />
@@ -646,19 +702,23 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
             {/* Error Message */}
             {error && (
-              <div className="mt-4 p-4 rounded-xl bg-gradient-to-r from-red-900/40 to-rose-900/40 border border-red-500/50">
+              <div className="mt-4 p-4 rounded-2xl bg-red-50 border border-red-200">
                 <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-red-500/20 flex items-center justify-center">
-                    <FiAlertCircle className="w-6 h-6 text-red-400" />
+                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
+                    <FiAlertCircle className="w-6 h-6 text-red-600" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-base font-semibold text-red-400">
-                      {error.toLowerCase().includes("insufficient") ? "Insufficient Balance" : "Transaction Failed"}
+                    <p className="text-base font-semibold text-red-700">
+                      {error.toLowerCase().includes("insufficient")
+                        ? "Insufficient Balance"
+                        : "Transaction Failed"}
                     </p>
-                    <p className="text-xs text-red-400/80 mt-0.5 break-words">
-                      {error.toLowerCase().includes("insufficient") 
+                    <p className="text-xs text-red-600 mt-0.5 break-words">
+                      {error.toLowerCase().includes("insufficient")
                         ? "You don't have enough tokens to complete this swap. Try a smaller amount."
-                        : error.length > 100 ? error.slice(0, 100) + "..." : error}
+                        : error.length > 100
+                        ? error.slice(0, 100) + "..."
+                        : error}
                     </p>
                   </div>
                 </div>
@@ -667,95 +727,120 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
             {/* Action Button */}
             {!authenticated ? (
-              <div className="mt-4">
-                <div className="p-4 rounded-xl bg-gradient-to-r from-blue-900/30 to-indigo-900/30 border border-blue-500/30 mb-3">
+              <div className="mt-5">
+                <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 mb-3">
                   <div className="flex items-center gap-3">
-                    <div className="flex-shrink-0 w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center">
-                      <IoWallet className="w-5 h-5 text-blue-400" />
+                    <div className="flex-shrink-0 w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+                      <IoWallet className="w-5 h-5 text-blue-600" />
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-blue-400">Wallet Not Connected</p>
-                      <p className="text-xs text-blue-400/70">Connect your wallet to start trading</p>
+                      <p className="text-sm font-medium text-blue-700">
+                        Wallet Not Connected
+                      </p>
+                      <p className="text-xs text-blue-600">
+                        Connect your wallet to start trading
+                      </p>
                     </div>
                   </div>
                 </div>
                 <button
                   onClick={login}
-                  className="w-full rounded-xl bg-gradient-to-r from-blue-500 to-indigo-500 py-4 text-white font-semibold hover:opacity-90 transition-all hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
+                  className="w-full rounded-full bg-primary py-4 text-white font-bold text-lg hover:opacity-90 transition-all shadow-lg shadow-primary/20 flex items-center justify-center gap-2"
                 >
                   <IoWallet className="w-5 h-5" />
                   Connect Wallet
                 </button>
               </div>
-            ) : (() => {
-              const validationError = getValidationError();
-              const isDisabled = isSwapDisabled();
-              const hasInsufficientFunds = validationError?.toLowerCase().includes("insufficient");
-              
-              // Show different button states based on validation
-              if (!inputAmount || inputAmount.trim() === "") {
+            ) : (
+              (() => {
+                const validationError = getValidationError();
+                const isDisabled = isSwapDisabled();
+                const hasInsufficientFunds = validationError
+                  ?.toLowerCase()
+                  .includes("insufficient");
+
+                // Show different button states based on validation
+                if (!inputAmount || inputAmount.trim() === "") {
+                  return (
+                    <button
+                      disabled
+                      className="mt-5 w-full rounded-full bg-gray-300 py-4 text-gray-500 font-bold text-lg cursor-not-allowed"
+                    >
+                      Enter an amount
+                    </button>
+                  );
+                }
+
+                if (!outputAmount && !quoting) {
+                  return (
+                    <button
+                      disabled
+                      className="mt-5 w-full rounded-full bg-gray-300 py-4 text-gray-500 font-bold text-lg cursor-not-allowed"
+                    >
+                      No liquidity available
+                    </button>
+                  );
+                }
+
+                if (hasInsufficientFunds) {
+                  return (
+                    <button
+                      disabled
+                      className="mt-5 w-full rounded-full bg-gray-300 py-4 text-gray-500 font-bold text-lg cursor-not-allowed border border-red-300"
+                    >
+                      Insufficient Funds
+                    </button>
+                  );
+                }
+
+                if (validationError) {
+                  return (
+                    <button
+                      disabled
+                      className="mt-5 w-full rounded-full bg-gray-300 py-4 text-gray-500 font-bold text-lg cursor-not-allowed"
+                    >
+                      {validationError}
+                    </button>
+                  );
+                }
+
+                // Valid state - show action button
                 return (
                   <button
-                    disabled
-                    className="mt-4 w-full rounded-xl bg-gray-700/50 py-4 text-gray-500 font-medium cursor-not-allowed"
+                    onClick={handleSwap}
+                    disabled={isDisabled}
+                    className="mt-5 w-full rounded-full bg-primary py-4 text-white font-bold text-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#28a84d] transition-all"
                   >
-                    Enter an amount
+                    {loading ? (
+                      <span className="flex items-center justify-center gap-2">
+                        <svg
+                          className="animate-spin h-5 w-5"
+                          viewBox="0 0 24 24"
+                        >
+                          <circle
+                            className="opacity-25"
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            strokeWidth="4"
+                            fill="none"
+                          />
+                          <path
+                            className="opacity-75"
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                          />
+                        </svg>
+                        Swapping...
+                      </span>
+                    ) : (
+                      actionLabel
+                    )}
                   </button>
                 );
-              }
-              
-              if (!outputAmount && !quoting) {
-                return (
-                  <button
-                    disabled
-                    className="mt-4 w-full rounded-xl bg-gray-700/50 py-4 text-gray-500 font-medium cursor-not-allowed"
-                  >
-                    No liquidity available
-                  </button>
-                );
-              }
-              
-              if (hasInsufficientFunds) {
-                return (
-                  <button
-                    disabled
-                    className="mt-4 w-full rounded-xl bg-gray-700/50 py-4 text-gray-500 font-medium cursor-not-allowed border border-red-500/30"
-                  >
-                    Insufficient Funds
-                  </button>
-                );
-              }
-              
-              if (validationError) {
-                return (
-                  <button
-                    disabled
-                    className="mt-4 w-full rounded-xl bg-gray-700/50 py-4 text-gray-500 font-medium cursor-not-allowed"
-                  >
-                    {validationError}
-                  </button>
-                );
-              }
-              
-              // Valid state - show action button
-              return (
-                <button
-                  onClick={handleSwap}
-                  disabled={isDisabled}
-                  className="mt-4 w-full rounded-xl bg-gradient-to-r from-[#34C759] to-[#30B350] py-4 text-white font-semibold hover:opacity-90 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-                >
-                  {loading ? (
-                    <span className="flex items-center justify-center gap-2">
-                      <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                      </svg>
-                      Swapping...
-                    </span>
-                  ) : actionLabel}
-                </button>
-              );
-            })()}
+              })()
+            )}
           </>
         )}
       </div>
