@@ -51,7 +51,12 @@ interface CoinDetailsPageProps {
 
 // Helper to build Details from token data
 function buildDetailsFromToken(token: TokenDetails): Details {
-  const chainName = token.chainId === 8453 ? "Base" : token.chainId === 10143 ? "Monad" : "Unknown";
+  const chainName =
+    token.chainId === 8453
+      ? "Base"
+      : token.chainId === 10143
+      ? "Monad"
+      : "Unknown";
   const deployedDate = new Date(token.deployedAt).toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
@@ -62,8 +67,12 @@ function buildDetailsFromToken(token: TokenDetails): Details {
     interface: "Clanker",
     platform: chainName,
     contractAddress: token.contractAddress,
-    creator: token.user?.username ?? `${token.contractAddress.slice(0, 6)}...${token.contractAddress.slice(-4)}`,
-    adminAddress: token.contractAddress, // Admin is typically the contract
+    creator:
+      token.user?.username ??
+      `${token.contractAddress.slice(0, 6)}...${token.contractAddress.slice(
+        -4
+      )}`,
+    adminAddress: token.contractAddress,
     created: deployedDate,
     castHash: token.poolAddress.slice(0, 20) + "...",
   };
@@ -71,31 +80,42 @@ function buildDetailsFromToken(token: TokenDetails): Details {
 
 // Helper to build Tokenomics from token data
 function buildTokenomicsFromToken(
-  token: TokenDetails, 
-  dexData?: { liquidity?: { usd?: number }; fdv?: number; marketCap?: number } | null,
-  vaultData?: { hasVault: boolean; vaultedPercentage?: string; isLocked?: boolean; isVesting?: boolean; isFullyVested?: boolean; lockupEnd?: number; vestingEnd?: number; remainingLocked?: string; totalAmount?: string; decimals?: number } | null,
+  token: TokenDetails,
+  dexData?: {
+    liquidity?: { usd?: number };
+    fdv?: number;
+    marketCap?: number;
+  } | null,
+  vaultData?: {
+    hasVault: boolean;
+    vaultedPercentage?: string;
+    isLocked?: boolean;
+    isVesting?: boolean;
+    isFullyVested?: boolean;
+    lockupEnd?: number;
+    vestingEnd?: number;
+    remainingLocked?: string;
+    totalAmount?: string;
+    decimals?: number;
+  } | null,
   holderData?: HolderData | null
 ): Tokenomics {
-  const startingMcap = token.startingMarketCap 
+  const startingMcap = token.startingMarketCap
     ? `${token.startingMarketCap.toFixed(2)} ETH`
     : "—";
 
-  // Dev buy - use real data from our database (this is a one-time purchase at deployment)
-  const devBuyDisplay = token.devBuyEthAmount 
+  const devBuyDisplay = token.devBuyEthAmount
     ? `${parseFloat(token.devBuyEthAmount).toFixed(4)} ETH`
     : "0 ETH";
 
-  // Vault - use REAL-TIME data from Moralis holder data (more reliable than contract query)
   let vaultDisplay = "0%";
   let unlockDateDisplay = "N/A";
   let fullyVestedDisplay = "N/A";
   let warningLabel = "No vault";
-  
-  // First check Moralis holder data for vault percentage
+
   if (holderData?.hasVault && holderData.vaultPercentage > 0) {
     vaultDisplay = `${holderData.vaultPercentage.toFixed(2)}%`;
-    
-    // If we have vault contract data, use it for dates
+
     if (vaultData?.hasVault) {
       if (vaultData.lockupEnd) {
         const lockupDate = new Date(vaultData.lockupEnd * 1000);
@@ -105,7 +125,7 @@ function buildTokenomicsFromToken(
           day: "numeric",
         });
       }
-      
+
       if (vaultData.vestingEnd) {
         const vestingDate = new Date(vaultData.vestingEnd * 1000);
         fullyVestedDisplay = vestingDate.toLocaleDateString("en-US", {
@@ -114,23 +134,24 @@ function buildTokenomicsFromToken(
           day: "numeric",
         });
       }
-      
-      // Set warning label based on lock status
+
       if (vaultData.isLocked) {
         warningLabel = "Creator vault locked";
       } else if (vaultData.isVesting) {
         warningLabel = "Vesting in progress";
       } else if (vaultData.isFullyVested) {
-        warningLabel = holderData.vaultPercentage > 0 ? "Fully vested, unclaimed" : "Fully claimed";
+        warningLabel =
+          holderData.vaultPercentage > 0
+            ? "Fully vested, unclaimed"
+            : "Fully claimed";
       }
     } else {
       warningLabel = "Vault active";
     }
   } else if (vaultData?.hasVault && vaultData.vaultedPercentage) {
-    // Fallback to contract data if Moralis doesn't have it
     const vaultedPct = parseFloat(vaultData.vaultedPercentage);
     vaultDisplay = `${vaultedPct.toFixed(2)}%`;
-    
+
     if (vaultData.lockupEnd) {
       const lockupDate = new Date(vaultData.lockupEnd * 1000);
       unlockDateDisplay = lockupDate.toLocaleDateString("en-US", {
@@ -139,7 +160,7 @@ function buildTokenomicsFromToken(
         day: "numeric",
       });
     }
-    
+
     if (vaultData.vestingEnd) {
       const vestingDate = new Date(vaultData.vestingEnd * 1000);
       fullyVestedDisplay = vestingDate.toLocaleDateString("en-US", {
@@ -148,17 +169,17 @@ function buildTokenomicsFromToken(
         day: "numeric",
       });
     }
-    
+
     if (vaultData.isLocked) {
       warningLabel = "Creator vault locked";
     } else if (vaultData.isVesting) {
       warningLabel = "Vesting in progress";
     } else if (vaultData.isFullyVested) {
-      warningLabel = vaultedPct > 0 ? "Fully vested, unclaimed" : "Fully claimed";
+      warningLabel =
+        vaultedPct > 0 ? "Fully vested, unclaimed" : "Fully claimed";
     }
   }
 
-  // Use holder data for holders count and top 10
   const holdersCount = holderData?.totalHolders || 0;
   const top10Pct = holderData?.top10HoldersPercentage || "—";
 
@@ -177,19 +198,26 @@ function buildTokenomicsFromToken(
   };
 }
 
-export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageProps) {
+export default function CoinDetailsPage({
+  data,
+  tokenDetails,
+}: CoinDetailsPageProps) {
   const [activeTab, setActiveTab] = useState<
     "activity" | "holders" | "details" | "tokenomics"
   >("activity");
 
-  // Fetch live activity data from DexScreener/GeckoTerminal, vault info, and holder data
-  const { activities, dexData, vaultData, holderData, loading: activitiesLoading } = useTokenData(
+  const {
+    activities,
+    dexData,
+    vaultData,
+    holderData,
+    loading: activitiesLoading,
+  } = useTokenData(
     tokenDetails.contractAddress,
     tokenDetails.poolAddress,
     tokenDetails.chainId
   );
 
-  // Token info for swap modal
   const tokenInfo = {
     address: tokenDetails.contractAddress,
     symbol: tokenDetails.symbol || data.symbol || "TOKEN",
@@ -197,6 +225,20 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
     imageUrl: data.tokenImage,
     poolAddress: tokenDetails.poolAddress,
   };
+
+  // Helper function to find social links by name
+  const findSocialLink = (name: string): string | undefined => {
+    return tokenDetails.socialLinks?.find(
+      (link) => link.name.toLowerCase() === name.toLowerCase()
+    )?.link;
+  };
+
+  // Get specific social links
+  const websiteUrl = findSocialLink("website");
+  const twitterUrl = findSocialLink("twitter") || findSocialLink("x");
+  const discordUrl = findSocialLink("discord");
+  const farcasterUrl = findSocialLink("farcaster");
+  const telegramUrl = findSocialLink("telegram");
 
   return (
     <div>
@@ -213,17 +255,66 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
                 by {data.authorHandle}
               </span>
 
-              <button className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0">
-                <IoGlobeOutline />
-              </button>
+              {/* Conditionally render social media icons */}
+              {websiteUrl && (
+                <a
+                  href={websiteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0 transition-colors"
+                  title="Website"
+                >
+                  <IoGlobeOutline />
+                </a>
+              )}
 
-              <button className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0">
-                <FaDiscord />
-              </button>
+              {discordUrl && (
+                <a
+                  href={discordUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0 transition-colors"
+                  title="Discord"
+                >
+                  <FaDiscord />
+                </a>
+              )}
 
-              <button className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0">
-                <FaXTwitter />
-              </button>
+              {twitterUrl && (
+                <a
+                  href={twitterUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0 transition-colors"
+                  title="Twitter/X"
+                >
+                  <FaXTwitter />
+                </a>
+              )}
+
+              {farcasterUrl && (
+                <a
+                  href={farcasterUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0 transition-colors"
+                  title="Farcaster"
+                >
+                  <SiFarcaster />
+                </a>
+              )}
+
+              {telegramUrl && (
+                <a
+                  href={telegramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0 transition-colors"
+                  title="Telegram"
+                >
+                  <FaTelegram />
+                </a>
+              )}
             </div>
           </div>
 
@@ -237,7 +328,10 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
             {data.stats
               .filter((stat) => stat.id !== "eth")
               .map((stat) => (
-                <div key={stat.id} className="rounded-md p-3 bg-white/3 min-w-0 overflow-hidden">
+                <div
+                  key={stat.id}
+                  className="rounded-md p-3 bg-white/3 min-w-0 overflow-hidden"
+                >
                   <div className="text-xs text-text-muted mb-1 truncate">
                     {stat.label}
                   </div>
@@ -296,8 +390,8 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
 
           {/* Tab Content */}
           <div className="flex-1 overflow-auto pr-2 text-sm text-text-muted break-words">
-            {activeTab === "activity" && (
-              activitiesLoading ? (
+            {activeTab === "activity" &&
+              (activitiesLoading ? (
                 <div className="flex justify-center py-8">
                   <div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full" />
                 </div>
@@ -306,31 +400,52 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
               ) : (
                 <div className="text-center py-8 text-text-muted">
                   <p className="mb-2">Activity data not available yet</p>
-                  <p className="text-xs">This token may be too new or not indexed by data providers.</p>
-                  <p className="text-xs mt-3">View transactions on <a href={`https://basescan.org/token/${tokenDetails.contractAddress}`} target="_blank" rel="noopener noreferrer" className="text-primary underline">Basescan</a></p>
+                  <p className="text-xs">
+                    This token may be too new or not indexed by data providers.
+                  </p>
+                  <p className="text-xs mt-3">
+                    View transactions on{" "}
+                    <a
+                      href={`https://basescan.org/token/${tokenDetails.contractAddress}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary underline"
+                    >
+                      Basescan
+                    </a>
+                  </p>
                 </div>
-              )
-            )}
+              ))}
 
-            {activeTab === "holders" && (
-              holderData && holderData.holders.length > 0 ? (
+            {activeTab === "holders" &&
+              (holderData && holderData.holders.length > 0 ? (
                 <div className="space-y-2">
                   <div className="text-xs text-text-muted mb-3">
-                    {holderData.totalHolders} holders • Top 10: {holderData.top10HoldersPercentage}%
+                    {holderData.totalHolders} holders • Top 10:{" "}
+                    {holderData.top10HoldersPercentage}%
                   </div>
                   {holderData.holders.map((holder, idx) => (
-                    <div key={holder.address} className="flex items-center justify-between py-2 border-b border-bg-tertiary last:border-0">
+                    <div
+                      key={holder.address}
+                      className="flex items-center justify-between py-2 border-b border-bg-tertiary last:border-0"
+                    >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-xs text-text-muted w-5">{idx + 1}</span>
+                        <span className="text-xs text-text-muted w-5">
+                          {idx + 1}
+                        </span>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <a 
+                            <a
                               href={`https://basescan.org/address/${holder.address}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-sm text-primary hover:underline truncate max-w-[120px]"
                             >
-                              {holder.label || `${holder.address.slice(0, 6)}...${holder.address.slice(-4)}`}
+                              {holder.label ||
+                                `${holder.address.slice(
+                                  0,
+                                  6
+                                )}...${holder.address.slice(-4)}`}
                             </a>
                             {holder.isVault && (
                               <span className="px-1.5 py-0.5 bg-yellow-500/20 text-yellow-400 text-[10px] rounded-full">
@@ -346,12 +461,22 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-sm font-medium">{holder.percentage.toFixed(2)}%</div>
+                        <div className="text-sm font-medium">
+                          {holder.percentage.toFixed(2)}%
+                        </div>
                       </div>
                     </div>
                   ))}
                   <p className="text-xs text-text-muted mt-4 text-center">
-                    View all on <a href={`https://basescan.org/token/${tokenDetails.contractAddress}#balances`} target="_blank" rel="noopener noreferrer" className="text-primary underline">Basescan</a>
+                    View all on{" "}
+                    <a
+                      href={`https://basescan.org/token/${tokenDetails.contractAddress}#balances`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary underline"
+                    >
+                      Basescan
+                    </a>
                   </p>
                 </div>
               ) : activitiesLoading ? (
@@ -361,10 +486,19 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
               ) : (
                 <div className="text-center py-8 text-text-muted">
                   <p>No holder data available</p>
-                  <p className="text-xs mt-2">View on <a href={`https://basescan.org/token/${tokenDetails.contractAddress}#balances`} target="_blank" rel="noopener noreferrer" className="text-primary underline">Basescan</a></p>
+                  <p className="text-xs mt-2">
+                    View on{" "}
+                    <a
+                      href={`https://basescan.org/token/${tokenDetails.contractAddress}#balances`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary underline"
+                    >
+                      Basescan
+                    </a>
+                  </p>
                 </div>
-              )
-            )}
+              ))}
 
             {activeTab === "details" && (
               <div className="min-w-0">
@@ -374,7 +508,14 @@ export default function CoinDetailsPage({ data, tokenDetails }: CoinDetailsPageP
 
             {activeTab === "tokenomics" && (
               <div className="min-w-0">
-                <TokenomicsList tokenomics={buildTokenomicsFromToken(tokenDetails, dexData, vaultData, holderData)} />
+                <TokenomicsList
+                  tokenomics={buildTokenomicsFromToken(
+                    tokenDetails,
+                    dexData,
+                    vaultData,
+                    holderData
+                  )}
+                />
               </div>
             )}
 
