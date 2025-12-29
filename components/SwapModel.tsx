@@ -727,29 +727,39 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
             {/* Action Button */}
             {!authenticated ? (
+              // <div className="mt-4">
+              //   <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 mb-3">
+              //     <div className="flex items-center gap-3">
+              //       <div className="flex-shrink-0 w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center">
+              //         <IoWallet className="w-5 h-5 text-primary" />
+              //       </div>
+              //       <div>
+              //         <p className="text-sm font-semibold text-gray-800">
+              //           Wallet Not Connected
+              //         </p>
+              //         <p className="text-xs text-gray-500">
+              //           Connect your wallet to start trading
+              //         </p>
+              //       </div>
+              //     </div>
+              //   </div>
+              //   <button
+              //     onClick={login}
+              //     className="w-full rounded-full bg-primary py-4 text-white font-bold text-lg hover:opacity-90 transition-all shadow-lg shadow-primary/20 flex items-center justify-center gap-2"
+              //   >
+              //     Connect Wallet
+              //   </button>
+              // </div>
               <div className="mt-5">
-                <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 mb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex-shrink-0 w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
-                      <IoWallet className="w-5 h-5 text-blue-600" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-blue-700">
-                        Wallet Not Connected
-                      </p>
-                      <p className="text-xs text-blue-600">
-                        Connect your wallet to start trading
-                      </p>
-                    </div>
-                  </div>
-                </div>
                 <button
                   onClick={login}
-                  className="w-full rounded-full bg-primary py-4 text-white font-bold text-lg hover:opacity-90 transition-all shadow-lg shadow-primary/20 flex items-center justify-center gap-2"
+                  className="w-full rounded-full bg-primary py-4 text-white font-bold text-lg hover:bg-[#28a84d] transition-all flex items-center justify-center gap-2"
                 >
-                  <IoWallet className="w-5 h-5" />
                   Connect Wallet
                 </button>
+                <p className="text-center text-sm text-gray-500 mt-3">
+                  Connect your wallet to start trading
+                </p>
               </div>
             ) : (
               (() => {
