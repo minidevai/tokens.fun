@@ -353,7 +353,9 @@ export function ClankerTokenModal({ open, onClose }: Props) {
       >
         {/* Header*/}
         <div className="flex items-center justify-between px-7 pt-6 pb-4 bg-bg">
-          <h2 className="text-lg font-semibold">Create Clanker Token</h2>
+          <h2 className="text-lg font-semibold font-title">
+            Create Clanker Token
+          </h2>
           <button
             onClick={onClose}
             className="p-1 hover:bg-gray-100 rounded-full transition-colors"
@@ -445,11 +447,11 @@ export function ClankerTokenModal({ open, onClose }: Props) {
                 />
               </div>
 
-              <div className="rounded-xl bg-blue-50 border border-blue-200 p-4">
-                <p className="text-sm text-blue-700 font-medium">
+              <div className="rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 p-4">
+                <p className="text-blue-900 font-medium">
                   User-Signed Deployment
                 </p>
-                <p className="mt-1 text-xs text-blue-600">
+                <p className="mt-1 text-xs text-blue-800">
                   You'll sign the deployment transaction with your wallet.
                   You'll appear as the on-chain creator and pay gas fees.
                 </p>
