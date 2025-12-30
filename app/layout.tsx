@@ -16,8 +16,47 @@ const funnelSans = Funnel_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "The AppCoin Launchpad",
-  description: "",
+  title: "Tokens | The AppCoin Launchpad",
+  description:
+    "Tokens.fun is an AppCoin launchpad to create, launch, and manage app tokens. Tokenize apps, build in-app economies, and reward users with crypto.",
+  keywords: [
+    // Core
+    "appcoin launchpad",
+    "app token launchpad",
+    "appcoin platform",
+    "launch app token",
+    "web3 app tokens",
+
+    // Web3 / Blockchain
+    "web3 launchpad",
+    "blockchain launchpad",
+    "token launchpad",
+    "dapp launchpad",
+    "smart contract launchpad",
+
+    // App Tokens / Monetization
+    "app utility token",
+    "tokenized app economy",
+    "in-app crypto token",
+    "app reward token",
+    "tokenized app monetization",
+
+    // Founders / No-Code
+    "no code token launchpad",
+    "launch token without coding",
+    "web3 tools for founders",
+    "token creation platform",
+
+    // Brand / Context
+    "Tokens.fun",
+    "Minidev",
+    "Clanker alternative",
+
+    // Others
+    "Token",
+    "Clanker",
+    "Minidev",
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
