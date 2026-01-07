@@ -30,7 +30,7 @@ async function getOurTokens(): Promise<CardData[]> {
           const clankerResponse = await fetch(
             `https://www.clanker.world/api/tokens?q=${row.token.tokenAddress}&includeMarket=true`,
             {
-              headers: { "Accept": "application/json" },
+              headers: { Accept: "application/json" },
               next: { revalidate: 60 },
             }
           );
@@ -40,9 +40,11 @@ async function getOurTokens(): Promise<CardData[]> {
           if (clankerResponse.ok) {
             const json = await clankerResponse.json();
             const clankerData = json.data?.find(
-              (t: any) => t.contract_address.toLowerCase() === row.token.tokenAddress.toLowerCase()
+              (t: any) =>
+                t.contract_address.toLowerCase() ===
+                row.token.tokenAddress.toLowerCase()
             );
-            
+
             if (clankerData) {
               const market = clankerData.related?.market;
               marketData = {
@@ -71,18 +73,26 @@ async function getOurTokens(): Promise<CardData[]> {
             symbol: row.token.symbol || "TOKEN",
             tokenAddress: row.token.tokenAddress,
             poolAddress: poolAddress,
-            authorHandle: row.user?.email?.split("@")[0] || row.token.symbol || "minidev",
+            authorHandle:
+              row.user?.email?.split("@")[0] || row.token.symbol || "minidev",
             authorAvatar: undefined,
             tokenImage: row.token.imageUrl || undefined,
             description: row.token.description || "Deployed with Minidev",
             stats: [
               { id: "mktcap", label: "MCAP", value: formatMoney(mcap) },
               { id: "24h", label: "24h Vol", value: formatMoney(vol) },
-              { id: "24h△", label: "24h△", value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%` },
+              {
+                id: "24h△",
+                label: "24h△",
+                value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
+              },
             ],
           } as CardData;
         } catch (error) {
-          console.error(`Error fetching market data for ${row.token.tokenAddress}:`, error);
+          console.error(
+            `Error fetching market data for ${row.token.tokenAddress}:`,
+            error
+          );
           return {
             id: row.token.tokenAddress,
             position: 0,
@@ -90,7 +100,8 @@ async function getOurTokens(): Promise<CardData[]> {
             symbol: row.token.symbol || "TOKEN",
             tokenAddress: row.token.tokenAddress,
             poolAddress: undefined,
-            authorHandle: row.user?.email?.split("@")[0] || row.token.symbol || "minidev",
+            authorHandle:
+              row.user?.email?.split("@")[0] || row.token.symbol || "minidev",
             authorAvatar: undefined,
             tokenImage: row.token.imageUrl || undefined,
             description: row.token.description || "Deployed with Minidev",
@@ -135,7 +146,7 @@ export default async function Home() {
       <Navbar />
       <main className="w-full flex flex-col items-center">
         <Header />
-        
+
         <Section
           title={
             <img
@@ -145,8 +156,9 @@ export default async function Home() {
             />
           }
           apps={ourTokens}
+          showVerifiedTick={true}
         />
-        
+
         <Section title="Top apps in last 24h" apps={volApps.slice(0, 8)} />
 
         <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">

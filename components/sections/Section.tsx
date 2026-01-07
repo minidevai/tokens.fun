@@ -8,9 +8,14 @@ import Carousel from "../Carousel";
 interface SectionProps {
   title: React.ReactNode;
   apps: CardData[];
+  showVerifiedTick?: boolean;
 }
 
-export default function Section({ title, apps }: SectionProps) {
+export default function Section({
+  title,
+  apps,
+  showVerifiedTick = false,
+}: SectionProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const scrollByCard = (direction: "prev" | "next") => {
@@ -43,7 +48,7 @@ export default function Section({ title, apps }: SectionProps) {
           </div>
         </div>
         {/* Carousel */}
-        <Carousel apps={apps} />
+        <Carousel apps={apps} showVerifiedTick={showVerifiedTick} />
       </div>
     </section>
   );

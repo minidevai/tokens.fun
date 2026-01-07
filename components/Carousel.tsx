@@ -6,9 +6,13 @@ import type { CardData } from "@/types/card";
 
 interface CarouselProps {
   apps: CardData[];
+  showVerifiedTick?: boolean;
 }
 
-export default function Carousel({ apps }: CarouselProps) {
+export default function Carousel({
+  apps,
+  showVerifiedTick = false,
+}: CarouselProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(true);
@@ -153,7 +157,7 @@ export default function Carousel({ apps }: CarouselProps) {
             className="snap-start snap-always flex-shrink-0 w-[85%] sm:w-[70%] md:w-[calc(50%-8px)] lg:w-[calc(25%-12px)]"
             style={{ scrollSnapStop: "always" }}
           >
-            <Card data={app} />
+            <Card data={app} showVerifiedTick={showVerifiedTick} />
           </div>
         ))}
       </div>

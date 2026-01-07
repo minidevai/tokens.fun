@@ -9,9 +9,14 @@ import type { CardData } from "@/types/card";
 type Props = {
   data: CardData;
   className?: string;
+  showVerifiedTick?: boolean;
 };
 
-export default React.memo(function Card({ data, className = "" }: Props) {
+export default React.memo(function Card({
+  data,
+  className = "",
+  showVerifiedTick = false,
+}: Props) {
   const router = useRouter();
 
   const {
@@ -75,6 +80,17 @@ export default React.memo(function Card({ data, className = "" }: Props) {
         )}
 
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
+
+        {/* Verification Tick - Only show when showVerifiedTick is true */}
+        {showVerifiedTick && (
+          <div className="absolute top-4 left-4">
+            <img
+              src="/created_w_minidev_verified_tick.png"
+              alt="Verified"
+              className="w-5 h-5 object-contain"
+            />
+          </div>
+        )}
 
         <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
