@@ -35,7 +35,7 @@ export default function Header() {
               <h1
                 className="
                   text-bg font-title font-bold leading-tight
-                  text-3xl sm:text-4xl md:text-6xl lg:text-7xl
+                  text-3xl sm:text-4xl md:text-6xl
                 "
               >
                 The <br className="md:hidden" />
