@@ -43,6 +43,13 @@ export default React.memo(function Card({ data, className = "" }: Props) {
     return parseFloat(cleaned) || 0;
   };
 
+  // Helper for avatar gradient
+  const authorFirstLetter = authorHandle.charAt(0).toUpperCase();
+  const authorGradient =
+    authorFirstLetter.charCodeAt(0) % 2 === 0
+      ? "bg-gradient-to-br from-green-400 to-green-600"
+      : "bg-gradient-to-br from-orange-400 to-orange-600";
+
   const navigate = () => {
     router.push(`/coin/${id}`);
   };
@@ -72,12 +79,18 @@ export default React.memo(function Card({ data, className = "" }: Props) {
         <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
             <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm">
-              {authorAvatar && (
+              {authorAvatar ? (
                 <img
                   src={authorAvatar}
                   alt={authorHandle}
                   className="h-full w-full object-cover"
                 />
+              ) : (
+                <div
+                  className={`h-full w-full ${authorGradient} flex items-center justify-center text-white text-xs font-semibold`}
+                >
+                  {authorFirstLetter}
+                </div>
               )}
             </div>
             <span className="text-xs font-bold text-white truncate">

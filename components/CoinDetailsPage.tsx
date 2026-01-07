@@ -240,6 +240,20 @@ export default function CoinDetailsPage({
   const farcasterUrl = findSocialLink("farcaster");
   const telegramUrl = findSocialLink("telegram");
 
+  // Get creator profile info for avatar
+  const creatorPfp = tokenDetails.user?.pfp_url;
+  const creatorName =
+    tokenDetails.user?.display_name ||
+    tokenDetails.user?.username ||
+    data.authorHandle;
+  const firstLetter = creatorName.charAt(0).toUpperCase();
+
+  // Gradient based on first character
+  const gradientClass =
+    firstLetter.charCodeAt(0) % 2 === 0
+      ? "bg-gradient-to-br from-green-400 to-green-600"
+      : "bg-gradient-to-br from-orange-400 to-orange-600";
+
   return (
     <div>
       <div className="rounded-[2.5rem] border overflow-hidden">
@@ -251,6 +265,21 @@ export default function CoinDetailsPage({
             </h1>
 
             <div className="flex items-center gap-2 mt-1 ml-1 min-w-0">
+              {/* Creator Avatar */}
+              {creatorPfp ? (
+                <img
+                  src={creatorPfp}
+                  alt={creatorName}
+                  className="w-5 h-5 rounded-full object-cover flex-shrink-0"
+                />
+              ) : (
+                <div
+                  className={`w-5 h-5 rounded-full ${gradientClass} flex items-center justify-center text-white text-[10px] font-semibold flex-shrink-0`}
+                >
+                  {firstLetter}
+                </div>
+              )}
+
               <span className="text-sm text-text-muted truncate max-w-[160px]">
                 by {data.authorHandle}
               </span>
