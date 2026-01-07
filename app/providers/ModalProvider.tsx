@@ -49,12 +49,11 @@ export function ModalProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
 
-      <SwapModal 
-        open={swapOpen} 
-        onClose={closeSwap}
-        targetToken={swapToken}
+      <SwapModal open={swapOpen} onClose={closeSwap} targetToken={swapToken} />
+      <ClankerTokenModal
+        open={clankerTokenOpen}
+        onClose={() => setClankerTokenOpen(false)}
       />
-      <ClankerTokenModal open={clankerTokenOpen} onClose={() => setClankerTokenOpen(false)} />
     </ModalContext.Provider>
   );
 }

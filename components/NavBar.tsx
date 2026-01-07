@@ -1,6 +1,6 @@
 "use client";
 
-import CreateButton from "./CreateButton";
+// import CreateButton from "./CreateButton";
 import ConnectWalletButton from "./ConnectWallet";
 import Link from "next/link";
 
@@ -20,7 +20,7 @@ export default function Navbar() {
 
           {/* Right side */}
           <div className="flex items-center gap-3">
-            <CreateButton />
+            {/* <CreateButton /> */}
             <ConnectWalletButton />
           </div>
         </div>
