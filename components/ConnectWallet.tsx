@@ -1,11 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { usePrivy } from "@privy-io/react-auth";
+import { IoChevronDown } from "react-icons/io5";
 
 export default function ConnectWalletButton() {
   const { login, logout, user, ready } = usePrivy();
   const [showConfirm, setShowConfirm] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setShowDropdown(false);
+      }
+    };
+
+    if (showDropdown) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [showDropdown]);
 
   // Show loading state while Privy is initializing
   if (!ready) {
@@ -18,6 +41,7 @@ export default function ConnectWalletButton() {
 
   const handleLogoutClick = () => {
     setShowConfirm(true);
+    setShowDropdown(false);
   };
 
   const confirmLogout = () => {
@@ -37,35 +61,52 @@ export default function ConnectWalletButton() {
 
   return (
     <>
-      <div className="px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border rounded-full flex items-center justify-center text-sm md:text-base hover:border-gray-400 hover:cursor-pointer">
-        {/* Desktop */}
-        <div className="hidden md:block">
-          {!user ? (
-            <button onClick={login}>Connect Wallet</button>
-          ) : (
-            <div className="flex items-center gap-2">
-              <span className="text-gray-600">{shortAddress}</span>
-              <button
-                onClick={handleLogoutClick}
-                className="text-red-500 hover:text-red-600"
-              >
-                Logout
-              </button>
+      {!user ? (
+        <div className="px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border rounded-full flex items-center justify-center text-sm md:text-base hover:border-gray-400 hover:cursor-pointer">
+          <button onClick={login}>Connect Wallet</button>
+        </div>
+      ) : (
+        <div className="relative" ref={dropdownRef}>
+          {/* Connected Button with Profile Picture and Dropdown Arrow */}
+          <button
+            onClick={() => setShowDropdown(!showDropdown)}
+            className="px-3 md:px-4 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border rounded-full flex items-center gap-2 text-sm md:text-base hover:border-gray-400 transition-colors"
+          >
+            {/* Down Arrow */}
+            <IoChevronDown
+              className={`w-4 h-4 transition-transform ${
+                showDropdown ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {/* Dropdown Menu */}
+          {showDropdown && (
+            <div className="absolute right-0 mt-2 w-64 bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden z-50">
+              {/* User Info Section */}
+              <div className="p-4 border-b border-gray-100">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-gray-600 truncate">
+                      {shortAddress}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Disconnect Button */}
+              <div className="p-2">
+                <button
+                  onClick={handleLogoutClick}
+                  className="w-full px-4 py-2.5 text-red-500 hover:bg-red-50 rounded-full transition-colors text-sm font-medium text-left"
+                >
+                  Disconnect
+                </button>
+              </div>
             </div>
           )}
         </div>
-
-        {/* Mobile */}
-        <div className="block md:hidden">
-          {!user ? (
-            <button onClick={login}>Connect</button>
-          ) : (
-            <button onClick={handleLogoutClick} className="text-red-500">
-              {shortAddress || "Logout"}
-            </button>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* CONFIRMATION POPUP */}
       {showConfirm && (
@@ -76,7 +117,7 @@ export default function ConnectWalletButton() {
             <div className="flex justify-between">
               <button
                 onClick={confirmLogout}
-                className="px-4 py-2 bg-primary text-white rounded-full hover:bg-[#28a84d] w-1/2 mr-2"
+                className="px-4 py-2 bg-red-500 text-white rounded-full hover:bg-opacity-90 w-1/2 mr-2"
               >
                 Yes
               </button>
