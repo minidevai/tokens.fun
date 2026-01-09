@@ -14,6 +14,7 @@ import { IoChevronDown, IoChevronUp, IoWallet } from "react-icons/io5";
 import { executeBaseSwap, getBaseQuote } from "@/app/lib/uniswap/baseSwap";
 import type { SwapTokenInfo } from "@/app/providers/ModalProvider";
 import { ethers } from "ethers";
+import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 
 interface Props {
   open: boolean;
@@ -84,6 +85,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const { authenticated, login } = usePrivy();
   const { wallets } = useWallets();
   const modalRef = useRef<HTMLDivElement>(null);
+  const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } = useEnsureBaseNetwork();
 
   // isBuyMode: true = buying token with ETH (Sell ETH), false = selling token for ETH (Sell Token)
   const [isBuyMode, setIsBuyMode] = useState(true);
@@ -362,6 +364,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const isSwapDisabled = (): boolean => {
     if (!authenticated || wallets.length === 0 || !buyToken || !sellToken)
       return true;
+    if (!isCorrectNetwork || isSwitching) return true; // Must be on Base network
     if (!inputAmount || inputAmount.trim() === "") return true;
     if (!outputAmount) return true; // No quote available
     if (loading) return true;
@@ -373,6 +376,12 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const handleSwap = async () => {
     if (!authenticated || wallets.length === 0 || !buyToken || !sellToken)
       return;
+
+    // Ensure we're on the correct network
+    if (!isCorrectNetwork) {
+      setError("Please switch to Base network to continue");
+      return;
+    }
 
     // Validate minimum swap amount for ETH
     const amountNum = parseFloat(inputAmount);
@@ -388,49 +397,6 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     try {
       const eip1193Provider = await wallets[0].getEthereumProvider();
       const provider = new Web3Provider(eip1193Provider);
-
-      const network = await provider.getNetwork();
-      const BASE_CHAIN_ID = 8453;
-
-      if (network.chainId !== BASE_CHAIN_ID) {
-        try {
-          await eip1193Provider.request({
-            method: "wallet_switchEthereumChain",
-            params: [{ chainId: `0x${BASE_CHAIN_ID.toString(16)}` }],
-          });
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-        } catch (switchError: any) {
-          if (switchError.code === 4902) {
-            try {
-              await eip1193Provider.request({
-                method: "wallet_addEthereumChain",
-                params: [
-                  {
-                    chainId: `0x${BASE_CHAIN_ID.toString(16)}`,
-                    chainName: "Base",
-                    nativeCurrency: {
-                      name: "Ether",
-                      symbol: "ETH",
-                      decimals: 18,
-                    },
-                    rpcUrls: ["https://mainnet.base.org"],
-                    blockExplorerUrls: ["https://basescan.org"],
-                  },
-                ],
-              });
-            } catch {
-              setError("Failed to add Base network to wallet");
-              setLoading(false);
-              return;
-            }
-          } else {
-            setError("Please switch to Base network in your wallet");
-            setLoading(false);
-            return;
-          }
-        }
-      }
-
       const signer = provider.getSigner();
 
       const result = await executeBaseSwap(
@@ -728,6 +694,38 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                     </p>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* Network Warning */}
+            {authenticated && wallets.length > 0 && !isCorrectNetwork && (
+              <div className="mt-4 p-4 rounded-2xl bg-orange-50 border border-orange-200">
+                <div className="flex items-start gap-3">
+                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center">
+                    <FiAlertCircle className="w-6 h-6 text-orange-600" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-base font-semibold text-orange-700">
+                      Wrong Network
+                    </p>
+                    <p className="text-xs text-orange-600 mt-0.5">
+                      {isSwitching 
+                        ? "Switching to Base network..." 
+                        : switchError 
+                          ? switchError 
+                          : "Please switch to Base network to continue"}
+                    </p>
+                  </div>
+                </div>
+                {switchError && (
+                  <button
+                    onClick={retrySwitchNetwork}
+                    disabled={isSwitching}
+                    className="mt-3 w-full py-2 rounded-xl bg-orange-100 hover:bg-orange-200 transition-colors text-orange-700 text-sm font-medium disabled:opacity-50"
+                  >
+                    {isSwitching ? "Switching..." : "Retry Switch to Base"}
+                  </button>
+                )}
               </div>
             )}
 
