@@ -3,13 +3,19 @@
 import React, { useRef } from "react";
 import Card from "@/components/Card";
 import type { CardData } from "@/types/card";
+import Carousel from "../Carousel";
 
 interface SectionProps {
   title: React.ReactNode;
   apps: CardData[];
+  showVerifiedTick?: boolean;
 }
 
-export default function Section({ title, apps }: SectionProps) {
+export default function Section({
+  title,
+  apps,
+  showVerifiedTick = false,
+}: SectionProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const scrollByCard = (direction: "prev" | "next") => {
@@ -40,68 +46,9 @@ export default function Section({ title, apps }: SectionProps) {
               title
             )}
           </div>
-
-          {/* Navigation */}
-          {apps && apps.length > 0 && (
-            <div className="flex gap-2">
-              <button
-                onClick={() => scrollByCard("prev")}
-                className="p-2 rounded-full border border-border transition hover:bg-gray-50 active:scale-95"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24">
-                  <path
-                    d="M15 19l-7-7 7-7"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    fill="none"
-                  />
-                </svg>
-              </button>
-
-              <button
-                onClick={() => scrollByCard("next")}
-                className="p-2 rounded-full border border-border transition hover:bg-gray-50 active:scale-95"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24">
-                  <path
-                    d="M9 5l7 7-7 7"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    fill="none"
-                  />
-                </svg>
-              </button>
-            </div>
-          )}
         </div>
-
-        {/* Cards */}
-        {apps && apps.length > 0 ? (
-          <div
-            ref={scrollRef}
-            className="flex gap-4 overflow-x-hidden scroll-smooth"
-          >
-            {apps.map((app, index) => (
-              <div
-                key={app.id || index}
-                data-card
-                className="
-                  snap-start
-                  flex-shrink-0
-                  w-[85%]
-                  sm:w-[70%]
-                  lg:w-[calc(25%-12px)]
-                "
-              >
-                <Card data={app} />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-12 text-gray-500">
-            <p>No tokens deployed yet. Deploy your first token to see it here!</p>
-          </div>
-        )}
+        {/* Carousel */}
+        <Carousel apps={apps} showVerifiedTick={showVerifiedTick} />
       </div>
     </section>
   );

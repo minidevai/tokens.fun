@@ -46,30 +46,55 @@ export async function GET(request: NextRequest) {
     // Map chainId to Moralis chain name
     const chainName = chainId === "8453" ? "base" : chainId === "1" ? "eth" : "base";
 
-    const res = await fetch(
-      `https://deep-index.moralis.io/api/v2.2/erc20/${tokenAddress}/owners?chain=${chainName}&limit=100`,
-      {
-        headers: {
-          "X-API-Key": MORALIS_API_KEY,
-        },
-        next: { revalidate: 60 }, // Cache for 60 seconds
-      }
-    );
+    // Fetch holder stats (for total count) and holder list in parallel
+    const [statsRes, holdersRes] = await Promise.all([
+      fetch(
+        `https://deep-index.moralis.io/api/v2.2/erc20/${tokenAddress}/holders?chain=${chainName}`,
+        {
+          headers: { "X-API-Key": MORALIS_API_KEY },
+          next: { revalidate: 60 },
+        }
+      ),
+      fetch(
+        `https://deep-index.moralis.io/api/v2.2/erc20/${tokenAddress}/owners?chain=${chainName}&limit=100`,
+        {
+          headers: { "X-API-Key": MORALIS_API_KEY },
+          next: { revalidate: 60 },
+        }
+      ),
+    ]);
 
-    if (!res.ok) {
-      const errorText = await res.text();
+    if (!holdersRes.ok) {
+      const errorText = await holdersRes.text();
       console.error("Moralis API error:", errorText);
       return NextResponse.json(
         { error: "Failed to fetch holder data from Moralis" },
-        { status: res.status }
+        { status: holdersRes.status }
       );
     }
 
-    const data: MoralisResponse = await res.json();
+    const data: MoralisResponse = await holdersRes.json();
+
+    // Get total holder count from stats endpoint (more accurate)
+    let totalHolders = data.result?.length || 0;
+    try {
+      if (statsRes.ok) {
+        const statsData = await statsRes.json();
+        // Moralis holders endpoint returns total_holders or holderCount
+        if (statsData.totalHolders) {
+          totalHolders = statsData.totalHolders;
+        } else if (statsData.holder_count) {
+          totalHolders = statsData.holder_count;
+        } else if (statsData.total) {
+          totalHolders = statsData.total;
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to get holder stats, using list length:", e);
+    }
 
     // Process holders
     const holders = data.result || [];
-    const totalHolders = holders.length;
 
     // Find vault holder (ClankerVault contract)
     const vaultAddress = CLANKER_CONTRACTS.ClankerVault.toLowerCase();
@@ -77,14 +102,12 @@ export async function GET(request: NextRequest) {
       (h) => h.owner_address.toLowerCase() === vaultAddress
     );
 
-    // Calculate top 10 holders percentage (excluding vault and known contracts)
-    const nonContractHolders = holders.filter(
-      (h) => 
-        !h.is_contract && 
-        h.owner_address.toLowerCase() !== vaultAddress
+    // Calculate top 10 holders percentage (ALL holders, same as Clanker)
+    // Sort by percentage descending and take top 10
+    const sortedHolders = [...holders].sort(
+      (a, b) => (b.percentage_relative_to_total_supply || 0) - (a.percentage_relative_to_total_supply || 0)
     );
-
-    const top10Holders = nonContractHolders.slice(0, 10);
+    const top10Holders = sortedHolders.slice(0, 10);
     const top10Percentage = top10Holders.reduce(
       (sum, h) => sum + (h.percentage_relative_to_total_supply || 0),
       0

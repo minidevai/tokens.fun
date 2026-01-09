@@ -66,6 +66,14 @@ export default function LeaderboardClient({
     return [...new Set(pages)];
   };
 
+  // Helper to get gradient class based on handle
+  const getGradientClass = (handle: string) => {
+    const firstChar = handle.charAt(0).toUpperCase();
+    return firstChar.charCodeAt(0) % 2 === 0
+      ? "bg-gradient-to-br from-green-400 to-green-600"
+      : "bg-gradient-to-br from-orange-400 to-orange-600";
+  };
+
   return (
     <div className="w-full max-w-full overflow-hidden">
       {/* Tabs */}
@@ -106,6 +114,11 @@ export default function LeaderboardClient({
             <tbody className="divide-y divide-border">
               {paginatedTokens.map((token, index) => {
                 const position = startIndex + index + 1;
+                const creatorFirstLetter = token.creator.handle
+                  .charAt(0)
+                  .toUpperCase();
+                const creatorGradient = getGradientClass(token.creator.handle);
+
                 return (
                   <tr
                     key={token.id}
@@ -171,7 +184,11 @@ export default function LeaderboardClient({
                             alt=""
                           />
                         ) : (
-                          <div className="w-5 h-5 rounded-full bg-bg-secondary shrink-0" />
+                          <div
+                            className={`w-5 h-5 rounded-full ${creatorGradient} shrink-0 flex items-center justify-center text-white text-[10px] font-semibold`}
+                          >
+                            {creatorFirstLetter}
+                          </div>
                         )}
                         <span className="truncate text-text-muted group-hover:text-text transition-colors">
                           @{token.creator.handle}

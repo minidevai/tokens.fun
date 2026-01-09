@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FiUpload, FiX, FiChevronDown, FiChevronUp } from "react-icons/fi";
+import { FiUpload, FiX, FiChevronDown } from "react-icons/fi";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useTokenDeployment } from "@/hooks/useTokenDeployment";
+import { FieldLabel, SectionHeader } from "@/components/create/FieldBits";
+import { CustomSelect } from "./create/CustomSelect";
 
 interface Props {
   open: boolean;
@@ -14,32 +16,35 @@ interface TokenFormData {
   // Basic Token Config
   name: string;
   symbol: string;
-  
+
   // User Wallet (for rewards split)
   userWalletAddress: string;
-  
+
   // Metadata
   description: string;
   socialMediaUrls: string[];
-  
+
+  // Builder Social Links
+  builderSocialUrls: string[];
+
   // Image (Cloudinary URL)
   imageUrl: string;
-  
+
   // Context (Social Provenance)
   contextInterface: string;
   contextPlatform: string;
   contextMessageId: string;
   contextUserId: string;
-  
+
   // Dev Buy
   enableDevBuy: boolean;
   devBuyEthAmount: string;
-  
+
   // Creator Vault
   enableCreatorVault: boolean;
   vaultAmount: string;
   vestingDuration: string;
-  
+
   // Sniper Tax
   enableSniperTax: boolean;
   sniperTaxRate: string;
@@ -52,6 +57,7 @@ const initialFormData: TokenFormData = {
   userWalletAddress: "",
   description: "",
   socialMediaUrls: [""],
+  builderSocialUrls: [""],
   imageUrl: "",
   contextInterface: "Crystals",
   contextPlatform: "",
@@ -75,7 +81,13 @@ export function ClankerTokenModal({ open, onClose }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { user, authenticated, login } = usePrivy();
   const { wallets } = useWallets();
-  const { deployToken, deploying, txHash: deployTxHash, error: deployError, clearError } = useTokenDeployment();
+  const {
+    deployToken,
+    deploying,
+    txHash: deployTxHash,
+    error: deployError,
+    clearError,
+  } = useTokenDeployment();
 
   const [formData, setFormData] = useState<TokenFormData>(initialFormData);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +99,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
 
   // Accordion states
   const [showMetadata, setShowMetadata] = useState(false);
+  const [showBuilder, setShowBuilder] = useState(false);
   const [showContext, setShowContext] = useState(false);
   const [showDevBuy, setShowDevBuy] = useState(false);
   const [showCreatorVault, setShowCreatorVault] = useState(false);
@@ -102,7 +115,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
     if (authenticated && wallets.length > 0 && !formData.userWalletAddress) {
       const walletAddress = wallets[0].address;
       if (walletAddress) {
-        setFormData(prev => ({ ...prev, userWalletAddress: walletAddress }));
+        setFormData((prev) => ({ ...prev, userWalletAddress: walletAddress }));
       }
     }
   }, [authenticated, wallets, formData.userWalletAddress]);
@@ -144,6 +157,26 @@ export function ClankerTokenModal({ open, onClose }: Props) {
     }
   };
 
+  const updateBuilderSocialUrl = (index: number, value: string) => {
+    const newUrls = [...formData.builderSocialUrls];
+    newUrls[index] = value;
+    setFormData((prev) => ({ ...prev, builderSocialUrls: newUrls }));
+  };
+
+  const addBuilderSocialUrl = () => {
+    setFormData((prev) => ({
+      ...prev,
+      builderSocialUrls: [...prev.builderSocialUrls, ""],
+    }));
+  };
+
+  const removeBuilderSocialUrl = (index: number) => {
+    if (formData.builderSocialUrls.length > 1) {
+      const newUrls = formData.builderSocialUrls.filter((_, i) => i !== index);
+      setFormData((prev) => ({ ...prev, builderSocialUrls: newUrls }));
+    }
+  };
+
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -177,17 +210,20 @@ export function ClankerTokenModal({ open, onClose }: Props) {
   const validateForm = (): string | null => {
     if (!formData.name.trim()) return "Token name is required";
     if (!formData.symbol.trim()) return "Token symbol is required";
-    if (formData.symbol.length > 10) return "Symbol should be 10 characters or less";
-    if (!formData.userWalletAddress.trim()) return "Your wallet address is required for rewards";
-    if (!formData.userWalletAddress.startsWith("0x")) return "Wallet address must start with 0x";
-    
+    if (formData.symbol.length > 10)
+      return "Symbol should be 10 characters or less";
+    if (!formData.userWalletAddress.trim())
+      return "Your wallet address is required for rewards";
+    if (!formData.userWalletAddress.startsWith("0x"))
+      return "Wallet address must start with 0x";
+
     if (formData.enableDevBuy) {
       const ethAmount = parseFloat(formData.devBuyEthAmount);
       if (isNaN(ethAmount) || ethAmount <= 0) {
         return "Dev buy amount must be a positive number";
       }
     }
-    
+
     return null;
   };
 
@@ -225,15 +261,15 @@ export function ClankerTokenModal({ open, onClose }: Props) {
         ? { ethAmount: parseFloat(formData.devBuyEthAmount) }
         : undefined,
       creatorVault: formData.enableCreatorVault
-        ? { 
+        ? {
             vaultAmount: parseFloat(formData.vaultAmount),
-            vestingDuration: parseInt(formData.vestingDuration)
+            vestingDuration: parseInt(formData.vestingDuration),
           }
         : undefined,
       sniperTax: formData.enableSniperTax
         ? {
             taxRate: parseFloat(formData.sniperTaxRate),
-            taxDuration: parseInt(formData.sniperTaxDuration)
+            taxDuration: parseInt(formData.sniperTaxDuration),
           }
         : undefined,
     });
@@ -260,7 +296,9 @@ export function ClankerTokenModal({ open, onClose }: Props) {
           className="w-full max-w-md rounded-[2.5rem] lg:rounded-[3rem] bg-bg p-6"
         >
           <div className="flex items-center justify-between px-1">
-            <h2 className="text-lg font-semibold text-primary">🎉 Token Deployed!</h2>
+            <h2 className="text-lg font-semibold text-primary">
+              Token Deployed!
+            </h2>
             <button
               onClick={onClose}
               className="p-1 hover:bg-gray-100 rounded-full transition-colors"
@@ -272,12 +310,16 @@ export function ClankerTokenModal({ open, onClose }: Props) {
           <div className="mt-6 space-y-4">
             <div className="rounded-2xl bg-gray-100 p-4">
               <p className="text-sm text-gray-500 mb-1">Token Address</p>
-              <p className="font-mono text-sm break-all">{deploymentResult.address}</p>
+              <p className="font-mono text-sm break-all">
+                {deploymentResult.address}
+              </p>
             </div>
 
             <div className="rounded-2xl bg-gray-100 p-4">
               <p className="text-sm text-gray-500 mb-1">Transaction Hash</p>
-              <p className="font-mono text-sm break-all">{deploymentResult.txHash}</p>
+              <p className="font-mono text-sm break-all">
+                {deploymentResult.txHash}
+              </p>
             </div>
 
             <div className="flex flex-col gap-2">
@@ -307,11 +349,13 @@ export function ClankerTokenModal({ open, onClose }: Props) {
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[2.5rem] lg:rounded-[3rem] bg-bg p-6"
+        className="w-full max-w-lg max-h-[90vh] rounded-[2.5rem] lg:rounded-[3rem] bg-bg overflow-hidden flex flex-col"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-1 sticky top-0 bg-bg pb-4">
-          <h2 className="text-lg font-semibold">Create Clanker Token</h2>
+        {/* Header*/}
+        <div className="flex items-center justify-between px-7 pt-6 pb-4 bg-bg">
+          <h2 className="text-lg font-semibold font-title">
+            Create Clanker Token
+          </h2>
           <button
             onClick={onClose}
             className="p-1 hover:bg-gray-100 rounded-full transition-colors"
@@ -320,351 +364,436 @@ export function ClankerTokenModal({ open, onClose }: Props) {
           </button>
         </div>
 
-        <div className="space-y-4">
-          {/* Basic Token Info */}
-          <div className="space-y-3">
-            <h3 className="text-sm font-medium text-gray-700 px-1">Token Details</h3>
-            
-            <div className="rounded-2xl bg-gray-100 p-4">
-              <label className="text-sm text-gray-500">Token Name *</label>
-              <input
-                value={formData.name}
-                onChange={(e) => updateField("name", e.target.value)}
-                placeholder="My Awesome Token"
-                className="mt-1 w-full bg-transparent text-lg outline-none"
-              />
-            </div>
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
+          <div className="px-6 py-6 space-y-6">
+            {/* Basic Token Info */}
+            <div className="space-y-4">
+              <div>
+                <FieldLabel label="Token Name" required />
+                <input
+                  value={formData.name}
+                  onChange={(e) => updateField("name", e.target.value)}
+                  placeholder="My Awesome Token"
+                  className="w-full rounded-xl p-4 text-sm outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
+                />
+              </div>
 
-            <div className="rounded-2xl bg-gray-100 p-4">
-              <label className="text-sm text-gray-500">Symbol *</label>
-              <input
-                value={formData.symbol}
-                onChange={(e) => updateField("symbol", e.target.value.toUpperCase())}
-                placeholder="MAT"
-                maxLength={10}
-                className="mt-1 w-full bg-transparent text-lg outline-none"
-              />
-            </div>
-          </div>
+              <div>
+                <FieldLabel label="Token Symbol" required />
+                <input
+                  value={formData.symbol}
+                  onChange={(e) =>
+                    updateField("symbol", e.target.value.toUpperCase())
+                  }
+                  placeholder="MAT"
+                  maxLength={10}
+                  className="w-full rounded-xl p-4 text-sm outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
+                />
+              </div>
 
-          {/* Image Upload */}
-          <div className="rounded-2xl bg-gray-100 p-4">
-            <label className="text-sm text-gray-500">Token Image</label>
-            <div className="mt-2">
-              {formData.imageUrl ? (
-                <div className="relative inline-block">
-                  <img
-                    src={formData.imageUrl}
-                    alt="Token"
-                    className="w-20 h-20 rounded-xl object-cover"
-                  />
-                  <button
-                    onClick={() => updateField("imageUrl", "")}
-                    className="absolute -top-2 -right-2 p-1 bg-red-500 text-white rounded-full"
-                  >
-                    <FiX size={12} />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploadingImage}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl border border-dashed border-gray-300 hover:border-gray-400 transition-colors"
-                >
-                  <FiUpload />
-                  {uploadingImage ? "Uploading..." : "Upload Image"}
-                </button>
-              )}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                className="hidden"
-              />
-            </div>
-          </div>
-
-          {/* Wallet Configuration */}
-          <div className="space-y-3">
-            <h3 className="text-sm font-medium text-gray-700 px-1">Wallet Configuration</h3>
-            
-            <div className="rounded-2xl bg-gray-100 p-4">
-              <label className="text-sm text-gray-500">Your Wallet Address (for 40% rewards) *</label>
-              <input
-                value={formData.userWalletAddress}
-                onChange={(e) => updateField("userWalletAddress", e.target.value)}
-                placeholder="0x..."
-                className="mt-1 w-full bg-transparent text-sm font-mono outline-none"
-              />
-            </div>
-
-            <div className="rounded-2xl bg-blue-50 border border-blue-200 p-4">
-              <p className="text-sm text-blue-700">
-                <strong>🔒 User-Signed Deployment</strong>
-              </p>
-              <p className="mt-1 text-xs text-blue-600">
-                You'll sign the deployment transaction with your wallet. You'll appear as the on-chain creator and pay gas fees.
-              </p>
-            </div>
-          </div>
-
-          {/* Metadata Accordion */}
-          <div className="rounded-2xl bg-gray-100 overflow-hidden">
-            <button
-              onClick={() => setShowMetadata(!showMetadata)}
-              className="w-full flex items-center justify-between p-4"
-            >
-              <span className="text-sm font-medium">Metadata (Optional)</span>
-              {showMetadata ? <FiChevronUp /> : <FiChevronDown />}
-            </button>
-            
-            {showMetadata && (
-              <div className="px-4 pb-4 space-y-3">
-                <div>
-                  <label className="text-sm text-gray-500">Description</label>
-                  <textarea
-                    value={formData.description}
-                    onChange={(e) => updateField("description", e.target.value)}
-                    placeholder="Describe your token..."
-                    rows={3}
-                    className="mt-1 w-full bg-white rounded-xl p-3 text-sm outline-none resize-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-sm text-gray-500">Social Media URLs</label>
-                  {formData.socialMediaUrls.map((url, index) => (
-                    <div key={index} className="flex gap-2 mt-1">
-                      <input
-                        value={url}
-                        onChange={(e) => updateSocialUrl(index, e.target.value)}
-                        placeholder="https://twitter.com/..."
-                        className="flex-1 bg-white rounded-xl p-2 text-sm outline-none"
+              <div>
+                <FieldLabel label="Token Image" />
+                <div className="mt-2">
+                  {formData.imageUrl ? (
+                    <div className="relative inline-block">
+                      <img
+                        src={formData.imageUrl}
+                        alt="Token"
+                        className="w-20 h-20 rounded-xl object-cover border border-gray-200"
                       />
-                      {formData.socialMediaUrls.length > 1 && (
-                        <button
-                          onClick={() => removeSocialUrl(index)}
-                          className="p-2 text-red-500 hover:bg-red-50 rounded-xl"
-                        >
-                          <FiX size={16} />
-                        </button>
-                      )}
+                      <button
+                        onClick={() => updateField("imageUrl", "")}
+                        className="absolute -top-2 -right-2 p-1 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors"
+                      >
+                        <FiX size={12} />
+                      </button>
                     </div>
-                  ))}
-                  <button
-                    onClick={addSocialUrl}
-                    className="mt-2 text-sm text-primary hover:underline"
-                  >
-                    + Add another URL
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Context Accordion */}
-          <div className="rounded-2xl bg-gray-100 overflow-hidden">
-            <button
-              onClick={() => setShowContext(!showContext)}
-              className="w-full flex items-center justify-between p-4"
-            >
-              <span className="text-sm font-medium">Social Context (Optional)</span>
-              {showContext ? <FiChevronUp /> : <FiChevronDown />}
-            </button>
-            
-            {showContext && (
-              <div className="px-4 pb-4 space-y-3">
-                <div>
-                  <label className="text-sm text-gray-500">Platform</label>
-                  <select
-                    value={formData.contextPlatform}
-                    onChange={(e) => updateField("contextPlatform", e.target.value)}
-                    className="mt-1 w-full bg-white rounded-xl p-2 text-sm outline-none"
-                  >
-                    <option value="">Select platform...</option>
-                    <option value="farcaster">Farcaster</option>
-                    <option value="twitter">Twitter</option>
-                    <option value="telegram">Telegram</option>
-                    <option value="discord">Discord</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-sm text-gray-500">Message ID</label>
+                  ) : (
+                    <button
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={uploadingImage}
+                      className="flex items-center gap-2 px-4 py-3 rounded-xl border border-dashed border-gray-300 hover:border-gray-400 transition-colors disabled:opacity-50"
+                    >
+                      <FiUpload />
+                      {uploadingImage ? "Uploading..." : "Upload Image"}
+                    </button>
+                  )}
                   <input
-                    value={formData.contextMessageId}
-                    onChange={(e) => updateField("contextMessageId", e.target.value)}
-                    placeholder="Cast hash, tweet ID, etc."
-                    className="mt-1 w-full bg-white rounded-xl p-2 text-sm outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-sm text-gray-500">User ID</label>
-                  <input
-                    value={formData.contextUserId}
-                    onChange={(e) => updateField("contextUserId", e.target.value)}
-                    placeholder="FID, Twitter ID, etc."
-                    className="mt-1 w-full bg-white rounded-xl p-2 text-sm outline-none"
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageUpload}
+                    className="hidden"
                   />
                 </div>
               </div>
-            )}
-          </div>
+            </div>
 
-          {/* Dev Buy Accordion */}
-          <div className="rounded-2xl bg-gray-100 overflow-hidden">
-            <button
-              onClick={() => setShowDevBuy(!showDevBuy)}
-              className="w-full flex items-center justify-between p-4"
-            >
-              <span className="text-sm font-medium">Dev Buy (Optional)</span>
-              {showDevBuy ? <FiChevronUp /> : <FiChevronDown />}
-            </button>
-            
-            {showDevBuy && (
-              <div className="px-4 pb-4 space-y-3">
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formData.enableDevBuy}
-                    onChange={(e) => updateField("enableDevBuy", e.target.checked)}
-                    className="w-4 h-4 rounded"
-                  />
-                  <span className="text-sm">Enable initial token purchase</span>
-                </label>
+            {/* Wallet Configuration */}
+            <div className="space-y-4">
+              <div>
+                <FieldLabel
+                  label="Your Wallet Address (for 40% rewards)"
+                  required
+                />
+                <input
+                  value={formData.userWalletAddress}
+                  onChange={(e) =>
+                    updateField("userWalletAddress", e.target.value)
+                  }
+                  placeholder="0x..."
+                  className="w-full rounded-xl p-4 text-sm font-mono outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
+                />
+              </div>
 
-                {formData.enableDevBuy && (
+              <div className="rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 p-4">
+                <p className="text-blue-900 font-medium">
+                  User-Signed Deployment
+                </p>
+                <p className="mt-1 text-xs text-blue-800">
+                  You'll sign the deployment transaction with your wallet.
+                  You'll appear as the on-chain creator and pay gas fees.
+                </p>
+              </div>
+            </div>
+
+            {/* Metadata Accordion */}
+            <div>
+              <SectionHeader
+                title="Metadata (Optional)"
+                isOpen={showMetadata}
+                onToggle={() => setShowMetadata(!showMetadata)}
+              />
+
+              {showMetadata && (
+                <div className="mt-4 space-y-4">
                   <div>
-                    <label className="text-sm text-gray-500">ETH Amount</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={formData.devBuyEthAmount}
-                      onChange={(e) => updateField("devBuyEthAmount", e.target.value)}
-                      placeholder="0.1"
-                      className="mt-1 w-full bg-white rounded-xl p-2 text-sm outline-none"
+                    <FieldLabel label="Description" />
+                    <textarea
+                      value={formData.description}
+                      onChange={(e) =>
+                        updateField("description", e.target.value)
+                      }
+                      placeholder="Describe your token..."
+                      rows={3}
+                      className="w-full rounded-xl p-4 text-sm outline-none resize-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
                     />
-                    <p className="mt-1 text-xs text-gray-400">
-                      Amount of ETH to spend buying your token at launch
-                    </p>
                   </div>
-                )}
-              </div>
-            )}
-          </div>
 
-          {/* Creator Vault Accordion */}
-          <div className="rounded-2xl bg-gray-100 overflow-hidden">
-            <button
-              onClick={() => setShowCreatorVault(!showCreatorVault)}
-              className="w-full flex items-center justify-between p-4"
-            >
-              <span className="text-sm font-medium">Creator Vault (Optional)</span>
-              {showCreatorVault ? <FiChevronUp /> : <FiChevronDown />}
-            </button>
-            
-            {showCreatorVault && (
-              <div className="px-4 pb-4 space-y-3">
-                <label className="flex items-center gap-3 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formData.enableCreatorVault}
-                    onChange={(e) => updateField("enableCreatorVault", e.target.checked)}
-                    className="w-4 h-4 rounded"
-                  />
-                  <span className="text-sm">Enable creator vault with vesting</span>
-                </label>
-
-                {formData.enableCreatorVault && (
-                  <>
-                    <div>
-                      <label className="text-sm text-gray-500">Vault Amount (%)</label>
-                      <input
-                        type="number"
-                        step="1"
-                        min="0"
-                        max="100"
-                        value={formData.vaultAmount}
-                        onChange={(e) => updateField("vaultAmount", e.target.value)}
-                        placeholder="10"
-                        className="mt-1 w-full bg-white rounded-xl p-2 text-sm outline-none"
-                      />
-                      <p className="mt-1 text-xs text-gray-400">
-                        Percentage of tokens to lock in vault
-                      </p>
-                    </div>
-                    
-                    <div>
-                      <label className="text-sm text-gray-500">Vesting Duration (days)</label>
-                      <input
-                        type="number"
-                        step="1"
-                        min="1"
-                        value={formData.vestingDuration}
-                        onChange={(e) => updateField("vestingDuration", e.target.value)}
-                        placeholder="30"
-                        className="mt-1 w-full bg-white rounded-xl p-2 text-sm outline-none"
-                      />
-                      <p className="mt-1 text-xs text-gray-400">
-                        Number of days until tokens unlock
-                      </p>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Token Configuration Summary */}
-          <div className="rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 p-4">
-            <p className="font-semibold text-blue-900 mb-2 flex items-center gap-2">
-              <span className="text-lg">ℹ️</span> Configuration Summary
-            </p>
-            <div className="space-y-1 text-sm text-blue-800">
-              <p>• <strong>Fee Type:</strong> Dynamic (1% base)</p>
-              <p>• <strong>Rewards:</strong> 40% creator / 60% platform</p>
-              <p>• <strong>Pool:</strong> WETH paired, ~10 ETH starting mcap</p>
-              <p>• <strong>Network:</strong> Base (Mainnet)</p>
-              {formData.enableCreatorVault && (
-                <p>• <strong>Vault:</strong> {formData.vaultAmount}% locked for {formData.vestingDuration} days</p>
+                  <div>
+                    <FieldLabel label="Social Media URLs" />
+                    {formData.socialMediaUrls.map((url, index) => (
+                      <div key={index} className="flex gap-2 mt-2">
+                        <input
+                          value={url}
+                          onChange={(e) =>
+                            updateSocialUrl(index, e.target.value)
+                          }
+                          placeholder="https://twitter.com/..."
+                          className="flex-1 rounded-xl p-3 text-sm outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
+                        />
+                        {formData.socialMediaUrls.length > 1 && (
+                          <button
+                            onClick={() => removeSocialUrl(index)}
+                            className="p-3 text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+                          >
+                            <FiX size={16} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    <button
+                      onClick={addSocialUrl}
+                      className="mt-2 text-sm text-emerald-600 hover:text-emerald-700 font-medium"
+                    >
+                      + Add another URL
+                    </button>
+                  </div>
+                </div>
               )}
             </div>
-          </div>
 
-          {(error || deployError) && (
-            <p className="text-sm text-red-500 px-1">{error || deployError}</p>
-          )}
+            {/* Builder Accordion */}
+            <div>
+              <SectionHeader
+                title="Builder (Optional)"
+                isOpen={showBuilder}
+                onToggle={() => setShowBuilder(!showBuilder)}
+              />
 
-          {deployTxHash && !deploymentResult && (
-            <div className="rounded-2xl bg-green-50 border border-green-200 p-4">
-              <p className="text-sm text-green-700">
-                <strong>✓ Transaction Submitted</strong>
-              </p>
-              <p className="mt-1 text-xs text-green-600 font-mono break-all">
-                {deployTxHash}
-              </p>
-              <p className="mt-1 text-xs text-green-600">
-                Waiting for confirmation...
-              </p>
+              {showBuilder && (
+                <div className="mt-4 space-y-4">
+                  <div>
+                    <FieldLabel label="Social Media URLs" />
+                    {formData.builderSocialUrls.map((url, index) => (
+                      <div key={index} className="flex gap-2 mt-2">
+                        <input
+                          value={url}
+                          onChange={(e) =>
+                            updateBuilderSocialUrl(index, e.target.value)
+                          }
+                          placeholder="https://twitter.com/..."
+                          className="flex-1 rounded-xl p-3 text-sm outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
+                        />
+                        {formData.builderSocialUrls.length > 1 && (
+                          <button
+                            onClick={() => removeBuilderSocialUrl(index)}
+                            className="p-3 text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+                          >
+                            <FiX size={16} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    <button
+                      onClick={addBuilderSocialUrl}
+                      className="mt-2 text-sm text-emerald-600 hover:text-emerald-700 font-medium"
+                    >
+                      + Add another URL
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
-          )}
 
-          {/* Deploy Button */}
-          <button
-            onClick={handleDeploy}
-            disabled={deploying}
-            className="w-full rounded-2xl bg-primary py-3 text-bg font-medium disabled:opacity-50 hover:opacity-90 transition-opacity"
-          >
-            {!authenticated || !wallets.length
-              ? "Connect Wallet to Deploy"
-              : deploying
-              ? "Deploying Token..."
-              : "Deploy Token"}
-          </button>
+            {/* Context Accordion */}
+            <div>
+              <SectionHeader
+                title="Social Context (Optional)"
+                isOpen={showContext}
+                onToggle={() => setShowContext(!showContext)}
+              />
+
+              {showContext && (
+                <div className="mt-4 space-y-4">
+                  <div>
+                    <FieldLabel label="Platform" />
+                    <div className="relative">
+                      <CustomSelect
+                        value={formData.contextPlatform}
+                        onChange={(value) =>
+                          updateField("contextPlatform", value)
+                        }
+                        options={[
+                          { value: "", label: "Select platform..." },
+                          { value: "farcaster", label: "Farcaster" },
+                          { value: "twitter", label: "Twitter" },
+                          { value: "telegram", label: "Telegram" },
+                          { value: "discord", label: "Discord" },
+                        ]}
+                        placeholder="Select platform..."
+                      />
+                      <div className="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none">
+                        <FiChevronDown className="text-gray-400" size={20} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <FieldLabel label="Message ID" />
+                    <input
+                      value={formData.contextMessageId}
+                      onChange={(e) =>
+                        updateField("contextMessageId", e.target.value)
+                      }
+                      placeholder="Cast hash, tweet ID, etc."
+                      className="w-full rounded-xl p-4 text-sm outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
+                    />
+                  </div>
+
+                  <div>
+                    <FieldLabel label="User ID" />
+                    <input
+                      value={formData.contextUserId}
+                      onChange={(e) =>
+                        updateField("contextUserId", e.target.value)
+                      }
+                      placeholder="FID, Twitter ID, etc."
+                      className="w-full rounded-xl p-4 text-sm outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Dev Buy Accordion */}
+            <div>
+              <SectionHeader
+                title="Dev Buy (Optional)"
+                isOpen={showDevBuy}
+                onToggle={() => setShowDevBuy(!showDevBuy)}
+              />
+
+              {showDevBuy && (
+                <div className="mt-4 space-y-4">
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formData.enableDevBuy}
+                      onChange={(e) =>
+                        updateField("enableDevBuy", e.target.checked)
+                      }
+                      className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
+                    />
+                    <span className="text-sm text-gray-700">
+                      Enable initial token purchase
+                    </span>
+                  </label>
+
+                  {formData.enableDevBuy && (
+                    <div>
+                      <FieldLabel label="ETH Amount" />
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={formData.devBuyEthAmount}
+                        onChange={(e) =>
+                          updateField("devBuyEthAmount", e.target.value)
+                        }
+                        placeholder="0.1"
+                        className="w-full rounded-xl p-4 text-sm outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
+                      />
+                      <p className="mt-2 text-xs text-gray-500">
+                        Amount of ETH to spend buying your token at launch
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Creator Vault Accordion */}
+            <div>
+              <SectionHeader
+                title="Creator Vault (Optional)"
+                isOpen={showCreatorVault}
+                onToggle={() => setShowCreatorVault(!showCreatorVault)}
+              />
+
+              {showCreatorVault && (
+                <div className="mt-4 space-y-4">
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formData.enableCreatorVault}
+                      onChange={(e) =>
+                        updateField("enableCreatorVault", e.target.checked)
+                      }
+                      className="w-4 h-4 rounded border-gray-300 text-emerald-500 focus:ring-emerald-500"
+                    />
+                    <span className="text-sm text-gray-700">
+                      Enable creator vault with vesting
+                    </span>
+                  </label>
+
+                  {formData.enableCreatorVault && (
+                    <>
+                      <div>
+                        <FieldLabel label="Vault Amount (%)" />
+                        <input
+                          type="number"
+                          step="1"
+                          min="0"
+                          max="100"
+                          value={formData.vaultAmount}
+                          onChange={(e) =>
+                            updateField("vaultAmount", e.target.value)
+                          }
+                          placeholder="10"
+                          className="w-full rounded-xl p-4 text-sm outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
+                        />
+                        <p className="mt-2 text-xs text-gray-500">
+                          Percentage of tokens to lock in vault
+                        </p>
+                      </div>
+
+                      <div>
+                        <FieldLabel label="Vesting Duration (days)" />
+                        <input
+                          type="number"
+                          step="1"
+                          min="1"
+                          value={formData.vestingDuration}
+                          onChange={(e) =>
+                            updateField("vestingDuration", e.target.value)
+                          }
+                          placeholder="30"
+                          className="w-full rounded-xl p-4 text-sm outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
+                        />
+                        <p className="mt-2 text-xs text-gray-500">
+                          Number of days until tokens unlock
+                        </p>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Token Configuration Summary */}
+            <div className="rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 p-4">
+              <p className="font-medium text-blue-900 mb-3">
+                Configuration Summary
+              </p>
+              <ul className="space-y-1 text-sm text-blue-800 list-disc list-inside">
+                <li>
+                  <strong>Fee Type:</strong> Dynamic (1% base)
+                </li>
+                <li>
+                  <strong>Rewards:</strong> 40% creator / 60% platform
+                </li>
+                <li>
+                  <strong>Pool:</strong> WETH paired, ~10 ETH starting mcap
+                </li>
+                <li>
+                  <strong>Network:</strong> Base (Mainnet)
+                </li>
+                {formData.enableCreatorVault && (
+                  <li>
+                    <strong>Vault:</strong> {formData.vaultAmount}% locked for{" "}
+                    {formData.vestingDuration} days
+                  </li>
+                )}
+              </ul>
+            </div>
+
+            {(error || deployError) && (
+              <div className="rounded-xl bg-red-50 border border-red-200 p-4">
+                <p className="text-sm text-red-700">{error || deployError}</p>
+              </div>
+            )}
+
+            {deployTxHash && !deploymentResult && (
+              <div className="rounded-xl bg-green-50 border border-green-200 p-4">
+                <p className="text-sm text-green-700 font-medium">
+                  ✓ Transaction Submitted
+                </p>
+                <p className="mt-1 text-xs text-green-600 font-mono break-all">
+                  {deployTxHash}
+                </p>
+                <p className="mt-1 text-xs text-green-600">
+                  Waiting for confirmation...
+                </p>
+              </div>
+            )}
+
+            {/* Deploy Button */}
+            <button
+              onClick={handleDeploy}
+              disabled={deploying}
+              className="w-full rounded-full bg-primary py-3 text-bg font-medium disabled:opacity-50 hover:bg-[#28a84d] transition-all"
+            >
+              {!authenticated || !wallets.length
+                ? "Connect Wallet to Deploy"
+                : deploying
+                ? "Deploying Token..."
+                : "Deploy Token"}
+            </button>
+          </div>
         </div>
+        <div className="h-24 bg-transparent"></div>
       </div>
     </div>
   );

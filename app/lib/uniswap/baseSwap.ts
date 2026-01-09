@@ -698,20 +698,24 @@ export async function executeBaseSwap(
     );
 
     console.log("Transaction sent:", tx.hash);
+    console.log("Waiting for confirmation...");
     
-    // Return immediately with txHash so UI can play sound right away
-    // Don't wait for confirmation here
-    const txHash = tx.hash;
+    // Wait for transaction to be mined
+    const receipt = await tx.wait();
     
-    // Wait for confirmation in background
-    tx.wait().then(() => {
-      console.log("Transaction confirmed!");
-      console.log("=== SWAP COMPLETE ===");
-    }).catch((err: any) => {
-      console.error("Transaction failed:", err);
-    });
+    // Check if transaction succeeded
+    if (receipt.status === 0) {
+      console.error("Transaction reverted!");
+      return { 
+        ok: false, 
+        reason: "Transaction failed: The swap was reverted. This may be due to price movement, insufficient liquidity, or slippage. Please try again." 
+      };
+    }
+    
+    console.log("Transaction confirmed!");
+    console.log("=== SWAP COMPLETE ===");
 
-    return { ok: true, txHash };
+    return { ok: true, txHash: tx.hash };
 
   } catch (error: any) {
     console.error("=== SWAP ERROR ===");

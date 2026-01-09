@@ -9,9 +9,14 @@ import type { CardData } from "@/types/card";
 type Props = {
   data: CardData;
   className?: string;
+  showVerifiedTick?: boolean;
 };
 
-export default React.memo(function Card({ data, className = "" }: Props) {
+export default React.memo(function Card({
+  data,
+  className = "",
+  showVerifiedTick = false,
+}: Props) {
   const router = useRouter();
 
   const {
@@ -43,6 +48,13 @@ export default React.memo(function Card({ data, className = "" }: Props) {
     return parseFloat(cleaned) || 0;
   };
 
+  // Helper for avatar gradient
+  const authorFirstLetter = authorHandle.charAt(0).toUpperCase();
+  const authorGradient =
+    authorFirstLetter.charCodeAt(0) % 2 === 0
+      ? "bg-gradient-to-br from-green-400 to-green-600"
+      : "bg-gradient-to-br from-orange-400 to-orange-600";
+
   const navigate = () => {
     router.push(`/coin/${id}`);
   };
@@ -69,15 +81,32 @@ export default React.memo(function Card({ data, className = "" }: Props) {
 
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
 
+        {/* Verification Tick - Only show when showVerifiedTick is true */}
+        {showVerifiedTick && (
+          <div className="absolute top-4 left-4">
+            <img
+              src="/created_w_minidev_verified_tick.png"
+              alt="Verified"
+              className="w-5 h-5 object-contain"
+            />
+          </div>
+        )}
+
         <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
             <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm">
-              {authorAvatar && (
+              {authorAvatar ? (
                 <img
                   src={authorAvatar}
                   alt={authorHandle}
                   className="h-full w-full object-cover"
                 />
+              ) : (
+                <div
+                  className={`h-full w-full ${authorGradient} flex items-center justify-center text-white text-xs font-semibold`}
+                >
+                  {authorFirstLetter}
+                </div>
               )}
             </div>
             <span className="text-xs font-bold text-white truncate">

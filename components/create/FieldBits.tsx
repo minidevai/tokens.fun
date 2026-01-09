@@ -35,7 +35,9 @@ interface FieldLabelProps {
 export function FieldLabel({ label, required }: FieldLabelProps) {
   return (
     <div className="flex items-center gap-1 mb-2">
-      <span className="text-sm font-medium text-gray-700">{label}</span>
+      <span className="text-sm font-medium font-title text-gray-700">
+        {label}
+      </span>
       {required && <span className="text-red-500">*</span>}
     </div>
   );
@@ -65,7 +67,7 @@ export function SectionHeader({
       className="w-full flex items-center justify-between py-3 border-t border-gray-100"
     >
       <div className="flex items-center gap-2">
-        <span className="font-semibold text-gray-900">{title}</span>
+        <span className="font-semibold font-title text-gray-900">{title}</span>
         {tooltip && <InfoTooltip text={tooltip} />}
       </div>
       <IoChevronDown
