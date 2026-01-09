@@ -57,7 +57,7 @@ export async function fetchClankerTokens({
   const params = new URLSearchParams({
     sortBy,
     sort,
-    limit: String(limit),
+    limit: String(Math.min(limit * 2, 20)), // Max 20 per Clanker API, fetch 2x for filtering
     includeMarket: "true",
     includeUser: "true",
   });
@@ -74,7 +74,11 @@ export async function fetchClankerTokens({
   }
 
   const json: ClankerResponse = await res.json();
-  return json.data;
+  
+  // Filter to only show clanker_v4 tokens
+  const filtered = json.data.filter(t => t.type === 'clanker_v4');
+  
+  return filtered.slice(0, limit);
 }
 
 export async function fetchBaseAndMonadTokens(limit = 8): Promise<ClankerToken[]> {
@@ -129,6 +133,7 @@ export async function fetchRecentTokens(limit = 8): Promise<ClankerToken[]> {
   } catch (error) {
     console.error("Error fetching our tokens, falling back to Clanker API:", error);
     // Fallback to original behavior if our API fails
+    // fetchClankerTokens already filters for clanker_v4
     const [baseTokens, monadTokens] = await Promise.all([
       fetchClankerTokens({ chainId: BASE_CHAIN_ID, sortBy: "deployed-at", limit }),
       fetchClankerTokens({ chainId: MONAD_CHAIN_ID, sortBy: "deployed-at", limit }).catch(() => []),

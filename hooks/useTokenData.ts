@@ -183,7 +183,7 @@ export function useTokenData(
           if (data.trades && Array.isArray(data.trades) && data.trades.length > 0) {
             const transformedActivities: Activity[] = data.trades.map(
               (trade: Trade, index: number) => ({
-                id: trade.txHash || String(index),
+                id: `${trade.txHash || 'tx'}-${index}`, // Ensure unique key even with duplicate txHash
                 user: shortenAddress(trade.from),
                 status: trade.type as "buy" | "sell",
                 amountShort: formatTokenAmount(trade.tokenAmount),

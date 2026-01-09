@@ -86,12 +86,10 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const [inputAmount, setInputAmount] = useState("");
   const [outputAmount, setOutputAmount] = useState("");
 
-  // Balances (display values and raw values for max)
+  // Balances
   const [ethBalance, setEthBalance] = useState<string>("0.00");
   const [tokenBalance, setTokenBalance] = useState<string>("0.00");
-  const [rawEthBalance, setRawEthBalance] = useState<string>("0");
-  const [rawTokenBalance, setRawTokenBalance] = useState<string>("0");
-  const [tokenDecimals, setTokenDecimals] = useState<number>(18);
+  const [rawTokenBalance, setRawTokenBalance] = useState<string>("0"); // Store raw balance for Max button
   const [loadingBalances, setLoadingBalances] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
@@ -117,20 +115,18 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
       
       // Fetch ETH balance
       const ethBal = await baseProvider.getBalance(userAddress);
-      const ethBalFormatted = ethers.utils.formatEther(ethBal);
-      setRawEthBalance(ethBalFormatted); // Store exact value
-      setEthBalance(parseFloat(ethBalFormatted).toFixed(4)); // Display value
+      setEthBalance(parseFloat(ethers.utils.formatEther(ethBal)).toFixed(4));
       
       // Fetch token balance
       if (tokenInfo.address !== ethers.constants.AddressZero) {
         const tokenContract = new ethers.Contract(tokenInfo.address, ERC20_BALANCE_ABI, baseProvider);
         const tokenBal = await tokenContract.balanceOf(userAddress);
         const decimals = await tokenContract.decimals();
-        const tokenBalFormatted = ethers.utils.formatUnits(tokenBal, decimals);
-        setRawTokenBalance(tokenBalFormatted); // Store exact value
-        setTokenDecimals(decimals);
-        const formatted = parseFloat(tokenBalFormatted);
-        setTokenBalance(formatted > 1000000 ? formatted.toExponential(2) : formatted.toFixed(2)); // Display value
+        const formatted = parseFloat(ethers.utils.formatUnits(tokenBal, decimals));
+        // Store raw balance for Max button precision
+        setRawTokenBalance(ethers.utils.formatUnits(tokenBal, decimals));
+        // Store formatted balance for display
+        setTokenBalance(formatted > 1000000 ? formatted.toExponential(2) : formatted.toFixed(2));
       }
     } catch (err) {
       console.error("Error fetching balances:", err);
@@ -153,24 +149,15 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     } else {
       setTokenInfo(null);
     }
-    // Reset ALL state when modal opens with new token - including balances
+    // Reset state when modal opens with new token
     setInputAmount("");
     setOutputAmount("");
     setError(null);
     setTxHash(null);
     setIsBuyMode(true);
-    
-    // Reset balances to 0 immediately to avoid showing stale data
-    setEthBalance("0.00");
+    // Clear balances to avoid showing previous token's balance
     setTokenBalance("0.00");
-    setRawEthBalance("0");
     setRawTokenBalance("0");
-    setTokenDecimals(18);
-    
-    // Set loading state to true so "Loading..." is shown until fetch completes
-    if (targetToken) {
-      setLoadingBalances(true);
-    }
   }, [targetToken, open]);
 
   // Fetch balances when modal opens or token changes
@@ -187,8 +174,11 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
   // Get quote when input amount changes
   useEffect(() => {
-    if (!wallets.length || !inputAmount || !sellToken || !buyToken) {
+    // Don't fetch quote if no input, empty input, or zero input
+    const inputNum = parseFloat(inputAmount);
+    if (!wallets.length || !inputAmount || !sellToken || !buyToken || isNaN(inputNum) || inputNum <= 0) {
       setOutputAmount("");
+      setError(null); // Clear any previous error for empty/zero input
       return;
     }
 
@@ -244,11 +234,13 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   // Handle suggested amount click for ETH
   const handleSuggestedEthAmount = (amount: string) => {
     if (amount === "max") {
-      // Use exact raw balance, leave some for gas
-      const rawBal = parseFloat(rawEthBalance);
-      const maxAmount = Math.max(0, rawBal - 0.0005); // Leave 0.0005 ETH for gas (Base has low fees)
-      // Use full precision for the swap
-      setInputAmount(maxAmount.toString());
+      const balance = parseFloat(ethBalance);
+      // Leave ~0.0001 ETH for gas (minimal buffer), or 10% for very small balances
+      const gasBuffer = Math.min(0.0001, balance * 0.1);
+      const maxAmount = Math.max(0, balance - gasBuffer);
+      // Floor to 6 decimal places to ensure we never exceed balance
+      const floored = Math.floor(maxAmount * 1000000) / 1000000;
+      setInputAmount(floored > 0 ? floored.toString() : "0");
     } else {
       setInputAmount(amount);
     }
@@ -256,99 +248,42 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
   // Handle suggested percentage click for token
   const handleSuggestedTokenPercentage = (percentage: number | "max") => {
-    const rawBal = parseFloat(rawTokenBalance);
-    if (isNaN(rawBal) || rawBal <= 0) return;
+    const balance = parseFloat(tokenBalance.replace(/,/g, ""));
+    if (isNaN(balance) || balance <= 0) return;
     
     if (percentage === "max") {
-      // Use exact raw balance - no rounding!
-      setInputAmount(rawTokenBalance);
+      // Use raw balance with smart rounding to avoid precision issues
+      const rawBalance = parseFloat(rawTokenBalance);
+      // For large balances (>1000), floor to whole numbers
+      // For medium balances (1-1000), floor to 2 decimal places  
+      // For small balances (<1), floor to 4 decimal places
+      let maxAmount: number;
+      if (rawBalance >= 10000) {
+        // Large balance: floor to whole number, subtract 1
+        maxAmount = Math.floor(rawBalance) - 1;
+      } else if (rawBalance >= 1) {
+        // Medium balance: floor to 2 decimals, subtract 0.01
+        maxAmount = Math.floor(rawBalance * 100) / 100 - 0.01;
+      } else {
+        // Small balance: floor to 6 decimals, subtract 0.000001
+        maxAmount = Math.floor(rawBalance * 1000000) / 1000000 - 0.000001;
+      }
+      setInputAmount(maxAmount > 0 ? maxAmount.toString() : "0");
     } else {
-      // For percentages, use the raw balance and calculate
-      const amount = rawBal * percentage / 100;
-      setInputAmount(amount.toString());
+      const amount = balance * percentage / 100;
+      // Floor to 2 decimal places
+      const floored = Math.floor(amount * 100) / 100;
+      setInputAmount(floored.toFixed(2));
     }
-  };
-
-  // Comprehensive validation function
-  const getValidationError = (): string | null => {
-    if (!inputAmount || inputAmount.trim() === "") {
-      return null; // No error for empty input, just disable button
-    }
-
-    const amountNum = parseFloat(inputAmount);
-    
-    // Check for invalid number
-    if (isNaN(amountNum) || !isFinite(amountNum)) {
-      return "Please enter a valid amount";
-    }
-
-    // Check for zero or negative
-    if (amountNum <= 0) {
-      return "Amount must be greater than zero";
-    }
-
-    // Check for unreasonably large numbers (potential overflow)
-    if (amountNum > 1e15) {
-      return "Amount too large";
-    }
-
-    // Check minimum swap amount for ETH
-    if (sellToken?.symbol === "ETH" && amountNum < MIN_ETH_SWAP) {
-      return `Minimum swap amount is ${MIN_ETH_SWAP} ETH`;
-    }
-
-    // Check if user has sufficient balance
-    const rawBalance = isBuyMode ? parseFloat(rawEthBalance) : parseFloat(rawTokenBalance);
-    
-    // Additional check for invalid balances
-    if (isNaN(rawBalance) || rawBalance < 0) {
-      return "Unable to fetch balance. Please refresh.";
-    }
-    
-    if (isBuyMode) {
-      // Buying tokens with ETH - need ETH balance + gas
-      const gasBuffer = 0.0001; // Small gas buffer for Base (gas is cheap)
-      if (amountNum > rawBalance - gasBuffer) {
-        return "Insufficient ETH balance";
-      }
-      // Also check that user has enough for gas
-      if (rawBalance < gasBuffer) {
-        return "Insufficient ETH for gas fees";
-      }
-    } else {
-      // Selling tokens for ETH - need token balance AND ETH for gas
-      if (amountNum > rawBalance) {
-        return `Insufficient ${sellToken?.symbol} balance`;
-      }
-      // Check if user has enough ETH for gas when selling tokens
-      const ethBalanceNum = parseFloat(rawEthBalance);
-      const minGasRequired = 0.0001;
-      if (ethBalanceNum < minGasRequired) {
-        return "Insufficient ETH for gas fees";
-      }
-    }
-
-    return null;
-  };
-
-  // Check if swap button should be disabled
-  const isSwapDisabled = (): boolean => {
-    if (!authenticated || wallets.length === 0 || !buyToken || !sellToken) return true;
-    if (!inputAmount || inputAmount.trim() === "") return true;
-    if (!outputAmount) return true; // No quote available
-    if (loading) return true;
-    
-    const validationError = getValidationError();
-    return validationError !== null;
   };
 
   const handleSwap = async () => {
     if (!authenticated || wallets.length === 0 || !buyToken || !sellToken) return;
 
-    // Run validation before proceeding
-    const validationError = getValidationError();
-    if (validationError) {
-      setError(validationError);
+    // Validate minimum swap amount for ETH
+    const amountNum = parseFloat(inputAmount);
+    if (sellToken.symbol === "ETH" && amountNum < MIN_ETH_SWAP) {
+      setError(`Minimum swap amount is ${MIN_ETH_SWAP} ETH (~$${(MIN_ETH_SWAP * 3000).toFixed(0)}). Small swaps may fail due to fees and slippage.`);
       return;
     }
 
@@ -534,17 +469,11 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                     </>
                   )}
                 </div>
-                <div className="flex items-center gap-1 text-sm">
-                  <span className={
-                    inputAmount && parseFloat(inputAmount) > (isBuyMode ? parseFloat(rawEthBalance) : parseFloat(rawTokenBalance))
-                      ? "text-red-400"
-                      : "text-gray-400"
-                  }>
-                    {loadingBalances ? "Balance: Loading..." : `Balance ${sellBalance}`}
-                  </span>
+                <div className="flex items-center gap-1 text-sm text-gray-400">
+                  <span>Balance {sellBalance}</span>
                   <button 
                     onClick={fetchBalances}
-                    className="p-1 hover:text-white transition-colors border border-gray-600 rounded text-gray-400"
+                    className="p-1 hover:text-white transition-colors border border-gray-600 rounded"
                     disabled={loadingBalances}
                   >
                     <FiRefreshCw size={12} className={loadingBalances ? "animate-spin" : ""} />
@@ -608,7 +537,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   <span className="text-gray-500">Max</span>
                 </div>
                 <div className="flex items-center gap-1 text-sm text-gray-400">
-                  <span>{loadingBalances ? "Balance: Loading..." : `Balance ${buyBalance}`}</span>
+                  <span>Balance {buyBalance}</span>
                   <button 
                     onClick={fetchBalances}
                     className="p-1 hover:text-white transition-colors border border-gray-600 rounded"
@@ -687,75 +616,30 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   Connect Wallet
                 </button>
               </div>
-            ) : (() => {
-              const validationError = getValidationError();
-              const isDisabled = isSwapDisabled();
-              const hasInsufficientFunds = validationError?.toLowerCase().includes("insufficient");
-              
-              // Show different button states based on validation
-              if (!inputAmount || inputAmount.trim() === "") {
-                return (
-                  <button
-                    disabled
-                    className="mt-4 w-full rounded-xl bg-gray-700/50 py-4 text-gray-500 font-medium cursor-not-allowed"
-                  >
-                    Enter an amount
-                  </button>
-                );
-              }
-              
-              if (!outputAmount && !quoting) {
-                return (
-                  <button
-                    disabled
-                    className="mt-4 w-full rounded-xl bg-gray-700/50 py-4 text-gray-500 font-medium cursor-not-allowed"
-                  >
-                    No liquidity available
-                  </button>
-                );
-              }
-              
-              if (hasInsufficientFunds) {
-                return (
-                  <button
-                    disabled
-                    className="mt-4 w-full rounded-xl bg-gray-700/50 py-4 text-gray-500 font-medium cursor-not-allowed border border-red-500/30"
-                  >
-                    Insufficient Funds
-                  </button>
-                );
-              }
-              
-              if (validationError) {
-                return (
-                  <button
-                    disabled
-                    className="mt-4 w-full rounded-xl bg-gray-700/50 py-4 text-gray-500 font-medium cursor-not-allowed"
-                  >
-                    {validationError}
-                  </button>
-                );
-              }
-              
-              // Valid state - show action button
-              return (
-                <button
-                  onClick={handleSwap}
-                  disabled={isDisabled}
-                  className="mt-4 w-full rounded-xl bg-gradient-to-r from-[#34C759] to-[#30B350] py-4 text-white font-semibold hover:opacity-90 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-                >
-                  {loading ? (
-                    <span className="flex items-center justify-center gap-2">
-                      <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                      </svg>
-                      Swapping...
-                    </span>
-                  ) : actionLabel}
-                </button>
-              );
-            })()}
+            ) : outputAmount ? (
+              <button
+                onClick={handleSwap}
+                disabled={loading || !inputAmount || parseFloat(inputAmount) <= 0}
+                className="mt-4 w-full rounded-xl bg-gradient-to-r from-[#34C759] to-[#30B350] py-4 text-white font-semibold hover:opacity-90 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+              >
+                {loading ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                    Swapping...
+                  </span>
+                ) : actionLabel}
+              </button>
+            ) : (
+              <button
+                disabled
+                className="mt-4 w-full rounded-xl bg-gray-700/50 py-4 text-gray-500 font-medium cursor-not-allowed"
+              >
+                Enter an amount
+              </button>
+            )}
           </>
         )}
       </div>

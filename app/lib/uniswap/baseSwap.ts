@@ -23,9 +23,9 @@ const WETH = "0x4200000000000000000000000000000000000006";
 const SLIPPAGE_BPS = 200;
 const DYNAMIC_FEE_SLIPPAGE_BPS = 1000; // 10% for dynamic fee pools
 
-// Estimated dynamic fee for Clanker pools (1% = 10000 in hundredths of bips)
-// Most Clanker pools use around 1% fee, we use 1% as typical estimate
-const ESTIMATED_DYNAMIC_FEE = 10000;
+// Estimated dynamic fee for Clanker pools (5% = 50000 in hundredths of bips)
+// Dynamic fees can range from 0.25% to 30%, we use 5% as conservative estimate
+const ESTIMATED_DYNAMIC_FEE = 50000;
 
 // Zero address for hooks
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
@@ -267,12 +267,20 @@ export async function getBaseQuote(
     }
 
     // Discover the pool key by trying combinations
-    const possibleTickSpacings = [200, 60, 100, 10, 1];
+    // Extended tick spacings and fees to cover more pool configurations
+    const possibleTickSpacings = [200, 60, 100, 10, 1, 50, 20, 40];
     const possibleEthOptions = [WETH];
-    const possibleFees = [DYNAMIC_FEE_FLAG, 3000, 10000, 500, 100];
+    // Extended fees including more common Uniswap V4 fee tiers
+    const possibleFees = [DYNAMIC_FEE_FLAG, 3000, 10000, 500, 100, 1000, 5000, 2500];
     const nonEthToken = clankerToken;
     
     let discoveredPoolKey: any = null;
+    
+    // Check if the pool ID looks valid (should be 66 chars including 0x for a keccak256 hash)
+    if (actualPoolId.length !== 66) {
+      console.warn("Pool ID appears invalid (not a keccak256 hash):", actualPoolId);
+      console.log("Attempting to compute pool ID from token addresses...");
+    }
     
     outerLoop:
     for (const ethOption of possibleEthOptions) {
@@ -304,9 +312,36 @@ export async function getBaseQuote(
       }
     }
 
+    // If pool ID doesn't match any combination, try using the most common Clanker config
+    // Also update actualPoolId to use the computed one for fallback calls
+    let effectivePoolId = actualPoolId;
+    
     if (!discoveredPoolKey) {
-      console.error("Could not discover pool key for pool ID:", actualPoolId);
-      return null;
+      console.warn("Could not discover pool key for pool ID:", actualPoolId);
+      console.log("Trying default Clanker pool configuration...");
+      
+      // Try default Clanker configuration: dynamic fee, tick spacing 200, with Clanker hook
+      const testCurrency0 = WETH.toLowerCase() < nonEthToken.toLowerCase() ? WETH : nonEthToken;
+      const testCurrency1 = WETH.toLowerCase() < nonEthToken.toLowerCase() ? nonEthToken : WETH;
+      
+      // Use the most common Clanker hook (StaticFeeV2)
+      discoveredPoolKey = {
+        currency0: testCurrency0,
+        currency1: testCurrency1,
+        fee: DYNAMIC_FEE_FLAG,
+        tickSpacing: 200,
+        hooks: CLANKER_HOOKS[0], // ClankerHookStaticFeeV2
+      };
+      
+      // Compute the pool ID for this default config - USE THIS for all subsequent calls
+      effectivePoolId = ethers.utils.keccak256(
+        ethers.utils.defaultAbiCoder.encode(
+          ["address", "address", "uint24", "int24", "address"],
+          [discoveredPoolKey.currency0, discoveredPoolKey.currency1, discoveredPoolKey.fee, discoveredPoolKey.tickSpacing, discoveredPoolKey.hooks]
+        )
+      );
+      console.log("Using default pool key with computed ID:", effectivePoolId);
+      console.log("Default pool key:", discoveredPoolKey);
     }
 
     // Determine swap direction based on discovered pool key
@@ -316,153 +351,85 @@ export async function getBaseQuote(
     console.log("Is WETH In:", isWethIn);
     console.log("Zero For One:", zeroForOne);
 
-    // Build hook data - try different formats for different Clanker hooks
-    const DYNAMIC_FEE_HOOK = "0xd60D6B218116cFd801E28F78d011a203D2b068Cc";
-    const STATIC_FEE_HOOK_V2 = "0xb429d62f8f3bFFb98CdB9569533eA23bF0Ba28CC";
-    
+    // Prepare hook data for ALL Clanker hooks (not just one)
+    // All Clanker hooks expect the same format: abi.encode(address referrer, bytes data)
+    const isClankerHook = CLANKER_HOOKS.some(
+      hook => hook.toLowerCase() === discoveredPoolKey.hooks.toLowerCase() && hook !== ZERO_ADDRESS
+    );
     let hookData = "0x";
-    const hookAddress = discoveredPoolKey.hooks.toLowerCase();
-    
-    // Some hooks require specific data format
-    if (hookAddress === DYNAMIC_FEE_HOOK.toLowerCase() || 
-        hookAddress === STATIC_FEE_HOOK_V2.toLowerCase()) {
-      // Clanker hooks use (address referrer, bytes extra) format
+    if (isClankerHook) {
       hookData = ethers.utils.defaultAbiCoder.encode(
         ["address", "bytes"],
         [ethers.constants.AddressZero, "0x"]
       );
+      console.log("Using Clanker hook data for hook:", discoveredPoolKey.hooks);
     }
 
     // Use the V4 Quoter contract for accurate quote
     const quoter = new ethers.Contract(QUOTER, QUOTER_ABI, provider);
-    const isDynamicFeePool = discoveredPoolKey.fee === DYNAMIC_FEE_FLAG;
     
-    // Try quoter with hook data first, then without
-    const hookDataOptions = [hookData, "0x"];
-    let quoterSuccess = false;
-    let amountOutFromQuoter = "";
-    
-    for (const hd of hookDataOptions) {
-      try {
-        console.log("Trying quoter with hookData:", hd === "0x" ? "empty" : "encoded");
-        const quoteResult = await quoter.callStatic.quoteExactInputSingle(
-          discoveredPoolKey,
-          zeroForOne,
-          parsedAmount,
-          hd
-        );
-        
-        const amountOutWei = ethers.BigNumber.from(quoteResult.amountOut).abs();
-        amountOutFromQuoter = ethers.utils.formatUnits(amountOutWei, tokenOutDecimals);
-        quoterSuccess = true;
-        
-        console.log("Quoter Result - Amount Out:", amountOutFromQuoter);
-        break;
-      } catch (quoterError: any) {
-        console.log("Quoter attempt failed:", quoterError?.message?.slice(0, 100));
-        continue;
-      }
-    }
-    
-    if (quoterSuccess) {
+    try {
+      // quoteExactInputSingle uses callStatic to simulate the swap
+      const quoteResult = await quoter.callStatic.quoteExactInputSingle(
+        discoveredPoolKey,
+        zeroForOne,
+        parsedAmount, // exactAmount (positive for exact input)
+        hookData
+      );
+      
+      const amountOutWei = ethers.BigNumber.from(quoteResult.amountOut).abs();
+      const amountOut = ethers.utils.formatUnits(amountOutWei, tokenOutDecimals);
+      
+      console.log("Quoter Result - Amount Out:", amountOut);
       console.log("=== END V4 QUOTE DEBUG ===");
+
+      const isDynamicFeePool = discoveredPoolKey.fee === DYNAMIC_FEE_FLAG;
       return { 
-        amountOut: amountOutFromQuoter, 
+        amountOut, 
         decimals: tokenOutDecimals, 
         poolId: actualPoolId, 
         isDynamicFeePool,
         poolKey: discoveredPoolKey 
       };
+    } catch (quoterError: any) {
+      // Don't log as error since we have a fallback - just a warning
+      console.warn("Quoter call failed, using fallback:", quoterError?.message);
+      
+      // Fallback: Use manual calculation with very conservative estimate
+      console.log("Falling back to manual calculation...");
+      console.log("Using effective pool ID for fallback:", effectivePoolId);
+      
+      const stateView = new ethers.Contract(STATE_VIEW, STATE_VIEW_ABI, provider);
+      const slot0 = await stateView.getSlot0(effectivePoolId);
+      
+      const sqrtPriceX96 = ethers.BigNumber.from(slot0.sqrtPriceX96);
+      const amountOutRaw = calculateQuoteFromPoolState(
+        sqrtPriceX96,
+        parsedAmount,
+        zeroForOne,
+        tokenInDecimals,
+        tokenOutDecimals
+      );
+
+      // Apply very conservative fee estimate (30% for dynamic fee pools)
+      const isDynamicFeePool = discoveredPoolKey.fee === DYNAMIC_FEE_FLAG;
+      const effectiveFee = isDynamicFeePool ? 300000 : (slot0.lpFee || 3000); // 30% or actual fee
+      const feeMultiplier = 1000000 - effectiveFee;
+      const amountOutAfterFee = amountOutRaw.mul(feeMultiplier).div(1000000);
+
+      const amountOut = ethers.utils.formatUnits(amountOutAfterFee, tokenOutDecimals);
+      
+      console.log("Manual Quote - Amount Out:", amountOut);
+      console.log("=== END V4 QUOTE DEBUG ===");
+
+      return { 
+        amountOut, 
+        decimals: tokenOutDecimals, 
+        poolId: effectivePoolId, 
+        isDynamicFeePool,
+        poolKey: discoveredPoolKey 
+      };
     }
-    
-    // Fallback 1: Try to get price from DexScreener for more accurate estimation
-    console.log("Falling back to DexScreener price estimation...");
-    
-    try {
-      const dexRes = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${clankerToken}`);
-      if (dexRes.ok) {
-        const dexData = await dexRes.json();
-        const pair = dexData.pairs?.[0];
-        
-        if (pair?.priceUsd && pair?.priceNative) {
-          // priceNative is the token price in ETH
-          const priceInEth = parseFloat(pair.priceNative);
-          const amountInNum = parseFloat(amountIn);
-          
-          let estimatedOut: number;
-          if (isWethIn) {
-            // Buying tokens with ETH: output = input / priceInEth
-            estimatedOut = amountInNum / priceInEth;
-          } else {
-            // Selling tokens for ETH: output = input * priceInEth
-            estimatedOut = amountInNum * priceInEth;
-          }
-          
-          // Apply estimated fee (1% for static, 1-2% for dynamic)
-          const feePercent = isDynamicFeePool ? 0.02 : 0.01;
-          estimatedOut = estimatedOut * (1 - feePercent);
-          
-          // Apply estimated price impact based on amount (rough estimate)
-          // Larger trades have more price impact
-          const estimatedImpact = Math.min(amountInNum * 0.001, 0.05); // Max 5% impact estimate
-          estimatedOut = estimatedOut * (1 - estimatedImpact);
-          
-          const amountOut = estimatedOut.toFixed(tokenOutDecimals === 18 ? 8 : 2);
-          
-          console.log("DexScreener Quote - Price in ETH:", priceInEth);
-          console.log("DexScreener Quote - Amount Out:", amountOut);
-          console.log("=== END V4 QUOTE DEBUG ===");
-          
-          return { 
-            amountOut, 
-            decimals: tokenOutDecimals, 
-            poolId: actualPoolId, 
-            isDynamicFeePool,
-            poolKey: discoveredPoolKey 
-          };
-        }
-      }
-    } catch (dexError) {
-      console.log("DexScreener fallback failed:", dexError);
-    }
-    
-    // Fallback 2: Use on-chain pool state with better fee estimation
-    console.log("Falling back to pool state calculation...");
-    
-    const stateView = new ethers.Contract(STATE_VIEW, STATE_VIEW_ABI, provider);
-    const slot0 = await stateView.getSlot0(actualPoolId);
-    
-    const sqrtPriceX96 = ethers.BigNumber.from(slot0.sqrtPriceX96);
-    const amountOutRaw = calculateQuoteFromPoolState(
-      sqrtPriceX96,
-      parsedAmount,
-      zeroForOne,
-      tokenInDecimals,
-      tokenOutDecimals
-    );
-
-    // Apply realistic fee estimate based on pool type
-    // Dynamic fee pools: typically 1-2%, use 2% to be slightly conservative
-    // Static fee pools: use the actual lpFee from slot0
-    const lpFeeFromPool = slot0.lpFee || 0;
-    const effectiveFee = isDynamicFeePool ? 20000 : (lpFeeFromPool || 10000); // 2% for dynamic, or actual
-    const feeMultiplier = 1000000 - effectiveFee;
-    const amountOutAfterFee = amountOutRaw.mul(feeMultiplier).div(1000000);
-
-    const amountOut = ethers.utils.formatUnits(amountOutAfterFee, tokenOutDecimals);
-    
-    console.log("Pool State Quote - Raw Amount:", ethers.utils.formatUnits(amountOutRaw, tokenOutDecimals));
-    console.log("Pool State Quote - After Fee:", amountOut);
-    console.log("Effective Fee (hundredths of bp):", effectiveFee);
-    console.log("=== END V4 QUOTE DEBUG ===");
-
-    return { 
-      amountOut, 
-      decimals: tokenOutDecimals, 
-      poolId: actualPoolId, 
-      isDynamicFeePool,
-      poolKey: discoveredPoolKey 
-    };
   } catch (error: any) {
     console.error("=== V4 QUOTE ERROR ===");
     console.error("Error:", error?.message);
@@ -492,17 +459,6 @@ export async function executeBaseSwap(
     console.log("Token In:", tokenInAddress);
     console.log("Token Out:", tokenOutAddress);
     console.log("Amount In:", amountIn);
-
-    // Validate input amount
-    const amountNum = parseFloat(amountIn);
-    if (isNaN(amountNum) || !isFinite(amountNum) || amountNum <= 0) {
-      return { ok: false, reason: "Invalid amount. Please enter a valid positive number." };
-    }
-
-    // Check for dust amounts (amounts too small to swap)
-    if (amountNum < 0.000001) {
-      return { ok: false, reason: "Amount too small. Please enter a larger amount." };
-    }
 
     // Check we're on Base
     const network = await provider.getNetwork();
@@ -534,13 +490,6 @@ export async function executeBaseSwap(
         const decimals = await tokenContract.decimals();
         const balanceFormatted = ethers.utils.formatUnits(tokenBalance, decimals);
         return { ok: false, reason: `Insufficient ${symbol} balance. You have ${parseFloat(balanceFormatted).toFixed(6)} but need ${amountIn}.` };
-      }
-      
-      // When selling tokens, also check user has enough ETH for gas
-      const ethBalance = await baseProvider.getBalance(user);
-      const minGasRequired = ethers.utils.parseEther("0.0001");
-      if (ethBalance.lt(minGasRequired)) {
-        return { ok: false, reason: "Insufficient ETH for gas fees. You need at least 0.0001 ETH for transaction gas." };
       }
     }
 
@@ -640,9 +589,10 @@ export async function executeBaseSwap(
     const v4Planner = new V4Planner();
     const routePlanner = new RoutePlanner();
 
-    // Check if this is a Clanker hook (known Clanker hook address)
-    const CLANKER_HOOK_ADDRESS = "0xd60D6B218116cFd801E28F78d011a203D2b068Cc";
-    const isClankerHook = poolKey.hooks.toLowerCase() === CLANKER_HOOK_ADDRESS.toLowerCase();
+    // Check if this is a Clanker hook (any of the known Clanker hook addresses)
+    const isClankerHook = CLANKER_HOOKS.some(
+      hook => hook.toLowerCase() === poolKey.hooks.toLowerCase() && hook !== ZERO_ADDRESS
+    );
     
     // For Clanker hooks, we need to encode the hook data properly
     let hookData = "0x";
@@ -651,7 +601,7 @@ export async function executeBaseSwap(
         ["address", "bytes"],
         [ethers.constants.AddressZero, "0x"]
       );
-      console.log("Using Clanker hook data:", hookData);
+      console.log("Using Clanker hook data for hook:", poolKey.hooks);
     }
 
     // Build the swap config object using pool key from quote
