@@ -12,7 +12,6 @@ export async function GET(request: NextRequest) {
   });
 
   const url = `${CLANKER_API}?${params.toString()}`;
-  console.log("[API] Fetching:", url);
 
   try {
     const res = await fetch(url, {
@@ -23,25 +22,15 @@ export async function GET(request: NextRequest) {
     });
 
     if (!res.ok) {
-      console.error("[API] Clanker error:", res.status);
+      const errorText = await res.text();
+      console.error("[API] Clanker error:", res.status, errorText);
       return NextResponse.json(
-        { error: `Clanker API error: ${res.status}` },
+        { error: `Clanker API error: ${res.status}`, details: errorText },
         { status: res.status }
       );
     }
 
     const data = await res.json();
-    
-    // Log first token's market data for debugging
-    if (data.data?.[0]) {
-      const t = data.data[0];
-      console.log("[API] Sample token:", {
-        name: t.name,
-        symbol: t.symbol,
-        priceUsd: t.priceUsd,
-        market: t.related?.market,
-      });
-    }
 
     return NextResponse.json(data);
   } catch (error) {

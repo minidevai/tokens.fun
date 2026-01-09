@@ -92,12 +92,11 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const [inputAmount, setInputAmount] = useState("");
   const [outputAmount, setOutputAmount] = useState("");
 
-  // Balances (display values and raw values for max)
+  // Balances
   const [ethBalance, setEthBalance] = useState<string>("0.00");
   const [tokenBalance, setTokenBalance] = useState<string>("0.00");
-  const [rawEthBalance, setRawEthBalance] = useState<string>("0");
-  const [rawTokenBalance, setRawTokenBalance] = useState<string>("0");
-  const [tokenDecimals, setTokenDecimals] = useState<number>(18);
+  const [rawTokenBalance, setRawTokenBalance] = useState<string>("0"); // Store raw balance for Max button
+  const [rawEthBalance, setRawEthBalance] = useState<string>("0"); // Store raw ETH balance for validation
   const [loadingBalances, setLoadingBalances] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
@@ -125,10 +124,10 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
       // Fetch ETH balance
       const ethBal = await baseProvider.getBalance(userAddress);
-      const ethBalFormatted = ethers.utils.formatEther(ethBal);
-      setRawEthBalance(ethBalFormatted); // Store exact value
-      setEthBalance(parseFloat(ethBalFormatted).toFixed(4)); // Display value
-
+      const rawEth = ethers.utils.formatEther(ethBal);
+      setRawEthBalance(rawEth);
+      setEthBalance(parseFloat(rawEth).toFixed(4));
+      
       // Fetch token balance
       if (tokenInfo.address !== ethers.constants.AddressZero) {
         const tokenContract = new ethers.Contract(
@@ -138,15 +137,11 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
         );
         const tokenBal = await tokenContract.balanceOf(userAddress);
         const decimals = await tokenContract.decimals();
-        const tokenBalFormatted = ethers.utils.formatUnits(tokenBal, decimals);
-        setRawTokenBalance(tokenBalFormatted); // Store exact value
-        setTokenDecimals(decimals);
-        const formatted = parseFloat(tokenBalFormatted);
-        setTokenBalance(
-          formatted > 1000000
-            ? formatted.toExponential(2)
-            : formatted.toFixed(2)
-        ); // Display value
+        const formatted = parseFloat(ethers.utils.formatUnits(tokenBal, decimals));
+        // Store raw balance for Max button precision
+        setRawTokenBalance(ethers.utils.formatUnits(tokenBal, decimals));
+        // Store formatted balance for display
+        setTokenBalance(formatted > 1000000 ? formatted.toExponential(2) : formatted.toFixed(2));
       }
     } catch (err) {
       console.error("Error fetching balances:", err);
@@ -169,20 +164,16 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     } else {
       setTokenInfo(null);
     }
-    // Reset ALL state when modal opens with new token - including balances
+    // Reset state when modal opens with new token
     setInputAmount("");
     setOutputAmount("");
     setError(null);
     setTxHash(null);
     setIsBuyMode(true);
-
-    // Reset balances to 0 immediately to avoid showing stale data
-    setEthBalance("0.00");
+    // Clear balances to avoid showing previous token's balance
     setTokenBalance("0.00");
-    setRawEthBalance("0");
     setRawTokenBalance("0");
-    setTokenDecimals(18);
-
+    
     // Set loading state to true so "Loading..." is shown until fetch completes
     if (targetToken) {
       setLoadingBalances(true);
@@ -203,8 +194,11 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
   // Get quote when input amount changes
   useEffect(() => {
-    if (!wallets.length || !inputAmount || !sellToken || !buyToken) {
+    // Don't fetch quote if no input, empty input, or zero input
+    const inputNum = parseFloat(inputAmount);
+    if (!wallets.length || !inputAmount || !sellToken || !buyToken || isNaN(inputNum) || inputNum <= 0) {
       setOutputAmount("");
+      setError(null); // Clear any previous error for empty/zero input
       return;
     }
 
@@ -263,11 +257,13 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   // Handle suggested amount click for ETH
   const handleSuggestedEthAmount = (amount: string) => {
     if (amount === "max") {
-      // Use exact raw balance, leave some for gas
-      const rawBal = parseFloat(rawEthBalance);
-      const maxAmount = Math.max(0, rawBal - 0.0005); // Leave 0.0005 ETH for gas (Base has low fees)
-      // Use full precision for the swap
-      setInputAmount(maxAmount.toString());
+      const balance = parseFloat(ethBalance);
+      // Leave ~0.0001 ETH for gas (minimal buffer), or 10% for very small balances
+      const gasBuffer = Math.min(0.0001, balance * 0.1);
+      const maxAmount = Math.max(0, balance - gasBuffer);
+      // Floor to 6 decimal places to ensure we never exceed balance
+      const floored = Math.floor(maxAmount * 1000000) / 1000000;
+      setInputAmount(floored > 0 ? floored.toString() : "0");
     } else {
       setInputAmount(amount);
     }
@@ -275,16 +271,32 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
   // Handle suggested percentage click for token
   const handleSuggestedTokenPercentage = (percentage: number | "max") => {
-    const rawBal = parseFloat(rawTokenBalance);
-    if (isNaN(rawBal) || rawBal <= 0) return;
-
+    const balance = parseFloat(tokenBalance.replace(/,/g, ""));
+    if (isNaN(balance) || balance <= 0) return;
+    
     if (percentage === "max") {
-      // Use exact raw balance - no rounding!
-      setInputAmount(rawTokenBalance);
+      // Use raw balance with smart rounding to avoid precision issues
+      const rawBalance = parseFloat(rawTokenBalance);
+      // For large balances (>1000), floor to whole numbers
+      // For medium balances (1-1000), floor to 2 decimal places  
+      // For small balances (<1), floor to 4 decimal places
+      let maxAmount: number;
+      if (rawBalance >= 10000) {
+        // Large balance: floor to whole number, subtract 1
+        maxAmount = Math.floor(rawBalance) - 1;
+      } else if (rawBalance >= 1) {
+        // Medium balance: floor to 2 decimals, subtract 0.01
+        maxAmount = Math.floor(rawBalance * 100) / 100 - 0.01;
+      } else {
+        // Small balance: floor to 6 decimals, subtract 0.000001
+        maxAmount = Math.floor(rawBalance * 1000000) / 1000000 - 0.000001;
+      }
+      setInputAmount(maxAmount > 0 ? maxAmount.toString() : "0");
     } else {
-      // For percentages, use the raw balance and calculate
-      const amount = (rawBal * percentage) / 100;
-      setInputAmount(amount.toString());
+      const amount = balance * percentage / 100;
+      // Floor to 2 decimal places
+      const floored = Math.floor(amount * 100) / 100;
+      setInputAmount(floored.toFixed(2));
     }
   };
 
@@ -337,15 +349,9 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
         return "Insufficient ETH for gas fees";
       }
     } else {
-      // Selling tokens for ETH - need token balance AND ETH for gas
+      // Selling tokens for ETH
       if (amountNum > rawBalance) {
-        return `Insufficient ${sellToken?.symbol} balance`;
-      }
-      // Check if user has enough ETH for gas when selling tokens
-      const ethBalanceNum = parseFloat(rawEthBalance);
-      const minGasRequired = 0.0001;
-      if (ethBalanceNum < minGasRequired) {
-        return "Insufficient ETH for gas fees";
+        return "Insufficient token balance";
       }
     }
 
@@ -368,10 +374,10 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     if (!authenticated || wallets.length === 0 || !buyToken || !sellToken)
       return;
 
-    // Run validation before proceeding
-    const validationError = getValidationError();
-    if (validationError) {
-      setError(validationError);
+    // Validate minimum swap amount for ETH
+    const amountNum = parseFloat(inputAmount);
+    if (sellToken.symbol === "ETH" && amountNum < MIN_ETH_SWAP) {
+      setError(`Minimum swap amount is ${MIN_ETH_SWAP} ETH (~$${(MIN_ETH_SWAP * 3000).toFixed(0)}). Small swaps may fail due to fees and slippage.`);
       return;
     }
 

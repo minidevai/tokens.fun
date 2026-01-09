@@ -74,11 +74,18 @@ export interface HolderData {
   holders: HolderInfo[];
 }
 
+export interface DevBuyData {
+  devBuyEth: number | null;
+  devBuyWei: string | null;
+  txHash?: string;
+}
+
 interface TokenDataResult {
   activities: Activity[];
   dexData: DexScreenerData | null;
   vaultData: VaultData | null;
   holderData: HolderData | null;
+  devBuyData: DevBuyData | null;
   loading: boolean;
   error: Error | null;
 }
@@ -117,6 +124,7 @@ export function useTokenData(
   const [dexData, setDexData] = useState<DexScreenerData | null>(null);
   const [vaultData, setVaultData] = useState<VaultData | null>(null);
   const [holderData, setHolderData] = useState<HolderData | null>(null);
+  const [devBuyData, setDevBuyData] = useState<DevBuyData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
@@ -138,11 +146,12 @@ export function useTokenData(
           type: "all",
         });
 
-        // Fetch token data, vault info, and holder data in parallel
-        const [tokenDataRes, vaultInfoRes, holderRes] = await Promise.all([
+        // Fetch token data, vault info, holder data, and dev buy in parallel
+        const [tokenDataRes, vaultInfoRes, holderRes, devBuyRes] = await Promise.all([
           fetch(`/api/token-data?${params.toString()}`),
           fetch(`/api/vault-info?tokenAddress=${contractAddress}`),
           fetch(`/api/holders?tokenAddress=${contractAddress}&chainId=${chainId}`),
+          fetch(`/api/dev-buy?tokenAddress=${contractAddress}`),
         ]);
 
         if (!tokenDataRes.ok) throw new Error("Failed to fetch token data");
@@ -178,12 +187,25 @@ export function useTokenData(
           console.warn("Failed to fetch holder data:", holderError);
         }
 
+        // Parse dev buy data (don't fail if this errors)
+        let devBuy: DevBuyData | null = null;
+        try {
+          if (devBuyRes.ok) {
+            const devBuyJson = await devBuyRes.json();
+            if (devBuyJson.success) {
+              devBuy = devBuyJson.data;
+            }
+          }
+        } catch (devBuyError) {
+          console.warn("Failed to fetch dev buy data:", devBuyError);
+        }
+
         if (!cancelled) {
           // Transform trades to activities
           if (data.trades && Array.isArray(data.trades) && data.trades.length > 0) {
             const transformedActivities: Activity[] = data.trades.map(
               (trade: Trade, index: number) => ({
-                id: trade.txHash || String(index),
+                id: `${trade.txHash || 'tx'}-${index}`, // Ensure unique key even with duplicate txHash
                 user: shortenAddress(trade.from),
                 status: trade.type as "buy" | "sell",
                 amountShort: formatTokenAmount(trade.tokenAmount),
@@ -209,6 +231,9 @@ export function useTokenData(
           // Set holder data
           setHolderData(holders);
 
+          // Set dev buy data
+          setDevBuyData(devBuy);
+
           setError(null);
         }
       } catch (err) {
@@ -233,5 +258,5 @@ export function useTokenData(
     };
   }, [contractAddress, poolAddress, chainId]);
 
-  return { activities, dexData, vaultData, holderData, loading, error };
+  return { activities, dexData, vaultData, holderData, devBuyData, loading, error };
 }

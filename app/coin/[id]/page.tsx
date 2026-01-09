@@ -24,6 +24,16 @@ interface ClankerApiToken {
   priceUsd?: number;
   socialLinks?: Array<{ name: string; link: string }>;
   creator_address?: string;
+  extensions?: {
+    vault?: {
+      amount: string;
+      lockup: {
+        startedAt: number;
+        lockDuration: number;
+        vestDuration: number;
+      };
+    };
+  };
   related?: {
     user?: { pfp_url?: string; username?: string; display_name?: string; fid?: number };
     market?: {
@@ -118,6 +128,19 @@ export default async function CoinPage({ params }: Props) {
     ],
   };
 
+  // Calculate vault percentage from Clanker data if available
+  const clankerVaultPercentage = token.extensions?.vault?.amount && token.supply
+    ? ((BigInt(token.extensions.vault.amount) * BigInt(10000)) / BigInt(token.supply)).toString()
+    : null;
+  
+  // Calculate lockup end and vesting end from Clanker data
+  const clankerLockupEnd = token.extensions?.vault?.lockup
+    ? token.extensions.vault.lockup.startedAt + token.extensions.vault.lockup.lockDuration
+    : null;
+  const clankerVestingEnd = token.extensions?.vault?.lockup
+    ? token.extensions.vault.lockup.startedAt + token.extensions.vault.lockup.lockDuration + token.extensions.vault.lockup.vestDuration
+    : null;
+
   // Token details for the details tab
   const tokenDetails = {
     contractAddress: token.contract_address,
@@ -132,10 +155,14 @@ export default async function CoinPage({ params }: Props) {
     socialLinks: token.socialLinks,
     market: market,
     user: user,
-    // Add our tokenomics data
+    // Add our tokenomics data (fallback to Clanker data for external tokens)
     devBuyEthAmount: ourToken?.devBuyEthAmount,
     vaultPercentage: ourToken?.vaultPercentage,
     vaultLockupDays: ourToken?.vaultLockupDays,
+    // Clanker vault data for external tokens
+    clankerVaultPercentage: clankerVaultPercentage ? (Number(clankerVaultPercentage) / 100).toFixed(2) : null,
+    clankerLockupEnd,
+    clankerVestingEnd,
   };
 
   return (
