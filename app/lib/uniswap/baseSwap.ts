@@ -466,15 +466,12 @@ export async function executeBaseSwap(
       return { ok: false, reason: "Please switch to Base network" };
     }
 
-    // Check balance before proceeding - use dedicated Base RPC for accurate balance
+    // Check balance before proceeding - use provider from signer
     const isEthInput = tokenInAddress === ethers.constants.AddressZero;
     const amountInWeiCheck = ethers.utils.parseUnits(amountIn, tokenInDecimals);
     
-    // Use a dedicated Base RPC provider for balance check to ensure accuracy
-    const baseProvider = new ethers.providers.JsonRpcProvider("https://mainnet.base.org");
-    
     if (isEthInput) {
-      const ethBalance = await baseProvider.getBalance(user);
+      const ethBalance = await provider.getBalance(user);
       console.log("ETH Balance on Base:", ethers.utils.formatEther(ethBalance));
       // Need amount + some gas buffer (~0.0001 ETH for gas on Base - gas is cheap)
       const gasBuffer = ethers.utils.parseEther("0.0001");
@@ -483,7 +480,7 @@ export async function executeBaseSwap(
         return { ok: false, reason: `Insufficient ETH balance. You have ${parseFloat(balanceEth).toFixed(6)} ETH but need ${amountIn} ETH plus gas fees.` };
       }
     } else {
-      const tokenContract = new ethers.Contract(tokenInAddress, ERC20_ABI, baseProvider);
+      const tokenContract = new ethers.Contract(tokenInAddress, ERC20_ABI, provider);
       const tokenBalance = await tokenContract.balanceOf(user);
       if (tokenBalance.lt(amountInWeiCheck)) {
         const symbol = await tokenContract.symbol();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { Web3Provider } from "@ethersproject/providers";
 import {
@@ -62,6 +62,18 @@ const ERC20_BALANCE_ABI = [
   "function decimals() view returns (uint8)",
 ];
 
+// Singleton provider to avoid recreating on every fetch
+let cachedProvider: ethers.providers.JsonRpcProvider | null = null;
+const getBaseProvider = () => {
+  if (!cachedProvider) {
+    cachedProvider = new ethers.providers.JsonRpcProvider("https://mainnet.base.org");
+  }
+  return cachedProvider;
+};
+
+// Cache decimals since they never change
+const decimalsCache = new Map<string, number>();
+
 // Cha-ching sound effect from MP3 file
 const playSuccessSound = () => {
   try {
@@ -119,31 +131,55 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
     setLoadingBalances(true);
     try {
-      const baseProvider = new ethers.providers.JsonRpcProvider(
-        "https://mainnet.base.org"
-      );
+      const baseProvider = getBaseProvider();
       const userAddress = await wallets[0].address;
 
-      // Fetch ETH balance
-      const ethBal = await baseProvider.getBalance(userAddress);
-      const rawEth = ethers.utils.formatEther(ethBal);
-      setRawEthBalance(rawEth);
-      setEthBalance(parseFloat(rawEth).toFixed(4));
-      
-      // Fetch token balance
+      // Fetch ETH and token balance in parallel
       if (tokenInfo.address !== ethers.constants.AddressZero) {
         const tokenContract = new ethers.Contract(
           tokenInfo.address,
           ERC20_BALANCE_ABI,
           baseProvider
         );
-        const tokenBal = await tokenContract.balanceOf(userAddress);
-        const decimals = await tokenContract.decimals();
+
+        // Check cache for decimals
+        let decimals = decimalsCache.get(tokenInfo.address.toLowerCase());
+        
+        // Fetch ETH balance, token balance, and decimals (if not cached) in parallel
+        const promises: [Promise<ethers.BigNumber>, Promise<ethers.BigNumber>, Promise<number>?] = [
+          baseProvider.getBalance(userAddress),
+          tokenContract.balanceOf(userAddress),
+        ];
+        
+        if (decimals === undefined) {
+          promises.push(tokenContract.decimals());
+        }
+
+        const results = await Promise.all(promises);
+        const ethBal = results[0];
+        const tokenBal = results[1];
+        
+        // Get decimals from cache or from the fetch result
+        if (decimals === undefined) {
+          decimals = results[2] as number;
+          decimalsCache.set(tokenInfo.address.toLowerCase(), decimals);
+        }
+
+        // Update ETH balance
+        const rawEth = ethers.utils.formatEther(ethBal);
+        setRawEthBalance(rawEth);
+        setEthBalance(parseFloat(rawEth).toFixed(4));
+
+        // Update token balance
         const formatted = parseFloat(ethers.utils.formatUnits(tokenBal, decimals));
-        // Store raw balance for Max button precision
         setRawTokenBalance(ethers.utils.formatUnits(tokenBal, decimals));
-        // Store formatted balance for display
         setTokenBalance(formatted > 1000000 ? formatted.toExponential(2) : formatted.toFixed(2));
+      } else {
+        // Only fetch ETH balance
+        const ethBal = await baseProvider.getBalance(userAddress);
+        const rawEth = ethers.utils.formatEther(ethBal);
+        setRawEthBalance(rawEth);
+        setEthBalance(parseFloat(rawEth).toFixed(4));
       }
     } catch (err) {
       console.error("Error fetching balances:", err);
