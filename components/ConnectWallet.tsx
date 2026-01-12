@@ -72,6 +72,7 @@ export default function ConnectWalletButton() {
             onClick={() => setShowDropdown(!showDropdown)}
             className="px-3 md:px-4 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border rounded-full flex items-center gap-2 text-sm md:text-base hover:border-gray-400 transition-colors"
           >
+            {shortAddress}
             {/* Down Arrow */}
             <IoChevronDown
               className={`w-4 h-4 transition-transform ${
@@ -82,15 +83,11 @@ export default function ConnectWalletButton() {
 
           {/* Dropdown Menu */}
           {showDropdown && (
-            <div className="absolute right-0 mt-2 w-64 bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden z-50">
+            <div className="absolute right-0 lg:-right-1 mt-1 w-64 bg-white rounded-3xl shadow-2xl border overflow-hidden z-50">
               {/* User Info Section */}
-              <div className="p-4 border-b border-gray-100">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs text-gray-600 truncate">
-                      {shortAddress}
-                    </p>
-                  </div>
+              <div className="p-4 py-4 border-b ">
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium truncate">{shortAddress}</p>
                 </div>
               </div>
 
@@ -98,7 +95,7 @@ export default function ConnectWalletButton() {
               <div className="p-2">
                 <button
                   onClick={handleLogoutClick}
-                  className="w-full px-4 py-2.5 text-red-500 hover:bg-red-50 rounded-full transition-colors text-sm font-medium text-left"
+                  className="w-full px-2 py-2.5 rounded-full font-medium text-left"
                 >
                   Disconnect
                 </button>
