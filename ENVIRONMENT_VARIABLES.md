@@ -20,9 +20,45 @@ Get your Privy App ID from: https://dashboard.privy.io/
 NEXT_PUBLIC_ADMIN_WALLET=0x1234567890123456789012345678901234567890
 ```
 
+## API Deployment (Protected)
+
+The API deployment route (`/api/v1/deploy`) requires authentication:
+
+### Required
+
+```env
+# API Secret for authentication
+API_SECRET=your_secure_random_string_here
+
+# Admin wallet for deployment
+ADMIN_PRIVATE_KEY=0x...
+ADMIN_WALLET_ADDRESS=0x...
+```
+
+**Generate a secure API secret:**
+```bash
+# Using Node.js
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+
+# Or using OpenSSL
+openssl rand -hex 32
+```
+
+**Usage:**
+```bash
+curl -X POST https://your-domain.com/api/v1/deploy \
+  -H "Authorization: Bearer YOUR_API_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "My Token",
+    "symbol": "MTK",
+    "creatorWallet": "0x..."
+  }'
+```
+
 ## Legacy Admin-Signed Deployment (Deprecated)
 
-The old deployment routes (`/api/deploy-token` and `/api/v1/deploy`) used these variables:
+The old deployment route (`/api/deploy-token`) is deprecated:
 
 ### No Longer Recommended
 

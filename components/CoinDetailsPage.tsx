@@ -2,7 +2,7 @@
 
 import { CardData } from "@/types/card";
 import { useState } from "react";
-import { useTokenData, type HolderData } from "@/hooks/useTokenData";
+import { useTokenData, type HolderData, type DevBuyData } from "@/hooks/useTokenData";
 import CTAButton from "./CTAButton";
 import clsx from "clsx";
 import { IoGlobeOutline } from "react-icons/io5";
@@ -42,6 +42,10 @@ export interface TokenDetails {
   devBuyEthAmount?: string | null;
   vaultPercentage?: string | null;
   vaultLockupDays?: string | null;
+  // Clanker vault data for external tokens
+  clankerVaultPercentage?: string | null;
+  clankerLockupEnd?: number | null;
+  clankerVestingEnd?: number | null;
 }
 
 interface CoinDetailsPageProps {
@@ -98,21 +102,29 @@ function buildTokenomicsFromToken(
     totalAmount?: string;
     decimals?: number;
   } | null,
-  holderData?: HolderData | null
+  holderData?: HolderData | null,
+  devBuyData?: DevBuyData | null
 ): Tokenomics {
   const startingMcap = token.startingMarketCap
     ? `${token.startingMarketCap.toFixed(2)} ETH`
     : "—";
 
-  const devBuyDisplay = token.devBuyEthAmount
-    ? `${parseFloat(token.devBuyEthAmount).toFixed(4)} ETH`
-    : "0 ETH";
+  // devBuy: First check our database, then API-fetched devBuy, then show 0 if we have data but it's 0
+  let devBuyDisplay = "—";
+  if (token.devBuyEthAmount) {
+    devBuyDisplay = `${parseFloat(token.devBuyEthAmount).toFixed(4)} ETH`;
+  } else if (devBuyData?.devBuyEth !== null && devBuyData?.devBuyEth !== undefined) {
+    devBuyDisplay = devBuyData.devBuyEth > 0 
+      ? `${devBuyData.devBuyEth.toFixed(4)} ETH`
+      : "0";
+  }
 
   let vaultDisplay = "0%";
   let unlockDateDisplay = "N/A";
   let fullyVestedDisplay = "N/A";
   let warningLabel = "No vault";
 
+  // First check on-chain data from Moralis (most accurate for current state)
   if (holderData?.hasVault && holderData.vaultPercentage > 0) {
     vaultDisplay = `${holderData.vaultPercentage.toFixed(2)}%`;
 
@@ -149,6 +161,7 @@ function buildTokenomicsFromToken(
       warningLabel = "Vault active";
     }
   } else if (vaultData?.hasVault && vaultData.vaultedPercentage) {
+    // Fallback to on-chain vault contract data
     const vaultedPct = parseFloat(vaultData.vaultedPercentage);
     vaultDisplay = `${vaultedPct.toFixed(2)}%`;
 
@@ -177,6 +190,37 @@ function buildTokenomicsFromToken(
     } else if (vaultData.isFullyVested) {
       warningLabel =
         vaultedPct > 0 ? "Fully vested, unclaimed" : "Fully claimed";
+    }
+  } else if (token.clankerVaultPercentage) {
+    // Fallback to Clanker API vault data (initial config, not current state)
+    vaultDisplay = `${token.clankerVaultPercentage}%`;
+    warningLabel = "Vault configured";
+
+    if (token.clankerLockupEnd) {
+      const lockupDate = new Date(token.clankerLockupEnd * 1000);
+      const now = Date.now();
+      unlockDateDisplay = lockupDate.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
+      
+      if (now < token.clankerLockupEnd * 1000) {
+        warningLabel = "Creator vault locked";
+      } else if (token.clankerVestingEnd && now < token.clankerVestingEnd * 1000) {
+        warningLabel = "Vesting in progress";
+      } else {
+        warningLabel = "Fully vested";
+      }
+    }
+
+    if (token.clankerVestingEnd) {
+      const vestingDate = new Date(token.clankerVestingEnd * 1000);
+      fullyVestedDisplay = vestingDate.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      });
     }
   }
 
@@ -211,6 +255,7 @@ export default function CoinDetailsPage({
     dexData,
     vaultData,
     holderData,
+    devBuyData,
     loading: activitiesLoading,
   } = useTokenData(
     tokenDetails.contractAddress,
@@ -542,7 +587,8 @@ export default function CoinDetailsPage({
                     tokenDetails,
                     dexData,
                     vaultData,
-                    holderData
+                    holderData,
+                    devBuyData
                   )}
                 />
               </div>

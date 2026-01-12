@@ -65,9 +65,14 @@ import {
 // Admin wallet configuration
 const ADMIN_WALLET = process.env.ADMIN_WALLET_ADDRESS as Hex;
 const ADMIN_PRIVATE_KEY = process.env.ADMIN_PRIVATE_KEY as Hex;
+const API_SECRET = process.env.API_SECRET;
 
 if (!ADMIN_PRIVATE_KEY) {
   console.warn("Warning: ADMIN_PRIVATE_KEY not set in environment variables. This deprecated route will not function.");
+}
+
+if (!API_SECRET) {
+  console.warn("Warning: API_SECRET not set in environment variables. API will be unprotected.");
 }
 
 // Rate limit configurations
@@ -120,6 +125,20 @@ interface PublicDeployRequest {
 }
 
 export async function POST(request: NextRequest) {
+  // Check authentication
+  const authHeader = request.headers.get("authorization");
+  const apiSecret = authHeader?.replace("Bearer ", "");
+  
+  if (!apiSecret || apiSecret !== API_SECRET) {
+    return NextResponse.json(
+      {
+        error: "Unauthorized",
+        message: "Invalid or missing API secret. Please provide a valid Authorization header.",
+      },
+      { status: 401 }
+    );
+  }
+  
   const clientIp = getClientIp(request);
   
   // Check hourly rate limit
@@ -405,6 +424,11 @@ export async function GET() {
     documentation: {
       endpoint: "POST /api/v1/deploy",
       description: "Deploy a new token on Base via Clanker",
+      authentication: {
+        type: "Bearer Token",
+        header: "Authorization: Bearer YOUR_API_SECRET",
+        note: "Contact admin for API secret",
+      },
       rateLimits: {
         hourly: `${HOURLY_RATE_LIMIT.maxRequests} requests per hour`,
         daily: `${DAILY_RATE_LIMIT.maxRequests} requests per day`,

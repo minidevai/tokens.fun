@@ -38,6 +38,7 @@ interface RawClankerToken {
   tx_hash: string;
   warnings?: string[];
   pool_address?: string;
+  type?: string; // 'clanker_v4', 'clanker_v3', etc.
   related?: {
     market?: {
       marketCap?: number;
@@ -148,7 +149,13 @@ export async function getRawTokens(
     );
     if (!res.ok) return [];
     const json = await res.json();
-    return json.data || [];
+    
+    const allTokens: RawClankerToken[] = json.data || [];
+    
+    // Filter to only show clanker_v4 tokens
+    const filtered = allTokens.filter(t => t.type === 'clanker_v4');
+    
+    return filtered.slice(0, 20);
   } catch (error) {
     console.error("Clanker Fetch Error:", error);
     return [];

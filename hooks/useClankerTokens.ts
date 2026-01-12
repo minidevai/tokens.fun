@@ -27,7 +27,8 @@ export function useClankerTokens(limit = 8): UseClankerTokensResult {
         setLoading(true);
         const data = await fetchBaseAndMonadTokens(limit);
         if (!cancelled) {
-          setTokens(transformToCardData(data));
+          const transformed = transformToCardData(data);
+          setTokens(transformed);
           setError(null);
         }
       } catch (err) {
@@ -64,7 +65,8 @@ export function useRecentTokens(limit = 8): UseClankerTokensResult {
         setLoading(true);
         const data = await fetchRecentTokens(limit);
         if (!cancelled) {
-          setTokens(transformToCardData(data));
+          const transformed = transformToCardData(data);
+          setTokens(transformed);
           setError(null);
         }
       } catch (err) {
