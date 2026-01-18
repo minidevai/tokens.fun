@@ -8,6 +8,11 @@ export default function ConnectWalletButton() {
   const { login, logout, user, ready } = usePrivy();
   const [showConfirm, setShowConfirm] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
+
+  // States for Terms Popup
+  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown when clicking outside
@@ -53,6 +58,18 @@ export default function ConnectWalletButton() {
     setShowConfirm(false);
   };
 
+  // Terms and Conditions logic
+  const handleConnectClick = () => {
+    setShowTermsModal(true);
+  };
+
+  const handleTermsProceed = () => {
+    if (agreed) {
+      setShowTermsModal(false);
+      login();
+    }
+  };
+
   // Get wallet address for display
   const walletAddress = user?.wallet?.address;
   const shortAddress = walletAddress
@@ -63,7 +80,7 @@ export default function ConnectWalletButton() {
     <>
       {!user ? (
         <div className="px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border rounded-full flex items-center justify-center text-sm md:text-base hover:border-gray-400 hover:cursor-pointer">
-          <button onClick={login}>Connect Wallet</button>
+          <button onClick={handleConnectClick}>Connect Wallet</button>
         </div>
       ) : (
         <div className="relative" ref={dropdownRef}>
@@ -102,6 +119,63 @@ export default function ConnectWalletButton() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* TERMS AND CONDITIONS POPUP */}
+      {showTermsModal && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-[3rem] p-8 shadow-2xl w-full max-w-lg text-center border border-gray-100">
+            <h2 className="text-2xl font-bold mb-6">Terms of Service</h2>
+
+            <div className="flex items-end justify-center gap-3 mb-8 text-center">
+              <input
+                type="checkbox"
+                id="terms-popup"
+                checked={agreed}
+                onChange={(e) => setAgreed(e.target.checked)}
+                className="mt-1 h-5 w-5 rounded border-gray-300 accent-black cursor-pointer"
+              />
+              <label
+                htmlFor="terms-popup"
+                className="text-sm text-gray-600 cursor-pointer select-none leading-relaxed"
+              >
+                I agreeto the{" "}
+                <a href="/terms" className="text-black underline font-medium">
+                  Terms & Conditions
+                </a>{" "}
+                and{" "}
+                <a href="/privacy" className="text-black underline font-medium">
+                  Privacy Policy
+                </a>
+                .
+              </label>
+            </div>
+
+            <div className="flex flex-col items-center gap-3">
+              <button
+                onClick={handleTermsProceed}
+                disabled={!agreed}
+                className={`px-8 py-4 rounded-full font-semibold transition-all ${
+                  agreed
+                    ? "bg-primary text-white hover:bg-opacity-90"
+                    : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                }`}
+              >
+                Proceed to Connect
+              </button>
+
+              <button
+                onClick={() => {
+                  setShowTermsModal(false);
+                  setAgreed(false);
+                }}
+                className="px-4 py-3 text-gray-500 text-sm font-medium hover:text-negative transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
