@@ -11,10 +11,10 @@ export default function TermsPage() {
       <main className="max-w-4xl mx-auto px-4 py-16 md:py-24">
         {/* Header Section */}
         <div className="mb-12">
-          <h1 className="text-4xl md:text-5xl font-bold mb-3 font-title">
-            Terms & Conditions
+          <h1 className="text-4xl whitespace-nowrap md:text-5xl font-bold mb-3 font-title">
+            TOKENFI INC. – TERMS & CONDITIONS
           </h1>
-          <p className="text-text-subtle text-sm">
+          <p className="text-text-subtle text-md">
             Last Updated: December 25, 2025
           </p>
         </div>
@@ -22,12 +22,22 @@ export default function TermsPage() {
         {/* Introduction */}
         <div className="mb-12 pb-8 border-b border-border">
           <p className="text-text-muted leading-relaxed mb-4">
-            These Terms & Conditions (&quot;Terms&quot; or
-            &quot;Agreement&quot;) govern your access to and use of all products
-            and services operated by <strong>TokenFi Inc.</strong>, a Delaware
-            corporation (&quot;TokenFi,&quot; &quot;we,&quot; &quot;us,&quot; or
-            &quot;our&quot;), including but not limited to tokens.fun and
-            Minidev (collectively, the &quot;Platforms&quot;).
+            These Terms & Conditions (&quot;
+            <span className="text-text font-semibold">Terms</span>&quot; or
+            &quot;<span className="text-text font-semibold">Agreement</span>
+            &quot;) govern your access to and use of all products and services
+            operated by{" "}
+            <strong className="text-text font-semibold">TokenFi Inc.</strong>, a
+            Delaware corporation (&quot;
+            <span className="text-text font-semibold">TokenFi</span>,&quot;
+            &quot;<span className="text-text font-semibold">we</span>,&quot;
+            &quot;<span className="text-text font-semibold">us</span>,&quot; or
+            &quot;<span className="text-text font-semibold">our</span>&quot;),
+            including but not limited to
+            <span className="text-text font-semibold">tokens.fun</span> and{" "}
+            <span className="text-text font-semibold">Minidev</span>{" "}
+            (collectively, the &quot;
+            <span className="text-text font-semibold">Platforms</span>&quot;).
           </p>
           <p className="text-text-muted leading-relaxed">
             By accessing or using any Platform, you agree to be bound by these
@@ -41,10 +51,18 @@ export default function TermsPage() {
             1. Structure of These Terms
           </h2>
           <p className="text-text-muted leading-relaxed">
-            Certain Platforms are subject to product-specific addenda
-            (&quot;Product Addenda&quot;). In the event of any conflict between
-            these Terms and a Product Addendum, the Product Addendum shall
-            prevail only with respect to that Platform.
+            Certain Platforms are subject to{" "}
+            <span className="text-text font-semibold">
+              product-specific addenda
+            </span>
+            (&quot;
+            <span className="text-text font-semibold">Product Addenda</span>
+            &quot;). In the event of any conflict between these Terms and a
+            Product Addendum, the Product Addendum shall prevail{" "}
+            <span className="text-text font-semibold">
+              only with respect to that Platform
+            </span>
+            .
           </p>
         </section>
 
@@ -58,11 +76,16 @@ export default function TermsPage() {
             2.1 Software-Only Interface
           </h3>
           <p className="text-text-muted leading-relaxed mb-3">
-            The Platforms provide non-custodial software interfaces that allow
-            users to interact with third-party decentralized protocols and smart
-            contracts.
+            The Platforms provide{" "}
+            <span className="text-text font-semibold">
+              non-custodial software interfaces
+            </span>{" "}
+            that allow users to interact with third-party decentralized
+            protocols and smart contracts.
           </p>
-          <p className="text-text-muted mb-2">TokenFi does not:</p>
+          <p className="text-text-muted mb-2">
+            TokenFi does <span className="text-text font-semibold">not</span>:
+          </p>
           <ul className="space-y-2 mb-4">
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
@@ -86,14 +109,19 @@ export default function TermsPage() {
             </li>
           </ul>
           <p className="text-text-muted leading-relaxed mb-6">
-            All blockchain transactions occur directly between users and
-            third-party protocols.
+            All blockchain transactions occur{" "}
+            <span className="text-text font-semibold">
+              directly between users and third-party protocols
+            </span>
+            .
           </p>
 
           <h3 className="text-lg font-semibold mb-3 text-text">
             2.2 No Financial Institution
           </h3>
-          <p className="text-text-muted mb-2">TokenFi is not:</p>
+          <p className="text-text-muted mb-2">
+            TokenFi is <span className="text-text font-semibold">not</span>:
+          </p>
           <ul className="space-y-2 mb-3">
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
@@ -134,27 +162,51 @@ export default function TermsPage() {
           <ul className="space-y-2 mb-4">
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
-              <span>Clanker SDK</span>
+              <span className="font-semibold underline text-blue-700">
+                Clanker SDK
+              </span>
             </li>
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
-              <span>Uniswap (including Uniswap v4 pools)</span>
+              <span>
+                <span className="font-semibold underline text-blue-700">
+                  Uniswap
+                </span>{" "}
+                <span className="text-text font-semibold no-underline">
+                  (including Uniswap v4 pools)
+                </span>
+              </span>
             </li>
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
-              <span>public blockchains like Base, Monad and Solana</span>
+              <span>
+                public blockchains like{" "}
+                <span className="font-semibold underline text-blue-700">
+                  Base
+                </span>
+                ,{" "}
+                <span className="font-semibold underline text-blue-700">
+                  Monad
+                </span>{" "}
+                <span className="text-text font-semibold">and</span>{" "}
+                <span className="font-semibold underline text-blue-700">
+                  Solana
+                </span>
+              </span>
             </li>
           </ul>
           <p className="text-text-muted leading-relaxed mb-6">
-            TokenFi does not deploy, audit, operate, or control these protocols.
+            TokenFi does <span className="text-text font-semibold">not</span>{" "}
+            deploy, audit, operate, or control these protocols.
           </p>
 
           <h3 className="text-lg font-semibold mb-3 text-text">
             3.2 Fees & Revenue Splits
           </h3>
           <p className="text-text-muted leading-relaxed mb-3">
-            Certain interactions may generate protocol-level fees (e.g., Uniswap
-            pool fees). You acknowledge that:
+            Certain interactions may generate{" "}
+            <span className="text-text font-semibold">protocol-level fees</span>{" "}
+            (e.g., Uniswap pool fees). You acknowledge that:
           </p>
           <ul className="space-y-2">
             <li className="flex items-start text-text-muted">
@@ -166,7 +218,10 @@ export default function TermsPage() {
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>
-                fees may be split between Clanker, Minidev, and token creators
+                fees may be split between{" "}
+                <span className="text-text font-semibold">Clanker</span>,{" "}
+                <span className="text-text font-semibold">Minidev</span>, and{" "}
+                <span className="text-text font-semibold">token creators</span>
               </span>
             </li>
             <li className="flex items-start text-text-muted">
@@ -196,7 +251,10 @@ export default function TermsPage() {
           <ul className="space-y-2 mb-3">
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
-              <span>you are at least 18 years old</span>
+              <span>
+                you are at least{" "}
+                <span className="text-text font-semibold">18 years old</span>
+              </span>
             </li>
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
@@ -217,7 +275,9 @@ export default function TermsPage() {
           <h2 className="text-2xl font-bold mb-4 text-position">
             5. No Investment Advice; No Securities Representation
           </h2>
-          <p className="text-text-muted mb-2">TokenFi does not:</p>
+          <p className="text-text-muted mb-2">
+            TokenFi does <span className="text-text font-semibold">not</span>:
+          </p>
           <ul className="space-y-2 mb-4">
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
@@ -233,8 +293,12 @@ export default function TermsPage() {
             </li>
           </ul>
           <p className="text-text-muted leading-relaxed">
-            Token classification depends on user conduct and jurisdiction. You
-            assume all regulatory and compliance risk.
+            Token classification depends on user conduct and jurisdiction.
+            <br />
+            <span className="text-text font-semibold">
+              You assume all regulatory and compliance risk
+            </span>
+            .
           </p>
         </section>
 
@@ -265,7 +329,8 @@ export default function TermsPage() {
             </li>
           </ul>
           <p className="text-text-muted leading-relaxed">
-            Blockchain transactions are irreversible.
+            Blockchain transactions are{" "}
+            <span className="text-text font-semibold">irreversible</span>.
           </p>
         </section>
 
@@ -307,15 +372,20 @@ export default function TermsPage() {
         {/* Section 8 - Important callout */}
         <section className="mb-10">
           <h2 className="text-2xl font-bold mb-4 text-position">
-            8. Compliance, Sanctions & Unlawful Use
+            8. Compliance, Sanctions & Unlawful Use{" "}
+            <span className="italic">(AML / COMPLIANCE CLAUSE)</span>
           </h2>
           <div className="bg-bg-secondary border border-border rounded-xl p-6 mb-4">
             <p className="text-text-muted leading-relaxed mb-3">
-              The Platforms are provided as non-custodial software interfaces
-              only. TokenFi does not provide custodial services, process fiat
+              The Platforms are provided as{" "}
+              <span className="font-semibold text-text">
+                non-custodial software interfaces only
+              </span>
+              . TokenFi does not provide custodial services, process fiat
               currency, or execute transactions on behalf of users. Accordingly,
-              TokenFi does not conduct customer due diligence, identity
-              verification, or transaction monitoring.
+              TokenFi does <span className="font-semibold text-text">not</span>{" "}
+              conduct customer due diligence, identity verification, or
+              transaction monitoring.
             </p>
           </div>
           <p className="text-text-muted mb-2">
@@ -363,8 +433,11 @@ export default function TermsPage() {
             user-generated content) are owned by TokenFi or its licensors.
           </p>
           <p className="text-text-muted leading-relaxed">
-            You are granted a limited, revocable, non-transferable license to
-            use the Platforms for lawful purposes.
+            You are granted a{" "}
+            <span className="font-semibold text-text">limited</span>,{" "}
+            <span className="font-semibold text-text">revocable</span>,{" "}
+            <span className="font-semibold text-text">non-transferable</span>{" "}
+            license to use the Platforms for lawful purposes.
           </p>
         </section>
 
@@ -387,7 +460,12 @@ export default function TermsPage() {
             </li>
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
-              <span>termination affects interface access only</span>
+              <span>
+                termination affects{" "}
+                <span className="font-semibold text-text">
+                  interface access only
+                </span>
+              </span>
             </li>
           </ul>
         </section>
@@ -399,8 +477,11 @@ export default function TermsPage() {
           </h2>
           <div className="bg-bg-tertiary border border-border rounded-xl p-6">
             <p className="text-text font-semibold mb-3">
-              THE PLATFORMS ARE PROVIDED &quot;AS IS&quot; AND &quot;AS
-              AVAILABLE.&quot;
+              THE PLATFORMS ARE PROVIDED &quot;
+              <span className="font-semibold text-text">AS IS</span>&quot;{" "}
+              <span className="font-semibold text-text">AND</span> &quot;
+              <span className="font-semibold text-text">AS AVAILABLE</span>
+              .&quot;
             </p>
             <p className="text-text-muted mb-2">
               TOKENFI DISCLAIMS ALL WARRANTIES, INCLUDING:
@@ -458,8 +539,11 @@ export default function TermsPage() {
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>
-                Total liability shall not exceed fees paid to TokenFi in the
-                preceding 12 months, if any
+                Total liability shall not exceed{" "}
+                <span className="font-semibold text-text">
+                  fees paid to TokenFi in the preceding 12 months
+                </span>
+                , if any
               </span>
             </li>
           </ul>
@@ -501,8 +585,9 @@ export default function TermsPage() {
           </h3>
           <p className="text-text-muted leading-relaxed mb-6">
             You agree to first notify TokenFi of any dispute and engage in
-            good-faith efforts to resolve it. If unresolved within ninety (90)
-            days, either party may initiate arbitration.
+            good-faith efforts to resolve it. If unresolved within{" "}
+            <span className="font-semibold text-text">ninety (90) days</span>,
+            either party may initiate arbitration.
           </p>
 
           <h3 className="text-lg font-semibold mb-3 text-text">
@@ -511,28 +596,37 @@ export default function TermsPage() {
           <div className="bg-bg-secondary border-l-4 border-primary rounded-r-xl p-6 mb-4">
             <p className="text-text-muted leading-relaxed mb-3">
               All disputes arising out of or relating to these Terms or the
-              Platforms shall be resolved exclusively by final and binding
-              arbitration.
+              Platforms shall be resolved{" "}
+              <span className="font-semibold text-text">
+                exclusively by final and binding arbitration
+              </span>
+              .
             </p>
             <ul className="space-y-2">
               <li className="flex items-start text-text-muted">
-                <span className="font-semibold mr-2">Institution:</span>
+                <span className="text-text font-semibold mr-2">
+                  Institution:
+                </span>
                 <span>Gujarat Chamber of Commerce & Industries (GCCI)</span>
               </li>
               <li className="flex items-start text-text-muted">
-                <span className="font-semibold mr-2">Rules:</span>
+                <span className="text-text font-semibold mr-2">Rules:</span>
                 <span>GCCI Arbitration Rules (incorporated by reference)</span>
               </li>
               <li className="flex items-start text-text-muted">
-                <span className="font-semibold mr-2">Seat / Legal Place:</span>
+                <span className="text-text font-semibold mr-2">
+                  Seat / Legal Place:
+                </span>
                 <span>Ahmedabad, India</span>
               </li>
               <li className="flex items-start text-text-muted">
-                <span className="font-semibold mr-2">Language:</span>
+                <span className="text-text font-semibold mr-2">Language:</span>
                 <span>English</span>
               </li>
               <li className="flex items-start text-text-muted">
-                <span className="font-semibold mr-2">Arbitrator:</span>
+                <span className="text-text font-semibold mr-2">
+                  Arbitrator:
+                </span>
                 <span>Sole arbitrator appointed per GCCI bye-laws</span>
               </li>
             </ul>
@@ -563,8 +657,13 @@ export default function TermsPage() {
             14.4 Governing Law
           </h3>
           <p className="text-text-muted leading-relaxed">
-            These Terms are governed by the laws of India, and the Arbitration
-            and Conciliation Act, 1996.
+            These Terms are governed by the{" "}
+            <span className="font-semibold text-text">laws of India</span>, and
+            the{" "}
+            <span className="font-semibold text-text">
+              Arbitration and Conciliation Act, 1996
+            </span>
+            .
           </p>
         </section>
 
@@ -573,27 +672,31 @@ export default function TermsPage() {
           <h2 className="text-2xl font-bold mb-4 text-position">15. General</h2>
           <ul className="space-y-2">
             <li className="flex items-start text-text-muted">
-              <span className="font-semibold mr-2">Severability:</span>
+              <span className="text-text font-semibold mr-2">
+                Severability:
+              </span>
               <span>
                 Invalid provisions are severed without affecting the rest
               </span>
             </li>
             <li className="flex items-start text-text-muted">
-              <span className="font-semibold mr-2">Assignment:</span>
+              <span className="text-text font-semibold mr-2">Assignment:</span>
               <span>TokenFi may assign these Terms freely</span>
             </li>
             <li className="flex items-start text-text-muted">
-              <span className="font-semibold mr-2">
+              <span className="text-text font-semibold mr-2">
                 Electronic Communications:
               </span>
               <span>You consent to electronic notices</span>
             </li>
             <li className="flex items-start text-text-muted">
-              <span className="font-semibold mr-2">Entire Agreement:</span>
-              <span>
-                These Terms, together with Product Addenda, Risk Disclosure,
-                Privacy Policy, and Token Creator Agreement, constitute the
-                entire agreement
+              <span className="text-text font-semibold mr-2">
+                Entire Agreement:
+                <span className="ml-2 text-text-muted font-normal">
+                  These Terms, together with Product Addenda, Risk Disclosure,
+                  Privacy Policy, and Token Creator Agreement, constitute the
+                  entire agreement
+                </span>
               </span>
             </li>
           </ul>
@@ -622,8 +725,12 @@ export default function TermsPage() {
                 <span>you assume all risks associated with digital assets</span>
               </li>
             </ul>
-            <p className="text-text font-semibold">
-              If you do not agree, do not use the Platforms.
+            <p>
+              If you do not agree,{" "}
+              <span className="text-text font-semibold">
+                do not use the Platforms
+              </span>
+              .
             </p>
           </div>
         </section>
