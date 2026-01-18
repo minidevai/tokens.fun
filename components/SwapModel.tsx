@@ -111,6 +111,10 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const sellBalance = isBuyMode ? ethBalance : tokenBalance;
   const buyBalance = isBuyMode ? tokenBalance : ethBalance;
 
+  // States for Terms Popup
+  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+
   // Fetch balances
   const fetchBalances = useCallback(async () => {
     if (!wallets.length || !tokenInfo) return;
@@ -118,7 +122,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     setLoadingBalances(true);
     try {
       const baseProvider = new ethers.providers.JsonRpcProvider(
-        "https://mainnet.base.org"
+        "https://mainnet.base.org",
       );
       const userAddress = await wallets[0].address;
 
@@ -127,21 +131,27 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
       const rawEth = ethers.utils.formatEther(ethBal);
       setRawEthBalance(rawEth);
       setEthBalance(parseFloat(rawEth).toFixed(4));
-      
+
       // Fetch token balance
       if (tokenInfo.address !== ethers.constants.AddressZero) {
         const tokenContract = new ethers.Contract(
           tokenInfo.address,
           ERC20_BALANCE_ABI,
-          baseProvider
+          baseProvider,
         );
         const tokenBal = await tokenContract.balanceOf(userAddress);
         const decimals = await tokenContract.decimals();
-        const formatted = parseFloat(ethers.utils.formatUnits(tokenBal, decimals));
+        const formatted = parseFloat(
+          ethers.utils.formatUnits(tokenBal, decimals),
+        );
         // Store raw balance for Max button precision
         setRawTokenBalance(ethers.utils.formatUnits(tokenBal, decimals));
         // Store formatted balance for display
-        setTokenBalance(formatted > 1000000 ? formatted.toExponential(2) : formatted.toFixed(2));
+        setTokenBalance(
+          formatted > 1000000
+            ? formatted.toExponential(2)
+            : formatted.toFixed(2),
+        );
       }
     } catch (err) {
       console.error("Error fetching balances:", err);
@@ -173,7 +183,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     // Clear balances to avoid showing previous token's balance
     setTokenBalance("0.00");
     setRawTokenBalance("0");
-    
+
     // Set loading state to true so "Loading..." is shown until fetch completes
     if (targetToken) {
       setLoadingBalances(true);
@@ -196,7 +206,14 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   useEffect(() => {
     // Don't fetch quote if no input, empty input, or zero input
     const inputNum = parseFloat(inputAmount);
-    if (!wallets.length || !inputAmount || !sellToken || !buyToken || isNaN(inputNum) || inputNum <= 0) {
+    if (
+      !wallets.length ||
+      !inputAmount ||
+      !sellToken ||
+      !buyToken ||
+      isNaN(inputNum) ||
+      inputNum <= 0
+    ) {
       setOutputAmount("");
       setError(null); // Clear any previous error for empty/zero input
       return;
@@ -218,7 +235,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
           buyToken.address,
           inputAmount,
           sellToken.decimals,
-          poolAddress
+          poolAddress,
         );
 
         if (quote) {
@@ -226,7 +243,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
             undefined,
             {
               maximumFractionDigits: 6,
-            }
+            },
           );
           setOutputAmount(formatted);
           setIsDynamicFeePool(quote.isDynamicFeePool || false);
@@ -273,12 +290,12 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const handleSuggestedTokenPercentage = (percentage: number | "max") => {
     const balance = parseFloat(tokenBalance.replace(/,/g, ""));
     if (isNaN(balance) || balance <= 0) return;
-    
+
     if (percentage === "max") {
       // Use raw balance with smart rounding to avoid precision issues
       const rawBalance = parseFloat(rawTokenBalance);
       // For large balances (>1000), floor to whole numbers
-      // For medium balances (1-1000), floor to 2 decimal places  
+      // For medium balances (1-1000), floor to 2 decimal places
       // For small balances (<1), floor to 4 decimal places
       let maxAmount: number;
       if (rawBalance >= 10000) {
@@ -293,7 +310,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
       }
       setInputAmount(maxAmount > 0 ? maxAmount.toString() : "0");
     } else {
-      const amount = balance * percentage / 100;
+      const amount = (balance * percentage) / 100;
       // Floor to 2 decimal places
       const floored = Math.floor(amount * 100) / 100;
       setInputAmount(floored.toFixed(2));
@@ -377,7 +394,9 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     // Validate minimum swap amount for ETH
     const amountNum = parseFloat(inputAmount);
     if (sellToken.symbol === "ETH" && amountNum < MIN_ETH_SWAP) {
-      setError(`Minimum swap amount is ${MIN_ETH_SWAP} ETH (~$${(MIN_ETH_SWAP * 3000).toFixed(0)}). Small swaps may fail due to fees and slippage.`);
+      setError(
+        `Minimum swap amount is ${MIN_ETH_SWAP} ETH (~$${(MIN_ETH_SWAP * 3000).toFixed(0)}). Small swaps may fail due to fees and slippage.`,
+      );
       return;
     }
 
@@ -438,7 +457,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
         sellToken.address,
         buyToken.address,
         inputAmount,
-        sellToken.decimals
+        sellToken.decimals,
       );
 
       if (!result.ok) {
@@ -471,6 +490,18 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   if (!open) return null;
 
   const actionLabel = isBuyMode ? "Buy" : "Sell";
+
+  // Terms and Conditions logic
+  const handleConnectClick = () => {
+    setShowTermsModal(true);
+  };
+
+  const handleTermsProceed = () => {
+    if (agreed) {
+      setShowTermsModal(false);
+      login();
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4">
@@ -723,8 +754,8 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                       {error.toLowerCase().includes("insufficient")
                         ? "You don't have enough tokens to complete this swap. Try a smaller amount."
                         : error.length > 100
-                        ? error.slice(0, 100) + "..."
-                        : error}
+                          ? error.slice(0, 100) + "..."
+                          : error}
                     </p>
                   </div>
                 </div>
@@ -758,7 +789,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
               // </div>
               <div className="mt-5">
                 <button
-                  onClick={login}
+                  onClick={handleConnectClick}
                   className="w-full rounded-full bg-primary py-4 text-white font-bold text-lg hover:bg-[#28a84d] transition-all flex items-center justify-center gap-2"
                 >
                   Connect Wallet
@@ -857,9 +888,81 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                 );
               })()
             )}
+
+            {/* Passive Risk Disclosure Footer */}
+            <div className="mt-6 px-2 text-center">
+              <p className="text-xs text-gray-500 leading-relaxed">
+                Trading tokens involves risk. Review the{" "}
+                <a
+                  href="/risk-disclosure"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:underline font-medium"
+                >
+                  Risk Disclosure
+                </a>
+                .
+              </p>
+            </div>
           </>
         )}
       </div>
+      {/* TERMS AND CONDITIONS POPUP */}
+      {showTermsModal && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-[3rem] p-8 shadow-2xl w-full max-w-lg text-center border border-gray-100">
+            <h2 className="text-2xl font-bold mb-6">Terms of Service</h2>
+
+            <div className="flex items-end justify-center gap-3 mb-8 text-center">
+              <input
+                type="checkbox"
+                id="terms-popup"
+                checked={agreed}
+                onChange={(e) => setAgreed(e.target.checked)}
+                className="mt-1 h-5 w-5 rounded border-gray-300 accent-black cursor-pointer"
+              />
+              <label
+                htmlFor="terms-popup"
+                className="text-sm text-gray-600 cursor-pointer select-none leading-relaxed"
+              >
+                I agreeto the{" "}
+                <a href="/terms" className="text-black underline font-medium">
+                  Terms & Conditions
+                </a>{" "}
+                and{" "}
+                <a href="/privacy" className="text-black underline font-medium">
+                  Privacy Policy
+                </a>
+                .
+              </label>
+            </div>
+
+            <div className="flex flex-col items-center gap-3">
+              <button
+                onClick={handleTermsProceed}
+                disabled={!agreed}
+                className={`px-8 py-4 rounded-full font-semibold transition-all ${
+                  agreed
+                    ? "bg-primary text-white hover:bg-opacity-90"
+                    : "bg-gray-100 text-gray-400 cursor-not-allowed"
+                }`}
+              >
+                Proceed to Connect
+              </button>
+
+              <button
+                onClick={() => {
+                  setShowTermsModal(false);
+                  setAgreed(false);
+                }}
+                className="px-4 py-3 text-gray-500 text-sm font-medium hover:text-negative transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
