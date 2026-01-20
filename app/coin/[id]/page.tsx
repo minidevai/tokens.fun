@@ -24,6 +24,8 @@ interface ClankerApiToken {
   priceUsd?: number;
   socialLinks?: Array<{ name: string; link: string }>;
   creator_address?: string;
+  msg_sender?: string;  // The wallet that deployed the token
+  admin?: string;       // Token admin address
   extensions?: {
     vault?: {
       amount: string;
@@ -32,6 +34,13 @@ interface ClankerApiToken {
         lockDuration: number;
         vestDuration: number;
       };
+    };
+    fees?: {
+      recipients?: Array<{
+        bps: number;
+        admin: string;
+        recipient: string;
+      }>;
     };
   };
   related?: {
@@ -92,9 +101,18 @@ export default async function CoinPage({ params }: Props) {
 
   const token = await fetchToken(id);
   if (!token) notFound();
+  
+  // Debug: Log full Clanker API response to see available fields
+  console.log("[CoinPage] Full Clanker token data:", JSON.stringify(token, null, 2));
 
   // Fetch tokenomics from our database
   const ourToken = await fetchOurToken(id);
+  
+  // Debug logs for deployer address
+  console.log("[CoinPage] Token ID:", id);
+  console.log("[CoinPage] ourToken data:", ourToken);
+  console.log("[CoinPage] ourToken.deployerAddress:", ourToken?.deployerAddress);
+  console.log("[CoinPage] token.msg_sender (from Clanker):", token.msg_sender);
 
   const market = token.related?.market;
   const user = token.related?.user;
@@ -163,7 +181,24 @@ export default async function CoinPage({ params }: Props) {
     clankerVaultPercentage: clankerVaultPercentage ? (Number(clankerVaultPercentage) / 100).toFixed(2) : null,
     clankerLockupEnd,
     clankerVestingEnd,
+    // Deployer info from our database or Clanker API (msg_sender is the deployer wallet)
+    deployerAddress: ourToken?.deployerAddress || token.msg_sender,
+    // Extract admin (highest bps) and creator (second highest bps) from fee recipients
+    adminAddress: (() => {
+      const recipients = token.extensions?.fees?.recipients;
+      if (!recipients || recipients.length === 0) return null;
+      const sorted = [...recipients].sort((a, b) => b.bps - a.bps);
+      return sorted[0]?.recipient || null;
+    })(),
+    creatorAddress: (() => {
+      const recipients = token.extensions?.fees?.recipients;
+      if (!recipients || recipients.length < 2) return null;
+      const sorted = [...recipients].sort((a, b) => b.bps - a.bps);
+      return sorted[1]?.recipient || null;
+    })(),
   };
+  
+  console.log("[CoinPage] Final tokenDetails.deployerAddress:", tokenDetails.deployerAddress);
 
   return (
     <div className="min-h-screen w-full">

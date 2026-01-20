@@ -34,6 +34,9 @@ export async function GET(request: NextRequest) {
     }
 
     const token = tokens[0];
+    
+    console.log("[our-token API] Found token:", token.tokenAddress);
+    console.log("[our-token API] deployerAddress from DB:", token.deployerAddress);
 
     return NextResponse.json({
       success: true,

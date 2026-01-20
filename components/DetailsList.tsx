@@ -84,12 +84,27 @@ export default function DetailsList({ details }: DetailsListProps) {
         value={details.contractAddress}
         copyable
       />
-      <DetailsRow label="Creator" value={details.creator} copyable />
-      <DetailsRow
-        label="Admin Address"
-        value={details.adminAddress}
-        copyable
-      />
+      {details.deployerAddress && (
+        <DetailsRow
+          label="Deployer Address"
+          value={details.deployerAddress}
+          copyable
+        />
+      )}
+      {details.creatorAddress && (
+        <DetailsRow
+          label="Creator Address"
+          value={details.creatorAddress}
+          copyable
+        />
+      )}
+      {details.adminAddress && (
+        <DetailsRow
+          label="Admin Address"
+          value={details.adminAddress}
+          copyable
+        />
+      )}
       <DetailsRow label="Created" value={details.created} />
       <DetailsRow label="Cast Hash" value={details.castHash} copyable />
     </div>
