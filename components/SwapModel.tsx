@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { Web3Provider } from "@ethersproject/providers";
 import {
@@ -14,6 +14,7 @@ import { IoChevronDown, IoChevronUp, IoWallet } from "react-icons/io5";
 import { executeBaseSwap, getBaseQuote } from "@/app/lib/uniswap/baseSwap";
 import type { SwapTokenInfo } from "@/app/providers/ModalProvider";
 import { ethers } from "ethers";
+import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 
 interface Props {
   open: boolean;
@@ -61,6 +62,18 @@ const ERC20_BALANCE_ABI = [
   "function decimals() view returns (uint8)",
 ];
 
+// Singleton provider to avoid recreating on every fetch
+let cachedProvider: ethers.providers.JsonRpcProvider | null = null;
+const getBaseProvider = () => {
+  if (!cachedProvider) {
+    cachedProvider = new ethers.providers.JsonRpcProvider("https://mainnet.base.org");
+  }
+  return cachedProvider;
+};
+
+// Cache decimals since they never change
+const decimalsCache = new Map<string, number>();
+
 // Cha-ching sound effect from MP3 file
 const playSuccessSound = () => {
   try {
@@ -84,6 +97,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const { authenticated, login } = usePrivy();
   const { wallets } = useWallets();
   const modalRef = useRef<HTMLDivElement>(null);
+  const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } = useEnsureBaseNetwork();
 
   // isBuyMode: true = buying token with ETH (Sell ETH), false = selling token for ETH (Sell Token)
   const [isBuyMode, setIsBuyMode] = useState(true);
@@ -121,37 +135,55 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
     setLoadingBalances(true);
     try {
-      const baseProvider = new ethers.providers.JsonRpcProvider(
-        "https://mainnet.base.org",
-      );
+      const baseProvider = getBaseProvider();
       const userAddress = await wallets[0].address;
 
-      // Fetch ETH balance
-      const ethBal = await baseProvider.getBalance(userAddress);
-      const rawEth = ethers.utils.formatEther(ethBal);
-      setRawEthBalance(rawEth);
-      setEthBalance(parseFloat(rawEth).toFixed(4));
-
-      // Fetch token balance
+      // Fetch ETH and token balance in parallel
       if (tokenInfo.address !== ethers.constants.AddressZero) {
         const tokenContract = new ethers.Contract(
           tokenInfo.address,
           ERC20_BALANCE_ABI,
           baseProvider,
         );
-        const tokenBal = await tokenContract.balanceOf(userAddress);
-        const decimals = await tokenContract.decimals();
-        const formatted = parseFloat(
-          ethers.utils.formatUnits(tokenBal, decimals),
-        );
-        // Store raw balance for Max button precision
+
+        // Check cache for decimals
+        let decimals = decimalsCache.get(tokenInfo.address.toLowerCase());
+        
+        // Fetch ETH balance, token balance, and decimals (if not cached) in parallel
+        const promises: [Promise<ethers.BigNumber>, Promise<ethers.BigNumber>, Promise<number>?] = [
+          baseProvider.getBalance(userAddress),
+          tokenContract.balanceOf(userAddress),
+        ];
+        
+        if (decimals === undefined) {
+          promises.push(tokenContract.decimals());
+        }
+
+        const results = await Promise.all(promises);
+        const ethBal = results[0];
+        const tokenBal = results[1];
+        
+        // Get decimals from cache or from the fetch result
+        if (decimals === undefined) {
+          decimals = results[2] as number;
+          decimalsCache.set(tokenInfo.address.toLowerCase(), decimals);
+        }
+
+        // Update ETH balance
+        const rawEth = ethers.utils.formatEther(ethBal);
+        setRawEthBalance(rawEth);
+        setEthBalance(parseFloat(rawEth).toFixed(4));
+
+        // Update token balance
+        const formatted = parseFloat(ethers.utils.formatUnits(tokenBal, decimals));
         setRawTokenBalance(ethers.utils.formatUnits(tokenBal, decimals));
-        // Store formatted balance for display
-        setTokenBalance(
-          formatted > 1000000
-            ? formatted.toExponential(2)
-            : formatted.toFixed(2),
-        );
+        setTokenBalance(formatted > 1000000 ? formatted.toExponential(2) : formatted.toFixed(2));
+      } else {
+        // Only fetch ETH balance
+        const ethBal = await baseProvider.getBalance(userAddress);
+        const rawEth = ethers.utils.formatEther(ethBal);
+        setRawEthBalance(rawEth);
+        setEthBalance(parseFloat(rawEth).toFixed(4));
       }
     } catch (err) {
       console.error("Error fetching balances:", err);
@@ -379,6 +411,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const isSwapDisabled = (): boolean => {
     if (!authenticated || wallets.length === 0 || !buyToken || !sellToken)
       return true;
+    if (!isCorrectNetwork || isSwitching) return true; // Must be on Base network
     if (!inputAmount || inputAmount.trim() === "") return true;
     if (!outputAmount) return true; // No quote available
     if (loading) return true;
@@ -390,6 +423,12 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const handleSwap = async () => {
     if (!authenticated || wallets.length === 0 || !buyToken || !sellToken)
       return;
+
+    // Ensure we're on the correct network
+    if (!isCorrectNetwork) {
+      setError("Please switch to Base network to continue");
+      return;
+    }
 
     // Validate minimum swap amount for ETH
     const amountNum = parseFloat(inputAmount);
@@ -407,49 +446,6 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     try {
       const eip1193Provider = await wallets[0].getEthereumProvider();
       const provider = new Web3Provider(eip1193Provider);
-
-      const network = await provider.getNetwork();
-      const BASE_CHAIN_ID = 8453;
-
-      if (network.chainId !== BASE_CHAIN_ID) {
-        try {
-          await eip1193Provider.request({
-            method: "wallet_switchEthereumChain",
-            params: [{ chainId: `0x${BASE_CHAIN_ID.toString(16)}` }],
-          });
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-        } catch (switchError: any) {
-          if (switchError.code === 4902) {
-            try {
-              await eip1193Provider.request({
-                method: "wallet_addEthereumChain",
-                params: [
-                  {
-                    chainId: `0x${BASE_CHAIN_ID.toString(16)}`,
-                    chainName: "Base",
-                    nativeCurrency: {
-                      name: "Ether",
-                      symbol: "ETH",
-                      decimals: 18,
-                    },
-                    rpcUrls: ["https://mainnet.base.org"],
-                    blockExplorerUrls: ["https://basescan.org"],
-                  },
-                ],
-              });
-            } catch {
-              setError("Failed to add Base network to wallet");
-              setLoading(false);
-              return;
-            }
-          } else {
-            setError("Please switch to Base network in your wallet");
-            setLoading(false);
-            return;
-          }
-        }
-      }
-
       const signer = provider.getSigner();
 
       const result = await executeBaseSwap(
@@ -759,6 +755,38 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                     </p>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* Network Warning */}
+            {authenticated && wallets.length > 0 && !isCorrectNetwork && (
+              <div className="mt-4 p-4 rounded-2xl bg-orange-50 border border-orange-200">
+                <div className="flex items-start gap-3">
+                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center">
+                    <FiAlertCircle className="w-6 h-6 text-orange-600" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-base font-semibold text-orange-700">
+                      Wrong Network
+                    </p>
+                    <p className="text-xs text-orange-600 mt-0.5">
+                      {isSwitching 
+                        ? "Switching to Base network..." 
+                        : switchError 
+                          ? switchError 
+                          : "Please switch to Base network to continue"}
+                    </p>
+                  </div>
+                </div>
+                {switchError && (
+                  <button
+                    onClick={retrySwitchNetwork}
+                    disabled={isSwitching}
+                    className="mt-3 w-full py-2 rounded-xl bg-orange-100 hover:bg-orange-200 transition-colors text-orange-700 text-sm font-medium disabled:opacity-50"
+                  >
+                    {isSwitching ? "Switching..." : "Retry Switch to Base"}
+                  </button>
+                )}
               </div>
             )}
 

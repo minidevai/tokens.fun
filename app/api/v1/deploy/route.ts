@@ -62,17 +62,17 @@ import {
  * - urls: Object with clankerWorld and basescan URLs
  */
 
-// Admin wallet configuration
+// Wallet configuration
 const ADMIN_WALLET = process.env.ADMIN_WALLET_ADDRESS as Hex;
-const ADMIN_PRIVATE_KEY = process.env.ADMIN_PRIVATE_KEY as Hex;
-const API_SECRET = process.env.API_SECRET;
+const TOKENS_GAS_WALLET_PRIVATE_KEY = process.env.TOKENS_GAS_WALLET_PRIVATE_KEY as Hex;
+const DEPLOY_API_KEY = process.env.DEPLOY_API_KEY;
 
-if (!ADMIN_PRIVATE_KEY) {
-  console.warn("Warning: ADMIN_PRIVATE_KEY not set in environment variables. This deprecated route will not function.");
+if (!TOKENS_GAS_WALLET_PRIVATE_KEY) {
+  console.warn("Warning: TOKENS_GAS_WALLET_PRIVATE_KEY not set in environment variables. API-based token deployment will not function.");
 }
 
-if (!API_SECRET) {
-  console.warn("Warning: API_SECRET not set in environment variables. API will be unprotected.");
+if (!DEPLOY_API_KEY) {
+  console.warn("Warning: DEPLOY_API_KEY not set in environment variables. API will be unprotected.");
 }
 
 // Rate limit configurations
@@ -119,23 +119,44 @@ interface PublicDeployRequest {
   // Optional dev buy
   devBuyEth?: number;
   
+  // Optional vault configuration
+  vault?: {
+    percentage: number;      // Percentage of tokens to vault (1-100)
+    lockupDays: number;      // Lockup duration in days (minimum 7)
+    vestingDays?: number;    // Optional vesting duration in days after lockup
+  };
+  
+  // Optional fee type (defaults to "dynamic")
+  feeType?: "static" | "dynamic";
+  
   // Optional source tracking
   source?: string;
   sourceUserId?: string;
 }
 
 export async function POST(request: NextRequest) {
-  // Check authentication
+  // Check authentication - require DEPLOY_API_KEY
   const authHeader = request.headers.get("authorization");
-  const apiSecret = authHeader?.replace("Bearer ", "");
+  const apiKey = authHeader?.replace("Bearer ", "");
   
-  if (!apiSecret || apiSecret !== API_SECRET) {
+  if (!apiKey || apiKey !== DEPLOY_API_KEY) {
     return NextResponse.json(
       {
         error: "Unauthorized",
-        message: "Invalid or missing API secret. Please provide a valid Authorization header.",
+        message: "Invalid or missing API key. Please provide a valid Authorization header with your DEPLOY_API_KEY.",
       },
       { status: 401 }
+    );
+  }
+  
+  // Check if gas wallet is configured
+  if (!TOKENS_GAS_WALLET_PRIVATE_KEY) {
+    return NextResponse.json(
+      {
+        error: "Server configuration error",
+        message: "Gas wallet not configured. Please contact administrator.",
+      },
+      { status: 503 }
     );
   }
   
@@ -232,8 +253,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Create account from admin private key
-    const account = privateKeyToAccount(ADMIN_PRIVATE_KEY);
+    // Create account from gas wallet private key (used to pay gas fees)
+    const account = privateKeyToAccount(TOKENS_GAS_WALLET_PRIVATE_KEY);
 
     // Create clients
     const publicClient = createPublicClient({
@@ -261,6 +282,27 @@ export async function POST(request: NextRequest) {
     if (body.telegram) socialMediaUrls.push({ platform: "telegram", url: body.telegram });
     if (body.farcaster) socialMediaUrls.push({ platform: "farcaster", url: body.farcaster });
 
+    // Determine fee configuration (default to dynamic)
+    const feeType = body.feeType || "dynamic";
+    const feeConfig = feeType === "static" 
+      ? {
+          type: "static" as const,
+          clankerFee: 100, // 1%
+          pairedFee: 100,  // 1%
+        }
+      : {
+          type: "dynamic" as const,
+          clankerFee: 100, // 1%
+          pairedFee: 100,  // 1%
+          baseFee: 50,     // 0.5% minimum
+          maxFee: 500,     // 5% maximum
+          referenceTickFilterPeriod: 3600, // 1 hour
+          resetPeriod: 86400, // 24 hours
+          resetTickFilter: 100,
+          feeControlNumerator: 1000,
+          decayFilterBps: 50,
+        };
+
     // Build token configuration
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const tokenConfig: any = {
@@ -268,12 +310,8 @@ export async function POST(request: NextRequest) {
       symbol: body.symbol.trim().toUpperCase(),
       tokenAdmin: account.address,
 
-      // Static fees - 1%
-      fees: {
-        type: "static",
-        clankerFee: 100,
-        pairedFee: 100,
-      },
+      // Fee configuration (dynamic by default)
+      fees: feeConfig,
 
       // Pool configuration - WETH with ~10 ETH market cap
       pool: {
@@ -328,6 +366,27 @@ export async function POST(request: NextRequest) {
       };
     }
 
+    // Add vault configuration if provided
+    if (body.vault && body.vault.percentage > 0) {
+      // Validate vault percentage (1-100)
+      const vaultPercentage = Math.min(Math.max(body.vault.percentage, 1), 100);
+      
+      // Convert days to seconds (minimum 7 days = 604800 seconds)
+      const lockupSeconds = (body.vault.lockupDays || 7) * 24 * 60 * 60;
+      const minLockup = 604800; // 7 days in seconds
+      
+      // Convert vesting days to seconds (default 0 for immediate unlock after lockup)
+      const vestingSeconds = (body.vault.vestingDays || 0) * 24 * 60 * 60;
+      
+      tokenConfig.vault = {
+        percentage: vaultPercentage,
+        lockupDuration: Math.max(lockupSeconds, minLockup), // Ensure minimum 7 days
+        vestingDuration: vestingSeconds,
+      };
+      
+      console.log(`[API v1] Vault configured: ${vaultPercentage}% locked for ${body.vault.lockupDays} days, vesting ${body.vault.vestingDays || 0} days`);
+    }
+
     console.log(`[API v1] Deploying token: ${tokenConfig.name} (${tokenConfig.symbol}) for ${body.creatorWallet} from IP ${clientIp}`);
 
     // Deploy the token
@@ -350,22 +409,43 @@ export async function POST(request: NextRequest) {
 
     // Save to database
     try {
-      // Create user entry for API deployments
-      const apiUserId = `api_${body.source || "external"}_${nanoid(8)}`;
+      // Get or create user entry for API deployments
+      let userId: string;
       
-      const newUser = await db
-        .insert(users)
-        .values({
-          id: apiUserId,
-          walletAddress: body.creatorWallet,
-          lastLoginAt: new Date(),
-        })
-        .returning();
+      // Check if user with this wallet already exists
+      const existingUser = await db
+        .select()
+        .from(users)
+        .where(eq(users.walletAddress, body.creatorWallet))
+        .limit(1);
+
+      if (existingUser.length > 0) {
+        userId = existingUser[0].id;
+        // Update last login
+        await db
+          .update(users)
+          .set({ lastLoginAt: new Date() })
+          .where(eq(users.id, userId));
+        console.log("[API v1] Using existing user:", userId);
+      } else {
+        // Create new user
+        const apiUserId = `api_${body.source || "external"}_${nanoid(8)}`;
+        const newUser = await db
+          .insert(users)
+          .values({
+            id: apiUserId,
+            walletAddress: body.creatorWallet,
+            lastLoginAt: new Date(),
+          })
+          .returning();
+        userId = newUser[0].id;
+        console.log("[API v1] New user created:", userId);
+      }
 
       // Save deployed token
       await db.insert(deployedTokens).values({
         id: nanoid(),
-        userId: newUser[0].id,
+        userId,
         tokenAddress: address as string,
         name: body.name.trim(),
         symbol: body.symbol.trim().toUpperCase(),
@@ -377,6 +457,11 @@ export async function POST(request: NextRequest) {
         socialMediaUrls: socialMediaUrls.map(s => s.url) || null,
         contextPlatform: body.source || "api",
         contextUserId: body.sourceUserId || null,
+        // Vault configuration
+        vaultPercentage: body.vault?.percentage?.toString() || null,
+        vaultLockupDays: body.vault?.lockupDays?.toString() || null,
+        // Dev buy amount
+        devBuyEthAmount: body.devBuyEth?.toString() || null,
       });
 
       console.log("[API v1] Token saved to database");
@@ -426,8 +511,8 @@ export async function GET() {
       description: "Deploy a new token on Base via Clanker",
       authentication: {
         type: "Bearer Token",
-        header: "Authorization: Bearer YOUR_API_SECRET",
-        note: "Contact admin for API secret",
+        header: "Authorization: Bearer YOUR_DEPLOY_API_KEY",
+        note: "Contact admin for API key",
       },
       rateLimits: {
         hourly: `${HOURLY_RATE_LIMIT.maxRequests} requests per hour`,

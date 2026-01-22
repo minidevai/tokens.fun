@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FiUpload, FiX, FiChevronDown } from "react-icons/fi";
+import { FiUpload, FiX, FiChevronDown, FiAlertCircle } from "react-icons/fi";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useTokenDeployment } from "@/hooks/useTokenDeployment";
 import { FieldLabel, SectionHeader } from "@/components/create/FieldBits";
 import { CustomSelect } from "./create/CustomSelect";
+import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 
 interface Props {
   open: boolean;
@@ -88,6 +89,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
     error: deployError,
     clearError,
   } = useTokenDeployment();
+  const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } = useEnsureBaseNetwork();
 
   const [formData, setFormData] = useState<TokenFormData>(initialFormData);
   const [error, setError] = useState<string | null>(null);
@@ -231,6 +233,12 @@ export function ClankerTokenModal({ open, onClose }: Props) {
     // Check if wallet is connected
     if (!authenticated || !wallets.length) {
       login();
+      return;
+    }
+
+    // Check if on correct network
+    if (!isCorrectNetwork) {
+      setError("Please switch to Base network to deploy your token");
       return;
     }
 
@@ -779,14 +787,50 @@ export function ClankerTokenModal({ open, onClose }: Props) {
               </div>
             )}
 
+            {/* Network Warning */}
+            {authenticated && wallets.length > 0 && !isCorrectNetwork && (
+              <div className="rounded-xl bg-orange-50 border border-orange-200 p-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-orange-100 flex items-center justify-center">
+                    <FiAlertCircle className="w-5 h-5 text-orange-600" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm font-semibold text-orange-700">
+                      Wrong Network
+                    </p>
+                    <p className="text-xs text-orange-600 mt-0.5">
+                      {isSwitching 
+                        ? "Switching to Base network..." 
+                        : switchError 
+                          ? switchError 
+                          : "Please switch to Base network to deploy"}
+                    </p>
+                  </div>
+                </div>
+                {switchError && (
+                  <button
+                    onClick={retrySwitchNetwork}
+                    disabled={isSwitching}
+                    className="mt-3 w-full py-2 rounded-xl bg-orange-100 hover:bg-orange-200 transition-colors text-orange-700 text-sm font-medium disabled:opacity-50"
+                  >
+                    {isSwitching ? "Switching..." : "Retry Switch to Base"}
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Deploy Button */}
             <button
               onClick={handleDeploy}
-              disabled={deploying}
+              disabled={deploying || (!isCorrectNetwork && authenticated && wallets.length > 0) || isSwitching}
               className="w-full rounded-full bg-primary py-3 text-bg font-medium disabled:opacity-50 hover:bg-[#28a84d] transition-all"
             >
               {!authenticated || !wallets.length
                 ? "Connect Wallet to Deploy"
+                : !isCorrectNetwork
+                ? "Switch to Base Network"
+                : isSwitching
+                ? "Switching Network..."
                 : deploying
                 ? "Deploying Token..."
                 : "Deploy Token"}

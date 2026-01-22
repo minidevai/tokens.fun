@@ -46,9 +46,39 @@ export async function GET(request: NextRequest) {
   try {
     const result: Record<string, unknown> = {};
 
-    // Fetch DexScreener data (has txns, volume, price changes)
+    // Fetch all data sources in parallel for maximum speed
+    const fetchPromises: Promise<any>[] = [];
+    
     if (dataType === "all" || dataType === "info") {
-      const dexData = await fetchDexScreenerData(contractAddress);
+      fetchPromises.push(
+        fetchDexScreenerData(contractAddress),
+        fetchGeckoTokenInfo(contractAddress, network)
+      );
+    }
+    
+    if (dataType === "all" || dataType === "trades") {
+      if (poolAddress) {
+        fetchPromises.push(fetchGeckoTrades(poolAddress, network));
+      }
+    }
+
+    // Wait for all fetches to complete in parallel
+    const results = await Promise.allSettled(fetchPromises);
+    
+    let dexDataIndex = 0;
+    let geckoInfoIndex = 1;
+    let tradesIndex = 2;
+    
+    // Adjust indices based on what was fetched
+    if (dataType === "trades") {
+      dexDataIndex = -1;
+      geckoInfoIndex = -1;
+      tradesIndex = 0;
+    }
+
+    // Process DexScreener data
+    if (dexDataIndex >= 0 && results[dexDataIndex]?.status === "fulfilled") {
+      const dexData = (results[dexDataIndex] as PromiseFulfilledResult<any>).value;
       if (dexData?.pairs?.[0]) {
         const pair = dexData.pairs[0];
         result.dexscreener = {
@@ -65,9 +95,9 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Fetch GeckoTerminal token info
-    if (dataType === "all" || dataType === "info") {
-      const geckoInfo = await fetchGeckoTokenInfo(contractAddress, network);
+    // Process GeckoTerminal info
+    if (geckoInfoIndex >= 0 && results[geckoInfoIndex]?.status === "fulfilled") {
+      const geckoInfo = (results[geckoInfoIndex] as PromiseFulfilledResult<any>).value;
       if (geckoInfo?.data?.attributes) {
         const attrs = geckoInfo.data.attributes;
         result.geckoTerminal = {
@@ -80,58 +110,38 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Fetch trades/activity
-    if (dataType === "all" || dataType === "trades") {
-      let tradesFound = false;
-      
-      // Try GeckoTerminal first if poolAddress is provided
-      if (poolAddress) {
-        try {
-          const tradesData = await fetchGeckoTrades(poolAddress, network);
-          if (tradesData?.data && tradesData.data.length > 0) {
-            result.trades = tradesData.data.slice(0, 20).map((trade: {
-              attributes: {
-                tx_hash: string;
-                tx_from_address: string;
-                kind: string;
-                volume_in_usd: string;
-                from_token_amount: string;
-                to_token_amount: string;
-                price_from_in_usd: string;
-                block_timestamp: string;
-              };
-            }) => ({
-              txHash: trade.attributes.tx_hash,
-              from: trade.attributes.tx_from_address,
-              type: trade.attributes.kind, // "buy" or "sell"
-              volumeUsd: trade.attributes.volume_in_usd,
-              tokenAmount: trade.attributes.from_token_amount,
-              ethAmount: trade.attributes.to_token_amount,
-              priceUsd: trade.attributes.price_from_in_usd,
-              timestamp: trade.attributes.block_timestamp,
-            }));
-            tradesFound = true;
-          }
-        } catch (error) {
-          console.error("GeckoTerminal trades fetch failed:", error);
-        }
+    // Process trades
+    if (tradesIndex >= 0 && poolAddress && results[tradesIndex]?.status === "fulfilled") {
+      const tradesData = (results[tradesIndex] as PromiseFulfilledResult<any>).value;
+      if (tradesData?.data && tradesData.data.length > 0) {
+        result.trades = tradesData.data.slice(0, 20).map((trade: {
+          attributes: {
+            tx_hash: string;
+            tx_from_address: string;
+            kind: string;
+            volume_in_usd: string;
+            from_token_amount: string;
+            to_token_amount: string;
+            price_from_in_usd: string;
+            block_timestamp: string;
+          };
+        }) => ({
+          txHash: trade.attributes.tx_hash,
+          from: trade.attributes.tx_from_address,
+          type: trade.attributes.kind,
+          volumeUsd: trade.attributes.volume_in_usd,
+          tokenAmount: trade.attributes.from_token_amount,
+          ethAmount: trade.attributes.to_token_amount,
+          priceUsd: trade.attributes.price_from_in_usd,
+          timestamp: trade.attributes.block_timestamp,
+        }));
+      } else {
+        // No trades found, set empty array
+        result.trades = [];
       }
-      
-      // Fallback: Try to get transaction data from DexScreener
-      if (!tradesFound) {
-        try {
-          const dexData = await fetchDexScreenerData(contractAddress);
-          if (dexData?.pairs?.[0]) {
-            const pair = dexData.pairs[0];
-            // DexScreener doesn't provide individual trades, but we can show transaction counts
-            // Set empty trades array so UI knows we tried but found none
-            result.trades = [];
-            result.txnCounts = pair.txns; // Store txn counts for reference
-          }
-        } catch (error) {
-          console.error("DexScreener fallback failed:", error);
-        }
-      }
+    } else if ((dataType === "all" || dataType === "trades") && !result.trades) {
+      // If trades weren't fetched or failed, set empty array
+      result.trades = [];
     }
 
     return NextResponse.json(result);

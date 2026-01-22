@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Leaderboard } from "@/types/leaderboard";
 import { TokenSortOption } from "@/app/lib/api";
 import { IoChevronBack, IoChevronForward } from "react-icons/io5";
+import { FiLoader } from "react-icons/fi";
 
 const TABS: { id: TokenSortOption; label: string }[] = [
   { id: "tx-h24", label: "Top apps 24h" },
@@ -22,6 +23,7 @@ export default function LeaderboardClient({
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<TokenSortOption>("tx-h24");
   const [currentPage, setCurrentPage] = useState(1);
+  const [loadingTokenId, setLoadingTokenId] = useState<string | null>(null);
 
   const allTokens = initialData[activeTab] || [];
   const totalPages = Math.ceil(allTokens.length / ITEMS_PER_PAGE);
@@ -48,6 +50,11 @@ export default function LeaderboardClient({
   const handleTabChange = (id: TokenSortOption) => {
     setActiveTab(id);
     setCurrentPage(1);
+  };
+
+  const handleTokenClick = (tokenId: string) => {
+    setLoadingTokenId(tokenId);
+    router.push(`/coin/${tokenId}`);
   };
 
   const getPageNumbers = () => {
@@ -122,11 +129,16 @@ export default function LeaderboardClient({
                 return (
                   <tr
                     key={token.id}
-                    onClick={() => router.push(`/coin/${token.id}`)}
+                    onClick={() => handleTokenClick(token.id)}
                     className="hover:bg-bg-secondary/30 transition-colors group cursor-pointer"
                   >
                     <td className="py-4 text-center">
                       <div className="flex justify-center items-center">
+                        {loadingTokenId === token.id && (
+                          <div className="absolute inset-0 bg-white/50 flex items-center justify-center z-10">
+                            <FiLoader className="w-5 h-5 animate-spin text-primary" />
+                          </div>
+                        )}
                         {position === 1 ? (
                           <img
                             src="/images/gold.png"

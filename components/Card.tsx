@@ -83,12 +83,17 @@ export default React.memo(function Card({
 
         {/* Verification Tick - Only show when showVerifiedTick is true */}
         {showVerifiedTick && (
-          <div className="absolute top-4 left-4">
+          <div className="absolute top-4 left-4 group/badge">
             <img
               src="/created_w_minidev_verified_tick.png"
               alt="Verified"
               className="w-5 h-5 object-contain"
             />
+            <div className="absolute left-0 top-7 opacity-0 group-hover/badge:opacity-100 transition-opacity duration-200 pointer-events-none z-10">
+              <div className="bg-gray-900 text-white text-xs rounded-lg px-3 py-1.5 whitespace-nowrap shadow-lg">
+                Token deployed from tokens.fun
+              </div>
+            </div>
           </div>
         )}
 

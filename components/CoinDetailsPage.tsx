@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useTokenData, type HolderData, type DevBuyData } from "@/hooks/useTokenData";
 import CTAButton from "./CTAButton";
 import clsx from "clsx";
-import { IoGlobeOutline } from "react-icons/io5";
+import { IoGlobeOutline, IoCheckmarkOutline } from "react-icons/io5";
+import { FiCopy } from "react-icons/fi";
 import { FaDiscord, FaXTwitter, FaTelegram } from "react-icons/fa6";
 import { SiFarcaster } from "react-icons/si";
 import ActivitiesList from "./ActivitiesList";
@@ -46,6 +47,11 @@ export interface TokenDetails {
   clankerVaultPercentage?: string | null;
   clankerLockupEnd?: number | null;
   clankerVestingEnd?: number | null;
+  // Deployer info
+  deployerAddress?: string | null;
+  // Admin and Creator from fee recipients
+  adminAddress?: string | null;
+  creatorAddress?: string | null;
 }
 
 interface CoinDetailsPageProps {
@@ -67,16 +73,23 @@ function buildDetailsFromToken(token: TokenDetails): Details {
     day: "numeric",
   });
 
+  // Use deployer address if available, otherwise fallback to contract address
+  const deployerAddr = token.deployerAddress || token.contractAddress;
+  const creatorDisplay = token.user?.username ??
+    `${deployerAddr.slice(0, 6)}...${deployerAddr.slice(-4)}`;
+
+  console.log("[buildDetailsFromToken] token.deployerAddress:", token.deployerAddress);
+  console.log("[buildDetailsFromToken] token.adminAddress:", token.adminAddress);
+  console.log("[buildDetailsFromToken] token.creatorAddress:", token.creatorAddress);
+
   return {
     interface: "Clanker",
     platform: chainName,
     contractAddress: token.contractAddress,
-    creator:
-      token.user?.username ??
-      `${token.contractAddress.slice(0, 6)}...${token.contractAddress.slice(
-        -4
-      )}`,
-    adminAddress: token.contractAddress,
+    deployerAddress: token.deployerAddress || null,
+    adminAddress: token.adminAddress || null,
+    creatorAddress: token.creatorAddress || null,
+    creator: creatorDisplay,
     created: deployedDate,
     castHash: token.poolAddress.slice(0, 20) + "...",
   };
@@ -242,6 +255,81 @@ function buildTokenomicsFromToken(
   };
 }
 
+// InfoBar component for displaying chain, contract address, and deployer
+function InfoBar({ 
+  chainId, 
+  contractAddress, 
+  deployerAddress 
+}: { 
+  chainId: number; 
+  contractAddress: string; 
+  deployerAddress?: string | null;
+}) {
+  const [copiedContract, setCopiedContract] = useState(false);
+  const [copiedDeployer, setCopiedDeployer] = useState(false);
+
+  const chainName = chainId === 8453 ? "Base" : chainId === 10143 ? "Monad" : "Unknown";
+  const shortenAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+
+  const copyToClipboard = async (text: string, type: 'contract' | 'deployer') => {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (type === 'contract') {
+        setCopiedContract(true);
+        setTimeout(() => setCopiedContract(false), 1500);
+      } else {
+        setCopiedDeployer(true);
+        setTimeout(() => setCopiedDeployer(false), 1500);
+      }
+    } catch (error) {
+      console.error("Copy failed:", error);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 mb-4">
+      {/* Chain Badge */}
+      <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary">
+        <div className="w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
+          <span className="text-white text-xs font-bold">⟠</span>
+        </div>
+        <span className="text-sm font-medium text-text">{chainName}</span>
+      </div>
+
+      {/* Contract Address Badge */}
+      <button
+        onClick={() => copyToClipboard(contractAddress, 'contract')}
+        className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary hover:bg-bg-tertiary transition-colors group"
+        title="Click to copy contract address"
+      >
+        <span className="text-sm font-medium text-text">{shortenAddress(contractAddress)}</span>
+        {copiedContract ? (
+          <IoCheckmarkOutline className="w-4 h-4 text-primary" />
+        ) : (
+          <FiCopy className="w-4 h-4 text-text-muted group-hover:text-text" />
+        )}
+      </button>
+
+      {/* Deployer Address Badge (by) */}
+      {deployerAddress && (
+        <button
+          onClick={() => copyToClipboard(deployerAddress, 'deployer')}
+          className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary hover:bg-bg-tertiary transition-colors group"
+          title="Click to copy deployer address"
+        >
+          <span className="text-sm text-text-muted">by</span>
+          <span className="text-sm font-medium text-text">{shortenAddress(deployerAddress)}</span>
+          {copiedDeployer ? (
+            <IoCheckmarkOutline className="w-4 h-4 text-primary" />
+          ) : (
+            <FiCopy className="w-4 h-4 text-text-muted group-hover:text-text" />
+          )}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function CoinDetailsPage({
   data,
   tokenDetails,
@@ -396,6 +484,13 @@ export default function CoinDetailsPage({
           <p className="text-sm text-text-subtle mt-1 mb-6 break-words line-clamp-3">
             {data.description}
           </p>
+
+          {/* Info Bar - Base | Contract | by Deployer */}
+          <InfoBar 
+            chainId={tokenDetails.chainId}
+            contractAddress={tokenDetails.contractAddress}
+            deployerAddress={tokenDetails.deployerAddress}
+          />
 
           {/* Stats */}
           <div className="grid grid-cols-3 gap-3 mb-4 lg:mb-10">
