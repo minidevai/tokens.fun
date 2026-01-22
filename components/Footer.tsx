@@ -11,27 +11,25 @@ export default function Footer() {
           <Link href="/terms" className="hover:text-gray-900 transition-colors">
             Terms
           </Link>
-          <Link href="/privacy" className="hover:text-gray-900 transition-colors">
-            Privacy
-          </Link>
-          <Link href="/risk-disclosure" className="hover:text-gray-900 transition-colors">
-            Risk Disclosure
-          </Link>
-          <a 
-            href="https://docs.clanker.world" 
-            target="_blank" 
-            rel="noopener noreferrer"
+          <Link
+            href="/privacy"
             className="hover:text-gray-900 transition-colors"
           >
-            Docs
-          </a>
+            Privacy
+          </Link>
+          <Link
+            href="/risk-disclosure"
+            className="hover:text-gray-900 transition-colors"
+          >
+            Risk Disclosure
+          </Link>
         </div>
         <div className="flex items-center gap-6">
-          <a 
-            href="https://x.com/tokensfun" 
+          <a
+            href="https://x.com/tokensfun"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="X profile" 
+            aria-label="X profile"
             className="text-gray-600 text-xl hover:text-gray-900 transition-colors"
           >
             <FaXTwitter />
