@@ -23,6 +23,18 @@ export default function Footer() {
           >
             Risk Disclosure
           </Link>
+          <Link
+            href="/token-creator-agreement"
+            className="hover:text-gray-900 transition-colors"
+          >
+            Token Creator Agreement
+          </Link>
+          <Link
+            href="/ai-agent-terms"
+            className="hover:text-gray-900 transition-colors"
+          >
+            AI Agent Terms
+          </Link>
         </div>
         <div className="flex items-center gap-6">
           <a
