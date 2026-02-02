@@ -7,7 +7,9 @@ export default function Footer() {
     <footer className="w-full mt-10 mb-5">
       <div className="max-w-6xl mx-auto px-4 py-8 flex flex-col md:flex-row items-center justify-center gap-6">
         <div className="flex items-center gap-6 text-sm text-gray-600">
-          <span>Powered by Clanker</span>
+          Powered by Clanker
+        </div>
+        <div className="flex items-center gap-6 text-sm text-gray-600">
           <Link href="/terms" className="hover:text-gray-900 transition-colors">
             Terms
           </Link>
@@ -23,6 +25,8 @@ export default function Footer() {
           >
             Risk Disclosure
           </Link>
+        </div>
+        <div className="flex items-center gap-6 text-sm text-gray-600">
           <Link
             href="/token-creator-agreement"
             className="hover:text-gray-900 transition-colors"
