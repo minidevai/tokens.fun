@@ -66,7 +66,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <meta name="apple-mobile-web-app-title" content="Tokens.fun" />
       </head>
       <body
-        className={`${funnelDisplay.variable} ${funnelSans.variable} font-title antialiased`}
+        className={`${funnelDisplay.variable} ${funnelSans.variable} font-title antialiased selection:text-bg selection:bg-text`}
       >
         <Providers>
           <ModalProvider>{children}</ModalProvider>
