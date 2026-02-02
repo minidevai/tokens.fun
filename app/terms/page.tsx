@@ -1242,7 +1242,7 @@ export default function TermsPage() {
         </section>
 
         {/* Contact Section */}
-        <section className="mb-10 pb-8 border-t border-border pt-8">
+        <section className="mb-10 pb-8 border-t border-border italic pt-8">
           <p className="text-text-muted">TokenFi Inc. - Delaware, USA</p>
           <p className="text-text-muted">
             Contact:{" "}
@@ -1250,6 +1250,7 @@ export default function TermsPage() {
               href="mailto:j@earnkit.com"
               target="_blank"
               rel="noopener noreferrer"
+              className="underline hover:text-primary"
             >
               j@earnkit.com
             </a>

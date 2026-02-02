@@ -15,7 +15,7 @@ export default function PrivacyPage() {
             Privacy Policy
           </h1>
           <p className="text-text-muted text-md">
-            Last Updated: December 26, 2025
+            Last Updated: January 29, 2026
           </p>
         </div>
 
@@ -63,6 +63,10 @@ export default function PrivacyPage() {
             </li>
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>AI-powered features and agents</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>analytics and telemetry</span>
             </li>
             <li className="flex items-start text-text-muted">
@@ -85,10 +89,58 @@ export default function PrivacyPage() {
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>
                 third-party websites, wallets, protocols, or services (e.g.,
-                Uniswap, Clanker, Farcaster)
+                Uniswap, Clanker, Farcaster, Anthropic)
               </span>
             </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>content you make publicly available</span>
+            </li>
           </ul>
+        </section>
+
+        {/* Section 1A - NEW */}
+        <section className="mb-10">
+          <h2 className="text-2xl font-bold mb-4 text-position">
+            1A. Geographic Restrictions
+          </h2>
+          <p className="text-text-muted leading-relaxed mb-3">
+            The Platforms are not intended for users in:
+          </p>
+          <ul className="space-y-2 mb-3">
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>North Korea</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Iran</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Syria</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Cuba</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Russia</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Crimea, Donetsk, and Luhansk regions</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Other OFAC-sanctioned territories</span>
+            </li>
+          </ul>
+          <p className="text-text-muted leading-relaxed">
+            We may use IP-based geoblocking and decline to process data from
+            restricted regions.
+          </p>
         </section>
 
         {/* Section 2 */}
@@ -115,6 +167,10 @@ export default function PrivacyPage() {
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>messages, feedback, or support requests</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>application content and configurations</span>
             </li>
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
@@ -176,6 +232,10 @@ export default function PrivacyPage() {
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>timestamps and system logs</span>
             </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>error reports and crash data</span>
+            </li>
           </ul>
           <p className="text-text-subtle text-sm mb-6">
             This information is used for security, analytics, and platform
@@ -201,9 +261,160 @@ export default function PrivacyPage() {
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>understand usage patterns</span>
             </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>prevent fraud and abuse</span>
+            </li>
+          </ul>
+          <p className="text-text-subtle text-sm mb-6">
+            You can control cookies through your browser settings.
+          </p>
+
+          <h3 className="text-lg font-semibold mb-3 text-text">
+            2.5 AI App Generation Data
+          </h3>
+          <p className="text-text-muted leading-relaxed mb-3">
+            When you create applications using Minidev credits:
+          </p>
+          <ul className="space-y-2 mb-3">
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>
+                We process your prompts using our platform API keys with
+                third-party AI providers (e.g., Anthropic)
+              </span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>
+                Prompts may be sent to AI providers subject to their privacy
+                policies
+              </span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>We may retain prompts and generated code for:</span>
+            </li>
+          </ul>
+          <ul className="space-y-2 mb-3 ml-8">
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>providing the service</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>debugging and support</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>platform improvement</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>abuse prevention</span>
+            </li>
+          </ul>
+          <p className="text-text-muted leading-relaxed mb-6">
+            We do not sell your prompts or generated code.
+          </p>
+
+          <h3 className="text-lg font-semibold mb-3 text-text">
+            2.6 AI Agent Template Data
+          </h3>
+          <p className="text-text-muted leading-relaxed mb-3">
+            If you deploy an AI agent using the Agent Template:
+          </p>
+          <p className="text-text-muted mb-2 font-semibold">
+            API Keys You Provide:
+          </p>
+          <ul className="space-y-2 mb-4">
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>
+                You provide your own third-party API keys (e.g., Anthropic,
+                X/Twitter, trading APIs)
+              </span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Your keys are stored encrypted at rest</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>
+                Keys are used solely to operate your agent on your behalf
+              </span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>
+                We do not share your keys with other users or use them for our
+                purposes
+              </span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>You can revoke or delete keys at any time</span>
+            </li>
+          </ul>
+          <p className="text-text-muted mb-2 font-semibold">Agent Data:</p>
+          <ul className="space-y-2 mb-4">
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Agent configuration and settings</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Agent memory and conversation context</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Agent action logs and transaction history</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Content generated by your agent</span>
+            </li>
+          </ul>
+          <p className="text-text-muted mb-2 font-semibold">Retention:</p>
+          <ul className="space-y-2 mb-3">
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Agent data is retained while your agent is active</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Upon termination, data is deleted within 30 days</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>
+                Blockchain transactions are permanent and outside our control
+              </span>
+            </li>
+          </ul>
+
+          <h3 className="text-lg font-semibold mb-3 text-text">
+            2.7 Payment & Credit Data
+          </h3>
+          <p className="text-text-muted mb-2">When you purchase credits:</p>
+          <ul className="space-y-2 mb-3">
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>We record transaction amounts and timestamps</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Blockchain payment addresses and transaction hashes</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Credit balances and usage history</span>
+            </li>
           </ul>
           <p className="text-text-subtle text-sm">
-            You can control cookies through your browser settings.
+            We do not store full payment card details (if applicable, handled by
+            payment processors).
           </p>
         </section>
 
@@ -224,6 +435,14 @@ export default function PrivacyPage() {
             </li>
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>generate applications and host AI agents</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>process credit purchases and usage</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>improve features, performance, and user experience</span>
             </li>
             <li className="flex items-start text-text-muted">
@@ -238,11 +457,14 @@ export default function PrivacyPage() {
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>comply with legal obligations</span>
             </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>enforce our Terms</span>
+            </li>
           </ul>
           <div className="bg-bg-secondary border border-border rounded-xl p-4">
-            <p className="text-text text-sm">
-              We do <span className="text-text font-bold">not</span> sell
-              personal data.
+            <p className="text-text text-sm font-semibold">
+              We do not sell personal data.
             </p>
           </div>
         </section>
@@ -267,7 +489,10 @@ export default function PrivacyPage() {
             </li>
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
-              <span>legitimate interests (e.g., security, analytics)</span>
+              <span>
+                legitimate interests (e.g., security, analytics, abuse
+                prevention)
+              </span>
             </li>
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
@@ -292,7 +517,13 @@ export default function PrivacyPage() {
           <ul className="space-y-2 mb-3">
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
-              <span>hosting and infrastructure</span>
+              <span>hosting and infrastructure (e.g., AWS, Vercel)</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>
+                AI services (e.g., Anthropic) - for app generation only
+              </span>
             </li>
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
@@ -309,7 +540,21 @@ export default function PrivacyPage() {
           </p>
 
           <h3 className="text-lg font-semibold mb-3 text-text">
-            5.2 Legal & Regulatory Disclosures
+            5.2 AI Providers
+          </h3>
+          <p className="text-text-muted mb-3">
+            <span className="font-semibold">For App Generation:</span> Your
+            prompts are sent to AI providers (e.g., Anthropic) using our API
+            keys. These providers have their own privacy policies.
+          </p>
+          <p className="text-text-muted leading-relaxed mb-6">
+            <span className="font-semibold">For Agent Template:</span> Your
+            prompts are sent using YOUR API keys directly. We facilitate the
+            connection but you have a direct relationship with the AI provider.
+          </p>
+
+          <h3 className="text-lg font-semibold mb-3 text-text">
+            5.3 Legal & Regulatory Disclosures
           </h3>
           <p className="text-text-muted mb-2">
             We may disclose information if required to:
@@ -329,10 +574,14 @@ export default function PrivacyPage() {
                 protect the rights, safety, or integrity of TokenFi or others
               </span>
             </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>investigate suspected fraud or abuse</span>
+            </li>
           </ul>
 
           <h3 className="text-lg font-semibold mb-3 text-text">
-            5.3 Business Transfers
+            5.4 Business Transfers
           </h3>
           <p className="text-text-muted leading-relaxed">
             If TokenFi Inc. is involved in a merger, acquisition,
@@ -346,7 +595,7 @@ export default function PrivacyPage() {
           <h2 className="text-2xl font-bold mb-4 text-position">
             6. Blockchain Data Disclaimer
           </h2>
-          <div className="bg-bg">
+          <div className="bg-bg-secondary border border-border rounded-xl p-6">
             <p className="text-text-muted mb-3">
               Blockchain networks are{" "}
               <span className="text-text font-semibold">public by design</span>.
@@ -354,7 +603,7 @@ export default function PrivacyPage() {
             <p className="text-text-muted mb-2">
               Information recorded on public blockchains:
             </p>
-            <ul className="space-y-2">
+            <ul className="space-y-2 mb-3">
               <li className="flex items-start text-text-muted">
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
                 <span>is not controlled by TokenFi</span>
@@ -367,7 +616,15 @@ export default function PrivacyPage() {
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
                 <span>falls outside the scope of this Policy</span>
               </li>
+              <li className="flex items-start text-text-muted">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+                <span>is permanently visible to anyone</span>
+              </li>
             </ul>
+            <p className="text-text-muted text-sm">
+              This includes wallet addresses, transaction amounts, token
+              holdings, and smart contract interactions.
+            </p>
           </div>
         </section>
 
@@ -379,7 +636,7 @@ export default function PrivacyPage() {
           <p className="text-text-muted mb-2">
             We retain personal data only for as long as:
           </p>
-          <ul className="space-y-2 mb-3">
+          <ul className="space-y-2 mb-4">
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>necessary for the purposes described in this Policy</span>
@@ -396,6 +653,27 @@ export default function PrivacyPage() {
               </span>
             </li>
           </ul>
+          <p className="text-text-muted mb-2 font-semibold">
+            Specific retention periods:
+          </p>
+          <ul className="space-y-2 mb-3">
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Account data: Duration of account plus 2 years</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Agent data: Duration of deployment plus 30 days</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Usage logs: 1 year</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Support communications: 3 years</span>
+            </li>
+          </ul>
           <p className="text-text-subtle text-sm">
             Aggregated or anonymized data may be retained indefinitely.
           </p>
@@ -408,8 +686,26 @@ export default function PrivacyPage() {
           </h2>
           <p className="text-text-muted leading-relaxed mb-3">
             We implement reasonable technical and organizational measures to
-            protect information.
+            protect information, including:
           </p>
+          <ul className="space-y-2 mb-4">
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>encryption at rest and in transit</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>access controls and authentication</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>regular security reviews</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>incident response procedures</span>
+            </li>
+          </ul>
           <p className="text-text-muted mb-2">However:</p>
           <ul className="space-y-2 mb-3">
             <li className="flex items-start text-text-muted">
@@ -420,10 +716,49 @@ export default function PrivacyPage() {
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>we cannot guarantee absolute security</span>
             </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>you are responsible for your own account security</span>
+            </li>
           </ul>
-          <p className="text-text-subtle text-sm italic">
+          <p className="text-text-subtle text-sm italic mb-6">
             You use the Platforms at your own risk.
           </p>
+
+          <h3 className="text-lg font-semibold mb-3 text-text">
+            8.1 API Key Security
+          </h3>
+          <p className="text-text-muted mb-2">For AI Agent Template users:</p>
+          <ul className="space-y-2">
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>
+                API keys are encrypted at rest using industry-standard
+                encryption
+              </span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Access to keys is restricted to essential systems</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Keys are never logged in plaintext</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>
+                You should use keys with appropriate permission scopes
+              </span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>
+                You should monitor your API provider dashboards for unusual
+                activity
+              </span>
+            </li>
+          </ul>
         </section>
 
         {/* Section 9 */}
@@ -434,7 +769,7 @@ export default function PrivacyPage() {
           <p className="text-text-muted mb-2">
             Depending on your jurisdiction, you may have rights to:
           </p>
-          <ul className="space-y-2 mb-3">
+          <ul className="space-y-2 mb-4">
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>access your personal data</span>
@@ -453,13 +788,29 @@ export default function PrivacyPage() {
             </li>
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>data portability</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>withdraw consent</span>
             </li>
           </ul>
-          <p className="text-text-subtle text-sm mb-4">
-            Requests may be subject to legal and technical limitations.
-          </p>
-          <div className="bg-bg-secondary border border-border rounded-xl p-4">
+          <p className="text-text-muted mb-2 font-semibold">Limitations:</p>
+          <ul className="space-y-2 mb-4">
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>We cannot delete blockchain data</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Some data may be retained for legal compliance</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Deletion may require terminating services</span>
+            </li>
+          </ul>
+          <div className="bg-bg-secondary border border-border rounded-xl p-4 mb-3">
             <p className="text-text-muted">
               To exercise your rights, contact us at:{" "}
               <a
@@ -470,6 +821,9 @@ export default function PrivacyPage() {
               </a>
             </p>
           </div>
+          <p className="text-text-subtle text-sm">
+            We will respond within 30 days (or as required by applicable law).
+          </p>
         </section>
 
         {/* Section 10 */}
@@ -483,7 +837,7 @@ export default function PrivacyPage() {
           </p>
           <p className="text-text-subtle text-sm">
             We take reasonable steps to ensure appropriate safeguards where
-            required.
+            required, including standard contractual clauses where applicable.
           </p>
         </section>
 
@@ -499,64 +853,112 @@ export default function PrivacyPage() {
             </span>
             .
           </p>
-          <p className="text-text-subtle text-sm">
-            We do not knowingly collect personal data from children.
+          <p className="text-text-muted leading-relaxed">
+            We do not knowingly collect personal data from children. If we learn
+            we have collected data from a child, we will delete it promptly.
           </p>
         </section>
 
         {/* Section 12 */}
         <section className="mb-10">
           <h2 className="text-2xl font-bold mb-4 text-position">
-            12. Third-Party Links
+            12. Third-Party Links & Services
           </h2>
           <p className="text-text-muted leading-relaxed mb-3">
-            The Platforms may contain links to third-party websites or services.
+            The Platforms may contain links to third-party websites or integrate
+            with third-party services.
           </p>
-          <p className="text-text-subtle text-sm">
+          <p className="text-text-muted mb-2">
             We are{" "}
             <span className="text-text font-semibold">not responsible</span> for
-            their privacy practices.
+            their privacy practices. This includes:
+          </p>
+          <ul className="space-y-2 mb-3">
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>AI providers (Anthropic, OpenAI)</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Social platforms (X/Twitter, Farcaster)</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Blockchain protocols (Uniswap, Clanker)</span>
+            </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>Wallet providers</span>
+            </li>
+          </ul>
+          <p className="text-text-subtle text-sm">
+            Review their privacy policies before use.
           </p>
         </section>
 
         {/* Section 13 */}
         <section className="mb-10">
           <h2 className="text-2xl font-bold mb-4 text-position">
-            13. Changes to This Policy
+            13. Do Not Track
           </h2>
-          <p className="text-text-muted leading-relaxed mb-3">
-            We may update this Policy from time to time.
-          </p>
-          <p className="text-text-subtle text-sm">
-            Changes will be reflected by updating the &quot;Last Updated&quot;
-            date. Continued use of the Platforms constitutes acceptance of the
-            revised Policy.
+          <p className="text-text-muted leading-relaxed">
+            We do not currently respond to &quot;Do Not Track&quot; browser
+            signals.
           </p>
         </section>
 
         {/* Section 14 */}
         <section className="mb-10">
           <h2 className="text-2xl font-bold mb-4 text-position">
-            14. Contact Information
+            14. Changes to This Policy
+          </h2>
+          <p className="text-text-muted leading-relaxed mb-3">
+            We may update this Policy from time to time.
+          </p>
+          <p className="text-text-muted leading-relaxed mb-3">
+            Changes will be reflected by updating the &quot;Last Updated&quot;
+            date.
+          </p>
+          <p className="text-text-muted leading-relaxed mb-3">
+            For material changes, we will provide notice through the Platforms
+            or by email.
+          </p>
+          <p className="text-text-subtle text-sm">
+            Continued use of the Platforms after changes constitutes acceptance
+            of the revised Policy.
+          </p>
+        </section>
+
+        {/* Section 15 */}
+        <section className="mb-10">
+          <h2 className="text-2xl font-bold mb-4 text-position">
+            15. Contact Information
           </h2>
           <div className="bg-bg-secondary border border-border rounded-xl p-6">
             <p className="text-text-muted mb-3">
               If you have questions or concerns about this Policy, contact:
             </p>
             <p className="text-text font-semibold mb-1">TokenFi Inc.</p>
-            <a
-              href="mailto:j@earnkit.com"
-              className="text-primary font-semibold hover:underline"
-            >
-              j@earnkit.com
-            </a>
+            <p className="text-text-muted mb-1">
+              Email:{" "}
+              <a
+                href="mailto:j@earnkit.com"
+                className="text-primary font-semibold hover:underline"
+              >
+                j@earnkit.com
+              </a>
+            </p>
+            <p className="text-text-subtle text-sm mt-3">
+              For privacy-specific requests, use subject line: &quot;Privacy
+              Request&quot;
+            </p>
           </div>
         </section>
 
-        {/* Section 15 */}
+        {/* Section 16 */}
         <section className="mb-10">
           <h2 className="text-2xl font-bold mb-4 text-position">
-            15. Relationship to Other Terms
+            16. Relationship to Other Terms
           </h2>
           <p className="text-text-muted mb-2">This Policy supplements:</p>
           <ul className="space-y-2 mb-3">
@@ -572,12 +974,25 @@ export default function PrivacyPage() {
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>Token Creator Agreement</span>
             </li>
+            <li className="flex items-start text-text-muted">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
+              <span>AI Agent Addendum (if applicable)</span>
+            </li>
           </ul>
           <p className="text-text-subtle text-sm">
             In the event of a conflict, the{" "}
-            <span className="text-text font-semibold">Terms & Conditions</span>{" "}
+            <a href="/terms">
+              <span className="text-text font-semibold">
+                Terms & Conditions
+              </span>
+            </a>{" "}
             govern contractual matters.
           </p>
+        </section>
+
+        {/* Footer Note */}
+        <section className="mb-10 pb-8 border-t border-border pt-8">
+          <p className="text-text-muted italic">TokenFi Inc. - Delaware, USA</p>
         </section>
       </main>
 
