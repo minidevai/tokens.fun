@@ -8,6 +8,7 @@ import { CardData } from "@/types/card";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
+import WarningMsg from "@/components/WarningMsg";
 
 // Fetch tokens deployed by us from our database
 async function getOurTokens(): Promise<CardData[]> {
@@ -32,7 +33,7 @@ async function getOurTokens(): Promise<CardData[]> {
             {
               headers: { Accept: "application/json" },
               next: { revalidate: 60 },
-            }
+            },
           );
 
           let marketData = null;
@@ -42,7 +43,7 @@ async function getOurTokens(): Promise<CardData[]> {
             const clankerData = json.data?.find(
               (t: any) =>
                 t.contract_address.toLowerCase() ===
-                row.token.tokenAddress.toLowerCase()
+                row.token.tokenAddress.toLowerCase(),
             );
 
             if (clankerData) {
@@ -91,7 +92,7 @@ async function getOurTokens(): Promise<CardData[]> {
         } catch (error) {
           console.error(
             `Error fetching market data for ${row.token.tokenAddress}:`,
-            error
+            error,
           );
           return {
             id: row.token.tokenAddress,
@@ -112,7 +113,7 @@ async function getOurTokens(): Promise<CardData[]> {
             ],
           } as CardData;
         }
-      })
+      }),
     );
 
     return tokensWithMarketData;
@@ -144,8 +145,11 @@ export default async function Home() {
   return (
     <div className="min-h-screen w-full">
       <Navbar />
+      <WarningMsg />
       <main className="w-full flex flex-col items-center">
         <Header />
+
+        <Section title="OpenClaw Agents" apps={volApps.slice(0, 8)} />
 
         <Section
           title={
@@ -158,8 +162,6 @@ export default async function Home() {
           apps={ourTokens}
           showVerifiedTick={true}
         />
-
-        <Section title="Top apps in last 24h" apps={volApps.slice(0, 8)} />
 
         <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
           <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-bg shadow-sm overflow-hidden">
