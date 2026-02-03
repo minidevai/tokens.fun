@@ -4,10 +4,28 @@ import { SiFarcaster } from "react-icons/si";
 
 export default function Footer() {
   return (
-    <footer className="w-full mt-10 mb-5">
-      <div className="max-w-6xl mx-auto px-4 py-8 flex flex-col md:flex-row items-center justify-center gap-6">
-        <div className="flex items-center gap-6 text-sm text-gray-600">
-          Powered by Clanker
+    <footer className="w-full my-10">
+      <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row items-center justify-center gap-6">
+        <div className="flex items-center gap-6">
+          <a
+            href="https://x.com/tokensfun"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="X profile"
+            className="text-gray-600 text-xl hover:text-gray-900 transition-colors"
+          >
+            <FaXTwitter />
+          </a>
+
+          <a
+            href="https://warpcast.com/tokensfun"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Farcaster profile"
+            className="text-gray-600 text-xl hover:text-gray-900 transition-colors"
+          >
+            <SiFarcaster />
+          </a>
         </div>
         <div className="flex items-center gap-6 text-sm text-gray-600">
           <Link href="/terms" className="hover:text-gray-900 transition-colors">
@@ -40,26 +58,13 @@ export default function Footer() {
             AI Agent Terms
           </Link>
         </div>
-        <div className="flex items-center gap-6">
-          <a
-            href="https://x.com/tokensfun"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="X profile"
-            className="text-gray-600 text-xl hover:text-gray-900 transition-colors"
-          >
-            <FaXTwitter />
-          </a>
-
-          <a
-            href="https://warpcast.com/tokensfun"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Farcaster profile"
-            className="text-gray-600 text-xl hover:text-gray-900 transition-colors"
-          >
-            <SiFarcaster />
-          </a>
+      </div>
+      <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row items-center justify-center gap-6">
+        <div className="flex items-center gap-6 text-sm text-gray-600">
+          Powered by Clanker
+        </div>
+        <div className="flex items-center text-center text-sm text-gray-600">
+          &copy; {new Date().getFullYear()} TokenFi Inc. All rights reserved.
         </div>
       </div>
     </footer>
