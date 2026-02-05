@@ -3,7 +3,7 @@ import Header from "@/components/Header";
 import Navbar from "@/components/NavBar";
 import Section from "@/components/sections/Section";
 import LeaderboardClient from "./leaderboard/LeaderboardClient";
-import { getOurTokens, getLeaderboardData } from "./lib/api";
+import { getLeaderboardData } from "./lib/api";
 import { CardData } from "@/types/card";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
@@ -11,7 +11,7 @@ import { desc, eq } from "drizzle-orm";
 import WarningMsg from "@/components/WarningMsg";
 
 // Fetch tokens deployed by us from our database
-async function getOurTokens(): Promise<CardData[]> {
+async function getOurTokens(limit: number = 20): Promise<CardData[]> {
   try {
     // Fetch directly from database instead of API route
     const tokens = await db
@@ -22,7 +22,7 @@ async function getOurTokens(): Promise<CardData[]> {
       .from(deployedTokens)
       .leftJoin(users, eq(deployedTokens.userId, users.id))
       .orderBy(desc(deployedTokens.createdAt))
-      .limit(8);
+      .limit(limit);
 
     // Fetch market data from Clanker for each token
     const tokensWithMarketData = await Promise.all(
@@ -144,7 +144,7 @@ export default async function Home() {
       <main className="w-full flex flex-col items-center">
         <Header />
 
-        <Section title="OpenClaw Agents" apps={volApps.slice(0, 8)} />
+        {/* <Section title="OpenClaw Agents" apps={volApps.slice(0, 8)} /> */}
 
         <Section
           title={
