@@ -16,9 +16,9 @@ const funnelSans = Funnel_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Tokens | The AppCoin Launchpad",
+  title: "tokens.fun | Believe in Builders",
   description:
-    "Tokens.fun is an AppCoin launchpad to create, launch, and manage app tokens. Tokenize apps, build in-app economies, and reward users with crypto.",
+    "Trade tokens of AI-powered apps and agents. Back the builders shaping crypto's future on Base.",
   keywords: [
     // Core
     "appcoin launchpad",
@@ -49,7 +49,7 @@ export const metadata: Metadata = {
 
     // Brand / Context
     "Tokens.fun",
-    "Minidev",
+    "Minidevai",
     "Clanker alternative",
 
     // Others
@@ -57,6 +57,37 @@ export const metadata: Metadata = {
     "Clanker",
     "Minidev",
   ],
+  openGraph: {
+    title: "tokens.fun | Believe in Builders",
+    siteName: "Tokens",
+    url: "https://tokens.fun",
+    type: "website",
+    locale: "en_US",
+    description:
+      "Trade tokens of AI-powered apps and agents. Back the builders shaping crypto's future on Base.",
+    images: [
+      {
+        url: "https://tokens.fun/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Tokens.fun Platform Preview",
+      },
+    ],
+  },
+  twitter: {
+    site: "@tokensdotfun",
+    creator: "@tokensdotfun",
+    card: "summary_large_image",
+    title: "tokens.fun | Believe in Builders",
+    description:
+      "Trade tokens of AI-powered apps and agents. Back the builders shaping crypto's future on Base.",
+    images: [
+      {
+        url: "https://tokens.fun/og-image.png",
+        alt: "Tokens.fun Platform Preview",
+      },
+    ],
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
