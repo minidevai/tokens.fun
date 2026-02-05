@@ -20,12 +20,36 @@ export const metadata: Metadata = {
   description:
     "Trade tokens of AI-powered apps and agents. Back the builders shaping crypto's future on Base.",
   keywords: [
-    // Core
+    // Core Appcoin / Product
     "appcoin launchpad",
     "app token launchpad",
     "appcoin platform",
     "launch app token",
     "web3 app tokens",
+    "appcoin trading",
+    "appcoin marketplace",
+    "app based tokens",
+    "tokenized apps",
+    "tokenized ai apps",
+
+    // Clanker Alternative / Comparisons
+    "clanker alternative",
+    "alternative to clanker",
+    "clanker appcoin",
+    "clanker launchpad",
+    "clanker competitor",
+    "appcoin launchpad like clanker",
+
+    // Trading / ETH
+    "trade app tokens",
+    "trade appcoins",
+    "trade tokens with eth",
+    "eth token trading platform",
+    "buy app tokens with eth",
+    "sell app tokens",
+    "onchain token trading",
+    "dex for app tokens",
+    "base chain token trading",
 
     // Web3 / Blockchain
     "web3 launchpad",
@@ -33,6 +57,10 @@ export const metadata: Metadata = {
     "token launchpad",
     "dapp launchpad",
     "smart contract launchpad",
+    "onchain launchpad",
+    "base chain launchpad",
+    "ethereum based tokens",
+    "evm token platform",
 
     // App Tokens / Monetization
     "app utility token",
@@ -40,23 +68,62 @@ export const metadata: Metadata = {
     "in-app crypto token",
     "app reward token",
     "tokenized app monetization",
+    "creator tokens",
+    "builder tokens",
+    "app revenue tokens",
+    "usage based crypto tokens",
 
-    // Founders / No-Code
-    "no code token launchpad",
+    // AI Apps / Agents
+    "ai app tokens",
+    "ai agent tokens",
+    "tokens for ai apps",
+    "tokenized ai agents",
+    "ai powered app economy",
+    "ai startup tokens",
+
+    // Founders / Builders
     "launch token without coding",
+    "no code token launchpad",
     "web3 tools for founders",
     "token creation platform",
+    "launch crypto token easily",
+    "founder token platform",
+    "startup token launchpad",
+    "indie hacker crypto tools",
 
-    // Brand / Context
+    // Investors / Discovery
+    "discover new app tokens",
+    "early stage crypto apps",
+    "invest in appcoins",
+    "appcoin investing",
+    "onchain startup investing",
+    "crypto for builders",
+
+    // Geography
+    "best appcoin launchpad usa",
+    "best appcoin launchpad india",
+    "crypto launchpad usa",
+    "crypto launchpad india",
+    "web3 platform usa",
+    "web3 platform india",
+
+    // Brand / Context (existing + expanded)
+    "tokens.fun",
+    "tokens fun",
     "Tokens.fun",
-    "Minidevai",
-    "Clanker alternative",
-
-    // Others
-    "Token",
-    "Clanker",
     "Minidev",
+    "Minidevai",
+    "Minidev tokens",
+    "Tokens by Minidev",
+
+    // Generic / Support
+    "token",
+    "crypto tokens",
+    "web3 tokens",
+    "onchain economy",
+    "crypto builders platform",
   ],
+
   openGraph: {
     title: "tokens.fun | Believe in Builders",
     siteName: "Tokens",
