@@ -51,9 +51,6 @@ interface DeployTokenRequest {
     messageId?: string;
     id?: string;
   };
-  devBuy?: {
-    ethAmount: number;
-  };
   privyUser?: {
     id: string;
     walletAddress?: string;
@@ -188,13 +185,6 @@ export async function POST(request: NextRequest) {
       };
     }
 
-    // Add dev buy if enabled
-    if (body.devBuy && body.devBuy.ethAmount > 0) {
-      tokenConfig.devBuy = {
-        ethAmount: body.devBuy.ethAmount,
-      };
-    }
-
     // No vesting by default (keeping code structure for future use)
     // tokenConfig.vault = {
     //   percentage: 10,
@@ -313,10 +303,6 @@ export async function POST(request: NextRequest) {
         // MEV protection
         mevProtectionType: "timeDelay",
         mevModule: "0x72D44705AcAD6E449d55A00b0653948CCD0d721B",
-        
-        // Dev buy
-        devBuyEthAmount: body.devBuy?.ethAmount?.toString() || null,
-        devBuyRecipient: body.devBuy?.ethAmount ? body.userWalletAddress : null,
         
         // Context
         contextInterface: body.context?.interface || "tokens.fun",

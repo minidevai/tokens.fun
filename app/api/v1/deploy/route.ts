@@ -53,7 +53,6 @@ import {
  * - twitter: Twitter/X URL (string)
  * - telegram: Telegram URL (string)
  * - farcaster: Farcaster URL (string)
- * - devBuyEth: Amount of ETH for creator's initial buy (number, e.g. 0.01)
  * 
  * Response:
  * - success: boolean
@@ -116,9 +115,6 @@ interface PublicDeployRequest {
   telegram?: string;
   farcaster?: string;
   
-  // Optional dev buy
-  devBuyEth?: number;
-  
   // Optional vault configuration
   vault?: {
     percentage: number;      // Percentage of tokens to vault (1-100)
@@ -162,6 +158,10 @@ export async function POST(request: NextRequest) {
   
   const clientIp = getClientIp(request);
   
+  // Rate limiting is disabled for API key holders
+  // API key validation above already gates access to this endpoint
+  // Uncomment below to re-enable rate limiting:
+  /*
   // Check hourly rate limit
   const hourlyResult = checkRateLimit(clientIp, HOURLY_RATE_LIMIT);
   if (!hourlyResult.success) {
@@ -193,6 +193,7 @@ export async function POST(request: NextRequest) {
       }
     );
   }
+  */
 
   try {
     const body: PublicDeployRequest = await request.json();
@@ -241,16 +242,6 @@ export async function POST(request: NextRequest) {
         { error: "Invalid request", message: "Token name must be 50 characters or less" },
         { status: 400 }
       );
-    }
-
-    // Validate dev buy amount if provided
-    if (body.devBuyEth !== undefined) {
-      if (typeof body.devBuyEth !== "number" || body.devBuyEth < 0 || body.devBuyEth > 10) {
-        return NextResponse.json(
-          { error: "Invalid request", message: "Dev buy amount must be between 0 and 10 ETH" },
-          { status: 400 }
-        );
-      }
     }
 
     // Create account from gas wallet private key (used to pay gas fees)
@@ -409,13 +400,6 @@ export async function POST(request: NextRequest) {
       tokenConfig.metadata = {
         description: body.description,
         socialMediaUrls: socialMediaUrls.length > 0 ? socialMediaUrls : undefined,
-      };
-    }
-
-    // Add dev buy if provided
-    if (body.devBuyEth && body.devBuyEth > 0) {
-      tokenConfig.devBuy = {
-        ethAmount: body.devBuyEth,
       };
     }
 
@@ -596,10 +580,6 @@ export async function POST(request: NextRequest) {
         vaultVestingSeconds: body.vault?.vestingDays ? body.vault.vestingDays * 24 * 60 * 60 : null,
         vaultAddress: body.vault?.percentage ? "0xAc94FBBd8FE7Ca4ce453d8B589aC4f2A367c6105" : null,
         
-        // Dev buy
-        devBuyEthAmount: body.devBuyEth?.toString() || null,
-        devBuyRecipient: body.devBuyEth ? body.creatorWallet : null,
-        
         // Context & tracking
         contextInterface: "tokens.fun",
         contextPlatform: "api",
@@ -618,23 +598,16 @@ export async function POST(request: NextRequest) {
       // Don't fail the request if DB save fails - token is already deployed
     }
 
-    // Return success response with rate limit headers
-    return NextResponse.json(
-      {
-        success: true,
-        tokenAddress: address,
-        txHash,
-        urls: {
-          tokensfun: `https://tokens.fun/coin/${address}`,
-          basescan: `https://basescan.org/address/${address}`,
-        },
+    // Return success response
+    return NextResponse.json({
+      success: true,
+      tokenAddress: address,
+      txHash,
+      urls: {
+        tokensfun: `https://tokens.fun/coin/${address}`,
+        basescan: `https://basescan.org/address/${address}`,
       },
-      {
-        headers: {
-          ...createRateLimitHeaders(hourlyResult, HOURLY_RATE_LIMIT.maxRequests),
-        },
-      }
-    );
+    });
   } catch (error) {
     console.error("[API v1] Token deployment error:", error);
     return NextResponse.json(
@@ -662,8 +635,7 @@ export async function GET() {
         note: "Contact admin for API key",
       },
       rateLimits: {
-        hourly: `${HOURLY_RATE_LIMIT.maxRequests} requests per hour`,
-        daily: `${DAILY_RATE_LIMIT.maxRequests} requests per day`,
+        note: "No rate limits for API key holders",
       },
       requiredFields: {
         name: "Token name (string, max 50 chars)",
@@ -677,7 +649,6 @@ export async function GET() {
         twitter: "Twitter/X URL (string)",
         telegram: "Telegram URL (string)",
         farcaster: "Farcaster URL (string)",
-        devBuyEth: "Initial buy amount in ETH (number, 0-10)",
         source: "Source application name for tracking (string)",
         sourceUserId: "User ID from source application (string)",
       },
@@ -697,7 +668,6 @@ export async function GET() {
           creatorWallet: "0x1234567890123456789012345678901234567890",
           description: "A cool token",
           imageUrl: "https://example.com/image.png",
-          devBuyEth: 0.01,
         },
       },
     },
