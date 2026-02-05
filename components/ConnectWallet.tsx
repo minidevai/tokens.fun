@@ -140,7 +140,7 @@ export default function ConnectWalletButton() {
                 htmlFor="terms-popup"
                 className="text-sm text-gray-600 cursor-pointer select-none leading-relaxed"
               >
-                I agreeto the{" "}
+                I agree to the{" "}
                 <a href="/terms" className="text-black underline font-medium">
                   Terms & Conditions
                 </a>{" "}
