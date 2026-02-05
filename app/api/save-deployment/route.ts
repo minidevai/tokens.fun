@@ -3,23 +3,71 @@ import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { nanoid } from "nanoid";
 import { eq } from "drizzle-orm";
+import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
 
 interface SaveDeploymentRequest {
+  // Core token info
   tokenAddress: string;
   txHash: string;
   name: string;
   symbol: string;
+  blockNumber?: string;
+  
+  // Addresses
   deployerAddress: string;
-  userWalletAddress: string;
+  userWalletAddress: string; // This is the token admin
+  
+  // Metadata
   imageUrl?: string | null;
   description?: string | null;
-  socialMediaUrls?: string[] | null;
-  contextPlatform?: string | null;
-  contextMessageId?: string | null;
-  contextUserId?: string | null;
-  devBuyEthAmount?: string | null;
-  vaultPercentage?: string | null;
-  vaultLockupDays?: string | null;
+  socialMediaUrls?: { platform: string; url: string }[] | null;
+  
+  // Pool & contract info
+  pairedToken?: string;
+  poolId?: string;
+  poolHook?: string;
+  locker?: string;
+  
+  // Fee configuration
+  feeType?: string;
+  feeConfig?: {
+    staticFee?: number;
+    clankerFee?: number;
+    pairedFee?: number;
+    baseFee?: number;
+    maxFee?: number;
+    referenceTickFilterPeriod?: number;
+    resetPeriod?: number;
+    resetTickFilter?: number;
+    feeControlNumerator?: number;
+    decayFilterBps?: number;
+  };
+  rewardRecipients?: { recipient: string; admin: string; bps: number }[];
+  
+  // MEV protection
+  mevModule?: string;
+  mevProtectionType?: string;
+  
+  // Extensions
+  extensions?: string[];
+  extensionsSupply?: string;
+  
+  // Vault
+  vaultAddress?: string;
+  vaultPercentage?: number;
+  vaultLockupDays?: number;
+  vaultVestingDays?: number;
+  
+  // Dev buy
+  devBuyEthAmount?: string;
+  devBuyRecipient?: string;
+  
+  // Context
+  contextInterface?: string;
+  contextPlatform?: string;
+  contextId?: string;
+  
+  // Privy user info
   privyUser?: {
     id: string;
     walletAddress?: string;
@@ -129,25 +177,68 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Save deployed token
+    // Save deployed token with comprehensive ClankerV4 data
     await db.insert(deployedTokens).values({
       id: nanoid(),
       userId,
+      
+      // Core token info
       tokenAddress: body.tokenAddress,
       name: body.name,
       symbol: body.symbol,
+      decimals: 18,
+      totalSupply: "100000000000000000000000000000", // 100B with 18 decimals
+      blockNumber: body.blockNumber ? BigInt(body.blockNumber) : null,
+      
+      // Deployment info
       txHash: body.txHash,
       deployerAddress: body.deployerAddress,
-      userWalletAddress: body.userWalletAddress,
+      tokenAdmin: body.userWalletAddress,
+      originalAdmin: body.userWalletAddress,
+      
+      // Metadata
       imageUrl: body.imageUrl || null,
       description: body.description || null,
       socialMediaUrls: body.socialMediaUrls || null,
-      devBuyEthAmount: body.devBuyEthAmount || null,
+      
+      // Pool & contract info
+      pairedToken: body.pairedToken || CLANKER_CONTRACTS.WETH,
+      poolId: body.poolId || null,
+      poolHook: body.poolHook || CLANKER_CONTRACTS.HookDynamicFeeV2,
+      locker: body.locker || CLANKER_CONTRACTS.FeeLocker,
+      
+      // Fee configuration
+      feeType: body.feeType || "dynamic",
+      feeConfig: body.feeConfig || null,
+      rewardRecipients: body.rewardRecipients || null,
+      
+      // MEV protection
+      mevModule: body.mevModule || null,
+      mevProtectionType: body.mevProtectionType || "timeDelay",
+      
+      // Extensions
+      extensions: body.extensions || null,
+      extensionsSupply: body.extensionsSupply || null,
+      
+      // Vault
+      vaultAddress: body.vaultAddress || null,
       vaultPercentage: body.vaultPercentage || null,
-      vaultLockupDays: body.vaultLockupDays || null,
-      contextPlatform: body.contextPlatform || null,
-      contextMessageId: body.contextMessageId || null,
-      contextUserId: body.contextUserId || null,
+      vaultLockupSeconds: body.vaultLockupDays ? body.vaultLockupDays * 24 * 60 * 60 : null,
+      vaultVestingSeconds: body.vaultVestingDays ? body.vaultVestingDays * 24 * 60 * 60 : null,
+      
+      // Dev buy
+      devBuyEthAmount: body.devBuyEthAmount || null,
+      devBuyRecipient: body.devBuyRecipient || null,
+      
+      // Context & tracking
+      contextInterface: body.contextInterface || "tokens.fun",
+      contextPlatform: body.contextPlatform || "web",
+      contextId: body.contextId || null,
+      
+      // Status
+      isVerified: false,
+      isActive: true,
+      deployedAt: new Date(),
     });
 
     console.log("Token saved to database:", body.tokenAddress);

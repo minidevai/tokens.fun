@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Clanker } from "clanker-sdk/v4";
+import { ClankerV4 } from "@/sdk";
 import {
   createWalletClient,
   createPublicClient,
@@ -256,21 +256,73 @@ export async function POST(request: NextRequest) {
     // Create account from gas wallet private key (used to pay gas fees)
     const account = privateKeyToAccount(TOKENS_GAS_WALLET_PRIVATE_KEY);
 
-    // Create clients
+    // Create clients - prefer Alchemy for reliability, fallback to public RPC
+    const alchemyKey = process.env.ALCHEMY_API_KEY;
+    const rpcUrl = process.env.BASE_RPC_URL 
+      || (alchemyKey ? `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}` : null)
+      || "https://base.publicnode.com";
+    
+    console.log(`[API v1] Using RPC: ${rpcUrl.includes('alchemy') ? 'Alchemy' : rpcUrl.includes('publicnode') ? 'PublicNode' : 'Custom'}`);
+    
     const publicClient = createPublicClient({
       chain: base,
-      transport: http(),
+      transport: http(rpcUrl, { timeout: 60_000 }), // 60 second timeout
     });
 
     const walletClient = createWalletClient({
       account,
       chain: base,
-      transport: http(),
+      transport: http(rpcUrl, { timeout: 60_000 }), // 60 second timeout
     });
+
+    // Check for pending transactions before deployment
+    const [confirmedNonce, pendingNonce] = await Promise.all([
+      publicClient.getTransactionCount({ address: account.address }),
+      publicClient.getTransactionCount({ address: account.address, blockTag: 'pending' }),
+    ]);
+    
+    console.log(`[API v1] Wallet ${account.address} - Confirmed nonce: ${confirmedNonce}, Pending nonce: ${pendingNonce}`);
+    
+    if (pendingNonce > confirmedNonce) {
+      console.warn(`[API v1] Warning: ${pendingNonce - confirmedNonce} pending transaction(s) detected. Waiting for them to clear...`);
+      // Wait a bit for pending transactions to clear
+      const maxWait = 30000; // 30 seconds max
+      const checkInterval = 3000; // Check every 3 seconds
+      let waited = 0;
+      
+      while (waited < maxWait) {
+        await new Promise(r => setTimeout(r, checkInterval));
+        waited += checkInterval;
+        
+        const currentPending = await publicClient.getTransactionCount({ address: account.address, blockTag: 'pending' });
+        const currentConfirmed = await publicClient.getTransactionCount({ address: account.address });
+        
+        if (currentPending === currentConfirmed) {
+          console.log(`[API v1] Pending transactions cleared after ${waited}ms`);
+          break;
+        }
+        console.log(`[API v1] Still waiting... (pending: ${currentPending}, confirmed: ${currentConfirmed})`);
+      }
+      
+      // Check one more time
+      const finalPending = await publicClient.getTransactionCount({ address: account.address, blockTag: 'pending' });
+      const finalConfirmed = await publicClient.getTransactionCount({ address: account.address });
+      
+      if (finalPending > finalConfirmed) {
+        return NextResponse.json(
+          { 
+            error: "Pending transaction detected", 
+            message: `There are ${finalPending - finalConfirmed} pending transaction(s). Please wait a few minutes and try again.`,
+            pendingCount: finalPending - finalConfirmed,
+          },
+          { status: 503 }
+        );
+      }
+    }
 
     // Initialize Clanker SDK
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const clanker = new Clanker({
+    const clanker = new ClankerV4({
       publicClient: publicClient as any,
       wallet: walletClient as any,
     });
@@ -283,6 +335,7 @@ export async function POST(request: NextRequest) {
     if (body.farcaster) socialMediaUrls.push({ platform: "farcaster", url: body.farcaster });
 
     // Determine fee configuration (default to dynamic)
+    // Note: baseFee must be at least 2500 (0.25%) per SDK validation
     const feeType = body.feeType || "dynamic";
     const feeConfig = feeType === "static" 
       ? {
@@ -294,8 +347,8 @@ export async function POST(request: NextRequest) {
           type: "dynamic" as const,
           clankerFee: 100, // 1%
           pairedFee: 100,  // 1%
-          baseFee: 50,     // 0.5% minimum
-          maxFee: 500,     // 5% maximum
+          baseFee: 2500,   // 0.25% minimum (SDK requirement)
+          maxFee: 10000,   // 1% maximum
           referenceTickFilterPeriod: 3600, // 1 hour
           resetPeriod: 86400, // 24 hours
           resetTickFilter: 100,
@@ -340,7 +393,7 @@ export async function POST(request: NextRequest) {
 
       // Context for tracking
       context: {
-        interface: "Crystals-API",
+        interface: "Tokens-API",
         platform: body.source || "external",
         id: body.sourceUserId || undefined,
       },
@@ -371,41 +424,94 @@ export async function POST(request: NextRequest) {
       // Validate vault percentage (1-100)
       const vaultPercentage = Math.min(Math.max(body.vault.percentage, 1), 100);
       
-      // Convert days to seconds (minimum 7 days = 604800 seconds)
-      const lockupSeconds = (body.vault.lockupDays || 7) * 24 * 60 * 60;
-      const minLockup = 604800; // 7 days in seconds
+      // Ensure minimum 7 days lockup
+      const lockupDays = Math.max(body.vault.lockupDays || 7, 7);
       
-      // Convert vesting days to seconds (default 0 for immediate unlock after lockup)
-      const vestingSeconds = (body.vault.vestingDays || 0) * 24 * 60 * 60;
+      // Vesting days (default 0 for immediate unlock after lockup)
+      const vestingDays = body.vault.vestingDays || 0;
       
+      // SDK expects lockupDays and vestingDays (not seconds)
       tokenConfig.vault = {
         percentage: vaultPercentage,
-        lockupDuration: Math.max(lockupSeconds, minLockup), // Ensure minimum 7 days
-        vestingDuration: vestingSeconds,
+        lockupDays: lockupDays,
+        vestingDays: vestingDays,
       };
       
-      console.log(`[API v1] Vault configured: ${vaultPercentage}% locked for ${body.vault.lockupDays} days, vesting ${body.vault.vestingDays || 0} days`);
+      console.log(`[API v1] Vault configured: ${vaultPercentage}% locked for ${lockupDays} days, vesting ${vestingDays} days`);
     }
 
     console.log(`[API v1] Deploying token: ${tokenConfig.name} (${tokenConfig.symbol}) for ${body.creatorWallet} from IP ${clientIp}`);
 
-    // Deploy the token
-    const { txHash, waitForTransaction, error } = await clanker.deploy(tokenConfig);
-
-    if (error) {
-      console.error("[API v1] Deployment error:", error);
+    // Deploy the token with retry logic for transient failures
+    const MAX_RETRIES = 3;
+    let lastError: unknown = null;
+    let deployResult: { txHash: string; waitForTransaction: () => Promise<any>; error?: unknown } | null = null;
+    
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        console.log(`[API v1] Deployment attempt ${attempt}/${MAX_RETRIES}`);
+        const result = await clanker.deploy(tokenConfig);
+        
+        if (result.error) {
+          const errorStr = String(result.error);
+          // Don't retry on contract reverts - these are real errors
+          if (errorStr.includes('reverted') || errorStr.includes('execution reverted')) {
+            console.error("[API v1] Contract reverted, not retrying:", result.error);
+            return NextResponse.json(
+              { error: "Deployment failed", message: errorStr },
+              { status: 500 }
+            );
+          }
+          // Retry on timeout or transient errors
+          if (errorStr.includes('timeout') || errorStr.includes('took too long')) {
+            console.warn(`[API v1] Attempt ${attempt} timed out, ${attempt < MAX_RETRIES ? 'retrying...' : 'giving up'}`);
+            lastError = result.error;
+            if (attempt < MAX_RETRIES) {
+              await new Promise(r => setTimeout(r, 2000 * attempt)); // Exponential backoff
+              continue;
+            }
+          }
+          // Unknown error - don't retry
+          console.error("[API v1] Deployment error:", result.error);
+          return NextResponse.json(
+            { error: "Deployment failed", message: errorStr },
+            { status: 500 }
+          );
+        }
+        
+        deployResult = result;
+        break;
+      } catch (err) {
+        const errorStr = String(err);
+        if (errorStr.includes('timeout') || errorStr.includes('took too long') || errorStr.includes('ETIMEDOUT')) {
+          console.warn(`[API v1] Attempt ${attempt} threw timeout error, ${attempt < MAX_RETRIES ? 'retrying...' : 'giving up'}`);
+          lastError = err;
+          if (attempt < MAX_RETRIES) {
+            await new Promise(r => setTimeout(r, 2000 * attempt)); // Exponential backoff
+            continue;
+          }
+        }
+        throw err;
+      }
+    }
+    
+    if (!deployResult) {
+      console.error("[API v1] All deployment attempts failed:", lastError);
       return NextResponse.json(
-        { error: "Deployment failed", message: String(error) },
+        { error: "Deployment failed after retries", message: String(lastError) },
         { status: 500 }
       );
     }
+    
+    const { txHash, waitForTransaction } = deployResult;
 
     console.log("[API v1] Transaction submitted:", txHash);
 
-    // Wait for transaction confirmation
-    const { address } = await waitForTransaction();
+    // Wait for transaction confirmation - now includes poolId and other deployment info
+    const deploymentResult = await waitForTransaction();
+    const { address, blockNumber, poolId, poolHook, locker, mevModule, pairedToken, extensions } = deploymentResult;
 
-    console.log("[API v1] Token deployed at:", address);
+    console.log("[API v1] Token deployed at:", address, "poolId:", poolId);
 
     // Save to database
     try {
@@ -442,26 +548,68 @@ export async function POST(request: NextRequest) {
         console.log("[API v1] New user created:", userId);
       }
 
-      // Save deployed token
+      // Save deployed token with comprehensive ClankerV4 data from actual deployment
       await db.insert(deployedTokens).values({
         id: nanoid(),
         userId,
+        
+        // Core token info
         tokenAddress: address as string,
         name: body.name.trim(),
         symbol: body.symbol.trim().toUpperCase(),
+        decimals: 18,
+        totalSupply: "100000000000000000000000000000", // 100B with 18 decimals
+        blockNumber: blockNumber,
+        
+        // Deployment info
         txHash: txHash as string,
         deployerAddress: account.address as string,
-        userWalletAddress: body.creatorWallet,
+        tokenAdmin: body.creatorWallet,
+        originalAdmin: body.creatorWallet,
+        
+        // Metadata
         imageUrl: body.imageUrl || null,
         description: body.description || null,
-        socialMediaUrls: socialMediaUrls.map(s => s.url) || null,
-        contextPlatform: body.source || "api",
-        contextUserId: body.sourceUserId || null,
-        // Vault configuration
-        vaultPercentage: body.vault?.percentage?.toString() || null,
-        vaultLockupDays: body.vault?.lockupDays?.toString() || null,
-        // Dev buy amount
+        socialMediaUrls: socialMediaUrls.length > 0 ? socialMediaUrls : null,
+        
+        // Pool config - from actual deployment result
+        poolId: poolId as string,
+        pairedToken: pairedToken as string,
+        poolHook: poolHook as string,
+        locker: locker as string,
+        
+        // Fee config
+        feeType: tokenConfig.fees?.type || "dynamic",
+        feeConfig: tokenConfig.fees || null,
+        rewardRecipients: tokenConfig.rewards?.recipients || null,
+        
+        // MEV protection - from actual deployment result
+        mevProtectionType: "timeDelay",
+        mevModule: mevModule as string,
+        
+        // Extensions - from actual deployment result
+        extensions: extensions?.map((e: unknown) => e as string) || null,
+        
+        // Vault extension
+        vaultPercentage: body.vault?.percentage || null,
+        vaultLockupSeconds: body.vault?.lockupDays ? body.vault.lockupDays * 24 * 60 * 60 : null,
+        vaultVestingSeconds: body.vault?.vestingDays ? body.vault.vestingDays * 24 * 60 * 60 : null,
+        vaultAddress: body.vault?.percentage ? "0xAc94FBBd8FE7Ca4ce453d8B589aC4f2A367c6105" : null,
+        
+        // Dev buy
         devBuyEthAmount: body.devBuyEth?.toString() || null,
+        devBuyRecipient: body.devBuyEth ? body.creatorWallet : null,
+        
+        // Context & tracking
+        contextInterface: "tokens.fun",
+        contextPlatform: "api",
+        source: body.source || "api",
+        sourceUserId: body.sourceUserId || null,
+        
+        // Status
+        isVerified: false,
+        isActive: true,
+        deployedAt: new Date(),
       });
 
       console.log("[API v1] Token saved to database");
@@ -477,9 +625,8 @@ export async function POST(request: NextRequest) {
         tokenAddress: address,
         txHash,
         urls: {
-          clankerWorld: `https://clanker.world/clanker/${address}`,
+          tokensfun: `https://tokens.fun/coin/${address}`,
           basescan: `https://basescan.org/address/${address}`,
-          crystals: `https://crystals.fun/coin/${address}`,
         },
       },
       {
@@ -503,7 +650,7 @@ export async function POST(request: NextRequest) {
 // GET endpoint for API documentation/health check
 export async function GET() {
   return NextResponse.json({
-    name: "Crystals Token Deployment API",
+    name: "Tokens.fun Token Deployment API",
     version: "1.0.0",
     status: "operational",
     documentation: {
@@ -539,9 +686,8 @@ export async function GET() {
         tokenAddress: "Deployed token contract address",
         txHash: "Deployment transaction hash",
         urls: {
-          clankerWorld: "Token page on clanker.world",
+          tokensfun: "Token page on tokens.fun",
           basescan: "Contract on BaseScan",
-          crystals: "Token page on crystals.fun",
         },
       },
       example: {

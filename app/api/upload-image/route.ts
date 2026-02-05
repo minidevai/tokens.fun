@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
     const result = await new Promise((resolve, reject) => {
       cloudinary.uploader.upload_stream(
         {
-          folder: "crystals-tokens",
+          folder: "tokens-tokens",
           public_id: `token-${Date.now()}`,
           transformation: [
             { width: 256, height: 256, crop: "fill" },

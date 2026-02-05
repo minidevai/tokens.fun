@@ -97,7 +97,7 @@ export async function GET(request: NextRequest) {
     const holders = data.result || [];
 
     // Find vault holder (ClankerVault contract)
-    const vaultAddress = CLANKER_CONTRACTS.ClankerVault.toLowerCase();
+    const vaultAddress = CLANKER_CONTRACTS.Vault.toLowerCase();
     const vaultHolder = holders.find(
       (h) => h.owner_address.toLowerCase() === vaultAddress
     );

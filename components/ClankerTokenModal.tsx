@@ -60,7 +60,7 @@ const initialFormData: TokenFormData = {
   socialMediaUrls: [""],
   builderSocialUrls: [""],
   imageUrl: "",
-  contextInterface: "Crystals",
+  contextInterface: "Tokens",
   contextPlatform: "",
   contextMessageId: "",
   contextUserId: "",

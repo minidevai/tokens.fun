@@ -3,7 +3,7 @@ import Header from "@/components/Header";
 import Navbar from "@/components/NavBar";
 import Section from "@/components/sections/Section";
 import LeaderboardClient from "./leaderboard/LeaderboardClient";
-import { getRawTokens, mapToCardData, mapToLeaderboard } from "./lib/api";
+import { getOurTokens, getLeaderboardData } from "./lib/api";
 import { CardData } from "@/types/card";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
@@ -124,23 +124,18 @@ async function getOurTokens(): Promise<CardData[]> {
 }
 
 export default async function Home() {
-  // Fetch raw data on the server
-  const [volRaw, mcapRaw, recentRaw, ourTokens] = await Promise.all([
-    getRawTokens("tx-h24"),
-    getRawTokens("market-cap"),
-    getRawTokens("deployed-at"),
-    getOurTokens(),
+  // Fetch our tokens from database
+  const [ourTokens, leaderboardData] = await Promise.all([
+    getOurTokens(8),
+    getLeaderboardData("deployed-at"),
   ]);
 
-  // Map to leaderboard format for the table
+  // Use our tokens for all leaderboard tabs
   const initialData = {
-    "tx-h24": volRaw.map(mapToLeaderboard),
-    "market-cap": mcapRaw.map(mapToLeaderboard),
-    "deployed-at": recentRaw.map(mapToLeaderboard),
+    "tx-h24": leaderboardData,
+    "market-cap": leaderboardData,
+    "deployed-at": leaderboardData,
   };
-
-  // Map to CardData for the sections
-  const volApps = volRaw.map((t, i) => mapToCardData(t, i));
 
   return (
     <div className="min-h-screen w-full">

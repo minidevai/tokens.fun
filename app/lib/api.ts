@@ -138,26 +138,69 @@ export function mapToCardData(t: RawClankerToken, index: number = 0): CardData {
 /*                                  Fetchers                                   */
 /* -------------------------------------------------------------------------- */
 
-export async function getRawTokens(
-  sortBy: TokenSortOption,
-  sort: SortOption = "desc"
-): Promise<RawClankerToken[]> {
+// Fetch market data from DexScreener
+export async function getMarketData(tokenAddress: string, live: boolean = false) {
   try {
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
     const res = await fetch(
-      `https://www.clanker.world/api/tokens?sortBy=${sortBy}&sort=${sort}&limit=20&includeUser=true&includeMarket=true`,
+      `${baseUrl}/api/market-data?tokenAddress=${tokenAddress}${live ? '&live=true' : ''}`,
+      { cache: live ? 'no-store' : 'default' }
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json.success ? json.data : null;
+  } catch (error) {
+    console.error("Market data fetch error:", error);
+    return null;
+  }
+}
+
+export async function getOurTokens(limit: number = 20): Promise<CardData[]> {
+  try {
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+    const res = await fetch(
+      `${baseUrl}/api/our-tokens?limit=${limit}`,
       { next: { revalidate: 60 } }
     );
     if (!res.ok) return [];
     const json = await res.json();
     
-    const allTokens: RawClankerToken[] = json.data || [];
+    const tokens = json.tokens || [];
     
-    // Filter to only show clanker_v4 tokens
-    const filtered = allTokens.filter(t => t.type === 'clanker_v4');
+    // Fetch market data for all tokens in parallel (uses 10 min cache)
+    const tokensWithMarket = await Promise.all(
+      tokens.map(async (t: any, i: number) => {
+        const market = await getMarketData(t.tokenAddress);
+        
+        const mcap = market?.marketCap || 0;
+        const vol = market?.volume?.h24 || 0;
+        const change = market?.priceChange?.h24 || 0;
+        
+        return {
+          id: t.tokenAddress,
+          position: i + 1,
+          appName: t.name || "Unknown Token",
+          symbol: t.symbol || "TOKEN",
+          tokenAddress: t.tokenAddress,
+          poolAddress: t.poolId,
+          authorHandle: t.deployerAddress ? `${t.deployerAddress.slice(0, 6)}...${t.deployerAddress.slice(-4)}` : "unknown",
+          authorAvatar: undefined,
+          tokenImage: t.imageUrl || undefined,
+          description: t.description || "No description provided.",
+          stats: [
+            { id: "mktcap", label: "MCAP", value: formatMoney(mcap) },
+            { id: "24h", label: "24h Vol", value: formatMoney(vol) },
+            { id: "24h△", label: "24h△", value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%` },
+          ],
+          // Include raw market data for leaderboard
+          marketData: market,
+        };
+      })
+    );
     
-    return filtered.slice(0, 20);
+    return tokensWithMarket;
   } catch (error) {
-    console.error("Clanker Fetch Error:", error);
+    console.error("Our Tokens Fetch Error:", error);
     return [];
   }
 }
@@ -166,15 +209,32 @@ export async function getTokens(
   sortBy: TokenSortOption,
   sort: SortOption = "desc"
 ): Promise<CardData[]> {
-  const raw = await getRawTokens(sortBy, sort);
-  return raw.map((t, i) => mapToCardData(t, i));
+  // Now fetches from our database only
+  return getOurTokens(20);
 }
 
 export async function getLeaderboardData(
   sortBy: TokenSortOption
 ): Promise<Leaderboard[]> {
-  const raw = await getRawTokens(sortBy);
-  return raw.map(mapToLeaderboard);
+  const tokens = await getOurTokens(20);
+  return tokens.map((t: any) => ({
+    id: t.id,
+    name: t.appName,
+    symbol: t.symbol || "???",
+    image: t.tokenImage,
+    creator: {
+      handle: t.authorHandle || "anon",
+      avatar: t.authorAvatar,
+      address: t.tokenAddress || "",
+    },
+    priceChange: {
+      h1: t.marketData?.priceChange?.h1 || 0,
+      h6: t.marketData?.priceChange?.h6 || 0,
+      h24: t.marketData?.priceChange?.h24 || 0,
+    },
+    volume: t.marketData?.volume?.h24 || 0,
+    marketCap: t.marketData?.marketCap || 0,
+  }));
 }
 
 export async function getTokenByAddress(
@@ -182,22 +242,38 @@ export async function getTokenByAddress(
 ): Promise<CardData | null> {
   if (!address) return null;
   try {
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
     const res = await fetch(
-      `https://www.clanker.world/api/tokens?q=${address.toLowerCase()}&includeUser=true&includeMarket=true`,
+      `${baseUrl}/api/our-token?contractAddress=${address}`,
       { next: { revalidate: 60 } }
     );
 
     if (!res.ok) return null;
 
-    const json: { data: RawClankerToken[] } = await res.json();
+    const json = await res.json();
+    if (!json.success || !json.data) return null;
+    
+    const t = json.data;
 
-    const token = json.data.find(
-      (t) => t.contract_address.toLowerCase() === address.toLowerCase()
-    );
-
-    return token ? mapToCardData(token) : null;
+    return {
+      id: t.tokenAddress,
+      position: 1,
+      appName: t.name || "Unknown Token",
+      symbol: t.symbol || "TOKEN",
+      tokenAddress: t.tokenAddress,
+      poolAddress: t.poolId,
+      authorHandle: t.deployerAddress ? `${t.deployerAddress.slice(0, 6)}...${t.deployerAddress.slice(-4)}` : "unknown",
+      authorAvatar: undefined,
+      tokenImage: t.imageUrl || undefined,
+      description: t.description || "No description provided.",
+      stats: [
+        { id: "mktcap", label: "MCAP", value: "—" },
+        { id: "24h", label: "24h Vol", value: "—" },
+        { id: "24h△", label: "24h△", value: "0.00%" },
+      ],
+    };
   } catch (error) {
-    console.error("Clanker Token Fetch Error:", error);
+    console.error("Token Fetch Error:", error);
     return null;
   }
 }

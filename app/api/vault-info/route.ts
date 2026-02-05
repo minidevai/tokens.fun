@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
 
     // Create contract instances
     const vaultContract = new ethers.Contract(
-      CLANKER_CONTRACTS.ClankerVault,
+      CLANKER_CONTRACTS.Vault,
       CLANKER_VAULT_ABI,
       provider
     );
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
 
     // Fetch data in parallel
     const [vaultInfo, availableToClaim, totalSupply, decimals, deployerBalance] = await Promise.all([
-      vaultContract.getVaultInfo(tokenAddress).catch(() => null),
+      vaultContract.allocation(tokenAddress).catch(() => null),
       vaultContract.amountAvailableToClaim(tokenAddress).catch(() => BigInt(0)),
       tokenContract.totalSupply().catch(() => BigInt(0)),
       tokenContract.decimals().catch(() => 18),
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
     ]);
 
     // If no vault info or vault is empty, token doesn't have a vault
-    if (!vaultInfo || !vaultInfo.totalAmount || vaultInfo.totalAmount.toString() === "0") {
+    if (!vaultInfo || !vaultInfo.amountTotal || vaultInfo.amountTotal.toString() === "0") {
       return NextResponse.json({
         success: true,
         hasVault: false,
@@ -55,10 +55,10 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const totalAmount = BigInt(vaultInfo.totalAmount.toString());
-    const claimedAmount = BigInt(vaultInfo.claimedAmount.toString());
-    const lockupEnd = Number(vaultInfo.lockupEnd.toString());
-    const vestingEnd = Number(vaultInfo.vestingEnd.toString());
+    const totalAmount = BigInt(vaultInfo.amountTotal.toString());
+    const claimedAmount = BigInt(vaultInfo.amountClaimed.toString());
+    const lockupEnd = Number(vaultInfo.lockupEndTime.toString());
+    const vestingEnd = Number(vaultInfo.vestingEndTime.toString());
     const available = BigInt(availableToClaim.toString());
     const supply = BigInt(totalSupply.toString());
 
@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
       success: true,
       hasVault: true,
       data: {
-        admin: vaultInfo.admin,
+        admin: vaultInfo.admin.toString(),
         totalAmount: totalAmount.toString(),
         claimedAmount: claimedAmount.toString(),
         remainingLocked: remainingLocked.toString(),

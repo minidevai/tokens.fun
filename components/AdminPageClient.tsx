@@ -22,6 +22,16 @@ interface TokenData {
   twitterUrl?: string;
   farcasterUrl?: string;
   telegramUrl?: string;
+  // ClankerV4 specific fields
+  isOurToken?: boolean;
+  tokenAdmin?: string;
+  deployerAddress?: string;
+  poolId?: string;
+  poolHook?: string;
+  locker?: string;
+  feeType?: string;
+  txHash?: string;
+  description?: string;
 }
 
 interface AdminPageClientProps {
@@ -50,12 +60,15 @@ export default function AdminPageClient({
   tokenData,
 }: AdminPageClientProps) {
   const { login, user, ready } = usePrivy();
+  
+  // Pass isOurToken and locker to use correct contracts
   const {
     isConnected,
     walletAddress,
     rewardInfo,
     vaultInfo,
     claimableFees,
+    totalClaimableFees,
     tokenBalance,
     tokenSymbol,
     tokenDecimals,
@@ -65,13 +78,14 @@ export default function AdminPageClient({
     txHash,
     txError,
     claimFees,
+    claimAllFees,
     updateRewardRecipient,
     claimVaultTokens,
     isRewardAdmin,
     isVaultAdmin,
     refresh,
     clearTxState,
-  } = useClankerAdmin(tokenAddress);
+  } = useClankerAdmin(tokenAddress, tokenData.locker);
 
   // Local state for form inputs
   const [selectedRecipientIndices, setSelectedRecipientIndices] = useState<number[]>([]);
@@ -101,11 +115,11 @@ export default function AdminPageClient({
   };
 
 
-  // Check claimable fees
+  // Check claimable fees across ALL recipients
   const hasClaimableFees =
-    claimableFees.tokenFees > BigInt(0) || claimableFees.wethFees > BigInt(0);
+    totalClaimableFees.tokenFees > BigInt(0) || totalClaimableFees.wethFees > BigInt(0);
 
-  // Check if user can claim (is a reward recipient)
+  // Check if user can claim (is a reward recipient) - kept for UI display purposes
   const isRecipient = rewardInfo.some(
     (r) => r.recipient.toLowerCase() === walletAddress?.toLowerCase()
   );
@@ -247,7 +261,7 @@ export default function AdminPageClient({
             {!isConnected ? (
               <div className="text-center">
                 <p className="text-sm text-gray-500 mb-4">
-                  Connect your wallet to check claimable fees
+                  Connect your wallet to claim fees for all recipients
                 </p>
                 <button
                   onClick={login}
@@ -260,9 +274,16 @@ export default function AdminPageClient({
               <div className="text-gray-500">Loading...</div>
             ) : (
               <div className="w-full">
-                {/* Fee Token Selector */}
+                {/* Info banner */}
+                <div className="bg-blue-50 border border-blue-100 rounded-lg p-3 mb-4">
+                  <p className="text-xs text-blue-700">
+                    Anyone can trigger fee claims. You pay gas, fees go directly to all recipients.
+                  </p>
+                </div>
+
+                {/* Fee Token Selector - shows TOTAL fees across all recipients */}
                 <label className="text-sm text-gray-500 mb-2 block">
-                  Select fee token to claim
+                  Total claimable fees (all recipients)
                 </label>
                 <div className="flex gap-2 mb-4">
                   <button
@@ -273,7 +294,7 @@ export default function AdminPageClient({
                         : "border-gray-200 hover:bg-gray-50"
                     }`}
                   >
-                    WETH: {formatTokenAmount(claimableFees.wethFees, 18)}
+                    WETH: {formatTokenAmount(totalClaimableFees.wethFees, 18)}
                   </button>
                   <button
                     onClick={() => setSelectedFeeToken("token")}
@@ -283,43 +304,75 @@ export default function AdminPageClient({
                         : "border-gray-200 hover:bg-gray-50"
                     }`}
                   >
-                    {tokenSymbol}: {formatTokenAmount(claimableFees.tokenFees, tokenDecimals)}
+                    {tokenSymbol}: {formatTokenAmount(totalClaimableFees.tokenFees, tokenDecimals)}
                   </button>
                 </div>
+
+                {/* Show recipients that will receive fees */}
+                {totalClaimableFees.perRecipient.length > 0 && (
+                  <div className="text-xs text-gray-500 mb-4 bg-gray-50 rounded-lg p-3">
+                    <span className="font-medium">Recipients ({totalClaimableFees.perRecipient.length}):</span>
+                    <div className="mt-1 space-y-1">
+                      {totalClaimableFees.perRecipient.map((r, i) => (
+                        <div key={i} className="flex justify-between font-mono">
+                          <span>{formatAddress(r.recipient)}</span>
+                          <span>
+                            {selectedFeeToken === "weth" 
+                              ? `${formatTokenAmount(r.wethFees, 18)} WETH`
+                              : `${formatTokenAmount(r.tokenFees, tokenDecimals)} ${tokenSymbol}`
+                            }
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Connected wallet info */}
                 <div className="text-xs text-gray-500 mb-4">
                   Connected: {formatAddress(walletAddress || "")}
+                  {isRecipient && <span className="ml-2 text-green-600">(You are a recipient)</span>}
                 </div>
 
                 <button
-                  onClick={() =>
-                    claimFees(
-                      selectedFeeToken === "weth"
-                        ? CLANKER_CONTRACTS.WETH
-                        : tokenAddress
-                    )
-                  }
+                  onClick={() => claimAllFees(selectedFeeToken)}
                   disabled={
                     txPending ||
                     (selectedFeeToken === "weth"
-                      ? claimableFees.wethFees === BigInt(0)
-                      : claimableFees.tokenFees === BigInt(0))
+                      ? totalClaimableFees.wethFees === BigInt(0)
+                      : totalClaimableFees.tokenFees === BigInt(0))
                   }
                   className="w-full px-6 py-3 bg-primary text-white font-semibold rounded-full text-sm hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
                 >
-                  {txPending ? "Claiming..." : "Claim Fees"}
+                  {txPending ? "Claiming..." : "Claim Fees for All Recipients"}
                 </button>
 
                 {txHash && (
-                  <a
-                    href={`https://basescan.org/tx/${txHash}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2 text-xs text-primary flex items-center gap-1 justify-center"
-                  >
-                    View transaction <LuExternalLink size={12} />
-                  </a>
+                  <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg">
+                    <p className="text-xs text-green-700 font-medium mb-1">Transaction Submitted!</p>
+                    <div className="flex items-center gap-2 bg-white p-2 rounded border border-green-100">
+                      <code className="text-xs text-gray-600 font-mono flex-1 truncate">
+                        {txHash}
+                      </code>
+                      <button
+                        onClick={() => {
+                          copyToClipboard(txHash);
+                        }}
+                        className="p-1 hover:bg-gray-100 rounded"
+                        title="Copy transaction hash"
+                      >
+                        <IoCopyOutline size={14} className="text-gray-500" />
+                      </button>
+                    </div>
+                    <a
+                      href={`https://basescan.org/tx/${txHash}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 text-xs text-primary flex items-center gap-1 justify-center hover:underline"
+                    >
+                      View on BaseScan <LuExternalLink size={12} />
+                    </a>
+                  </div>
                 )}
 
                 {txError && (

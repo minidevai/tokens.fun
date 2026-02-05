@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/db";
+import { deployedTokens } from "@/db/schema";
+import { eq } from "drizzle-orm";
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -9,39 +12,34 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // Fetch from Clanker API (server-side, no CORS issues)
-    const response = await fetch(
-      `https://www.clanker.world/api/tokens?q=${tokenAddress}`,
-      {
-        headers: {
-          "Accept": "application/json",
-        },
-        next: { revalidate: 60 }, // Cache for 60 seconds
-      }
-    );
+    // First, check our database for tokens deployed via our ClankerV4 contracts
+    const ourToken = await db
+      .select()
+      .from(deployedTokens)
+      .where(eq(deployedTokens.tokenAddress, tokenAddress))
+      .limit(1);
 
-    if (!response.ok) {
-      return NextResponse.json(
-        { error: "Failed to fetch from Clanker API" },
-        { status: response.status }
-      );
+    if (ourToken.length > 0) {
+      const token = ourToken[0];
+      return NextResponse.json({
+        poolAddress: token.poolId || null, // Pool ID from our deployment
+        contractAddress: token.tokenAddress,
+        name: token.name,
+        symbol: token.symbol,
+        pair: "WETH", // Our tokens are paired with WETH
+        chainId: 8453, // Base mainnet
+        // Additional ClankerV4 specific data
+        tokenAdmin: token.tokenAdmin,
+        poolHook: token.poolHook,
+        locker: token.locker,
+        feeType: token.feeType,
+        pairedToken: token.pairedToken,
+        isOurToken: true, // Flag to indicate this is from our contracts
+      });
     }
 
-    const data = await response.json();
-    const token = data.data?.[0];
-
-    if (!token) {
-      return NextResponse.json({ error: "Token not found" }, { status: 404 });
-    }
-
-    return NextResponse.json({
-      poolAddress: token.pool_address,
-      contractAddress: token.contract_address,
-      name: token.name,
-      symbol: token.symbol,
-      pair: token.pair,
-      chainId: token.chain_id,
-    });
+    // Token not found in our database
+    return NextResponse.json({ error: "Token not found" }, { status: 404 });
   } catch (error) {
     console.error("Error fetching pool info:", error);
     return NextResponse.json(

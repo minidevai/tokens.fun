@@ -49,6 +49,8 @@ export interface TokenDetails {
   clankerVestingEnd?: number | null;
   // Deployer info
   deployerAddress?: string | null;
+  // Token admin (owner who receives fees)
+  tokenAdmin?: string | null;
   // Admin and Creator from fee recipients
   adminAddress?: string | null;
   creatorAddress?: string | null;
@@ -171,7 +173,27 @@ function buildTokenomicsFromToken(
             : "Fully claimed";
       }
     } else {
-      warningLabel = "Vault active";
+      // Fallback: calculate unlock date from database if vault-info API fails
+      if (token.vaultLockupDays && token.deployedAt) {
+        const deployDate = new Date(token.deployedAt);
+        const lockupMs = parseInt(token.vaultLockupDays) * 24 * 60 * 60 * 1000;
+        const lockupDate = new Date(deployDate.getTime() + lockupMs);
+        const now = Date.now();
+        
+        unlockDateDisplay = lockupDate.toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        });
+        
+        if (now < lockupDate.getTime()) {
+          warningLabel = "Creator vault locked";
+        } else {
+          warningLabel = "Vault active";
+        }
+      } else {
+        warningLabel = "Vault active";
+      }
     }
   } else if (vaultData?.hasVault && vaultData.vaultedPercentage) {
     // Fallback to on-chain vault contract data
@@ -255,28 +277,34 @@ function buildTokenomicsFromToken(
   };
 }
 
-// InfoBar component for displaying chain, contract address, and deployer
+// InfoBar component for displaying chain, contract address, owner, and deployer
 function InfoBar({ 
   chainId, 
   contractAddress, 
+  ownerAddress,
   deployerAddress 
 }: { 
   chainId: number; 
   contractAddress: string; 
+  ownerAddress?: string | null;
   deployerAddress?: string | null;
 }) {
   const [copiedContract, setCopiedContract] = useState(false);
+  const [copiedOwner, setCopiedOwner] = useState(false);
   const [copiedDeployer, setCopiedDeployer] = useState(false);
 
   const chainName = chainId === 8453 ? "Base" : chainId === 10143 ? "Monad" : "Unknown";
   const shortenAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`;
 
-  const copyToClipboard = async (text: string, type: 'contract' | 'deployer') => {
+  const copyToClipboard = async (text: string, type: 'contract' | 'owner' | 'deployer') => {
     try {
       await navigator.clipboard.writeText(text);
       if (type === 'contract') {
         setCopiedContract(true);
         setTimeout(() => setCopiedContract(false), 1500);
+      } else if (type === 'owner') {
+        setCopiedOwner(true);
+        setTimeout(() => setCopiedOwner(false), 1500);
       } else {
         setCopiedDeployer(true);
         setTimeout(() => setCopiedDeployer(false), 1500);
@@ -310,14 +338,31 @@ function InfoBar({
         )}
       </button>
 
-      {/* Deployer Address Badge (by) */}
+      {/* Owner Address Badge (by) - tokenAdmin who receives fees */}
+      {ownerAddress && (
+        <button
+          onClick={() => copyToClipboard(ownerAddress, 'owner')}
+          className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary hover:bg-bg-tertiary transition-colors group"
+          title="Click to copy owner address"
+        >
+          <span className="text-sm text-text-muted">by</span>
+          <span className="text-sm font-medium text-text">{shortenAddress(ownerAddress)}</span>
+          {copiedOwner ? (
+            <IoCheckmarkOutline className="w-4 h-4 text-primary" />
+          ) : (
+            <FiCopy className="w-4 h-4 text-text-muted group-hover:text-text" />
+          )}
+        </button>
+      )}
+
+      {/* Deployer Address Badge - platform wallet that paid for gas */}
       {deployerAddress && (
         <button
           onClick={() => copyToClipboard(deployerAddress, 'deployer')}
           className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary hover:bg-bg-tertiary transition-colors group"
           title="Click to copy deployer address"
         >
-          <span className="text-sm text-text-muted">by</span>
+          <span className="text-sm text-text-muted">Deployer</span>
           <span className="text-sm font-medium text-text">{shortenAddress(deployerAddress)}</span>
           {copiedDeployer ? (
             <IoCheckmarkOutline className="w-4 h-4 text-primary" />
@@ -485,10 +530,11 @@ export default function CoinDetailsPage({
             {data.description}
           </p>
 
-          {/* Info Bar - Base | Contract | by Deployer */}
+          {/* Info Bar - Base | Contract | by Owner | Deployer */}
           <InfoBar 
             chainId={tokenDetails.chainId}
             contractAddress={tokenDetails.contractAddress}
+            ownerAddress={tokenDetails.tokenAdmin}
             deployerAddress={tokenDetails.deployerAddress}
           />
 

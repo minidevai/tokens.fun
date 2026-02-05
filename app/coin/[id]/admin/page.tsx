@@ -9,61 +9,61 @@ import AdminPageClient from "@/components/AdminPageClient";
 type ParamsPromise = Promise<{ id: string }>;
 type Props = { params: ParamsPromise };
 
-// Fetch token data from Clanker API
-async function getTokenData(tokenAddress: string) {
+// Fetch token data from our database first (for ClankerV4 tokens)
+async function getOurTokenData(tokenAddress: string) {
   try {
     const res = await fetch(
-      `https://www.clanker.world/api/tokens?q=${tokenAddress.toLowerCase()}&includeUser=true&includeMarket=true`,
+      `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/our-token?contractAddress=${tokenAddress}`,
       { next: { revalidate: 60 } }
     );
 
     if (!res.ok) return null;
 
     const json = await res.json();
-    const token = json.data?.find(
-      (t: any) => t.contract_address.toLowerCase() === tokenAddress.toLowerCase()
-    );
+    if (!json.success || !json.data) return null;
 
-    if (!token) return null;
-
+    const token = json.data;
+    
+    // Parse social media URLs if available
+    let websiteUrl, twitterUrl, farcasterUrl, telegramUrl;
+    // Social URLs might be stored in the description or as separate fields
+    
     return {
       name: token.name || "Unknown Token",
       symbol: token.symbol || "TOKEN",
-      imageUrl: token.img_url || undefined,
-      creatorHandle: token.related?.user?.username || undefined,
-      creatorAvatar: token.related?.user?.pfp_url || undefined,
-      // Social links from token metadata
-      websiteUrl: token.website_url || undefined,
-      twitterUrl: token.twitter_url || undefined,
-      farcasterUrl: token.farcaster_url || undefined,
-      telegramUrl: token.telegram_url || undefined,
+      imageUrl: token.imageUrl || undefined,
+      description: token.description || undefined,
+      // ClankerV4 specific fields
+      tokenAdmin: token.tokenAdmin || undefined,
+      deployerAddress: token.deployerAddress || undefined,
+      poolId: token.poolId || undefined,
+      poolHook: token.poolHook || undefined,
+      locker: token.locker || undefined,
+      feeType: token.feeType || undefined,
+      txHash: token.txHash || undefined,
+      isOurToken: true,
     };
   } catch (error) {
-    console.error("Failed to fetch token data:", error);
+    console.error("Failed to fetch token from our database:", error);
     return null;
   }
 }
+
 
 export default async function AdminPage({ params }: Props) {
   const { id } = await params;
 
   if (!id) notFound();
 
-  // Fetch real token data from Clanker API
-  const tokenData = await getTokenData(id);
+  // Fetch token data from our database
+  const tokenData = await getOurTokenData(id);
 
-  // Use fetched data or fallback to defaults
-  const finalTokenData = tokenData || {
-    name: "Unknown Token",
-    symbol: "TOKEN",
-    imageUrl: undefined,
-    creatorHandle: undefined,
-    creatorAvatar: undefined,
-    websiteUrl: undefined,
-    twitterUrl: undefined,
-    farcasterUrl: undefined,
-    telegramUrl: undefined,
-  };
+  // If token not found in our database, show not found
+  if (!tokenData) {
+    notFound();
+  }
+  
+  console.log("[AdminPage] Token data:", tokenData);
 
   return (
     <div className="min-h-screen w-full font-body bg-bg text-slate-800 pb-10">
@@ -87,7 +87,7 @@ export default async function AdminPage({ params }: Props) {
         </button>
       </div>
 
-      <AdminPageClient tokenAddress={id} tokenData={finalTokenData} />
+      <AdminPageClient tokenAddress={id} tokenData={tokenData} />
 
       <footer className="mt-5">
         <Footer />

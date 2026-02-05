@@ -1,9 +1,21 @@
-// Clanker V4 Contract Addresses on Base (Chain ID: 8453)
+// ClankerV4 Contract Addresses on Base (Chain ID: 8453)
 export const CLANKER_CONTRACTS = {
-  // Core contracts
-  ClankerFeeLocker: "0xF3622742b1E446D92e45E22923Ef11C2fcD55D68",
-  ClankerLpLockerFeeConversion: "0x63D2DfEA64b3433F4071A98665bcD7Ca14d93496",
-  ClankerVault: "0x8E845EAd15737bF71904A30BdDD3aEE76d6ADF6C",
+  // Core
+  Factory: "0x1525fE6d64235e2E27396748eccDF9BA4b0512aB",
+  FeeLocker: "0x737Ab4Af4f4d2FC4a52D1399f70a33E390499f8E",
+  
+  // Hooks
+  HookStaticFee: "0x73E74c090446ad7c9745EBa3c26F3E1a9680E8CC",
+  HookDynamicFee: "0xab29E4cb49980a6aC152515bb69470e0dEDC68cC",
+  HookStaticFeeV2: "0x1f6C7744a0B0393db8E96D3aaA023146828028cC",
+  HookDynamicFeeV2: "0x7deBE6943ACEFE85c4EE81Aadd736466e07528cC",
+  
+  // Lockers
+  LpLockerMultiple: "0x3Fa6e767B48e0f24aF3753F432669C1ac2bd7437",
+  
+  // Extensions
+  Vault: "0xAc94FBBd8FE7Ca4ce453d8B589aC4f2A367c6105",
+  DevBuy: "0xb189aF8AC989107c2F7B72aAC0C8F6a1F0f25F05",
   
   // Common tokens
   WETH: "0x4200000000000000000000000000000000000006",
@@ -125,16 +137,23 @@ export const CLANKER_VAULT_ABI = [
     outputs: [{ name: "", type: "uint256" }],
   },
   {
-    name: "getVaultInfo",
+    name: "allocation",
     type: "function",
     stateMutability: "view",
     inputs: [{ name: "token", type: "address" }],
     outputs: [
-      { name: "admin", type: "address" },
-      { name: "totalAmount", type: "uint256" },
-      { name: "claimedAmount", type: "uint256" },
-      { name: "lockupEnd", type: "uint256" },
-      { name: "vestingEnd", type: "uint256" },
+      {
+        name: "",
+        type: "tuple",
+        components: [
+          { name: "token", type: "address" },
+          { name: "amountTotal", type: "uint256" },
+          { name: "amountClaimed", type: "uint256" },
+          { name: "lockupEndTime", type: "uint256" },
+          { name: "vestingEndTime", type: "uint256" },
+          { name: "admin", type: "address" },
+        ],
+      },
     ],
   },
 ] as const;
