@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, varchar, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, varchar, jsonb, boolean, integer, bigint } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
 // Users table - stores Privy authenticated users
@@ -20,39 +20,117 @@ export const users = pgTable("users", {
   lastLoginAt: timestamp("last_login_at"),
 });
 
-// Deployed tokens table
+// Deployed tokens table - comprehensive schema for ClankerV4 tokens
 export const deployedTokens = pgTable("deployed_tokens", {
   id: text("id").primaryKey(),
   
   // Foreign key to users table
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   
-  // Token basic info
+  // ============================================================================
+  // Core Token Info (immutable on-chain data)
+  // ============================================================================
   tokenAddress: varchar("token_address", { length: 42 }).notNull().unique(),
   name: varchar("name", { length: 255 }).notNull(),
   symbol: varchar("symbol", { length: 20 }).notNull(),
+  decimals: integer("decimals").default(18).notNull(),
+  totalSupply: text("total_supply"), // stored as string for precision
   
-  // Deployment info
+  // ============================================================================
+  // Deployment Transaction Info
+  // ============================================================================
   txHash: varchar("tx_hash", { length: 66 }).notNull(),
-  deployerAddress: varchar("deployer_address", { length: 42 }).notNull(),
-  userWalletAddress: varchar("user_wallet_address", { length: 42 }).notNull(),
+  blockNumber: bigint("block_number", { mode: "bigint" }),
+  deployerAddress: varchar("deployer_address", { length: 42 }).notNull(), // gas payer
+  tokenAdmin: varchar("token_admin", { length: 42 }).notNull(), // token admin (fee recipient)
+  originalAdmin: varchar("original_admin", { length: 42 }), // original admin if transferred
   
-  // Optional metadata
+  // ============================================================================
+  // Token Metadata (stored on-chain, can be updated by admin)
+  // ============================================================================
   imageUrl: text("image_url"),
   description: text("description"),
-  socialMediaUrls: jsonb("social_media_urls").$type<string[]>(),
+  metadata: text("metadata"), // raw metadata JSON string from chain
+  socialMediaUrls: jsonb("social_media_urls").$type<{platform: string; url: string}[]>(),
   
-  // Tokenomics
-  devBuyEthAmount: text("dev_buy_eth_amount"), // ETH amount used for dev buy
-  vaultPercentage: text("vault_percentage"), // Percentage of tokens vaulted
-  vaultLockupDays: text("vault_lockup_days"), // Number of days tokens are locked
+  // ============================================================================
+  // Pool & Liquidity Configuration
+  // ============================================================================
+  pairedToken: varchar("paired_token", { length: 42 }).default("0x4200000000000000000000000000000000000006"), // WETH on Base
+  poolId: varchar("pool_id", { length: 66 }), // Uniswap V4 pool ID
+  poolHook: varchar("pool_hook", { length: 42 }), // Hook contract address
+  locker: varchar("locker", { length: 42 }), // Fee locker contract
   
-  // Context
-  contextPlatform: varchar("context_platform", { length: 50 }),
-  contextMessageId: text("context_message_id"),
-  contextUserId: text("context_user_id"),
+  // ============================================================================
+  // Fee Configuration
+  // ============================================================================
+  feeType: varchar("fee_type", { length: 20 }).default("dynamic"), // "static" or "dynamic"
+  feeConfig: jsonb("fee_config").$type<{
+    // Static fee
+    staticFee?: number;
+    // Dynamic fee params
+    clankerFee?: number;
+    pairedFee?: number;
+    baseFee?: number;
+    maxFee?: number;
+    referenceTickFilterPeriod?: number;
+    resetPeriod?: number;
+    resetTickFilter?: number;
+    feeControlNumerator?: number;
+    decayFilterBps?: number;
+  }>(),
   
+  // Reward recipients configuration
+  rewardRecipients: jsonb("reward_recipients").$type<{
+    recipient: string;
+    admin: string;
+    bps: number;
+  }[]>(),
+  
+  // ============================================================================
+  // MEV Protection
+  // ============================================================================
+  mevModule: varchar("mev_module", { length: 42 }),
+  mevProtectionType: varchar("mev_protection_type", { length: 30 }), // "none", "blockDelay", "timeDelay", "sniperAuctionV0", "sniperAuctionV2"
+  
+  // ============================================================================
+  // Extensions
+  // ============================================================================
+  extensions: jsonb("extensions").$type<string[]>(), // Array of extension contract addresses
+  extensionsSupply: text("extensions_supply"), // Total supply allocated to extensions
+  
+  // Vault extension
+  vaultAddress: varchar("vault_address", { length: 42 }),
+  vaultPercentage: integer("vault_percentage"), // 1-100
+  vaultLockupSeconds: integer("vault_lockup_seconds"),
+  vaultVestingSeconds: integer("vault_vesting_seconds"),
+  
+  // Dev buy extension
+  devBuyEthAmount: text("dev_buy_eth_amount"),
+  devBuyRecipient: varchar("dev_buy_recipient", { length: 42 }),
+  
+  // ============================================================================
+  // Context & Tracking
+  // ============================================================================
+  context: text("context"), // raw context JSON from chain
+  contextInterface: varchar("context_interface", { length: 100 }), // e.g., "tokens.fun"
+  contextPlatform: varchar("context_platform", { length: 50 }), // e.g., "web", "api", "telegram"
+  contextId: text("context_id"), // external reference ID
+  
+  // Source tracking for API deployments
+  source: varchar("source", { length: 100 }), // API source identifier
+  sourceUserId: text("source_user_id"), // User ID from source platform
+  
+  // ============================================================================
+  // Status & Verification
+  // ============================================================================
+  isVerified: boolean("is_verified").default(false),
+  isActive: boolean("is_active").default(true),
+  
+  // ============================================================================
   // Timestamps
+  // ============================================================================
+  deployedAt: timestamp("deployed_at"), // actual deployment time from block
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

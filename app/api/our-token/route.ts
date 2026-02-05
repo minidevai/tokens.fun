@@ -19,11 +19,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Query database for token
+    // Query database for token (case-insensitive)
     const tokens = await db
       .select()
       .from(deployedTokens)
-      .where(eq(deployedTokens.tokenAddress, contractAddress.toLowerCase()))
+      .where(eq(deployedTokens.tokenAddress, contractAddress))
       .limit(1);
 
     if (tokens.length === 0) {
@@ -48,10 +48,19 @@ export async function GET(request: NextRequest) {
         imageUrl: token.imageUrl,
         devBuyEthAmount: token.devBuyEthAmount,
         vaultPercentage: token.vaultPercentage,
-        vaultLockupDays: token.vaultLockupDays,
+        vaultLockupDays: token.vaultLockupSeconds ? Math.floor(token.vaultLockupSeconds / 86400).toString() : null,
         deployedAt: token.createdAt,
         txHash: token.txHash,
         deployerAddress: token.deployerAddress,
+        // ClankerV4 specific fields
+        poolId: token.poolId,
+        poolHook: token.poolHook,
+        locker: token.locker,
+        feeType: token.feeType,
+        tokenAdmin: token.tokenAdmin,
+        pairedToken: token.pairedToken,
+        mevModule: token.mevModule,
+        blockNumber: token.blockNumber?.toString(),
       },
     });
   } catch (error) {

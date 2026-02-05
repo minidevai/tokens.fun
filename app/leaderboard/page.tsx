@@ -1,20 +1,20 @@
 import Navbar from "@/components/NavBar";
 import Footer from "@/components/Footer";
 import LeaderboardClient from "./LeaderboardClient";
-import { getRawTokens, mapToLeaderboard } from "@/app/lib/api";
+import { getLeaderboardData } from "@/app/lib/api";
 
 export default async function LeaderboardPage() {
-  // Fetch all data on the server
-  const [volRaw, mcapRaw, recentRaw] = await Promise.all([
-    getRawTokens("tx-h24"),
-    getRawTokens("market-cap"),
-    getRawTokens("deployed-at"),
+  // Fetch all data on the server using getLeaderboardData
+  const [volData, mcapData, recentData] = await Promise.all([
+    getLeaderboardData("tx-h24"),
+    getLeaderboardData("market-cap"),
+    getLeaderboardData("deployed-at"),
   ]);
 
   const initialData = {
-    "tx-h24": volRaw.map(mapToLeaderboard),
-    "market-cap": mcapRaw.map(mapToLeaderboard),
-    "deployed-at": recentRaw.map(mapToLeaderboard),
+    "tx-h24": volData,
+    "market-cap": mcapData,
+    "deployed-at": recentData,
   };
 
   return (

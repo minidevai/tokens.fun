@@ -23,7 +23,6 @@
     "@uniswap/universal-router-sdk": "^4.24.0",
     "@uniswap/v4-sdk": "^1.23.0",
     "@uniswap/widgets": "^2.59.0",
-    "clanker-sdk": "^4.2.7",
     "cloudinary": "^2.8.0",
     "dotenv": "^17.2.3",
     "drizzle-kit": "^0.31.8",

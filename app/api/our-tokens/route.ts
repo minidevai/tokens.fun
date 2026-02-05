@@ -19,63 +19,24 @@ export async function GET(request: NextRequest) {
       .orderBy(desc(deployedTokens.createdAt))
       .limit(limit);
 
-    // Fetch market data from Clanker for each token
-    const tokensWithMarketData = await Promise.all(
-      tokens.map(async (row) => {
-        try {
-          // Fetch token data from Clanker API
-          const clankerResponse = await fetch(
-            `https://www.clanker.world/api/tokens/${row.token.tokenAddress}?includeMarket=true`,
-            {
-              headers: {
-                "Accept": "application/json",
-              },
-              next: { revalidate: 60 }, // Cache for 60 seconds
-            }
-          );
-
-          if (!clankerResponse.ok) {
-            console.warn(`Failed to fetch Clanker data for ${row.token.tokenAddress}`);
-            return {
-              ...row.token,
-              user: row.user,
-              marketData: null,
-            };
-          }
-
-          const clankerData = await clankerResponse.json();
-
-          return {
-            ...row.token,
-            user: row.user,
-            marketData: {
-              price: clankerData.price || null,
-              marketCap: clankerData.marketCap || null,
-              volume24h: clankerData.volume24h || null,
-              priceChange24h: clankerData.priceChange24h || null,
-              holders: clankerData.holders || null,
-              liquidity: clankerData.liquidity || null,
-            },
-            clankerUrl: `https://clanker.world/clanker/${row.token.tokenAddress}`,
-            basescanUrl: `https://basescan.org/address/${row.token.tokenAddress}`,
-          };
-        } catch (error) {
-          console.error(`Error fetching market data for ${row.token.tokenAddress}:`, error);
-          return {
-            ...row.token,
-            user: row.user,
-            marketData: null,
-            clankerUrl: `https://clanker.world/clanker/${row.token.tokenAddress}`,
-            basescanUrl: `https://basescan.org/address/${row.token.tokenAddress}`,
-          };
-        }
-      })
-    );
+    // Format tokens for response
+    const formattedTokens = tokens.map((row) => {
+      // Convert BigInt to string for JSON serialization
+      const tokenData = {
+        ...row.token,
+        blockNumber: row.token.blockNumber?.toString() || null,
+      };
+      return {
+        ...tokenData,
+        user: row.user,
+        basescanUrl: `https://basescan.org/address/${row.token.tokenAddress}`,
+      };
+    });
 
     return NextResponse.json({
       success: true,
-      tokens: tokensWithMarketData,
-      count: tokensWithMarketData.length,
+      tokens: formattedTokens,
+      count: formattedTokens.length,
     });
   } catch (error) {
     console.error("Error fetching our tokens:", error);

@@ -12,7 +12,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { Clanker } from "clanker-sdk/v4";
+import { ClankerV4 } from "@/sdk";
 import {
   createWalletClient,
   createPublicClient,
@@ -101,21 +101,23 @@ export async function POST(request: NextRequest) {
     // Create account from admin private key
     const account = privateKeyToAccount(ADMIN_PRIVATE_KEY);
 
-    // Create clients
+    // Create clients - use reliable public RPC
+    const rpcUrl = process.env.BASE_RPC_URL || "https://base.publicnode.com";
+    
     const publicClient = createPublicClient({
       chain: base,
-      transport: http(),
+      transport: http(rpcUrl),
     });
 
     const walletClient = createWalletClient({
       account,
       chain: base,
-      transport: http(),
+      transport: http(rpcUrl),
     });
 
     // Initialize Clanker SDK - use any to bypass strict type checking
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const clanker = new Clanker({
+    const clanker = new ClankerV4({
       publicClient: publicClient as any,
       wallet: walletClient as any,
     });
@@ -179,7 +181,7 @@ export async function POST(request: NextRequest) {
     // Add context if provided
     if (body.context) {
       tokenConfig.context = {
-        interface: body.context.interface || "Crystals",
+        interface: body.context?.interface || "Tokens",
         platform: body.context.platform || undefined,
         messageId: body.context.messageId || undefined,
         id: body.context.id || undefined,
@@ -275,22 +277,56 @@ export async function POST(request: NextRequest) {
         console.log("Anonymous user created:", userId);
       }
 
-      // Save deployed token with user reference
+      // Save deployed token with comprehensive ClankerV4 data
       await db.insert(deployedTokens).values({
         id: nanoid(),
         userId,
+        
+        // Core token info
         tokenAddress: address as string,
         name: body.name,
         symbol: body.symbol,
+        decimals: 18,
+        totalSupply: "100000000000000000000000000000",
+        
+        // Deployment info
         txHash: txHash as string,
         deployerAddress: account.address as string,
-        userWalletAddress: body.userWalletAddress,
+        tokenAdmin: body.userWalletAddress,
+        originalAdmin: body.userWalletAddress,
+        
+        // Metadata
         imageUrl: body.imageUrl || null,
         description: body.description || null,
-        socialMediaUrls: body.socialMediaUrls?.filter((url) => url.trim()) || null,
-        contextPlatform: body.context?.platform || null,
-        contextMessageId: body.context?.messageId || null,
-        contextUserId: body.context?.id || null,
+        socialMediaUrls: body.socialMediaUrls?.filter((url) => url.trim()).map(url => ({ platform: "other", url })) || null,
+        
+        // Pool config
+        pairedToken: "0x4200000000000000000000000000000000000006",
+        poolHook: "0x73E74c090446ad7c9745EBa3c26F3E1a9680E8CC", // hookStaticFee for deprecated route
+        locker: "0x737Ab4Af4f4d2FC4a52D1399f70a33E390499f8E",
+        
+        // Fee config
+        feeType: "static",
+        feeConfig: { staticFee: 100 },
+        rewardRecipients: tokenConfig.rewards?.recipients || null,
+        
+        // MEV protection
+        mevProtectionType: "timeDelay",
+        mevModule: "0x72D44705AcAD6E449d55A00b0653948CCD0d721B",
+        
+        // Dev buy
+        devBuyEthAmount: body.devBuy?.ethAmount?.toString() || null,
+        devBuyRecipient: body.devBuy?.ethAmount ? body.userWalletAddress : null,
+        
+        // Context
+        contextInterface: body.context?.interface || "tokens.fun",
+        contextPlatform: body.context?.platform || "web",
+        contextId: body.context?.id || null,
+        
+        // Status
+        isVerified: false,
+        isActive: true,
+        deployedAt: new Date(),
       });
       console.log("Token saved to database with userId:", userId);
     } catch (dbError) {
@@ -302,7 +338,7 @@ export async function POST(request: NextRequest) {
       success: true,
       address,
       txHash,
-      clankerWorldUrl: `https://clanker.world/clanker/${address}`,
+      tokensfunUrl: `https://tokens.fun/coin/${address}`,
       basescanUrl: `https://basescan.org/address/${address}`,
       warning: "This endpoint is deprecated. Please migrate to client-side deployment for better security and user control.",
     });

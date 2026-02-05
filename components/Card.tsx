@@ -31,7 +31,7 @@ export default React.memo(function Card({
     stats = [],
   } = data ?? {};
 
-  // Token info for swap modal (Crystals functionality preserved)
+  // Token info for swap modal (Tokens functionality preserved)
   const tokenInfo = tokenAddress
     ? {
         address: tokenAddress,

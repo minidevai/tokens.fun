@@ -33,7 +33,7 @@ interface AdminState {
   error: string | null;
 }
 
-export function useClankerAdmin(tokenAddress: string) {
+export function useClankerAdmin(tokenAddress: string, locker?: string) {
   const { authenticated } = usePrivy();
   const { wallets } = useWallets();
 
@@ -56,12 +56,20 @@ export function useClankerAdmin(tokenAddress: string) {
 
   // Get provider and signer
   const getProviderAndSigner = useCallback(async () => {
-    if (!wallets.length) return null;
-    const eip1193Provider = await wallets[0].getEthereumProvider();
-    const provider = new Web3Provider(eip1193Provider);
-    const signer = provider.getSigner();
-    return { provider, signer };
-  }, [wallets]);
+    if (!wallets.length || !authenticated) {
+      console.log("[useClankerAdmin] No wallet connected");
+      return null;
+    }
+    try {
+      const eip1193Provider = await wallets[0].getEthereumProvider();
+      const provider = new Web3Provider(eip1193Provider);
+      const signer = provider.getSigner();
+      return { provider, signer };
+    } catch (error) {
+      console.error("[useClankerAdmin] Error getting provider:", error);
+      return null;
+    }
+  }, [wallets, authenticated]);
 
   // Fetch all admin data
   const fetchAdminData = useCallback(async () => {
@@ -86,21 +94,33 @@ export function useClankerAdmin(tokenAddress: string) {
     try {
       const walletAddress = await signer.getAddress();
 
+      // Use ClankerV4 contracts - FeeLocker is always the same contract
+      // The locker param from token data is the LP locker, not the fee locker
+      const feeLockerAddress = CLANKER_CONTRACTS.FeeLocker;
+      const lpLockerAddress = locker || CLANKER_CONTRACTS.LpLockerMultiple;
+      const vaultAddress = CLANKER_CONTRACTS.Vault;
+
+      console.log("[useClankerAdmin] Using contracts:", {
+        feeLocker: feeLockerAddress,
+        lpLocker: lpLockerAddress,
+        vault: vaultAddress,
+      });
+
       // Create contract instances
       const feeLocker = new ethers.Contract(
-        CLANKER_CONTRACTS.ClankerFeeLocker,
+        feeLockerAddress,
         CLANKER_FEE_LOCKER_ABI,
         provider
       );
 
       const lpLocker = new ethers.Contract(
-        CLANKER_CONTRACTS.ClankerLpLockerFeeConversion,
+        lpLockerAddress,
         CLANKER_LP_LOCKER_FEE_CONVERSION_ABI,
         provider
       );
 
       const vault = new ethers.Contract(
-        CLANKER_CONTRACTS.ClankerVault,
+        vaultAddress,
         CLANKER_VAULT_ABI,
         provider
       );
@@ -108,6 +128,11 @@ export function useClankerAdmin(tokenAddress: string) {
       const tokenContract = new ethers.Contract(tokenAddress, ERC20_ABI, provider);
 
       // Fetch data in parallel
+      console.log("[useClankerAdmin] Fetching fees for wallet:", walletAddress);
+      console.log("[useClankerAdmin] Token address:", tokenAddress);
+      console.log("[useClankerAdmin] WETH address:", CLANKER_CONTRACTS.WETH);
+      console.log("[useClankerAdmin] FeeLocker address:", feeLockerAddress);
+      
       const [
         tokenFeesResult,
         wethFeesResult,
@@ -115,12 +140,21 @@ export function useClankerAdmin(tokenAddress: string) {
         tokenSymbol,
         tokenDecimals,
       ] = await Promise.all([
-        feeLocker.availableFees(walletAddress, tokenAddress).catch(() => BigInt(0)),
-        feeLocker.availableFees(walletAddress, CLANKER_CONTRACTS.WETH).catch(() => BigInt(0)),
+        feeLocker.availableFees(walletAddress, tokenAddress).catch((e: any) => {
+          console.error("[useClankerAdmin] Error fetching token fees:", e);
+          return BigInt(0);
+        }),
+        feeLocker.availableFees(walletAddress, CLANKER_CONTRACTS.WETH).catch((e: any) => {
+          console.error("[useClankerAdmin] Error fetching WETH fees:", e);
+          return BigInt(0);
+        }),
         tokenContract.balanceOf(walletAddress).catch(() => BigInt(0)),
         tokenContract.symbol().catch(() => "TOKEN"),
         tokenContract.decimals().catch(() => 18),
       ]);
+      
+      console.log("[useClankerAdmin] Raw tokenFeesResult:", tokenFeesResult?.toString());
+      console.log("[useClankerAdmin] Raw wethFeesResult:", wethFeesResult?.toString());
 
       // Try to get reward info (may fail if token doesn't have LP locker)
       let rewardInfo: RewardInfo[] = [];
@@ -185,7 +219,7 @@ export function useClankerAdmin(tokenAddress: string) {
         error: err.message || "Failed to fetch admin data",
       }));
     }
-  }, [tokenAddress, getProviderAndSigner]);
+  }, [tokenAddress, getProviderAndSigner, locker]);
 
   // Refresh data when wallet connects or token changes
   useEffect(() => {
@@ -213,15 +247,27 @@ export function useClankerAdmin(tokenAddress: string) {
 
       try {
         const { signer } = providerData;
+        
+        // Use ClankerV4 fee locker - always use the same FeeLocker contract
+        const feeLockerAddress = CLANKER_CONTRACTS.FeeLocker;
+        
+        console.log("[claimFees] Using fee locker:", feeLockerAddress);
+        console.log("[claimFees] Claiming for wallet:", state.walletAddress);
+        console.log("[claimFees] Fee token:", feeTokenAddress);
+        
         const feeLocker = new ethers.Contract(
-          CLANKER_CONTRACTS.ClankerFeeLocker,
+          feeLockerAddress,
           CLANKER_FEE_LOCKER_ABI,
           signer
         );
 
+        // The claim function sends fees to the feeOwner (first parameter)
         const tx = await feeLocker.claim(state.walletAddress, feeTokenAddress);
         setTxHash(tx.hash);
+        console.log("[claimFees] Transaction submitted:", tx.hash);
+        
         await tx.wait();
+        console.log("[claimFees] Transaction confirmed");
         
         // Refresh data after successful claim
         await fetchAdminData();
@@ -253,7 +299,7 @@ export function useClankerAdmin(tokenAddress: string) {
       try {
         const { signer } = providerData;
         const lpLocker = new ethers.Contract(
-          CLANKER_CONTRACTS.ClankerLpLockerFeeConversion,
+          CLANKER_CONTRACTS.LpLockerMultiple,
           CLANKER_LP_LOCKER_FEE_CONVERSION_ABI,
           signer
         );
@@ -295,7 +341,7 @@ export function useClankerAdmin(tokenAddress: string) {
       try {
         const { signer } = providerData;
         const lpLocker = new ethers.Contract(
-          CLANKER_CONTRACTS.ClankerLpLockerFeeConversion,
+          CLANKER_CONTRACTS.LpLockerMultiple,
           CLANKER_LP_LOCKER_FEE_CONVERSION_ABI,
           signer
         );
@@ -327,7 +373,7 @@ export function useClankerAdmin(tokenAddress: string) {
     try {
       const { signer } = providerData;
       const vault = new ethers.Contract(
-        CLANKER_CONTRACTS.ClankerVault,
+        CLANKER_CONTRACTS.Vault,
         CLANKER_VAULT_ABI,
         signer
       );

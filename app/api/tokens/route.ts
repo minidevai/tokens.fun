@@ -1,40 +1,46 @@
 import { NextRequest, NextResponse } from "next/server";
-
-const CLANKER_API = "https://www.clanker.world/api/tokens";
+import { db } from "@/db";
+import { deployedTokens } from "@/db/schema";
+import { desc, like } from "drizzle-orm";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-
-  // Forward all query params to Clanker API
-  const params = new URLSearchParams();
-  searchParams.forEach((value, key) => {
-    params.set(key, value);
-  });
-
-  const url = `${CLANKER_API}?${params.toString()}`;
+  const query = searchParams.get("q");
+  const limit = parseInt(searchParams.get("limit") || "20");
 
   try {
-    const res = await fetch(url, {
-      headers: {
-        "Content-Type": "application/json",
-      },
-      next: { revalidate: 60 },
-    });
-
-    if (!res.ok) {
-      const errorText = await res.text();
-      console.error("[API] Clanker error:", res.status, errorText);
-      return NextResponse.json(
-        { error: `Clanker API error: ${res.status}`, details: errorText },
-        { status: res.status }
-      );
+    // Fetch from our database
+    let tokens;
+    if (query) {
+      tokens = await db
+        .select()
+        .from(deployedTokens)
+        .where(like(deployedTokens.tokenAddress, `%${query}%`))
+        .orderBy(desc(deployedTokens.createdAt))
+        .limit(limit);
+    } else {
+      tokens = await db
+        .select()
+        .from(deployedTokens)
+        .orderBy(desc(deployedTokens.createdAt))
+        .limit(limit);
     }
 
-    const data = await res.json();
+    // Format response
+    const formattedTokens = tokens.map((t) => ({
+      contract_address: t.tokenAddress,
+      name: t.name,
+      symbol: t.symbol,
+      description: t.description,
+      img_url: t.imageUrl,
+      deployed_at: t.createdAt,
+      pool_address: t.poolId,
+      tx_hash: t.txHash,
+    }));
 
-    return NextResponse.json(data);
+    return NextResponse.json({ data: formattedTokens });
   } catch (error) {
-    console.error("Failed to fetch from Clanker:", error);
+    console.error("Failed to fetch tokens:", error);
     return NextResponse.json(
       { error: "Failed to fetch tokens" },
       { status: 500 }

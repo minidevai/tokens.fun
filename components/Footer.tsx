@@ -18,7 +18,7 @@ export default function Footer() {
             Risk Disclosure
           </Link>
           <a 
-            href="https://docs.clanker.world" 
+            href="https://tokens.fun" 
             target="_blank" 
             rel="noopener noreferrer"
             className="hover:text-gray-900 transition-colors"

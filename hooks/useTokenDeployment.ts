@@ -4,7 +4,7 @@ import { useState, useCallback } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { createWalletClient, createPublicClient, http, custom, type Hex } from "viem";
 import { base } from "viem/chains";
-import { Clanker } from "clanker-sdk/v4";
+import { ClankerV4 } from "@/sdk";
 
 interface DeploymentConfig {
   name: string;
@@ -93,10 +93,12 @@ export function useTokenDeployment() {
 
         const accountAddress = accounts[0] as Hex;
 
-        // Create viem clients using user's wallet
+        // Create viem clients using user's wallet - use reliable public RPC
+        const rpcUrl = process.env.NEXT_PUBLIC_BASE_RPC_URL || "https://base.publicnode.com";
+        
         const publicClient = createPublicClient({
           chain: base,
-          transport: http(),
+          transport: http(rpcUrl),
         });
 
         // Create wallet client with the user's provider and account
@@ -108,7 +110,7 @@ export function useTokenDeployment() {
 
         // Initialize Clanker SDK with user's wallet
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const clanker = new Clanker({
+        const clanker = new ClankerV4({
           publicClient: publicClient as any,
           wallet: walletClient as any,
         });
@@ -171,7 +173,7 @@ export function useTokenDeployment() {
 
           // Context for tracking
           context: {
-            interface: config.context?.interface || "Crystals",
+            interface: config.context?.interface || "Tokens",
             platform: config.context?.platform || undefined,
             messageId: config.context?.messageId || undefined,
             id: config.context?.id || undefined,

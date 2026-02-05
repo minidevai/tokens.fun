@@ -22,6 +22,16 @@ interface TokenData {
   twitterUrl?: string;
   farcasterUrl?: string;
   telegramUrl?: string;
+  // ClankerV4 specific fields
+  isOurToken?: boolean;
+  tokenAdmin?: string;
+  deployerAddress?: string;
+  poolId?: string;
+  poolHook?: string;
+  locker?: string;
+  feeType?: string;
+  txHash?: string;
+  description?: string;
 }
 
 interface AdminPageClientProps {
@@ -50,6 +60,8 @@ export default function AdminPageClient({
   tokenData,
 }: AdminPageClientProps) {
   const { login, user, ready } = usePrivy();
+  
+  // Pass isOurToken and locker to use correct contracts
   const {
     isConnected,
     walletAddress,
@@ -71,7 +83,7 @@ export default function AdminPageClient({
     isVaultAdmin,
     refresh,
     clearTxState,
-  } = useClankerAdmin(tokenAddress);
+  } = useClankerAdmin(tokenAddress, tokenData.locker);
 
   // Local state for form inputs
   const [selectedRecipientIndices, setSelectedRecipientIndices] = useState<number[]>([]);
@@ -312,14 +324,31 @@ export default function AdminPageClient({
                 </button>
 
                 {txHash && (
-                  <a
-                    href={`https://basescan.org/tx/${txHash}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2 text-xs text-primary flex items-center gap-1 justify-center"
-                  >
-                    View transaction <LuExternalLink size={12} />
-                  </a>
+                  <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg">
+                    <p className="text-xs text-green-700 font-medium mb-1">Transaction Submitted!</p>
+                    <div className="flex items-center gap-2 bg-white p-2 rounded border border-green-100">
+                      <code className="text-xs text-gray-600 font-mono flex-1 truncate">
+                        {txHash}
+                      </code>
+                      <button
+                        onClick={() => {
+                          copyToClipboard(txHash);
+                        }}
+                        className="p-1 hover:bg-gray-100 rounded"
+                        title="Copy transaction hash"
+                      >
+                        <IoCopyOutline size={14} className="text-gray-500" />
+                      </button>
+                    </div>
+                    <a
+                      href={`https://basescan.org/tx/${txHash}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 text-xs text-primary flex items-center gap-1 justify-center hover:underline"
+                    >
+                      View on BaseScan <LuExternalLink size={12} />
+                    </a>
+                  </div>
                 )}
 
                 {txError && (
