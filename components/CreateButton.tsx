@@ -17,7 +17,7 @@ export default function CreateButton() {
           target="_blank"
           rel="noopener noreferrer"
         >
-          <span className="hidden md:block">+ Create App Coin</span>
+          <span className="hidden md:block">+ Create</span>
           <span className="block md:hidden">Create</span>
         </Link>
       </div>
