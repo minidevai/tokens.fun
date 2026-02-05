@@ -16,16 +16,40 @@ const funnelSans = Funnel_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Tokens | The AppCoin Launchpad",
+  title: "tokens.fun | Believe in Builders",
   description:
-    "Tokens.fun is an AppCoin launchpad to create, launch, and manage app tokens. Tokenize apps, build in-app economies, and reward users with crypto.",
+    "Trade tokens of AI-powered apps and agents. Back the builders shaping crypto's future on Base.",
   keywords: [
-    // Core
+    // Core Appcoin / Product
     "appcoin launchpad",
     "app token launchpad",
     "appcoin platform",
     "launch app token",
     "web3 app tokens",
+    "appcoin trading",
+    "appcoin marketplace",
+    "app based tokens",
+    "tokenized apps",
+    "tokenized ai apps",
+
+    // Clanker Alternative / Comparisons
+    "clanker alternative",
+    "alternative to clanker",
+    "clanker appcoin",
+    "clanker launchpad",
+    "clanker competitor",
+    "appcoin launchpad like clanker",
+
+    // Trading / ETH
+    "trade app tokens",
+    "trade appcoins",
+    "trade tokens with eth",
+    "eth token trading platform",
+    "buy app tokens with eth",
+    "sell app tokens",
+    "onchain token trading",
+    "dex for app tokens",
+    "base chain token trading",
 
     // Web3 / Blockchain
     "web3 launchpad",
@@ -33,6 +57,10 @@ export const metadata: Metadata = {
     "token launchpad",
     "dapp launchpad",
     "smart contract launchpad",
+    "onchain launchpad",
+    "base chain launchpad",
+    "ethereum based tokens",
+    "evm token platform",
 
     // App Tokens / Monetization
     "app utility token",
@@ -40,23 +68,93 @@ export const metadata: Metadata = {
     "in-app crypto token",
     "app reward token",
     "tokenized app monetization",
+    "creator tokens",
+    "builder tokens",
+    "app revenue tokens",
+    "usage based crypto tokens",
 
-    // Founders / No-Code
-    "no code token launchpad",
+    // AI Apps / Agents
+    "ai app tokens",
+    "ai agent tokens",
+    "tokens for ai apps",
+    "tokenized ai agents",
+    "ai powered app economy",
+    "ai startup tokens",
+
+    // Founders / Builders
     "launch token without coding",
+    "no code token launchpad",
     "web3 tools for founders",
     "token creation platform",
+    "launch crypto token easily",
+    "founder token platform",
+    "startup token launchpad",
+    "indie hacker crypto tools",
 
-    // Brand / Context
+    // Investors / Discovery
+    "discover new app tokens",
+    "early stage crypto apps",
+    "invest in appcoins",
+    "appcoin investing",
+    "onchain startup investing",
+    "crypto for builders",
+
+    // Geography
+    "best appcoin launchpad usa",
+    "best appcoin launchpad india",
+    "crypto launchpad usa",
+    "crypto launchpad india",
+    "web3 platform usa",
+    "web3 platform india",
+
+    // Brand / Context (existing + expanded)
+    "tokens.fun",
+    "tokens fun",
     "Tokens.fun",
     "Minidev",
-    "Clanker alternative",
+    "Minidevai",
+    "Minidev tokens",
+    "Tokens by Minidev",
 
-    // Others
-    "Token",
-    "Clanker",
-    "Minidev",
+    // Generic / Support
+    "token",
+    "crypto tokens",
+    "web3 tokens",
+    "onchain economy",
+    "crypto builders platform",
   ],
+
+  openGraph: {
+    title: "tokens.fun | Believe in Builders",
+    siteName: "Tokens",
+    url: "https://tokens.fun",
+    type: "website",
+    locale: "en_US",
+    description:
+      "Trade tokens of AI-powered apps and agents. Back the builders shaping crypto's future on Base.",
+    images: [
+      {
+        url: "https://tokens.fun/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Tokens.fun Platform Preview",
+      },
+    ],
+  },
+  twitter: {
+    site: "@tokensdotfun",
+    creator: "@tokensdotfun",
+    card: "summary_large_image",
+    title: "tokens.fun | Believe in Builders",
+    description:
+      "Trade tokens of AI-powered apps and agents. Back the builders shaping crypto's future on Base.",
+    images: [
+      {
+        url: "https://tokens.fun/og-image.png",
+        alt: "Tokens.fun Platform Preview",
+      },
+    ],
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -66,7 +164,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <meta name="apple-mobile-web-app-title" content="Tokens.fun" />
       </head>
       <body
-        className={`${funnelDisplay.variable} ${funnelSans.variable} font-title antialiased`}
+        className={`${funnelDisplay.variable} ${funnelSans.variable} font-title antialiased selection:text-bg selection:bg-text`}
       >
         <Providers>
           <ModalProvider>{children}</ModalProvider>

@@ -126,33 +126,48 @@ export default function ConnectWalletButton() {
       {showTermsModal && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-[3rem] p-8 shadow-2xl w-full max-w-lg text-center border border-gray-100">
-            <h2 className="text-2xl font-bold mb-6">Terms of Service</h2>
+            <h2 className="text-2xl font-bold mb-6">Connect Wallet</h2>
 
-            <div className="flex items-end justify-center gap-3 mb-8 text-center">
-              <input
-                type="checkbox"
-                id="terms-popup"
-                checked={agreed}
-                onChange={(e) => setAgreed(e.target.checked)}
-                className="mt-1 h-5 w-5 rounded border-gray-300 accent-black cursor-pointer"
-              />
-              <label
-                htmlFor="terms-popup"
-                className="text-sm text-gray-600 cursor-pointer select-none leading-relaxed"
-              >
-                I agree to the{" "}
+            <div className="flex-col items-end justify-center gap-3 mb-8 text-center">
+              <div className="mb-8">
+                By connecting your wallet, you agree to the{" "}
                 <a href="/terms" className="text-black underline font-medium">
-                  Terms & Conditions
+                  Terms of Service
                 </a>{" "}
                 and{" "}
                 <a href="/privacy" className="text-black underline font-medium">
                   Privacy Policy
                 </a>
                 .
-              </label>
+              </div>
+              <div className=" flex gap-4 bg-gray-100 px-4 py-5 rounded-[1.75rem] items-start">
+                <input
+                  type="checkbox"
+                  id="terms-popup"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  className="h-7 w-7 rounded border-gray-300 accent-black cursor-pointer"
+                />
+                <label
+                  htmlFor="terms-popup"
+                  className="text-sm text-left text-gray-600 cursor-pointer select-none leading-relaxed"
+                >
+                  I am not a U.S. Person and am not located in the United States
+                  or any Prohibited Jurisdiction
+                </label>
+              </div>
             </div>
 
-            <div className="flex flex-col items-center gap-3">
+            <div className="flex flex-row justify-center items-center gap-3">
+              <button
+                onClick={() => {
+                  setShowTermsModal(false);
+                  setAgreed(false);
+                }}
+                className="px-8 py-4 text-gray-500 rounded-full border border-gray-200 text-sm font-medium hover:text-negative transition-colors"
+              >
+                Cancel
+              </button>
               <button
                 onClick={handleTermsProceed}
                 disabled={!agreed}
@@ -162,17 +177,7 @@ export default function ConnectWalletButton() {
                     : "bg-gray-100 text-gray-400 cursor-not-allowed"
                 }`}
               >
-                Proceed to Connect
-              </button>
-
-              <button
-                onClick={() => {
-                  setShowTermsModal(false);
-                  setAgreed(false);
-                }}
-                className="px-4 py-3 text-gray-500 text-sm font-medium hover:text-negative transition-colors"
-              >
-                Cancel
+                Connect Wallet
               </button>
             </div>
           </div>

@@ -38,10 +38,9 @@ export default function Header() {
                   text-3xl sm:text-4xl md:text-6xl
                 "
               >
-                The <br className="md:hidden" />
-                Appcoin
+                Believe in
                 <br />
-                <span className="inline-block">Launchpad.</span>
+                <span className="inline-block">Builders</span>
               </h1>
             </div>
           </div>
