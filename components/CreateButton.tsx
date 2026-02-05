@@ -11,7 +11,11 @@ export default function CreateButton() {
   return (
     <div className="relative inline-block">
       {/* Trigger Button */}
-      <div className="flex items-center justify-center px-5 py-2.5 border border-text bg-text text-bg rounded-full text-sm md:text-base hover:opacity-90 cursor-pointer select-none active:scale-95 transition-transform">
+      <div
+        className="flex items-center justify-center px-3 md:px-4
+        py-2 md:py-2.5
+        min-h-[40px] md:min-h-[44px] border border-text bg-text text-bg rounded-full text-sm md:text-base hover:opacity-90 cursor-pointer select-none active:scale-95 transition-transform"
+      >
         <Link
           href={"https://app.minidev.fun/"}
           target="_blank"
