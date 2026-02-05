@@ -20,12 +20,27 @@ interface ClaimableFees {
   wethFees: bigint;
 }
 
+// Claimable fees per recipient
+interface RecipientClaimableFees {
+  recipient: string;
+  tokenFees: bigint;
+  wethFees: bigint;
+}
+
+// Total claimable fees across all recipients
+interface TotalClaimableFees {
+  tokenFees: bigint;
+  wethFees: bigint;
+  perRecipient: RecipientClaimableFees[];
+}
+
 interface AdminState {
   isConnected: boolean;
   walletAddress: string | null;
   rewardInfo: RewardInfo[];
   vaultInfo: VaultInfo | null;
-  claimableFees: ClaimableFees;
+  claimableFees: ClaimableFees; // Connected wallet's claimable fees
+  totalClaimableFees: TotalClaimableFees; // All recipients' claimable fees
   tokenBalance: bigint;
   tokenSymbol: string;
   tokenDecimals: number;
@@ -43,6 +58,7 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
     rewardInfo: [],
     vaultInfo: null,
     claimableFees: { tokenFees: BigInt(0), wethFees: BigInt(0) },
+    totalClaimableFees: { tokenFees: BigInt(0), wethFees: BigInt(0), perRecipient: [] },
     tokenBalance: BigInt(0),
     tokenSymbol: "",
     tokenDecimals: 18,
@@ -158,6 +174,12 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
 
       // Try to get reward info (may fail if token doesn't have LP locker)
       let rewardInfo: RewardInfo[] = [];
+      let totalClaimableFees: TotalClaimableFees = {
+        tokenFees: BigInt(0),
+        wethFees: BigInt(0),
+        perRecipient: [],
+      };
+      
       try {
         const tokenRewardInfo = await lpLocker.tokenRewards(tokenAddress);
         // tokenRewardInfo is a struct with rewardAdmins, rewardRecipients, rewardBps arrays
@@ -171,6 +193,38 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
           recipient: recipients[i],
           bps: Number(bps[i]),
         }));
+
+        // Get unique recipients to fetch claimable fees for each
+        const recipientAddresses = recipients as string[];
+        const uniqueRecipients: string[] = [...new Set(recipientAddresses.map((r) => r.toLowerCase()))];
+        
+        // Fetch claimable fees for ALL recipients (not just connected wallet)
+        const recipientFeesPromises = uniqueRecipients.map(async (recipient) => {
+          const [tokenFees, wethFees] = await Promise.all([
+            feeLocker.availableFees(recipient, tokenAddress).catch(() => BigInt(0)),
+            feeLocker.availableFees(recipient, CLANKER_CONTRACTS.WETH).catch(() => BigInt(0)),
+          ]);
+          return {
+            recipient,
+            tokenFees: BigInt(tokenFees.toString()),
+            wethFees: BigInt(wethFees.toString()),
+          };
+        });
+
+        const allRecipientFees = await Promise.all(recipientFeesPromises);
+        
+        // Sum up total claimable fees across all recipients
+        totalClaimableFees = {
+          tokenFees: allRecipientFees.reduce((sum, r) => sum + r.tokenFees, BigInt(0)),
+          wethFees: allRecipientFees.reduce((sum, r) => sum + r.wethFees, BigInt(0)),
+          perRecipient: allRecipientFees.filter(r => r.tokenFees > BigInt(0) || r.wethFees > BigInt(0)),
+        };
+        
+        console.log("[useClankerAdmin] Total claimable fees across all recipients:", {
+          tokenFees: totalClaimableFees.tokenFees.toString(),
+          wethFees: totalClaimableFees.wethFees.toString(),
+          recipients: totalClaimableFees.perRecipient.length,
+        });
       } catch {
         // Token may not have reward info set up
       }
@@ -205,6 +259,7 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
           tokenFees: BigInt(tokenFeesResult.toString()),
           wethFees: BigInt(wethFeesResult.toString()),
         },
+        totalClaimableFees,
         tokenBalance: BigInt(tokenBalance.toString()),
         tokenSymbol,
         tokenDecimals: Number(tokenDecimals),
@@ -235,7 +290,7 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
     }
   }, [authenticated, wallets, fetchAdminData]);
 
-  // Claim fees from ClankerFeeLocker
+  // Claim fees from ClankerFeeLocker (for connected wallet only)
   const claimFees = useCallback(
     async (feeTokenAddress: string) => {
       const providerData = await getProviderAndSigner();
@@ -279,6 +334,78 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
       }
     },
     [getProviderAndSigner, state.walletAddress, fetchAdminData]
+  );
+
+  // Claim fees for ALL recipients - anyone can call this and pay gas
+  // Fees go to each recipient, not the caller
+  const claimAllFees = useCallback(
+    async (feeType: "token" | "weth" | "both") => {
+      const providerData = await getProviderAndSigner();
+      if (!providerData) return;
+
+      const recipientsWithFees = state.totalClaimableFees.perRecipient.filter((r) => {
+        if (feeType === "token") return r.tokenFees > BigInt(0);
+        if (feeType === "weth") return r.wethFees > BigInt(0);
+        return r.tokenFees > BigInt(0) || r.wethFees > BigInt(0);
+      });
+
+      if (recipientsWithFees.length === 0) {
+        setTxError("No claimable fees found");
+        return;
+      }
+
+      setTxPending(true);
+      setTxError(null);
+      setTxHash(null);
+
+      try {
+        const { signer } = providerData;
+        const feeLockerAddress = CLANKER_CONTRACTS.FeeLocker;
+        
+        const feeLocker = new ethers.Contract(
+          feeLockerAddress,
+          CLANKER_FEE_LOCKER_ABI,
+          signer
+        );
+
+        console.log("[claimAllFees] Claiming for recipients:", recipientsWithFees.map(r => r.recipient));
+
+        // Claim for each recipient that has fees
+        let lastTxHash: string | null = null;
+        for (const recipient of recipientsWithFees) {
+          // Claim token fees if selected and available
+          if ((feeType === "token" || feeType === "both") && recipient.tokenFees > BigInt(0)) {
+            console.log(`[claimAllFees] Claiming token fees for ${recipient.recipient}`);
+            const tx = await feeLocker.claim(recipient.recipient, tokenAddress);
+            lastTxHash = tx.hash;
+            await tx.wait();
+          }
+          
+          // Claim WETH fees if selected and available
+          if ((feeType === "weth" || feeType === "both") && recipient.wethFees > BigInt(0)) {
+            console.log(`[claimAllFees] Claiming WETH fees for ${recipient.recipient}`);
+            const tx = await feeLocker.claim(recipient.recipient, CLANKER_CONTRACTS.WETH);
+            lastTxHash = tx.hash;
+            await tx.wait();
+          }
+        }
+
+        if (lastTxHash) {
+          setTxHash(lastTxHash);
+        }
+        
+        console.log("[claimAllFees] All claims completed");
+        
+        // Refresh data after successful claims
+        await fetchAdminData();
+      } catch (err: any) {
+        console.error("Claim all fees error:", err);
+        setTxError(err.reason || err.message || "Failed to claim fees");
+      } finally {
+        setTxPending(false);
+      }
+    },
+    [getProviderAndSigner, state.totalClaimableFees, tokenAddress, fetchAdminData]
   );
 
   // Update reward recipient
@@ -417,6 +544,7 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
     txHash,
     txError,
     claimFees,
+    claimAllFees,
     updateRewardRecipient,
     updateRewardAdmin,
     claimVaultTokens,
