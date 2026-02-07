@@ -87,17 +87,34 @@ const DAILY_RATE_LIMIT: RateLimitConfig = {
   keyPrefix: "deploy-daily",
 };
 
-// Standard pool positions for meme/community tokens
+// Liquidity staircase for meme/community tokens
+// Distributes liquidity across price ranges to maintain fee generation as price moves
+// Clanker supports up to 7 positions - using 5 for balanced coverage
 const STANDARD_POSITIONS = [
   {
     tickLower: -423_800,
-    tickUpper: -318_400,
-    positionBps: 9500, // 95% of liquidity
+    tickUpper: -380_000,
+    positionBps: 4000, // 40% - initial trading range
   },
   {
-    tickLower: -318_400,
+    tickLower: -380_000,
+    tickUpper: -340_000,
+    positionBps: 2500, // 25% - early pump range
+  },
+  {
+    tickLower: -340_000,
+    tickUpper: -280_000,
+    positionBps: 2000, // 20% - mid pump range
+  },
+  {
+    tickLower: -280_000,
+    tickUpper: -200_000,
+    positionBps: 1000, // 10% - significant appreciation
+  },
+  {
+    tickLower: -200_000,
     tickUpper: -100_000,
-    positionBps: 500, // 5% of liquidity
+    positionBps: 500, // 5% - moon territory
   },
 ];
 
@@ -326,7 +343,7 @@ export async function POST(request: NextRequest) {
     if (body.farcaster) socialMediaUrls.push({ platform: "farcaster", url: body.farcaster });
 
     // Determine fee configuration (default to dynamic)
-    // Note: baseFee must be at least 2500 (0.25%) per SDK validation
+    // Clanker recommended config: https://clanker.gitbook.io/clanker-documentation/references/core-contracts/v4/clankerhook/clankerhookdynamicfee
     const feeType = body.feeType || "dynamic";
     const feeConfig = feeType === "static" 
       ? {
@@ -336,15 +353,13 @@ export async function POST(request: NextRequest) {
         }
       : {
           type: "dynamic" as const,
-          clankerFee: 100, // 1%
-          pairedFee: 100,  // 1%
-          baseFee: 2500,   // 0.25% minimum (SDK requirement)
-          maxFee: 10000,   // 1% maximum
-          referenceTickFilterPeriod: 3600, // 1 hour
-          resetPeriod: 86400, // 24 hours
-          resetTickFilter: 100,
-          feeControlNumerator: 1000,
-          decayFilterBps: 50,
+          baseFee: 10000,                   // 1% minimum (like MINI token)
+          maxFee: 30000,                    // 3% maximum (like MINI token)
+          referenceTickFilterPeriod: 30,   // 30 seconds (Clanker recommended)
+          resetPeriod: 120,                // 2 minutes (Clanker recommended)
+          resetTickFilter: 200,            // 2% price movement (Clanker recommended)
+          feeControlNumerator: 500000000,  // 500M (Clanker recommended)
+          decayFilterBps: 7500,            // 75% decay (Clanker recommended)
         };
 
     // Build token configuration
@@ -387,6 +402,15 @@ export async function POST(request: NextRequest) {
         interface: "Tokens-API",
         platform: body.source || "external",
         id: body.sourceUserId || undefined,
+      },
+      
+      // MEV protection with sniper auction (like MINI token)
+      // 80% starting fee, 5% ending fee, 15 second decay
+      mevProtection: "sniperAuctionV2",
+      sniperAuction: {
+        startingFee: 800000,   // 80% max MEV LP fee (must not exceed hook's MAX_MEV_LP_FEE)
+        endingFee: 50000,      // 5% ending fee
+        secondsToDecay: 15,    // 15 seconds (like MINI token)
       },
     };
 

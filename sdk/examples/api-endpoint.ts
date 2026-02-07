@@ -164,13 +164,13 @@ export async function deployTokenApi(body: PublicDeployRequest): Promise<DeployR
         ? { type: "static" as const, clankerFee: 100, pairedFee: 100 }
         : {
             type: "dynamic" as const,
-            baseFee: 2500,  // minimum 0.25%
-            maxFee: 10000,  // 1% maximum
-            referenceTickFilterPeriod: 3600,
-            resetPeriod: 86400,
-            resetTickFilter: 100,
-            feeControlNumerator: 1000,
-            decayFilterBps: 50,
+            baseFee: 10000,                   // 1% minimum (like MINI token)
+            maxFee: 30000,                    // 3% maximum (like MINI token)
+            referenceTickFilterPeriod: 30,   // 30 seconds (Clanker recommended)
+            resetPeriod: 120,                // 2 minutes (Clanker recommended)
+            resetTickFilter: 200,            // 2% price movement
+            feeControlNumerator: 500000000,  // 500M (Clanker recommended)
+            decayFilterBps: 7500,            // 75% decay (Clanker recommended)
           },
       
       // Rewards split: 40% to creator, 60% to platform

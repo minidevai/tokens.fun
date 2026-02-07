@@ -78,26 +78,28 @@ const result = await clanker.deploy({
   },
   
   // Optional: Fee configuration (defaults to dynamic)
+  // Clanker recommended: https://clanker.gitbook.io/clanker-documentation/references/core-contracts/v4/clankerhook/clankerhookdynamicfee
   fees: {
     type: "dynamic",
-    clankerFee: 100,     // 1%
-    pairedFee: 100,      // 1%
-    baseFee: 50,         // 0.5% min
-    maxFee: 500,         // 5% max
-    referenceTickFilterPeriod: 3600,
-    resetPeriod: 86400,
-    resetTickFilter: 100,
-    feeControlNumerator: 1000,
-    decayFilterBps: 50,
+    baseFee: 10000,                   // 1% minimum (like MINI token)
+    maxFee: 30000,                    // 3% maximum (like MINI token)
+    referenceTickFilterPeriod: 30,   // 30 seconds (Clanker recommended)
+    resetPeriod: 120,                // 2 minutes (Clanker recommended)
+    resetTickFilter: 200,            // 2% price movement
+    feeControlNumerator: 500000000,  // 500M (Clanker recommended)
+    decayFilterBps: 7500,            // 75% decay (Clanker recommended)
   },
   
-  // Optional: Pool configuration
+  // Optional: Pool configuration with liquidity staircase
   pool: {
     pairedToken: "0x...", // defaults to WETH
     tickIfToken0IsClanker: -423800,
     positions: [
-      { tickLower: -423800, tickUpper: -318400, positionBps: 9500 },
-      { tickLower: -318400, tickUpper: -100000, positionBps: 500 },
+      { tickLower: -423800, tickUpper: -380000, positionBps: 4000 }, // 40% initial
+      { tickLower: -380000, tickUpper: -340000, positionBps: 2500 }, // 25% early pump
+      { tickLower: -340000, tickUpper: -280000, positionBps: 2000 }, // 20% mid pump
+      { tickLower: -280000, tickUpper: -200000, positionBps: 1000 }, // 10% appreciation
+      { tickLower: -200000, tickUpper: -100000, positionBps: 500 },  // 5% moon
     ],
   },
   

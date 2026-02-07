@@ -404,6 +404,20 @@ export const VAULT_ABI = [
 export type FeeType = "static" | "dynamic";
 export type MevProtection = "none" | "blockDelay" | "timeDelay" | "sniperAuctionV0" | "sniperAuctionV2";
 
+// Sniper auction config for sniperAuctionV2 (descending fees)
+export interface SniperAuctionConfig {
+  startingFee: number;    // Starting LP fee in Uniswap BPS (666777 = ~66.7%, 80% applied)
+  endingFee: number;      // Ending LP fee in Uniswap BPS (50000 = 5%)
+  secondsToDecay: number; // Duration to decay from start to end (max 120 seconds)
+}
+
+// Default sniper auction config matching Clanker's recommendation
+export const DEFAULT_SNIPER_AUCTION_CONFIG: SniperAuctionConfig = {
+  startingFee: 800000,    // 80% max MEV LP fee (must not exceed hook's MAX_MEV_LP_FEE)
+  endingFee: 50000,       // 5% ending fee
+  secondsToDecay: 15,     // 15 seconds decay (like MINI token)
+};
+
 export interface SocialMediaUrl {
   platform: string;
   url: string;
@@ -496,8 +510,11 @@ export interface DeployConfig {
   // Dev buy configuration
   devBuy?: DevBuyConfig;
   
-  // MEV protection (defaults to timeDelay)
+  // MEV protection (defaults to sniperAuctionV2)
   mevProtection?: MevProtection;
+  
+  // Sniper auction config (only used with sniperAuctionV2)
+  sniperAuction?: SniperAuctionConfig;
   
   // Context for tracking
   context?: ContextConfig;
@@ -567,28 +584,46 @@ export interface ClankerV4Config {
 // Default Configurations
 // ============================================================================
 
+// Liquidity staircase - distributes liquidity across price ranges
 const DEFAULT_POSITIONS: PoolPosition[] = [
   {
     tickLower: -423_800,
-    tickUpper: -318_400,
-    positionBps: 9500, // 95%
+    tickUpper: -380_000,
+    positionBps: 4000, // 40% - initial trading range
   },
   {
-    tickLower: -318_400,
+    tickLower: -380_000,
+    tickUpper: -340_000,
+    positionBps: 2500, // 25% - early pump range
+  },
+  {
+    tickLower: -340_000,
+    tickUpper: -280_000,
+    positionBps: 2000, // 20% - mid pump range
+  },
+  {
+    tickLower: -280_000,
+    tickUpper: -200_000,
+    positionBps: 1000, // 10% - significant appreciation
+  },
+  {
+    tickLower: -200_000,
     tickUpper: -100_000,
-    positionBps: 500, // 5%
+    positionBps: 500, // 5% - moon territory
   },
 ];
 
+// Clanker recommended dynamic fee config for 10 ETH market cap tokens
+// See: https://clanker.gitbook.io/clanker-documentation/references/core-contracts/v4/clankerhook/clankerhookdynamicfee
 const DEFAULT_DYNAMIC_FEE: DynamicFeeConfig = {
   type: "dynamic",
-  baseFee: 3000,      // 0.30% (must be >= 2500 = 0.25%)
-  maxFee: 100000,     // 10% maximum
-  referenceTickFilterPeriod: 3600,  // 1 hour
-  resetPeriod: 86400,               // 24 hours
-  resetTickFilter: 100,
-  feeControlNumerator: 100000000,   // Controls fee sensitivity
-  decayFilterBps: 5000,             // 50% decay
+  baseFee: 10000,     // 1% minimum (matching MINI token)
+  maxFee: 30000,      // 3% maximum (matching MINI token)
+  referenceTickFilterPeriod: 30,    // 30 seconds (Clanker recommended)
+  resetPeriod: 120,                 // 2 minutes (Clanker recommended)
+  resetTickFilter: 200,             // 2% price movement (Clanker recommended)
+  feeControlNumerator: 500000000,   // 500M - Clanker recommended
+  decayFilterBps: 7500,             // 75% decay (Clanker recommended)
 };
 
 const DEFAULT_STATIC_FEE: StaticFeeConfig = {
@@ -1101,7 +1136,7 @@ export class ClankerV4 {
     };
     
     // MEV module config
-    const mevModuleConfig = this.buildMevModuleConfig(config.mevProtection);
+    const mevModuleConfig = this.buildMevModuleConfig(config.mevProtection, config.sniperAuction);
     
     // Extension configs
     const extensionConfigs = this.buildExtensionConfigs(config);
@@ -1205,8 +1240,9 @@ export class ClankerV4 {
     );
   }
   
-  private buildMevModuleConfig(mevProtection?: MevProtection) {
-    const protection = mevProtection || "timeDelay";
+  private buildMevModuleConfig(mevProtection?: MevProtection, sniperAuction?: SniperAuctionConfig) {
+    // Default to sniperAuctionV2 for best MEV protection
+    const protection = mevProtection || "sniperAuctionV2";
     
     let mevModule: Address;
     let mevModuleData: Hex = "0x";
@@ -1227,13 +1263,25 @@ export class ClankerV4 {
         break;
       case "sniperAuctionV0":
         mevModule = this.addresses.sniperAuctionV0;
+        // V0 doesn't need config data
         break;
       case "sniperAuctionV2":
         mevModule = this.addresses.sniperAuctionV2;
+        // V2 requires FeeConfig: (uint24 startingFee, uint24 endingFee, uint24 secondsToDecay)
+        const config = sniperAuction || DEFAULT_SNIPER_AUCTION_CONFIG;
+        mevModuleData = encodeAbiParameters(
+          parseAbiParameters("uint24, uint24, uint24"),
+          [config.startingFee, config.endingFee, config.secondsToDecay]
+        );
         break;
       default:
-        mevModule = this.addresses.mevTimeDelay;
-        mevModuleData = encodeAbiParameters(parseAbiParameters("uint256"), [BigInt(2)]);
+        // Default to sniperAuctionV2 with default config
+        mevModule = this.addresses.sniperAuctionV2;
+        const defaultConfig = DEFAULT_SNIPER_AUCTION_CONFIG;
+        mevModuleData = encodeAbiParameters(
+          parseAbiParameters("uint24, uint24, uint24"),
+          [defaultConfig.startingFee, defaultConfig.endingFee, defaultConfig.secondsToDecay]
+        );
     }
     
     return { mevModule, mevModuleData };

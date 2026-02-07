@@ -59,17 +59,32 @@ interface DeployTokenRequest {
   };
 }
 
-// Standard pool positions for meme/community tokens
+// Liquidity staircase for meme/community tokens
 const STANDARD_POSITIONS = [
   {
     tickLower: -423_800,
-    tickUpper: -318_400,
-    positionBps: 9500, // 95% of liquidity
+    tickUpper: -380_000,
+    positionBps: 4000, // 40% - initial trading range
   },
   {
-    tickLower: -318_400,
+    tickLower: -380_000,
+    tickUpper: -340_000,
+    positionBps: 2500, // 25% - early pump range
+  },
+  {
+    tickLower: -340_000,
+    tickUpper: -280_000,
+    positionBps: 2000, // 20% - mid pump range
+  },
+  {
+    tickLower: -280_000,
+    tickUpper: -200_000,
+    positionBps: 1000, // 10% - significant appreciation
+  },
+  {
+    tickLower: -200_000,
     tickUpper: -100_000,
-    positionBps: 500, // 5% of liquidity
+    positionBps: 500, // 5% - moon territory
   },
 ];
 
@@ -127,11 +142,17 @@ export async function POST(request: NextRequest) {
       symbol: body.symbol,
       tokenAdmin: account.address,
 
-      // Static fees - 1% (not configurable as per requirements)
+      // Dynamic fees - Clanker recommended config
+      // See: https://clanker.gitbook.io/clanker-documentation/references/core-contracts/v4/clankerhook/clankerhookdynamicfee
       fees: {
-        type: "static",
-        clankerFee: 100, // 1% when buying
-        pairedFee: 100,  // 1% when selling
+        type: "dynamic",
+        baseFee: 10000,                   // 1% minimum (like MINI token)
+        maxFee: 30000,                    // 3% maximum (like MINI token)
+        referenceTickFilterPeriod: 30,   // 30 seconds (Clanker recommended)
+        resetPeriod: 120,                // 2 minutes (Clanker recommended)
+        resetTickFilter: 200,            // 2% price movement
+        feeControlNumerator: 500000000,  // 500M (Clanker recommended)
+        decayFilterBps: 7500,            // 75% decay (Clanker recommended)
       },
 
       // Pool configuration - WETH with ~10 ETH market cap (not user configurable)
@@ -157,6 +178,14 @@ export async function POST(request: NextRequest) {
             token: "Both",
           },
         ],
+      },
+      
+      // MEV protection with sniper auction (like MINI token)
+      mevProtection: "sniperAuctionV2",
+      sniperAuction: {
+        startingFee: 800000,   // 80% max MEV LP fee (must not exceed hook's MAX_MEV_LP_FEE)
+        endingFee: 50000,      // 5% ending fee
+        secondsToDecay: 15,    // 15 seconds (like MINI token)
       },
     };
 
