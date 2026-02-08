@@ -24,7 +24,8 @@ interface DeploymentConfig {
   };
   creatorVault?: {
     vaultAmount: number;
-    vestingDuration: number;
+    lockupDays: number;
+    vestingDays?: number;
   };
   sniperTax?: {
     taxRate: number;
@@ -230,13 +231,14 @@ export function useTokenDeployment() {
 
         // Add vault extension if provided (SDK expects lockupDays and vestingDays)
         if (config.creatorVault && config.creatorVault.vaultAmount > 0) {
-          // SDK expects days, not seconds (minimum 7 days)
-          const lockupDays = Math.max(config.creatorVault.vestingDuration, 7);
+          // SDK expects days (minimum 7 days for lockup)
+          const lockupDays = Math.max(config.creatorVault.lockupDays, 7);
+          const vestingDays = config.creatorVault.vestingDays ?? 0;
           
           tokenConfig.vault = {
             percentage: config.creatorVault.vaultAmount,
             lockupDays: lockupDays,
-            vestingDays: 7, // 7 day vesting period after lockup (like Clanker's BKL)
+            vestingDays: vestingDays,
           };
         }
 
@@ -308,7 +310,8 @@ export function useTokenDeployment() {
               socialMediaUrls: config.socialMediaUrls?.filter((url) => url.trim()) || null,
               devBuyEthAmount: config.devBuy?.ethAmount ? String(config.devBuy.ethAmount) : null,
               vaultPercentage: config.creatorVault?.vaultAmount ? String(config.creatorVault.vaultAmount) : null,
-              vaultLockupDays: config.creatorVault?.vestingDuration ? String(config.creatorVault.vestingDuration) : null,
+              vaultLockupDays: config.creatorVault?.lockupDays ? String(config.creatorVault.lockupDays) : null,
+              vaultVestingDays: config.creatorVault?.vestingDays ? String(config.creatorVault.vestingDays) : null,
               contextPlatform: config.context?.platform || null,
               contextMessageId: config.context?.messageId || null,
               contextUserId: config.context?.id || null,
