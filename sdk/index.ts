@@ -71,6 +71,7 @@ export const ADDRESSES = {
   
   // Lockers
   lpLockerMultiple: "0x3Fa6e767B48e0f24aF3753F432669C1ac2bd7437" as Address,
+  lpLockerFeeConversion: "0x9e922A1Fd4Bcf296D96e891DA6714A0286a316f9" as Address,
   
   // MEV Modules
   mevBlockDelay: "0x95a533Ff8D88885D845380830133f7d83441994d" as Address,
@@ -350,6 +351,16 @@ export const FEE_LOCKER_ABI = [
     outputs: [{ type: "uint256" }],
   },
   {
+    name: "availableFees",
+    type: "function",
+    stateMutability: "view",
+    inputs: [
+      { name: "feeOwner", type: "address" },
+      { name: "token", type: "address" },
+    ],
+    outputs: [{ type: "uint256" }],
+  },
+  {
     name: "claim",
     type: "function",
     stateMutability: "nonpayable",
@@ -464,7 +475,18 @@ export interface RewardRecipient {
   admin: Address;
   bps: number; // basis points, must sum to 10000
   token?: "Both" | "Clanker" | "Paired"; // not used in contract, kept for SDK compatibility
+  feeIn?: "Both" | "Clanker" | "Paired"; // Fee payout preference (requires feeConversion locker)
 }
+
+// Fee payout preference enum (matches contract FeeIn enum)
+export enum FeeIn {
+  Both = 0,    // Receive both tokens
+  Paired = 1,  // Receive paired token only (e.g., WETH)
+  Clanker = 2, // Receive clanker token only
+}
+
+// Locker type selection
+export type LockerType = "multiple" | "feeConversion";
 
 export interface VaultConfig {
   percentage: number;      // 1-100
@@ -503,6 +525,9 @@ export interface DeployConfig {
   rewards?: {
     recipients: RewardRecipient[];
   };
+  
+  // Locker type (defaults to "multiple", use "feeConversion" for WETH-only fees)
+  locker?: LockerType;
   
   // Vault configuration
   vault?: VaultConfig;
@@ -888,7 +913,7 @@ export class ClankerV4 {
     return this.publicClient.readContract({
       address: this.addresses.feeLocker,
       abi: FEE_LOCKER_ABI,
-      functionName: "balances",
+      functionName: "availableFees",
       args: [owner, token],
     });
   }
@@ -1124,15 +1149,39 @@ export class ClankerV4 {
     }
     
     // Locker config
+    const useFeeConversion = config.locker === "feeConversion";
+    const lockerAddress = useFeeConversion 
+      ? this.addresses.lpLockerFeeConversion 
+      : this.addresses.lpLockerMultiple;
+    
+    // Build lockerData for fee conversion locker
+    let lockerData: Hex = "0x";
+    if (useFeeConversion) {
+      // Encode fee preferences: FeeIn enum (0=Both, 1=Paired/WETH, 2=Clanker)
+      const feePreferences = rewards.map((r) => {
+        switch (r.feeIn) {
+          case "Paired": return FeeIn.Paired;
+          case "Clanker": return FeeIn.Clanker;
+          case "Both":
+          default: return FeeIn.Both;
+        }
+      });
+      // Encode as LpFeeConversionInfo struct: { feePreference: FeeIn[] }
+      lockerData = encodeAbiParameters(
+        [{ type: "tuple", components: [{ type: "uint8[]", name: "feePreference" }] }],
+        [{ feePreference: feePreferences }]
+      );
+    }
+    
     const lockerConfig = {
-      locker: this.addresses.lpLockerMultiple,
+      locker: lockerAddress,
       rewardAdmins: rewards.map((r) => r.admin),
       rewardRecipients: rewards.map((r) => r.recipient),
       rewardBps: rewards.map((r) => r.bps),
       tickLower: positions.map((p) => p.tickLower),
       tickUpper: positions.map((p) => p.tickUpper),
       positionBps: positions.map((p) => p.positionBps),
-      lockerData: "0x" as Hex,
+      lockerData,
     };
     
     // MEV module config

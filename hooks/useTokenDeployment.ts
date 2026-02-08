@@ -175,16 +175,19 @@ export function useTokenDeployment() {
                 recipient: config.userWalletAddress as Hex,
                 admin: config.userWalletAddress as Hex,
                 bps: 4000, // 40% in basis points
-                token: "Both",
+                feeIn: "Paired", // WETH only (requires feeConversion locker)
               },
               {
                 recipient: PLATFORM_WALLET as Hex,
                 admin: PLATFORM_WALLET as Hex,
                 bps: 6000, // 60% in basis points
-                token: "Both",
+                feeIn: "Paired", // WETH only (requires feeConversion locker)
               },
             ],
           },
+
+          // Use feeConversion locker for WETH-only fee payouts
+          locker: "feeConversion",
 
           // MEV protection with sniper auction (like MINI token)
           // 80% starting fee, 5% ending fee, 15 second decay

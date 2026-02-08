@@ -169,16 +169,19 @@ export async function POST(request: NextRequest) {
             recipient: body.userWalletAddress as Hex,
             admin: body.userWalletAddress as Hex,
             bps: 4_000, // 40%
-            token: "Both",
+            feeIn: "Paired", // WETH only (requires feeConversion locker)
           },
           {
             recipient: ADMIN_WALLET || account.address,
             admin: ADMIN_WALLET || account.address,
             bps: 6_000, // 60%
-            token: "Both",
+            feeIn: "Paired", // WETH only (requires feeConversion locker)
           },
         ],
       },
+
+      // Use feeConversion locker for WETH-only fee payouts
+      locker: "feeConversion",
       
       // MEV protection with sniper auction (like MINI token)
       mevProtection: "sniperAuctionV2",
