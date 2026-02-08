@@ -609,31 +609,33 @@ export interface ClankerV4Config {
 // Default Configurations
 // ============================================================================
 
-// Liquidity staircase - distributes liquidity across price ranges
+// Liquidity staircase matching Clanker's official SDK "Project" positions
+// From: https://github.com/clanker-devco/clanker-sdk/blob/main/src/constants.ts
+// Starting tick: -230400 (~$27K market cap)
 const DEFAULT_POSITIONS: PoolPosition[] = [
   {
-    tickLower: -423_800,
-    tickUpper: -380_000,
-    positionBps: 4000, // 40% - initial trading range
+    tickLower: -230_400, // ~$27K market cap (starting tick)
+    tickUpper: -214_000, // ~$130K market cap
+    positionBps: 1000, // 10% - initial trading range
   },
   {
-    tickLower: -380_000,
-    tickUpper: -340_000,
-    positionBps: 2500, // 25% - early pump range
+    tickLower: -214_000, // ~$130K market cap
+    tickUpper: -155_000, // ~$50M market cap
+    positionBps: 5000, // 50% - early pump range (main liquidity)
   },
   {
-    tickLower: -340_000,
-    tickUpper: -280_000,
-    positionBps: 2000, // 20% - mid pump range
+    tickLower: -202_000, // ~$450K market cap
+    tickUpper: -155_000, // ~$50M market cap
+    positionBps: 1500, // 15% - mid pump range
   },
   {
-    tickLower: -280_000,
-    tickUpper: -200_000,
-    positionBps: 1000, // 10% - significant appreciation
+    tickLower: -155_000, // ~$50M market cap
+    tickUpper: -120_000, // ~$1.5B market cap
+    positionBps: 2000, // 20% - significant appreciation
   },
   {
-    tickLower: -200_000,
-    tickUpper: -100_000,
+    tickLower: -141_000, // ~$200M market cap
+    tickUpper: -120_000, // ~$1.5B market cap
     positionBps: 500, // 5% - moon territory
   },
 ];
@@ -1121,7 +1123,7 @@ export class ClankerV4 {
     const poolConfig = {
       hook,
       pairedToken: config.pool?.pairedToken || this.addresses.weth,
-      tickIfToken0IsClanker: config.pool?.tickIfToken0IsClanker ?? -423_800,
+      tickIfToken0IsClanker: config.pool?.tickIfToken0IsClanker ?? -230_400, // Clanker SDK default: ~$27K market cap
       tickSpacing: 200,
       poolData: this.encodePoolData(feeConfig),
     };

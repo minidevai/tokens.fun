@@ -90,16 +90,17 @@ const result = await clanker.deploy({
     decayFilterBps: 7500,            // 75% decay (Clanker recommended)
   },
   
-  // Optional: Pool configuration with liquidity staircase
+  // Optional: Pool configuration with Clanker's official "Project" liquidity staircase
+  // From: https://github.com/clanker-devco/clanker-sdk/blob/main/src/constants.ts
   pool: {
     pairedToken: "0x...", // defaults to WETH
-    tickIfToken0IsClanker: -423800,
+    tickIfToken0IsClanker: -230400, // Clanker SDK default: ~$27K market cap
     positions: [
-      { tickLower: -423800, tickUpper: -380000, positionBps: 4000 }, // 40% initial
-      { tickLower: -380000, tickUpper: -340000, positionBps: 2500 }, // 25% early pump
-      { tickLower: -340000, tickUpper: -280000, positionBps: 2000 }, // 20% mid pump
-      { tickLower: -280000, tickUpper: -200000, positionBps: 1000 }, // 10% appreciation
-      { tickLower: -200000, tickUpper: -100000, positionBps: 500 },  // 5% moon
+      { tickLower: -230400, tickUpper: -214000, positionBps: 1000 }, // 10% initial (~$27K-$130K)
+      { tickLower: -214000, tickUpper: -155000, positionBps: 5000 }, // 50% early pump (~$130K-$50M)
+      { tickLower: -202000, tickUpper: -155000, positionBps: 1500 }, // 15% mid pump (~$450K-$50M)
+      { tickLower: -155000, tickUpper: -120000, positionBps: 2000 }, // 20% appreciation (~$50M-$1.5B)
+      { tickLower: -141000, tickUpper: -120000, positionBps: 500 },  // 5% moon (~$200M-$1.5B)
     ],
   },
   
