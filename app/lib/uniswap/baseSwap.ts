@@ -787,13 +787,34 @@ export async function executeBaseSwap(
 
     // Execute swap
     console.log("Sending transaction...");
+    
+    // Estimate gas first to avoid failures from insufficient gas
+    let gasLimit: number;
+    try {
+      const estimatedGas = await router.estimateGas.execute(
+        routePlanner.commands,
+        routePlanner.inputs,
+        deadline,
+        {
+          value: isEthIn ? amountInWei : 0,
+        }
+      );
+      // Add 30% buffer to estimated gas
+      gasLimit = Math.ceil(estimatedGas.toNumber() * 1.3);
+      console.log("Estimated gas:", estimatedGas.toString(), "Using:", gasLimit);
+    } catch (estimateError: any) {
+      console.warn("Gas estimation failed, using default:", estimateError?.message);
+      // Use higher default gas limit for complex swaps
+      gasLimit = 800000;
+    }
+    
     const tx = await router.execute(
       routePlanner.commands,
       routePlanner.inputs,
       deadline,
       {
         value: isEthIn ? amountInWei : 0,
-        gasLimit: 500000,
+        gasLimit,
       }
     );
 
@@ -820,16 +841,52 @@ export async function executeBaseSwap(
   } catch (error: any) {
     console.error("=== SWAP ERROR ===");
     console.error("Error:", error);
-    console.error("Full error:", error);
+    console.error("Error code:", error?.code);
+    console.error("Error data:", error?.data);
+    console.error("Error reason:", error?.reason);
     console.error("==================");
     
-    // Decode Clanker hook errors
-    let errorMessage = error?.message || "Swap failed";
-    if (error?.data && typeof error.data === "string") {
-      // Check for Clanker hook error 0x8b063d73 (insufficient output/slippage)
-      if (error.data.startsWith("0x8b063d73")) {
+    // Parse error message for better user feedback
+    let errorMessage = "Swap failed";
+    const errorStr = error?.message || "";
+    const errorData = error?.data || "";
+    const errorReason = error?.reason || "";
+    
+    // Check for specific error types
+    if (errorData && typeof errorData === "string") {
+      // Clanker hook error 0x8b063d73 (insufficient output/slippage)
+      if (errorData.startsWith("0x8b063d73")) {
         errorMessage = "Swap failed: Insufficient output amount. Try increasing your swap amount or slippage tolerance. Minimum recommended: 0.001 ETH.";
       }
+    }
+    
+    // Check for CALL_EXCEPTION (on-chain revert)
+    if (error?.code === "CALL_EXCEPTION" || errorStr.includes("CALL_EXCEPTION")) {
+      // This means the transaction was submitted but reverted on-chain
+      if (errorStr.includes("V4TooLittleReceived") || errorReason.includes("V4TooLittleReceived")) {
+        errorMessage = "Swap failed: Price moved too much. Please try again - the quote will refresh automatically.";
+      } else if (errorStr.includes("InsufficientBalance") || errorReason.includes("InsufficientBalance")) {
+        errorMessage = "Swap failed: Insufficient balance in the pool. Try a smaller amount.";
+      } else if (errorStr.includes("execution reverted") || errorReason.includes("execution reverted")) {
+        errorMessage = "Swap failed: Transaction reverted. This can happen due to price movement or low liquidity. Please try again.";
+      } else {
+        errorMessage = "Swap failed: Transaction was rejected by the pool. This may be due to price movement, low liquidity, or pool restrictions. Please try again.";
+      }
+    }
+    
+    // Check for user rejection
+    if (errorStr.includes("user rejected") || errorStr.includes("User denied") || error?.code === 4001) {
+      errorMessage = "Transaction cancelled by user.";
+    }
+    
+    // Check for insufficient funds
+    if (errorStr.includes("insufficient funds") || errorStr.includes("Insufficient")) {
+      errorMessage = "Insufficient balance to complete this swap.";
+    }
+    
+    // Check for network issues
+    if (errorStr.includes("network") || errorStr.includes("timeout") || errorStr.includes("connection")) {
+      errorMessage = "Network error. Please check your connection and try again.";
     }
     
     return { 

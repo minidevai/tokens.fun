@@ -448,13 +448,33 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
       const provider = new Web3Provider(eip1193Provider);
       const signer = provider.getSigner();
 
-      const result = await executeBaseSwap(
+      // Try the swap, with one automatic retry on certain failures
+      let result = await executeBaseSwap(
         signer,
         sellToken.address,
         buyToken.address,
         inputAmount,
         sellToken.decimals,
       );
+
+      // If failed due to price movement, wait a moment and retry once
+      if (!result.ok && (
+        result.reason.includes("price movement") || 
+        result.reason.includes("Price moved") ||
+        result.reason.includes("rejected by the pool")
+      )) {
+        console.log("First attempt failed, retrying after short delay...");
+        // Wait 1 second for new block/state
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        
+        result = await executeBaseSwap(
+          signer,
+          sellToken.address,
+          buyToken.address,
+          inputAmount,
+          sellToken.decimals,
+        );
+      }
 
       if (!result.ok) {
         setError(result.reason);
