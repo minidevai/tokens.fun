@@ -73,11 +73,17 @@ async function fetchMarketData(address: string): Promise<MarketData | null> {
   }
 }
 
-interface SocialProfile {
+interface ProfileData {
   avatarUrl?: string;
   displayName?: string;
   username?: string;
-  source?: 'farcaster' | 'twitter';
+}
+
+interface SocialProfile {
+  avatarUrl?: string;
+  displayName?: string;
+  farcaster?: ProfileData;
+  twitter?: ProfileData;
 }
 
 async function fetchSocialProfile(farcasterUsername?: string | null, twitterHandle?: string | null): Promise<SocialProfile | null> {
