@@ -66,7 +66,9 @@ const ERC20_BALANCE_ABI = [
 let cachedProvider: ethers.providers.JsonRpcProvider | null = null;
 const getBaseProvider = () => {
   if (!cachedProvider) {
-    cachedProvider = new ethers.providers.JsonRpcProvider("https://mainnet.base.org");
+    cachedProvider = new ethers.providers.JsonRpcProvider(
+      "https://mainnet.base.org",
+    );
   }
   return cachedProvider;
 };
@@ -97,7 +99,8 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const { authenticated, login } = usePrivy();
   const { wallets } = useWallets();
   const modalRef = useRef<HTMLDivElement>(null);
-  const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } = useEnsureBaseNetwork();
+  const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } =
+    useEnsureBaseNetwork();
 
   // isBuyMode: true = buying token with ETH (Sell ETH), false = selling token for ETH (Sell Token)
   const [isBuyMode, setIsBuyMode] = useState(true);
@@ -148,13 +151,17 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
         // Check cache for decimals
         let decimals = decimalsCache.get(tokenInfo.address.toLowerCase());
-        
+
         // Fetch ETH balance, token balance, and decimals (if not cached) in parallel
-        const promises: [Promise<ethers.BigNumber>, Promise<ethers.BigNumber>, Promise<number>?] = [
+        const promises: [
+          Promise<ethers.BigNumber>,
+          Promise<ethers.BigNumber>,
+          Promise<number>?,
+        ] = [
           baseProvider.getBalance(userAddress),
           tokenContract.balanceOf(userAddress),
         ];
-        
+
         if (decimals === undefined) {
           promises.push(tokenContract.decimals());
         }
@@ -162,7 +169,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
         const results = await Promise.all(promises);
         const ethBal = results[0];
         const tokenBal = results[1];
-        
+
         // Get decimals from cache or from the fetch result
         if (decimals === undefined) {
           decimals = results[2] as number;
@@ -175,9 +182,15 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
         setEthBalance(parseFloat(rawEth).toFixed(4));
 
         // Update token balance
-        const formatted = parseFloat(ethers.utils.formatUnits(tokenBal, decimals));
+        const formatted = parseFloat(
+          ethers.utils.formatUnits(tokenBal, decimals),
+        );
         setRawTokenBalance(ethers.utils.formatUnits(tokenBal, decimals));
-        setTokenBalance(formatted > 1000000 ? formatted.toExponential(2) : formatted.toFixed(2));
+        setTokenBalance(
+          formatted > 1000000
+            ? formatted.toExponential(2)
+            : formatted.toFixed(2),
+        );
       } else {
         // Only fetch ETH balance
         const ethBal = await baseProvider.getBalance(userAddress);
@@ -458,15 +471,16 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
       );
 
       // If failed due to price movement, wait a moment and retry once
-      if (!result.ok && (
-        result.reason.includes("price movement") || 
-        result.reason.includes("Price moved") ||
-        result.reason.includes("rejected by the pool")
-      )) {
+      if (
+        !result.ok &&
+        (result.reason.includes("price movement") ||
+          result.reason.includes("Price moved") ||
+          result.reason.includes("rejected by the pool"))
+      ) {
         console.log("First attempt failed, retrying after short delay...");
         // Wait 1 second for new block/state
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+
         result = await executeBaseSwap(
           signer,
           sellToken.address,
@@ -790,10 +804,10 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                       Wrong Network
                     </p>
                     <p className="text-xs text-orange-600 mt-0.5">
-                      {isSwitching 
-                        ? "Switching to Base network..." 
-                        : switchError 
-                          ? switchError 
+                      {isSwitching
+                        ? "Switching to Base network..."
+                        : switchError
+                          ? switchError
                           : "Please switch to Base network to continue"}
                     </p>
                   </div>
@@ -959,33 +973,48 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
       {showTermsModal && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-[3rem] p-8 shadow-2xl w-full max-w-lg text-center border border-gray-100">
-            <h2 className="text-2xl font-bold mb-6">Terms of Service</h2>
+            <h2 className="text-2xl font-bold mb-6">Connect Wallet</h2>
 
-            <div className="flex items-end justify-center gap-3 mb-8 text-center">
-              <input
-                type="checkbox"
-                id="terms-popup"
-                checked={agreed}
-                onChange={(e) => setAgreed(e.target.checked)}
-                className="mt-1 h-5 w-5 rounded border-gray-300 accent-black cursor-pointer"
-              />
-              <label
-                htmlFor="terms-popup"
-                className="text-sm text-gray-600 cursor-pointer select-none leading-relaxed"
-              >
-                I agree to the{" "}
+            <div className="flex-col items-end justify-center gap-3 mb-8 text-center">
+              <div className="mb-8">
+                By connecting your wallet, you agree to the{" "}
                 <a href="/terms" className="text-black underline font-medium">
-                  Terms & Conditions
+                  Terms of Service
                 </a>{" "}
                 and{" "}
                 <a href="/privacy" className="text-black underline font-medium">
                   Privacy Policy
                 </a>
                 .
-              </label>
+              </div>
+              <div className=" flex gap-4 bg-gray-100 px-4 py-5 rounded-[1.75rem] items-start">
+                <input
+                  type="checkbox"
+                  id="terms-popup"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  className="h-7 w-7 rounded border-gray-300 accent-black cursor-pointer"
+                />
+                <label
+                  htmlFor="terms-popup"
+                  className="text-sm text-left text-gray-600 cursor-pointer select-none leading-relaxed"
+                >
+                  I am not a U.S. Person and am not located in the United States
+                  or any Prohibited Jurisdiction
+                </label>
+              </div>
             </div>
 
-            <div className="flex flex-col items-center gap-3">
+            <div className="flex flex-row justify-center items-center gap-3">
+              <button
+                onClick={() => {
+                  setShowTermsModal(false);
+                  setAgreed(false);
+                }}
+                className="px-8 py-4 text-gray-500 rounded-full border border-gray-200 text-sm font-medium hover:text-negative transition-colors"
+              >
+                Cancel
+              </button>
               <button
                 onClick={handleTermsProceed}
                 disabled={!agreed}
@@ -995,17 +1024,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                     : "bg-gray-100 text-gray-400 cursor-not-allowed"
                 }`}
               >
-                Proceed to Connect
-              </button>
-
-              <button
-                onClick={() => {
-                  setShowTermsModal(false);
-                  setAgreed(false);
-                }}
-                className="px-4 py-3 text-gray-500 text-sm font-medium hover:text-negative transition-colors"
-              >
-                Cancel
+                Connect Wallet
               </button>
             </div>
           </div>
