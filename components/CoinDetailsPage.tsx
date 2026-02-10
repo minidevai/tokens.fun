@@ -2,7 +2,11 @@
 
 import { CardData } from "@/types/card";
 import { useState } from "react";
-import { useTokenData, type HolderData, type DevBuyData } from "@/hooks/useTokenData";
+import {
+  useTokenData,
+  type HolderData,
+  type DevBuyData,
+} from "@/hooks/useTokenData";
 import CTAButton from "./CTAButton";
 import clsx from "clsx";
 import { IoGlobeOutline, IoCheckmarkOutline } from "react-icons/io5";
@@ -67,8 +71,8 @@ function buildDetailsFromToken(token: TokenDetails): Details {
     token.chainId === 8453
       ? "Base"
       : token.chainId === 10143
-      ? "Monad"
-      : "Unknown";
+        ? "Monad"
+        : "Unknown";
   const deployedDate = new Date(token.deployedAt).toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
@@ -77,12 +81,22 @@ function buildDetailsFromToken(token: TokenDetails): Details {
 
   // Use deployer address if available, otherwise fallback to contract address
   const deployerAddr = token.deployerAddress || token.contractAddress;
-  const creatorDisplay = token.user?.username ??
+  const creatorDisplay =
+    token.user?.username ??
     `${deployerAddr.slice(0, 6)}...${deployerAddr.slice(-4)}`;
 
-  console.log("[buildDetailsFromToken] token.deployerAddress:", token.deployerAddress);
-  console.log("[buildDetailsFromToken] token.adminAddress:", token.adminAddress);
-  console.log("[buildDetailsFromToken] token.creatorAddress:", token.creatorAddress);
+  console.log(
+    "[buildDetailsFromToken] token.deployerAddress:",
+    token.deployerAddress,
+  );
+  console.log(
+    "[buildDetailsFromToken] token.adminAddress:",
+    token.adminAddress,
+  );
+  console.log(
+    "[buildDetailsFromToken] token.creatorAddress:",
+    token.creatorAddress,
+  );
 
   return {
     interface: "Clanker",
@@ -118,7 +132,7 @@ function buildTokenomicsFromToken(
     decimals?: number;
   } | null,
   holderData?: HolderData | null,
-  devBuyData?: DevBuyData | null
+  devBuyData?: DevBuyData | null,
 ): Tokenomics {
   const startingMcap = token.startingMarketCap
     ? `${token.startingMarketCap.toFixed(2)} ETH`
@@ -128,10 +142,12 @@ function buildTokenomicsFromToken(
   let devBuyDisplay = "—";
   if (token.devBuyEthAmount) {
     devBuyDisplay = `${parseFloat(token.devBuyEthAmount).toFixed(4)} ETH`;
-  } else if (devBuyData?.devBuyEth !== null && devBuyData?.devBuyEth !== undefined) {
-    devBuyDisplay = devBuyData.devBuyEth > 0 
-      ? `${devBuyData.devBuyEth.toFixed(4)} ETH`
-      : "0";
+  } else if (
+    devBuyData?.devBuyEth !== null &&
+    devBuyData?.devBuyEth !== undefined
+  ) {
+    devBuyDisplay =
+      devBuyData.devBuyEth > 0 ? `${devBuyData.devBuyEth.toFixed(4)} ETH` : "0";
   }
 
   let vaultDisplay = "0%";
@@ -179,13 +195,13 @@ function buildTokenomicsFromToken(
         const lockupMs = parseInt(token.vaultLockupDays) * 24 * 60 * 60 * 1000;
         const lockupDate = new Date(deployDate.getTime() + lockupMs);
         const now = Date.now();
-        
+
         unlockDateDisplay = lockupDate.toLocaleDateString("en-US", {
           year: "numeric",
           month: "short",
           day: "numeric",
         });
-        
+
         if (now < lockupDate.getTime()) {
           warningLabel = "Creator vault locked";
         } else {
@@ -239,10 +255,13 @@ function buildTokenomicsFromToken(
         month: "short",
         day: "numeric",
       });
-      
+
       if (now < token.clankerLockupEnd * 1000) {
         warningLabel = "Creator vault locked";
-      } else if (token.clankerVestingEnd && now < token.clankerVestingEnd * 1000) {
+      } else if (
+        token.clankerVestingEnd &&
+        now < token.clankerVestingEnd * 1000
+      ) {
         warningLabel = "Vesting in progress";
       } else {
         warningLabel = "Fully vested";
@@ -278,14 +297,14 @@ function buildTokenomicsFromToken(
 }
 
 // InfoBar component for displaying chain, contract address, owner, and deployer
-function InfoBar({ 
-  chainId, 
-  contractAddress, 
+function InfoBar({
+  chainId,
+  contractAddress,
   ownerAddress,
-  deployerAddress 
-}: { 
-  chainId: number; 
-  contractAddress: string; 
+  deployerAddress,
+}: {
+  chainId: number;
+  contractAddress: string;
   ownerAddress?: string | null;
   deployerAddress?: string | null;
 }) {
@@ -293,16 +312,21 @@ function InfoBar({
   const [copiedOwner, setCopiedOwner] = useState(false);
   const [copiedDeployer, setCopiedDeployer] = useState(false);
 
-  const chainName = chainId === 8453 ? "Base" : chainId === 10143 ? "Monad" : "Unknown";
-  const shortenAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4)}`;
+  const chainName =
+    chainId === 8453 ? "Base" : chainId === 10143 ? "Monad" : "Unknown";
+  const shortenAddress = (addr: string) =>
+    `${addr.slice(0, 6)}...${addr.slice(-4)}`;
 
-  const copyToClipboard = async (text: string, type: 'contract' | 'owner' | 'deployer') => {
+  const copyToClipboard = async (
+    text: string,
+    type: "contract" | "owner" | "deployer",
+  ) => {
     try {
       await navigator.clipboard.writeText(text);
-      if (type === 'contract') {
+      if (type === "contract") {
         setCopiedContract(true);
         setTimeout(() => setCopiedContract(false), 1500);
-      } else if (type === 'owner') {
+      } else if (type === "owner") {
         setCopiedOwner(true);
         setTimeout(() => setCopiedOwner(false), 1500);
       } else {
@@ -318,19 +342,19 @@ function InfoBar({
     <div className="flex flex-wrap items-center gap-2 mb-4">
       {/* Chain Badge */}
       <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary">
-        <div className="w-5 h-5 rounded-full bg-blue-500 flex items-center justify-center">
-          <span className="text-white text-xs font-bold">⟠</span>
-        </div>
+        <img src={"/images/base.png"} className="h-4 w-4" />
         <span className="text-sm font-medium text-text">{chainName}</span>
       </div>
 
       {/* Contract Address Badge */}
       <button
-        onClick={() => copyToClipboard(contractAddress, 'contract')}
+        onClick={() => copyToClipboard(contractAddress, "contract")}
         className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary hover:bg-bg-tertiary transition-colors group"
         title="Click to copy contract address"
       >
-        <span className="text-sm font-medium text-text">{shortenAddress(contractAddress)}</span>
+        <span className="text-sm font-medium text-text">
+          {shortenAddress(contractAddress)}
+        </span>
         {copiedContract ? (
           <IoCheckmarkOutline className="w-4 h-4 text-primary" />
         ) : (
@@ -341,12 +365,14 @@ function InfoBar({
       {/* Owner Address Badge (by) - tokenAdmin who receives fees */}
       {ownerAddress && (
         <button
-          onClick={() => copyToClipboard(ownerAddress, 'owner')}
+          onClick={() => copyToClipboard(ownerAddress, "owner")}
           className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary hover:bg-bg-tertiary transition-colors group"
           title="Click to copy owner address"
         >
           <span className="text-sm text-text-muted">by</span>
-          <span className="text-sm font-medium text-text">{shortenAddress(ownerAddress)}</span>
+          <span className="text-sm font-medium text-text">
+            {shortenAddress(ownerAddress)}
+          </span>
           {copiedOwner ? (
             <IoCheckmarkOutline className="w-4 h-4 text-primary" />
           ) : (
@@ -358,12 +384,14 @@ function InfoBar({
       {/* Deployer Address Badge - platform wallet that paid for gas */}
       {deployerAddress && (
         <button
-          onClick={() => copyToClipboard(deployerAddress, 'deployer')}
+          onClick={() => copyToClipboard(deployerAddress, "deployer")}
           className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary hover:bg-bg-tertiary transition-colors group"
           title="Click to copy deployer address"
         >
           <span className="text-sm text-text-muted">Deployer</span>
-          <span className="text-sm font-medium text-text">{shortenAddress(deployerAddress)}</span>
+          <span className="text-sm font-medium text-text">
+            {shortenAddress(deployerAddress)}
+          </span>
           {copiedDeployer ? (
             <IoCheckmarkOutline className="w-4 h-4 text-primary" />
           ) : (
@@ -393,7 +421,7 @@ export default function CoinDetailsPage({
   } = useTokenData(
     tokenDetails.contractAddress,
     tokenDetails.poolAddress,
-    tokenDetails.chainId
+    tokenDetails.chainId,
   );
 
   const tokenInfo = {
@@ -407,7 +435,7 @@ export default function CoinDetailsPage({
   // Helper function to find social links by name
   const findSocialLink = (name: string): string | undefined => {
     return tokenDetails.socialLinks?.find(
-      (link) => link.name.toLowerCase() === name.toLowerCase()
+      (link) => link.name.toLowerCase() === name.toLowerCase(),
     )?.link;
   };
 
@@ -531,7 +559,7 @@ export default function CoinDetailsPage({
           </p>
 
           {/* Info Bar - Base | Contract | by Owner | Deployer */}
-          <InfoBar 
+          <InfoBar
             chainId={tokenDetails.chainId}
             contractAddress={tokenDetails.contractAddress}
             ownerAddress={tokenDetails.tokenAdmin}
@@ -557,7 +585,7 @@ export default function CoinDetailsPage({
                         ? parseFloat(stat.value) >= 0
                           ? "text-primary"
                           : "text-negative"
-                        : "text-text"
+                        : "text-text",
                     )}
                     title={stat.value}
                   >
@@ -593,7 +621,7 @@ export default function CoinDetailsPage({
                       "flex-shrink-0 py-1 px-5 text-sm font-medium transition rounded-full truncate max-w-[140px]",
                       active
                         ? "text-bg bg-primary border border-primary"
-                        : "text-text-muted hover:text-text"
+                        : "text-text-muted hover:text-text",
                     )}
                   >
                     {t.label}
@@ -659,7 +687,7 @@ export default function CoinDetailsPage({
                               {holder.label ||
                                 `${holder.address.slice(
                                   0,
-                                  6
+                                  6,
                                 )}...${holder.address.slice(-4)}`}
                             </a>
                             {holder.isVault && (
@@ -729,7 +757,7 @@ export default function CoinDetailsPage({
                     dexData,
                     vaultData,
                     holderData,
-                    devBuyData
+                    devBuyData,
                   )}
                 />
               </div>

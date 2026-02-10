@@ -11,117 +11,117 @@ import { desc, eq } from "drizzle-orm";
 import WarningMsg from "@/components/WarningMsg";
 
 // Fetch tokens deployed by us from our database
-async function getOurTokens(): Promise<CardData[]> {
-  try {
-    // Fetch directly from database instead of API route
-    const tokens = await db
-      .select({
-        token: deployedTokens,
-        user: users,
-      })
-      .from(deployedTokens)
-      .leftJoin(users, eq(deployedTokens.userId, users.id))
-      .orderBy(desc(deployedTokens.createdAt))
-      .limit(8);
+// async function getOurTokens(): Promise<CardData[]> {
+//   try {
+//     // Fetch directly from database instead of API route
+//     const tokens = await db
+//       .select({
+//         token: deployedTokens,
+//         user: users,
+//       })
+//       .from(deployedTokens)
+//       .leftJoin(users, eq(deployedTokens.userId, users.id))
+//       .orderBy(desc(deployedTokens.createdAt))
+//       .limit(8);
 
-    // Fetch market data from Clanker for each token
-    const tokensWithMarketData = await Promise.all(
-      tokens.map(async (row) => {
-        try {
-          const clankerResponse = await fetch(
-            `https://www.clanker.world/api/tokens?q=${row.token.tokenAddress}&includeMarket=true`,
-            {
-              headers: { Accept: "application/json" },
-              next: { revalidate: 60 },
-            },
-          );
+//     // Fetch market data from Clanker for each token
+//     const tokensWithMarketData = await Promise.all(
+//       tokens.map(async (row) => {
+//         try {
+//           const clankerResponse = await fetch(
+//             `https://www.clanker.world/api/tokens?q=${row.token.tokenAddress}&includeMarket=true`,
+//             {
+//               headers: { Accept: "application/json" },
+//               next: { revalidate: 60 },
+//             },
+//           );
 
-          let marketData = null;
-          let poolAddress = undefined;
-          if (clankerResponse.ok) {
-            const json = await clankerResponse.json();
-            const clankerData = json.data?.find(
-              (t: any) =>
-                t.contract_address.toLowerCase() ===
-                row.token.tokenAddress.toLowerCase(),
-            );
+//           let marketData = null;
+//           let poolAddress = undefined;
+//           if (clankerResponse.ok) {
+//             const json = await clankerResponse.json();
+//             const clankerData = json.data?.find(
+//               (t: any) =>
+//                 t.contract_address.toLowerCase() ===
+//                 row.token.tokenAddress.toLowerCase(),
+//             );
 
-            if (clankerData) {
-              const market = clankerData.related?.market;
-              marketData = {
-                marketCap: market?.marketCap || 0,
-                volume24h: market?.volume24h || 0,
-                priceChange24h: market?.priceChangePercent24h || 0,
-              };
-              poolAddress = clankerData.pool_address;
-            }
-          }
+//             if (clankerData) {
+//               const market = clankerData.related?.market;
+//               marketData = {
+//                 marketCap: market?.marketCap || 0,
+//                 volume24h: market?.volume24h || 0,
+//                 priceChange24h: market?.priceChangePercent24h || 0,
+//               };
+//               poolAddress = clankerData.pool_address;
+//             }
+//           }
 
-          const mcap = marketData?.marketCap ?? 0;
-          const vol = marketData?.volume24h ?? 0;
-          const change = marketData?.priceChange24h ?? 0;
+//           const mcap = marketData?.marketCap ?? 0;
+//           const vol = marketData?.volume24h ?? 0;
+//           const change = marketData?.priceChange24h ?? 0;
 
-          const formatMoney = (n: number) => {
-            if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}m`;
-            if (n >= 1e3) return `$${(n / 1e3).toFixed(1)}k`;
-            return `$${n.toFixed(2)}`;
-          };
+//           const formatMoney = (n: number) => {
+//             if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}m`;
+//             if (n >= 1e3) return `$${(n / 1e3).toFixed(1)}k`;
+//             return `$${n.toFixed(2)}`;
+//           };
 
-          return {
-            id: row.token.tokenAddress,
-            position: 0,
-            appName: row.token.name || "Unknown Token",
-            symbol: row.token.symbol || "TOKEN",
-            tokenAddress: row.token.tokenAddress,
-            poolAddress: poolAddress,
-            authorHandle:
-              row.user?.email?.split("@")[0] || row.token.symbol || "minidev",
-            authorAvatar: undefined,
-            tokenImage: row.token.imageUrl || undefined,
-            description: row.token.description || "Deployed with Minidev",
-            stats: [
-              { id: "mktcap", label: "MCAP", value: formatMoney(mcap) },
-              { id: "24h", label: "24h Vol", value: formatMoney(vol) },
-              {
-                id: "24h△",
-                label: "24h△",
-                value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
-              },
-            ],
-          } as CardData;
-        } catch (error) {
-          console.error(
-            `Error fetching market data for ${row.token.tokenAddress}:`,
-            error,
-          );
-          return {
-            id: row.token.tokenAddress,
-            position: 0,
-            appName: row.token.name || "Unknown Token",
-            symbol: row.token.symbol || "TOKEN",
-            tokenAddress: row.token.tokenAddress,
-            poolAddress: undefined,
-            authorHandle:
-              row.user?.email?.split("@")[0] || row.token.symbol || "minidev",
-            authorAvatar: undefined,
-            tokenImage: row.token.imageUrl || undefined,
-            description: row.token.description || "Deployed with Minidev",
-            stats: [
-              { id: "mktcap", label: "MCAP", value: "$0" },
-              { id: "24h", label: "24h Vol", value: "$0" },
-              { id: "24h△", label: "24h△", value: "0.00%" },
-            ],
-          } as CardData;
-        }
-      }),
-    );
+//           return {
+//             id: row.token.tokenAddress,
+//             position: 0,
+//             appName: row.token.name || "Unknown Token",
+//             symbol: row.token.symbol || "TOKEN",
+//             tokenAddress: row.token.tokenAddress,
+//             poolAddress: poolAddress,
+//             authorHandle:
+//               row.user?.email?.split("@")[0] || row.token.symbol || "minidev",
+//             authorAvatar: undefined,
+//             tokenImage: row.token.imageUrl || undefined,
+//             description: row.token.description || "Deployed with Minidev",
+//             stats: [
+//               { id: "mktcap", label: "MCAP", value: formatMoney(mcap) },
+//               { id: "24h", label: "24h Vol", value: formatMoney(vol) },
+//               {
+//                 id: "24h△",
+//                 label: "24h△",
+//                 value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
+//               },
+//             ],
+//           } as CardData;
+//         } catch (error) {
+//           console.error(
+//             `Error fetching market data for ${row.token.tokenAddress}:`,
+//             error,
+//           );
+//           return {
+//             id: row.token.tokenAddress,
+//             position: 0,
+//             appName: row.token.name || "Unknown Token",
+//             symbol: row.token.symbol || "TOKEN",
+//             tokenAddress: row.token.tokenAddress,
+//             poolAddress: undefined,
+//             authorHandle:
+//               row.user?.email?.split("@")[0] || row.token.symbol || "minidev",
+//             authorAvatar: undefined,
+//             tokenImage: row.token.imageUrl || undefined,
+//             description: row.token.description || "Deployed with Minidev",
+//             stats: [
+//               { id: "mktcap", label: "MCAP", value: "$0" },
+//               { id: "24h", label: "24h Vol", value: "$0" },
+//               { id: "24h△", label: "24h△", value: "0.00%" },
+//             ],
+//           } as CardData;
+//         }
+//       }),
+//     );
 
-    return tokensWithMarketData;
-  } catch (error) {
-    console.error("Error fetching our tokens:", error);
-    return [];
-  }
-}
+//     return tokensWithMarketData;
+//   } catch (error) {
+//     console.error("Error fetching our tokens:", error);
+//     return [];
+//   }
+// }
 
 export default async function Home() {
   // Fetch our tokens from database
@@ -144,7 +144,7 @@ export default async function Home() {
       <main className="w-full flex flex-col items-center">
         <Header />
 
-        <Section title="OpenClaw Agents" apps={volApps.slice(0, 8)} />
+        {/* <Section title="OpenClaw Agents" apps={volApps.slice(0, 8)} /> */}
 
         <Section
           title={

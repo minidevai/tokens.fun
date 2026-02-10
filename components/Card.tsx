@@ -63,7 +63,7 @@ export default React.memo(function Card({
     <article
       className={clsx(
         "group w-full overflow-hidden rounded-[2.5rem] bg-bg border border-border transition-all duration-300 cursor-pointer flex flex-col",
-        className
+        className,
       )}
       onClick={navigate}
     >
@@ -145,7 +145,7 @@ export default React.memo(function Card({
                     ? getPriceChangeNum(stat.value) >= 0
                       ? "text-emerald-500"
                       : "text-red-500"
-                    : "text-gray-900"
+                    : "text-gray-900",
                 )}
               >
                 {stat.value || "--"}

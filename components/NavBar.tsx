@@ -8,7 +8,7 @@ import TickerBar from "./TickerBar";
 export default function Navbar() {
   return (
     <nav className="sticky bg-bg border-b top-0 z-40">
-      <TickerBar />
+      {/* <TickerBar /> */}
       <div className="w-full mx-auto px-2 sm:px-2 lg:px-4">
         <div className="flex items-center justify-between h-16 lg:h-[12vh]">
           {/* Logo */}
