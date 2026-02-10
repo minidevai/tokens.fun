@@ -27,6 +27,10 @@ interface OurTokenData {
   locker?: string | null;
   feeType?: string | null;
   tokenAdmin?: string | null;
+  // Creator social fields
+  creatorFarcasterFid?: number | null;
+  creatorFarcasterUsername?: string | null;
+  creatorTwitterHandle?: string | null;
 }
 
 async function fetchOurToken(address: string): Promise<OurTokenData | null> {
@@ -69,20 +73,52 @@ async function fetchMarketData(address: string): Promise<MarketData | null> {
   }
 }
 
+interface SocialProfile {
+  avatarUrl?: string;
+  displayName?: string;
+  username?: string;
+  source?: 'farcaster' | 'twitter';
+}
+
+async function fetchSocialProfile(farcasterUsername?: string | null, twitterHandle?: string | null): Promise<SocialProfile | null> {
+  if (!farcasterUsername && !twitterHandle) return null;
+  
+  try {
+    const params = new URLSearchParams();
+    if (farcasterUsername) params.set('farcasterUsername', farcasterUsername);
+    if (twitterHandle) params.set('twitterHandle', twitterHandle);
+    
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/social-profile?${params.toString()}`,
+      { next: { revalidate: 3600 } } // Cache for 1 hour
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json.success ? json.data : null;
+  } catch (error) {
+    console.error("Failed to fetch social profile:", error);
+    return null;
+  }
+}
+
 export default async function CoinPage({ params }: Props) {
   const { id } = await params;
 
-  // Fetch token and market data in parallel
-  const [token, marketData] = await Promise.all([
-    fetchOurToken(id),
-    fetchMarketData(id),
-  ]);
+  // Fetch token first to get social usernames
+  const token = await fetchOurToken(id);
   
   // If token not found, return 404
   if (!token) notFound();
+
+  // Fetch market data and social profile in parallel
+  const [marketData, socialProfile] = await Promise.all([
+    fetchMarketData(id),
+    fetchSocialProfile(token.creatorFarcasterUsername, token.creatorTwitterHandle),
+  ]);
   
   console.log("[CoinPage] Token data:", token);
   console.log("[CoinPage] Market data:", marketData);
+  console.log("[CoinPage] Social profile:", socialProfile);
 
   // Format numbers for display
   const formatNumber = (num: number) => {
@@ -98,9 +134,8 @@ export default async function CoinPage({ params }: Props) {
   const tokenDescription = token.description || `${tokenSymbol} token`;
   const tokenImage = token.imageUrl || undefined;
   
-  // Use token admin (owner) address for display - this is who receives fees
-  const ownerAddress = token.tokenAdmin || token.deployerAddress || contractAddress;
-  const displayHandle = `${ownerAddress.slice(0, 6)}...${ownerAddress.slice(-4)}`;
+  // Display handle: prefer Farcaster, then Twitter (no address fallback)
+  const displayHandle = token.creatorFarcasterUsername || token.creatorTwitterHandle || "";
 
   // Market data from DexScreener (live)
   const marketCap = marketData?.marketCap || 0;
@@ -119,6 +154,12 @@ export default async function CoinPage({ params }: Props) {
       { id: "24h", label: "24h Volume", value: volume24h > 0 ? formatNumber(volume24h) : "—" },
       { id: "24h△", label: "24h Change", value: `${priceChange24h > 0 ? "+" : ""}${priceChange24h.toFixed(2)}%` },
     ],
+    // Creator social fields
+    creatorFarcasterUsername: token.creatorFarcasterUsername || undefined,
+    creatorTwitterHandle: token.creatorTwitterHandle || undefined,
+    creatorAvatar: socialProfile?.avatarUrl || undefined,
+    farcasterAvatarUrl: socialProfile?.farcaster?.avatarUrl || undefined,
+    twitterAvatarUrl: socialProfile?.twitter?.avatarUrl || undefined,
   };
 
   // Token details for the details tab

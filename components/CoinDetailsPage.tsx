@@ -446,13 +446,16 @@ export default function CoinDetailsPage({
   const farcasterUrl = findSocialLink("farcaster");
   const telegramUrl = findSocialLink("telegram");
 
-  // Get creator profile info for avatar
-  const creatorPfp = tokenDetails.user?.pfp_url;
-  const creatorName =
-    tokenDetails.user?.display_name ||
-    tokenDetails.user?.username ||
-    data.authorHandle;
-  const firstLetter = creatorName.charAt(0).toUpperCase();
+  // Get creator profile info for avatars
+  const creatorPfp = tokenDetails.user?.pfp_url || data.creatorAvatar;
+  const farcasterAvatar = data.farcasterAvatarUrl || creatorPfp;
+  const twitterAvatar = data.twitterAvatarUrl;
+  
+  // Determine display name: prefer Farcaster username, then Twitter, then authorHandle
+  const hasFarcaster = !!data.creatorFarcasterUsername;
+  const hasTwitter = !!data.creatorTwitterHandle;
+  const creatorName = data.creatorFarcasterUsername || data.creatorTwitterHandle || data.authorHandle;
+  const firstLetter = (creatorName || "U").charAt(0).toUpperCase();
 
   // Gradient based on first character
   const gradientClass =
@@ -470,25 +473,57 @@ export default function CoinDetailsPage({
               {data.appName}
             </h1>
 
-            <div className="flex items-center gap-2 mt-1 ml-1 min-w-0">
-              {/* Creator Avatar */}
-              {creatorPfp ? (
-                <img
-                  src={creatorPfp}
-                  alt={creatorName}
-                  className="w-5 h-5 rounded-full object-cover flex-shrink-0"
-                />
-              ) : (
-                <div
-                  className={`w-5 h-5 rounded-full ${gradientClass} flex items-center justify-center text-white text-[10px] font-semibold flex-shrink-0`}
-                >
-                  {firstLetter}
-                </div>
-              )}
+            <div className="flex items-center gap-3 mt-1 ml-1 min-w-0 flex-wrap">
+              {/* Only show creator info if Farcaster or Twitter is present */}
+              {(hasFarcaster || hasTwitter) && (
+                <>
+                  {/* Farcaster username with avatar and icon */}
+                  {hasFarcaster && (
+                    <div className="flex items-center gap-1.5">
+                      {farcasterAvatar ? (
+                        <img
+                          src={farcasterAvatar}
+                          alt={data.creatorFarcasterUsername}
+                          className="w-5 h-5 rounded-full object-cover flex-shrink-0"
+                        />
+                      ) : (
+                        <div
+                          className={`w-5 h-5 rounded-full ${gradientClass} flex items-center justify-center text-white text-[10px] font-semibold flex-shrink-0`}
+                        >
+                          {(data.creatorFarcasterUsername || "U").charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <SiFarcaster className="w-4 h-4 text-purple-500 flex-shrink-0" />
+                      <span className="text-sm text-text-muted">
+                        @{data.creatorFarcasterUsername}
+                      </span>
+                    </div>
+                  )}
 
-              <span className="text-sm text-text-muted truncate max-w-[160px]">
-                by {data.authorHandle}
-              </span>
+                  {/* Twitter username with avatar and icon */}
+                  {hasTwitter && (
+                    <div className="flex items-center gap-1.5">
+                      {twitterAvatar ? (
+                        <img
+                          src={twitterAvatar}
+                          alt={data.creatorTwitterHandle}
+                          className="w-5 h-5 rounded-full object-cover flex-shrink-0"
+                        />
+                      ) : !hasFarcaster ? (
+                        <div
+                          className={`w-5 h-5 rounded-full ${gradientClass} flex items-center justify-center text-white text-[10px] font-semibold flex-shrink-0`}
+                        >
+                          {(data.creatorTwitterHandle || "U").charAt(0).toUpperCase()}
+                        </div>
+                      ) : null}
+                      <FaXTwitter className="w-4 h-4 text-text-muted flex-shrink-0" />
+                      <span className="text-sm text-text-muted">
+                        @{data.creatorTwitterHandle}
+                      </span>
+                    </div>
+                  )}
+                </>
+              )}
 
               {/* Conditionally render social media icons */}
               {websiteUrl && (

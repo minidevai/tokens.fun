@@ -39,6 +39,29 @@ async function getMarketDataForToken(tokenAddress: string) {
   }
 }
 
+// Fetch social profile data (avatar, display name) from Farcaster or Twitter
+async function getSocialProfile(farcasterUsername?: string | null, twitterHandle?: string | null) {
+  if (!farcasterUsername && !twitterHandle) return null;
+  
+  try {
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+    const params = new URLSearchParams();
+    if (farcasterUsername) params.set('farcasterUsername', farcasterUsername);
+    if (twitterHandle) params.set('twitterHandle', twitterHandle);
+    
+    const res = await fetch(
+      `${baseUrl}/api/social-profile?${params.toString()}`,
+      { next: { revalidate: 3600 } } // Cache for 1 hour
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json.success ? json.data : null;
+  } catch (error) {
+    console.error("Social profile fetch error:", error);
+    return null;
+  }
+}
+
 // Fetch tokens deployed by us from our database
 async function getOurTokens(limit: number = 20): Promise<CardData[]> {
   try {
@@ -53,14 +76,29 @@ async function getOurTokens(limit: number = 20): Promise<CardData[]> {
       .orderBy(desc(deployedTokens.createdAt))
       .limit(limit);
 
-    // Fetch market data from DexScreener for each token (same source as leaderboard)
+    // Fetch market data and social profiles for each token
     const tokensWithMarketData = await Promise.all(
       tokens.map(async (row) => {
-        const market = await getMarketDataForToken(row.token.tokenAddress);
+        // Fetch market data and social profile in parallel
+        const [market, socialProfile] = await Promise.all([
+          getMarketDataForToken(row.token.tokenAddress),
+          // Fetch social profile if we have a Farcaster or Twitter username
+          (row.token.creatorFarcasterUsername || row.token.creatorTwitterHandle)
+            ? getSocialProfile(row.token.creatorFarcasterUsername, row.token.creatorTwitterHandle)
+            : Promise.resolve(null),
+        ]);
         
         const mcap = market?.marketCap ?? 0;
         const vol = market?.volume?.h24 ?? 0;
         const change = market?.priceChange?.h24 ?? 0;
+        
+        // Get avatars from social profile (Farcaster priority for primary)
+        const creatorAvatar = socialProfile?.avatarUrl || row.user?.avatarUrl || undefined;
+        const farcasterAvatarUrl = socialProfile?.farcaster?.avatarUrl || undefined;
+        const twitterAvatarUrl = socialProfile?.twitter?.avatarUrl || undefined;
+        
+        // Display handle: prefer Farcaster, then Twitter (no address fallback for cards)
+        const displayHandle = row.token.creatorFarcasterUsername || row.token.creatorTwitterHandle || "";
 
         return {
           id: row.token.tokenAddress,
@@ -69,9 +107,8 @@ async function getOurTokens(limit: number = 20): Promise<CardData[]> {
           symbol: row.token.symbol || "TOKEN",
           tokenAddress: row.token.tokenAddress,
           poolAddress: row.token.poolId || undefined,
-          authorHandle:
-            row.user?.email?.split("@")[0] || row.token.symbol || "minidev",
-          authorAvatar: undefined,
+          authorHandle: displayHandle,
+          authorAvatar: creatorAvatar,
           tokenImage: row.token.imageUrl || undefined,
           description: row.token.description || "Deployed with Minidev",
           stats: [
@@ -83,6 +120,12 @@ async function getOurTokens(limit: number = 20): Promise<CardData[]> {
               value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
             },
           ],
+          // Creator social fields
+          creatorFarcasterUsername: row.token.creatorFarcasterUsername || undefined,
+          creatorTwitterHandle: row.token.creatorTwitterHandle || undefined,
+          creatorAvatar: creatorAvatar,
+          farcasterAvatarUrl,
+          twitterAvatarUrl,
         } as CardData;
       }),
     );

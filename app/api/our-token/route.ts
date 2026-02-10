@@ -61,6 +61,10 @@ export async function GET(request: NextRequest) {
         pairedToken: token.pairedToken,
         mevModule: token.mevModule,
         blockNumber: token.blockNumber?.toString(),
+        // Creator social fields
+        creatorFarcasterFid: token.creatorFarcasterFid,
+        creatorFarcasterUsername: token.creatorFarcasterUsername,
+        creatorTwitterHandle: token.creatorTwitterHandle,
       },
     });
   } catch (error) {

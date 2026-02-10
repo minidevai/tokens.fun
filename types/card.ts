@@ -18,6 +18,12 @@ export type CardData = {
   description: string;
   stats: Stat[];
   totalEthRaised?: string;
+  // Creator social fields
+  creatorFarcasterUsername?: string;
+  creatorTwitterHandle?: string;
+  creatorAvatar?: string; // Primary avatar (Farcaster priority)
+  farcasterAvatarUrl?: string; // Farcaster profile picture
+  twitterAvatarUrl?: string; // Twitter/X profile picture
 };
 
 export const defaultCardData: CardData = {

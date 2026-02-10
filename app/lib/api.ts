@@ -155,6 +155,29 @@ export async function getMarketData(tokenAddress: string, live: boolean = false)
   }
 }
 
+// Fetch social profile data (avatar, display name) from Farcaster or Twitter
+export async function getSocialProfile(farcasterUsername?: string, twitterHandle?: string) {
+  if (!farcasterUsername && !twitterHandle) return null;
+  
+  try {
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+    const params = new URLSearchParams();
+    if (farcasterUsername) params.set('farcasterUsername', farcasterUsername);
+    if (twitterHandle) params.set('twitterHandle', twitterHandle);
+    
+    const res = await fetch(
+      `${baseUrl}/api/social-profile?${params.toString()}`,
+      { next: { revalidate: 3600 } } // Cache for 1 hour
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json.success ? json.data : null;
+  } catch (error) {
+    console.error("Social profile fetch error:", error);
+    return null;
+  }
+}
+
 export async function getOurTokens(limit: number = 20): Promise<CardData[]> {
   try {
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
@@ -167,14 +190,29 @@ export async function getOurTokens(limit: number = 20): Promise<CardData[]> {
     
     const tokens = json.tokens || [];
     
-    // Fetch market data for all tokens in parallel (uses 10 min cache)
-    const tokensWithMarket = await Promise.all(
+    // Fetch market data and social profiles for all tokens in parallel
+    const tokensWithData = await Promise.all(
       tokens.map(async (t: any, i: number) => {
-        const market = await getMarketData(t.tokenAddress);
+        // Fetch market data and social profile in parallel
+        const [market, socialProfile] = await Promise.all([
+          getMarketData(t.tokenAddress),
+          // Fetch social profile if we have a Farcaster or Twitter username
+          (t.creatorFarcasterUsername || t.creatorTwitterHandle) 
+            ? getSocialProfile(t.creatorFarcasterUsername, t.creatorTwitterHandle)
+            : Promise.resolve(null),
+        ]);
         
         const mcap = market?.marketCap || 0;
         const vol = market?.volume?.h24 || 0;
         const change = market?.priceChange?.h24 || 0;
+        
+        // Get avatars from social profile (Farcaster priority for primary)
+        const creatorAvatar = socialProfile?.avatarUrl || t.user?.avatarUrl || undefined;
+        const farcasterAvatarUrl = socialProfile?.farcaster?.avatarUrl || undefined;
+        const twitterAvatarUrl = socialProfile?.twitter?.avatarUrl || undefined;
+        
+        // Display handle: prefer Farcaster, then Twitter (no address fallback for cards)
+        const displayHandle = t.creatorFarcasterUsername || t.creatorTwitterHandle || "";
         
         return {
           id: t.tokenAddress,
@@ -183,8 +221,8 @@ export async function getOurTokens(limit: number = 20): Promise<CardData[]> {
           symbol: t.symbol || "TOKEN",
           tokenAddress: t.tokenAddress,
           poolAddress: t.poolId,
-          authorHandle: t.deployerAddress ? `${t.deployerAddress.slice(0, 6)}...${t.deployerAddress.slice(-4)}` : "unknown",
-          authorAvatar: undefined,
+          authorHandle: displayHandle,
+          authorAvatar: creatorAvatar,
           tokenImage: t.imageUrl || undefined,
           description: t.description || "No description provided.",
           stats: [
@@ -194,11 +232,19 @@ export async function getOurTokens(limit: number = 20): Promise<CardData[]> {
           ],
           // Include raw market data for leaderboard
           marketData: market,
+          // Include tokenAdmin for leaderboard creator address
+          tokenAdmin: t.tokenAdmin,
+          // Creator social fields
+          creatorFarcasterUsername: t.creatorFarcasterUsername,
+          creatorTwitterHandle: t.creatorTwitterHandle,
+          creatorAvatar: creatorAvatar,
+          farcasterAvatarUrl,
+          twitterAvatarUrl,
         };
       })
     );
     
-    return tokensWithMarket;
+    return tokensWithData;
   } catch (error) {
     console.error("Our Tokens Fetch Error:", error);
     return [];
@@ -224,8 +270,9 @@ export async function getLeaderboardData(
     image: t.tokenImage,
     creator: {
       handle: t.authorHandle || "anon",
-      avatar: t.authorAvatar,
-      address: t.tokenAddress || "",
+      avatar: t.creatorAvatar || t.authorAvatar,
+      // Use tokenAdmin (creator/fee recipient) as the address
+      address: t.tokenAdmin || t.tokenAddress || "",
     },
     priceChange: {
       h1: t.marketData?.priceChange?.h1 || 0,
@@ -254,6 +301,9 @@ export async function getTokenByAddress(
     if (!json.success || !json.data) return null;
     
     const t = json.data;
+    
+    // Display handle: prefer Farcaster, then Twitter (no address fallback)
+    const displayHandle = t.creatorFarcasterUsername || t.creatorTwitterHandle || "";
 
     return {
       id: t.tokenAddress,
@@ -262,7 +312,7 @@ export async function getTokenByAddress(
       symbol: t.symbol || "TOKEN",
       tokenAddress: t.tokenAddress,
       poolAddress: t.poolId,
-      authorHandle: t.deployerAddress ? `${t.deployerAddress.slice(0, 6)}...${t.deployerAddress.slice(-4)}` : "unknown",
+      authorHandle: displayHandle,
       authorAvatar: undefined,
       tokenImage: t.imageUrl || undefined,
       description: t.description || "No description provided.",
@@ -271,6 +321,9 @@ export async function getTokenByAddress(
         { id: "24h", label: "24h Vol", value: "—" },
         { id: "24h△", label: "24h△", value: "0.00%" },
       ],
+      // Creator social fields
+      creatorFarcasterUsername: t.creatorFarcasterUsername,
+      creatorTwitterHandle: t.creatorTwitterHandle,
     };
   } catch (error) {
     console.error("Token Fetch Error:", error);

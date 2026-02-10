@@ -7,6 +7,8 @@ import CTAButton from "./CTAButton";
 import type { CardData } from "@/types/card";
 import { IoCheckmarkOutline } from "react-icons/io5";
 import { FiCopy } from "react-icons/fi";
+import { SiFarcaster } from "react-icons/si";
+import { FaXTwitter } from "react-icons/fa6";
 
 type Props = {
   data: CardData;
@@ -31,7 +33,20 @@ export default React.memo(function Card({
     authorAvatar = "",
     tokenImage = "",
     stats = [],
+    creatorFarcasterUsername,
+    creatorTwitterHandle,
+    creatorAvatar,
+    farcasterAvatarUrl,
+    twitterAvatarUrl,
   } = data ?? {};
+
+  // Determine if we have social handles
+  const hasFarcaster = !!creatorFarcasterUsername;
+  const hasTwitter = !!creatorTwitterHandle;
+  // Use the appropriate avatar based on which social is displayed (Farcaster priority)
+  const displayAvatar = hasFarcaster 
+    ? (farcasterAvatarUrl || creatorAvatar || authorAvatar)
+    : (twitterAvatarUrl || creatorAvatar || authorAvatar);
 
   const [copiedContract, setCopiedContract] = useState(false);
 
@@ -115,28 +130,43 @@ export default React.memo(function Card({
           </div>
         )}
 
-        <div className="absolute bottom-2 right-2 flex items-center justify-between">
-          {/* <div className="flex items-center gap-2 min-w-0">
-            <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm">
-              {authorAvatar ? (
-                <img
-                  src={authorAvatar}
-                  alt={authorHandle}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div
-                  className={`h-full w-full ${authorGradient} flex items-center justify-center text-white text-xs font-semibold`}
-                >
-                  {authorFirstLetter}
-                </div>
+        {/* Bottom overlay with creator info and contract address */}
+        <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between">
+          {/* Creator info - left side (only show if Farcaster or Twitter is present) */}
+          {(hasFarcaster || hasTwitter) ? (
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm flex-shrink-0">
+                {displayAvatar ? (
+                  <img
+                    src={displayAvatar}
+                    alt={authorHandle}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div
+                    className={`h-full w-full ${authorGradient} flex items-center justify-center text-white text-xs font-semibold`}
+                  >
+                    {authorFirstLetter}
+                  </div>
+                )}
+              </div>
+              {/* Farcaster icon if creator has Farcaster username */}
+              {hasFarcaster && (
+                <SiFarcaster className="w-4 h-4 text-purple-400 flex-shrink-0" />
               )}
+              {/* Twitter icon if creator has Twitter but not Farcaster */}
+              {!hasFarcaster && hasTwitter && (
+                <FaXTwitter className="w-4 h-4 text-white/80 flex-shrink-0" />
+              )}
+              <span className="text-xs font-bold text-white truncate max-w-[100px]">
+                @{hasFarcaster ? creatorFarcasterUsername : creatorTwitterHandle}
+              </span>
             </div>
-            <span className="text-xs font-bold text-white truncate">
-              @{authorHandle}
-            </span>
-          </div> */}
+          ) : (
+            <div /> /* Empty div to maintain flex spacing */
+          )}
 
+          {/* Contract address and chain - right side */}
           <div className="flex gap-2 items-center">
             <img
               src={"/images/Base_square_blue.png"}
@@ -146,7 +176,10 @@ export default React.memo(function Card({
             />
             {/* Contract Address Badge */}
             <button
-              onClick={() => copyToClipboard(tokenAddress!, "contract")}
+              onClick={(e) => {
+                e.stopPropagation();
+                copyToClipboard(tokenAddress!, "contract");
+              }}
               className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border hover:border-primary transition-colors group"
               title="Click to copy contract address"
             >
