@@ -168,12 +168,30 @@ export default React.memo(function Card({
 
           {/* Contract address and chain - right side */}
           <div className="flex gap-2 items-center">
-            <img
+            {/* <img
               src={"/images/Base_square_blue.png"}
               className="h-5 w-5"
               alt="Base"
               title="Chain: Base"
-            />
+            /> */}
+            <div title="Chain: Base">
+              <svg
+                viewBox="0 0 15 14"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                className="w-6 h-6"
+                aria-label="Chain: Base"
+              >
+                <path
+                  d="M7.53667 13.6993C11.2366 13.6993 14.2359 10.6999 14.2359 6.99999C14.2359 3.30008 11.2366 0.30072 7.53667 0.30072C3.83677 0.30072 0.837402 3.30008 0.837402 6.99999C0.837402 10.6999 3.83677 13.6993 7.53667 13.6993Z"
+                  fill="#0052FF"
+                ></path>
+                <path
+                  d="M7.56631 11.6554C10.1629 11.6554 12.2677 9.55415 12.2677 6.96213C12.2677 4.37011 10.1629 2.26886 7.56631 2.26886C5.10286 2.26886 3.08194 4.16021 2.88123 6.56762H9.09547V7.35664H2.88123C3.08194 9.76403 5.10286 11.6554 7.56631 11.6554Z"
+                  fill="white"
+                ></path>
+              </svg>
+            </div>
             {/* Contract Address Badge */}
             <button
               onClick={(e) => {
