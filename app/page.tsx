@@ -170,20 +170,16 @@ export default async function Home() {
       <main className="w-full flex flex-col items-center">
         <Header />
 
-        {/* <Section title="OpenClaw Agents" apps={volApps.slice(0, 8)} /> */}
-
         <Section
           title={"AppCoin Tokens"}
           apps={ourTokens}
           showVerifiedTick={true}
         />
-
         <Section
           title={"AgentCoin Tokens"}
           apps={ourTokens}
           showVerifiedTick={true}
         />
-
         <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
           <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-bg shadow-sm overflow-hidden">
             <div className="p-4 sm:p-8">
