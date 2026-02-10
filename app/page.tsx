@@ -3,125 +3,96 @@ import Header from "@/components/Header";
 import Navbar from "@/components/NavBar";
 import Section from "@/components/sections/Section";
 import LeaderboardClient from "./leaderboard/LeaderboardClient";
-import { getOurTokens, getLeaderboardData } from "./lib/api";
+import { getLeaderboardData } from "./lib/api";
 import { CardData } from "@/types/card";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import WarningMsg from "@/components/WarningMsg";
 
+// Force dynamic rendering - no caching
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+// Helper to format money
+const formatMoney = (n: number) => {
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}m`;
+  if (n >= 1e3) return `$${(n / 1e3).toFixed(1)}k`;
+  if (n > 0) return `$${n.toFixed(2)}`;
+  return "$0";
+};
+
+// Fetch market data from DexScreener (same source as leaderboard)
+async function getMarketDataForToken(tokenAddress: string) {
+  try {
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+    const res = await fetch(
+      `${baseUrl}/api/market-data?tokenAddress=${tokenAddress}&live=true`,
+      { cache: "no-store" },
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json.success ? json.data : null;
+  } catch (error) {
+    console.error(`[Home] Market data fetch error for ${tokenAddress}:`, error);
+    return null;
+  }
+}
+
 // Fetch tokens deployed by us from our database
-// async function getOurTokens(): Promise<CardData[]> {
-//   try {
-//     // Fetch directly from database instead of API route
-//     const tokens = await db
-//       .select({
-//         token: deployedTokens,
-//         user: users,
-//       })
-//       .from(deployedTokens)
-//       .leftJoin(users, eq(deployedTokens.userId, users.id))
-//       .orderBy(desc(deployedTokens.createdAt))
-//       .limit(8);
+async function getOurTokens(limit: number = 20): Promise<CardData[]> {
+  try {
+    // Fetch directly from database instead of API route
+    const tokens = await db
+      .select({
+        token: deployedTokens,
+        user: users,
+      })
+      .from(deployedTokens)
+      .leftJoin(users, eq(deployedTokens.userId, users.id))
+      .orderBy(desc(deployedTokens.createdAt))
+      .limit(limit);
 
-//     // Fetch market data from Clanker for each token
-//     const tokensWithMarketData = await Promise.all(
-//       tokens.map(async (row) => {
-//         try {
-//           const clankerResponse = await fetch(
-//             `https://www.clanker.world/api/tokens?q=${row.token.tokenAddress}&includeMarket=true`,
-//             {
-//               headers: { Accept: "application/json" },
-//               next: { revalidate: 60 },
-//             },
-//           );
+    // Fetch market data from DexScreener for each token (same source as leaderboard)
+    const tokensWithMarketData = await Promise.all(
+      tokens.map(async (row) => {
+        const market = await getMarketDataForToken(row.token.tokenAddress);
 
-//           let marketData = null;
-//           let poolAddress = undefined;
-//           if (clankerResponse.ok) {
-//             const json = await clankerResponse.json();
-//             const clankerData = json.data?.find(
-//               (t: any) =>
-//                 t.contract_address.toLowerCase() ===
-//                 row.token.tokenAddress.toLowerCase(),
-//             );
+        const mcap = market?.marketCap ?? 0;
+        const vol = market?.volume?.h24 ?? 0;
+        const change = market?.priceChange?.h24 ?? 0;
 
-//             if (clankerData) {
-//               const market = clankerData.related?.market;
-//               marketData = {
-//                 marketCap: market?.marketCap || 0,
-//                 volume24h: market?.volume24h || 0,
-//                 priceChange24h: market?.priceChangePercent24h || 0,
-//               };
-//               poolAddress = clankerData.pool_address;
-//             }
-//           }
+        return {
+          id: row.token.tokenAddress,
+          position: 0,
+          appName: row.token.name || "Unknown Token",
+          symbol: row.token.symbol || "TOKEN",
+          tokenAddress: row.token.tokenAddress,
+          poolAddress: row.token.poolId || undefined,
+          authorHandle:
+            row.user?.email?.split("@")[0] || row.token.symbol || "minidev",
+          authorAvatar: undefined,
+          tokenImage: row.token.imageUrl || undefined,
+          description: row.token.description || "Deployed with Minidev",
+          stats: [
+            { id: "mktcap", label: "MCAP", value: formatMoney(mcap) },
+            { id: "24h", label: "24h Vol", value: formatMoney(vol) },
+            {
+              id: "24h△",
+              label: "24h△",
+              value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
+            },
+          ],
+        } as CardData;
+      }),
+    );
 
-//           const mcap = marketData?.marketCap ?? 0;
-//           const vol = marketData?.volume24h ?? 0;
-//           const change = marketData?.priceChange24h ?? 0;
-
-//           const formatMoney = (n: number) => {
-//             if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}m`;
-//             if (n >= 1e3) return `$${(n / 1e3).toFixed(1)}k`;
-//             return `$${n.toFixed(2)}`;
-//           };
-
-//           return {
-//             id: row.token.tokenAddress,
-//             position: 0,
-//             appName: row.token.name || "Unknown Token",
-//             symbol: row.token.symbol || "TOKEN",
-//             tokenAddress: row.token.tokenAddress,
-//             poolAddress: poolAddress,
-//             authorHandle:
-//               row.user?.email?.split("@")[0] || row.token.symbol || "minidev",
-//             authorAvatar: undefined,
-//             tokenImage: row.token.imageUrl || undefined,
-//             description: row.token.description || "Deployed with Minidev",
-//             stats: [
-//               { id: "mktcap", label: "MCAP", value: formatMoney(mcap) },
-//               { id: "24h", label: "24h Vol", value: formatMoney(vol) },
-//               {
-//                 id: "24h△",
-//                 label: "24h△",
-//                 value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
-//               },
-//             ],
-//           } as CardData;
-//         } catch (error) {
-//           console.error(
-//             `Error fetching market data for ${row.token.tokenAddress}:`,
-//             error,
-//           );
-//           return {
-//             id: row.token.tokenAddress,
-//             position: 0,
-//             appName: row.token.name || "Unknown Token",
-//             symbol: row.token.symbol || "TOKEN",
-//             tokenAddress: row.token.tokenAddress,
-//             poolAddress: undefined,
-//             authorHandle:
-//               row.user?.email?.split("@")[0] || row.token.symbol || "minidev",
-//             authorAvatar: undefined,
-//             tokenImage: row.token.imageUrl || undefined,
-//             description: row.token.description || "Deployed with Minidev",
-//             stats: [
-//               { id: "mktcap", label: "MCAP", value: "$0" },
-//               { id: "24h", label: "24h Vol", value: "$0" },
-//               { id: "24h△", label: "24h△", value: "0.00%" },
-//             ],
-//           } as CardData;
-//         }
-//       }),
-//     );
-
-//     return tokensWithMarketData;
-//   } catch (error) {
-//     console.error("Error fetching our tokens:", error);
-//     return [];
-//   }
-// }
+    return tokensWithMarketData;
+  } catch (error) {
+    console.error("Error fetching our tokens:", error);
+    return [];
+  }
+}
 
 export default async function Home() {
   // Fetch our tokens from database
