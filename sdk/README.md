@@ -78,26 +78,29 @@ const result = await clanker.deploy({
   },
   
   // Optional: Fee configuration (defaults to dynamic)
+  // Clanker recommended: https://clanker.gitbook.io/clanker-documentation/references/core-contracts/v4/clankerhook/clankerhookdynamicfee
   fees: {
     type: "dynamic",
-    clankerFee: 100,     // 1%
-    pairedFee: 100,      // 1%
-    baseFee: 50,         // 0.5% min
-    maxFee: 500,         // 5% max
-    referenceTickFilterPeriod: 3600,
-    resetPeriod: 86400,
-    resetTickFilter: 100,
-    feeControlNumerator: 1000,
-    decayFilterBps: 50,
+    baseFee: 10000,                   // 1% minimum (like MINI token)
+    maxFee: 30000,                    // 3% maximum (like MINI token)
+    referenceTickFilterPeriod: 30,   // 30 seconds (Clanker recommended)
+    resetPeriod: 120,                // 2 minutes (Clanker recommended)
+    resetTickFilter: 200,            // 2% price movement
+    feeControlNumerator: 500000000,  // 500M (Clanker recommended)
+    decayFilterBps: 7500,            // 75% decay (Clanker recommended)
   },
   
-  // Optional: Pool configuration
+  // Optional: Pool configuration with Clanker's official "Project" liquidity staircase
+  // From: https://github.com/clanker-devco/clanker-sdk/blob/main/src/constants.ts
   pool: {
     pairedToken: "0x...", // defaults to WETH
-    tickIfToken0IsClanker: -423800,
+    tickIfToken0IsClanker: -230400, // Clanker SDK default: ~$27K market cap
     positions: [
-      { tickLower: -423800, tickUpper: -318400, positionBps: 9500 },
-      { tickLower: -318400, tickUpper: -100000, positionBps: 500 },
+      { tickLower: -230400, tickUpper: -214000, positionBps: 1000 }, // 10% initial (~$27K-$130K)
+      { tickLower: -214000, tickUpper: -155000, positionBps: 5000 }, // 50% early pump (~$130K-$50M)
+      { tickLower: -202000, tickUpper: -155000, positionBps: 1500 }, // 15% mid pump (~$450K-$50M)
+      { tickLower: -155000, tickUpper: -120000, positionBps: 2000 }, // 20% appreciation (~$50M-$1.5B)
+      { tickLower: -141000, tickUpper: -120000, positionBps: 500 },  // 5% moon (~$200M-$1.5B)
     ],
   },
   

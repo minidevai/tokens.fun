@@ -8,6 +8,20 @@
       "when": 1766893143703,
       "tag": "0000_glorious_chronomancer",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1739181600000,
+      "tag": "0001_add_is_agent_token",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1739268000000,
+      "tag": "0002_add_creator_social_to_tokens",
+      "breakpoints": true
     }
   ]
 }

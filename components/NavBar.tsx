@@ -3,7 +3,7 @@
 import CreateButton from "./CreateButton";
 import ConnectWalletButton from "./ConnectWallet";
 import Link from "next/link";
-import TickerBar from "./TickerBar";
+// import TickerBar from "./TickerBar";
 
 export default function Navbar() {
   return (

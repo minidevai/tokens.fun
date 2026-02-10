@@ -44,7 +44,8 @@ interface TokenFormData {
   // Creator Vault
   enableCreatorVault: boolean;
   vaultAmount: string;
-  vestingDuration: string;
+  lockupDays: string;
+  vestingDays: string;
 
   // Sniper Tax
   enableSniperTax: boolean;
@@ -68,7 +69,8 @@ const initialFormData: TokenFormData = {
   devBuyEthAmount: "0.1",
   enableCreatorVault: false,
   vaultAmount: "10",
-  vestingDuration: "30",
+  lockupDays: "7",
+  vestingDays: "",
   enableSniperTax: false,
   sniperTaxRate: "5",
   sniperTaxDuration: "60",
@@ -271,7 +273,8 @@ export function ClankerTokenModal({ open, onClose }: Props) {
       creatorVault: formData.enableCreatorVault
         ? {
             vaultAmount: parseFloat(formData.vaultAmount),
-            vestingDuration: parseInt(formData.vestingDuration),
+            lockupDays: parseInt(formData.lockupDays),
+            ...(formData.vestingDays && { vestingDays: parseInt(formData.vestingDays) }),
           }
         : undefined,
       sniperTax: formData.enableSniperTax
@@ -718,20 +721,38 @@ export function ClankerTokenModal({ open, onClose }: Props) {
                       </div>
 
                       <div>
-                        <FieldLabel label="Vesting Duration (days)" />
+                        <FieldLabel label="Lockup Duration (days)" />
                         <input
                           type="number"
                           step="1"
-                          min="1"
-                          value={formData.vestingDuration}
+                          min="7"
+                          value={formData.lockupDays}
                           onChange={(e) =>
-                            updateField("vestingDuration", e.target.value)
+                            updateField("lockupDays", e.target.value)
                           }
-                          placeholder="30"
+                          placeholder="7"
                           className="w-full rounded-xl p-4 text-sm outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
                         />
                         <p className="mt-2 text-xs text-gray-500">
-                          Number of days until tokens unlock
+                          Number of days tokens are completely locked (minimum 7)
+                        </p>
+                      </div>
+
+                      <div>
+                        <FieldLabel label="Vesting Duration (days) - Optional" />
+                        <input
+                          type="number"
+                          step="1"
+                          min="0"
+                          value={formData.vestingDays}
+                          onChange={(e) =>
+                            updateField("vestingDays", e.target.value)
+                          }
+                          placeholder="0"
+                          className="w-full rounded-xl p-4 text-sm outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
+                        />
+                        <p className="mt-2 text-xs text-gray-500">
+                          Linear vesting period after lockup ends (leave empty for immediate unlock)
                         </p>
                       </div>
                     </>
@@ -761,7 +782,8 @@ export function ClankerTokenModal({ open, onClose }: Props) {
                 {formData.enableCreatorVault && (
                   <li>
                     <strong>Vault:</strong> {formData.vaultAmount}% locked for{" "}
-                    {formData.vestingDuration} days
+                    {formData.lockupDays} days
+                    {formData.vestingDays && `, ${formData.vestingDays} days vesting`}
                   </li>
                 )}
               </ul>

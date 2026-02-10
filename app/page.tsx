@@ -25,10 +25,10 @@ const formatMoney = (n: number) => {
 // Fetch market data from DexScreener (same source as leaderboard)
 async function getMarketDataForToken(tokenAddress: string) {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
     const res = await fetch(
       `${baseUrl}/api/market-data?tokenAddress=${tokenAddress}&live=true`,
-      { cache: "no-store" },
+      { cache: "no-store" }
     );
     if (!res.ok) return null;
     const json = await res.json();
@@ -57,7 +57,7 @@ async function getOurTokens(limit: number = 20): Promise<CardData[]> {
     const tokensWithMarketData = await Promise.all(
       tokens.map(async (row) => {
         const market = await getMarketDataForToken(row.token.tokenAddress);
-
+        
         const mcap = market?.marketCap ?? 0;
         const vol = market?.volume?.h24 ?? 0;
         const change = market?.priceChange?.h24 ?? 0;

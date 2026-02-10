@@ -160,7 +160,7 @@ export async function getOurTokens(limit: number = 20): Promise<CardData[]> {
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
     const res = await fetch(
       `${baseUrl}/api/our-tokens?limit=${limit}`,
-      { next: { revalidate: 60 } }
+      { cache: "no-store" } // Always fetch fresh data
     );
     if (!res.ok) return [];
     const json = await res.json();
@@ -245,7 +245,7 @@ export async function getTokenByAddress(
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
     const res = await fetch(
       `${baseUrl}/api/our-token?contractAddress=${address}`,
-      { next: { revalidate: 60 } }
+      { cache: "no-store" } // Always fetch fresh data
     );
 
     if (!res.ok) return null;

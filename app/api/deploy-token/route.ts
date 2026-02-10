@@ -51,9 +51,6 @@ interface DeployTokenRequest {
     messageId?: string;
     id?: string;
   };
-  devBuy?: {
-    ethAmount: number;
-  };
   privyUser?: {
     id: string;
     walletAddress?: string;
@@ -62,17 +59,34 @@ interface DeployTokenRequest {
   };
 }
 
-// Standard pool positions for meme/community tokens
+// Liquidity staircase matching Clanker's official SDK "Project" positions
+// From: https://github.com/clanker-devco/clanker-sdk/blob/main/src/constants.ts
+// Starting tick: -230400 (~$27K market cap)
 const STANDARD_POSITIONS = [
   {
-    tickLower: -423_800,
-    tickUpper: -318_400,
-    positionBps: 9500, // 95% of liquidity
+    tickLower: -230_400, // ~$27K market cap (starting tick)
+    tickUpper: -214_000, // ~$130K market cap
+    positionBps: 1000, // 10% - initial trading range
   },
   {
-    tickLower: -318_400,
-    tickUpper: -100_000,
-    positionBps: 500, // 5% of liquidity
+    tickLower: -214_000, // ~$130K market cap
+    tickUpper: -155_000, // ~$50M market cap
+    positionBps: 5000, // 50% - early pump range (main liquidity)
+  },
+  {
+    tickLower: -202_000, // ~$450K market cap
+    tickUpper: -155_000, // ~$50M market cap
+    positionBps: 1500, // 15% - mid pump range
+  },
+  {
+    tickLower: -155_000, // ~$50M market cap
+    tickUpper: -120_000, // ~$1.5B market cap
+    positionBps: 2000, // 20% - significant appreciation
+  },
+  {
+    tickLower: -141_000, // ~$200M market cap
+    tickUpper: -120_000, // ~$1.5B market cap
+    positionBps: 500, // 5% - moon territory
   },
 ];
 
@@ -130,17 +144,23 @@ export async function POST(request: NextRequest) {
       symbol: body.symbol,
       tokenAdmin: account.address,
 
-      // Static fees - 1% (not configurable as per requirements)
+      // Dynamic fees - Clanker recommended config
+      // See: https://clanker.gitbook.io/clanker-documentation/references/core-contracts/v4/clankerhook/clankerhookdynamicfee
       fees: {
-        type: "static",
-        clankerFee: 100, // 1% when buying
-        pairedFee: 100,  // 1% when selling
+        type: "dynamic",
+        baseFee: 10000,                   // 1% minimum (like MINI token)
+        maxFee: 30000,                    // 3% maximum (like MINI token)
+        referenceTickFilterPeriod: 30,   // 30 seconds (Clanker recommended)
+        resetPeriod: 120,                // 2 minutes (Clanker recommended)
+        resetTickFilter: 200,            // 2% price movement
+        feeControlNumerator: 500000000,  // 500M (Clanker recommended)
+        decayFilterBps: 7500,            // 75% decay (Clanker recommended)
       },
 
-      // Pool configuration - WETH with ~10 ETH market cap (not user configurable)
+      // Pool configuration - WETH with ~$27K starting market cap (Clanker default)
       pool: {
         pairedToken: "0x4200000000000000000000000000000000000006", // WETH on Base
-        tickIfToken0IsClanker: -423_800, // ~10 ETH market cap
+        tickIfToken0IsClanker: -230_400, // Clanker SDK default: ~$27K market cap
         positions: STANDARD_POSITIONS,
       },
 
@@ -151,15 +171,26 @@ export async function POST(request: NextRequest) {
             recipient: body.userWalletAddress as Hex,
             admin: body.userWalletAddress as Hex,
             bps: 4_000, // 40%
-            token: "Both",
+            feeIn: "Paired", // WETH only (requires feeConversion locker)
           },
           {
             recipient: ADMIN_WALLET || account.address,
             admin: ADMIN_WALLET || account.address,
             bps: 6_000, // 60%
-            token: "Both",
+            feeIn: "Paired", // WETH only (requires feeConversion locker)
           },
         ],
+      },
+
+      // Use feeConversion locker for WETH-only fee payouts
+      locker: "feeConversion",
+      
+      // MEV protection with sniper auction (like MINI token)
+      mevProtection: "sniperAuctionV2",
+      sniperAuction: {
+        startingFee: 800000,   // 80% max MEV LP fee (must not exceed hook's MAX_MEV_LP_FEE)
+        endingFee: 50000,      // 5% ending fee
+        secondsToDecay: 15,    // 15 seconds (like MINI token)
       },
     };
 
@@ -185,13 +216,6 @@ export async function POST(request: NextRequest) {
         platform: body.context.platform || undefined,
         messageId: body.context.messageId || undefined,
         id: body.context.id || undefined,
-      };
-    }
-
-    // Add dev buy if enabled
-    if (body.devBuy && body.devBuy.ethAmount > 0) {
-      tokenConfig.devBuy = {
-        ethAmount: body.devBuy.ethAmount,
       };
     }
 
@@ -313,10 +337,6 @@ export async function POST(request: NextRequest) {
         // MEV protection
         mevProtectionType: "timeDelay",
         mevModule: "0x72D44705AcAD6E449d55A00b0653948CCD0d721B",
-        
-        // Dev buy
-        devBuyEthAmount: body.devBuy?.ethAmount?.toString() || null,
-        devBuyRecipient: body.devBuy?.ethAmount ? body.userWalletAddress : null,
         
         // Context
         contextInterface: body.context?.interface || "tokens.fun",

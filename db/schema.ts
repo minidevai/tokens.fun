@@ -126,6 +126,15 @@ export const deployedTokens = pgTable("deployed_tokens", {
   // ============================================================================
   isVerified: boolean("is_verified").default(false),
   isActive: boolean("is_active").default(true),
+  isAgentToken: boolean("is_agent_token").default(false), // True if this is a user's agent token (vs app token)
+  
+  // ============================================================================
+  // Creator Social Accounts (verified via Privy OAuth)
+  // ============================================================================
+  creatorFarcasterFid: integer("creator_farcaster_fid"),
+  creatorFarcasterUsername: varchar("creator_farcaster_username", { length: 255 }),
+  creatorTwitterHandle: varchar("creator_twitter_handle", { length: 255 }),
+  creatorTwitterUserId: varchar("creator_twitter_user_id", { length: 255 }),
   
   // ============================================================================
   // Timestamps

@@ -71,6 +71,7 @@ export const ADDRESSES = {
   
   // Lockers
   lpLockerMultiple: "0x3Fa6e767B48e0f24aF3753F432669C1ac2bd7437" as Address,
+  lpLockerFeeConversion: "0x9e922A1Fd4Bcf296D96e891DA6714A0286a316f9" as Address,
   
   // MEV Modules
   mevBlockDelay: "0x95a533Ff8D88885D845380830133f7d83441994d" as Address,
@@ -350,6 +351,16 @@ export const FEE_LOCKER_ABI = [
     outputs: [{ type: "uint256" }],
   },
   {
+    name: "availableFees",
+    type: "function",
+    stateMutability: "view",
+    inputs: [
+      { name: "feeOwner", type: "address" },
+      { name: "token", type: "address" },
+    ],
+    outputs: [{ type: "uint256" }],
+  },
+  {
     name: "claim",
     type: "function",
     stateMutability: "nonpayable",
@@ -404,6 +415,20 @@ export const VAULT_ABI = [
 export type FeeType = "static" | "dynamic";
 export type MevProtection = "none" | "blockDelay" | "timeDelay" | "sniperAuctionV0" | "sniperAuctionV2";
 
+// Sniper auction config for sniperAuctionV2 (descending fees)
+export interface SniperAuctionConfig {
+  startingFee: number;    // Starting LP fee in Uniswap BPS (666777 = ~66.7%, 80% applied)
+  endingFee: number;      // Ending LP fee in Uniswap BPS (50000 = 5%)
+  secondsToDecay: number; // Duration to decay from start to end (max 120 seconds)
+}
+
+// Default sniper auction config matching Clanker's recommendation
+export const DEFAULT_SNIPER_AUCTION_CONFIG: SniperAuctionConfig = {
+  startingFee: 800000,    // 80% max MEV LP fee (must not exceed hook's MAX_MEV_LP_FEE)
+  endingFee: 50000,       // 5% ending fee
+  secondsToDecay: 15,     // 15 seconds decay (like MINI token)
+};
+
 export interface SocialMediaUrl {
   platform: string;
   url: string;
@@ -450,7 +475,18 @@ export interface RewardRecipient {
   admin: Address;
   bps: number; // basis points, must sum to 10000
   token?: "Both" | "Clanker" | "Paired"; // not used in contract, kept for SDK compatibility
+  feeIn?: "Both" | "Clanker" | "Paired"; // Fee payout preference (requires feeConversion locker)
 }
+
+// Fee payout preference enum (matches contract FeeIn enum)
+export enum FeeIn {
+  Both = 0,    // Receive both tokens
+  Paired = 1,  // Receive paired token only (e.g., WETH)
+  Clanker = 2, // Receive clanker token only
+}
+
+// Locker type selection
+export type LockerType = "multiple" | "feeConversion";
 
 export interface VaultConfig {
   percentage: number;      // 1-100
@@ -490,14 +526,20 @@ export interface DeployConfig {
     recipients: RewardRecipient[];
   };
   
+  // Locker type (defaults to "multiple", use "feeConversion" for WETH-only fees)
+  locker?: LockerType;
+  
   // Vault configuration
   vault?: VaultConfig;
   
   // Dev buy configuration
   devBuy?: DevBuyConfig;
   
-  // MEV protection (defaults to timeDelay)
+  // MEV protection (defaults to sniperAuctionV2)
   mevProtection?: MevProtection;
+  
+  // Sniper auction config (only used with sniperAuctionV2)
+  sniperAuction?: SniperAuctionConfig;
   
   // Context for tracking
   context?: ContextConfig;
@@ -567,28 +609,48 @@ export interface ClankerV4Config {
 // Default Configurations
 // ============================================================================
 
+// Liquidity staircase matching Clanker's official SDK "Project" positions
+// From: https://github.com/clanker-devco/clanker-sdk/blob/main/src/constants.ts
+// Starting tick: -230400 (~$27K market cap)
 const DEFAULT_POSITIONS: PoolPosition[] = [
   {
-    tickLower: -423_800,
-    tickUpper: -318_400,
-    positionBps: 9500, // 95%
+    tickLower: -230_400, // ~$27K market cap (starting tick)
+    tickUpper: -214_000, // ~$130K market cap
+    positionBps: 1000, // 10% - initial trading range
   },
   {
-    tickLower: -318_400,
-    tickUpper: -100_000,
-    positionBps: 500, // 5%
+    tickLower: -214_000, // ~$130K market cap
+    tickUpper: -155_000, // ~$50M market cap
+    positionBps: 5000, // 50% - early pump range (main liquidity)
+  },
+  {
+    tickLower: -202_000, // ~$450K market cap
+    tickUpper: -155_000, // ~$50M market cap
+    positionBps: 1500, // 15% - mid pump range
+  },
+  {
+    tickLower: -155_000, // ~$50M market cap
+    tickUpper: -120_000, // ~$1.5B market cap
+    positionBps: 2000, // 20% - significant appreciation
+  },
+  {
+    tickLower: -141_000, // ~$200M market cap
+    tickUpper: -120_000, // ~$1.5B market cap
+    positionBps: 500, // 5% - moon territory
   },
 ];
 
+// Clanker recommended dynamic fee config for 10 ETH market cap tokens
+// See: https://clanker.gitbook.io/clanker-documentation/references/core-contracts/v4/clankerhook/clankerhookdynamicfee
 const DEFAULT_DYNAMIC_FEE: DynamicFeeConfig = {
   type: "dynamic",
-  baseFee: 3000,      // 0.30% (must be >= 2500 = 0.25%)
-  maxFee: 100000,     // 10% maximum
-  referenceTickFilterPeriod: 3600,  // 1 hour
-  resetPeriod: 86400,               // 24 hours
-  resetTickFilter: 100,
-  feeControlNumerator: 100000000,   // Controls fee sensitivity
-  decayFilterBps: 5000,             // 50% decay
+  baseFee: 10000,     // 1% minimum (matching MINI token)
+  maxFee: 30000,      // 3% maximum (matching MINI token)
+  referenceTickFilterPeriod: 30,    // 30 seconds (Clanker recommended)
+  resetPeriod: 120,                 // 2 minutes (Clanker recommended)
+  resetTickFilter: 200,             // 2% price movement (Clanker recommended)
+  feeControlNumerator: 500000000,   // 500M - Clanker recommended
+  decayFilterBps: 7500,             // 75% decay (Clanker recommended)
 };
 
 const DEFAULT_STATIC_FEE: StaticFeeConfig = {
@@ -853,7 +915,7 @@ export class ClankerV4 {
     return this.publicClient.readContract({
       address: this.addresses.feeLocker,
       abi: FEE_LOCKER_ABI,
-      functionName: "balances",
+      functionName: "availableFees",
       args: [owner, token],
     });
   }
@@ -1061,7 +1123,7 @@ export class ClankerV4 {
     const poolConfig = {
       hook,
       pairedToken: config.pool?.pairedToken || this.addresses.weth,
-      tickIfToken0IsClanker: config.pool?.tickIfToken0IsClanker ?? -423_800,
+      tickIfToken0IsClanker: config.pool?.tickIfToken0IsClanker ?? -230_400, // Clanker SDK default: ~$27K market cap
       tickSpacing: 200,
       poolData: this.encodePoolData(feeConfig),
     };
@@ -1089,19 +1151,43 @@ export class ClankerV4 {
     }
     
     // Locker config
+    const useFeeConversion = config.locker === "feeConversion";
+    const lockerAddress = useFeeConversion 
+      ? this.addresses.lpLockerFeeConversion 
+      : this.addresses.lpLockerMultiple;
+    
+    // Build lockerData for fee conversion locker
+    let lockerData: Hex = "0x";
+    if (useFeeConversion) {
+      // Encode fee preferences: FeeIn enum (0=Both, 1=Paired/WETH, 2=Clanker)
+      const feePreferences = rewards.map((r) => {
+        switch (r.feeIn) {
+          case "Paired": return FeeIn.Paired;
+          case "Clanker": return FeeIn.Clanker;
+          case "Both":
+          default: return FeeIn.Both;
+        }
+      });
+      // Encode as LpFeeConversionInfo struct: { feePreference: FeeIn[] }
+      lockerData = encodeAbiParameters(
+        [{ type: "tuple", components: [{ type: "uint8[]", name: "feePreference" }] }],
+        [{ feePreference: feePreferences }]
+      );
+    }
+    
     const lockerConfig = {
-      locker: this.addresses.lpLockerMultiple,
+      locker: lockerAddress,
       rewardAdmins: rewards.map((r) => r.admin),
       rewardRecipients: rewards.map((r) => r.recipient),
       rewardBps: rewards.map((r) => r.bps),
       tickLower: positions.map((p) => p.tickLower),
       tickUpper: positions.map((p) => p.tickUpper),
       positionBps: positions.map((p) => p.positionBps),
-      lockerData: "0x" as Hex,
+      lockerData,
     };
     
     // MEV module config
-    const mevModuleConfig = this.buildMevModuleConfig(config.mevProtection);
+    const mevModuleConfig = this.buildMevModuleConfig(config.mevProtection, config.sniperAuction);
     
     // Extension configs
     const extensionConfigs = this.buildExtensionConfigs(config);
@@ -1205,8 +1291,9 @@ export class ClankerV4 {
     );
   }
   
-  private buildMevModuleConfig(mevProtection?: MevProtection) {
-    const protection = mevProtection || "timeDelay";
+  private buildMevModuleConfig(mevProtection?: MevProtection, sniperAuction?: SniperAuctionConfig) {
+    // Default to sniperAuctionV2 for best MEV protection
+    const protection = mevProtection || "sniperAuctionV2";
     
     let mevModule: Address;
     let mevModuleData: Hex = "0x";
@@ -1227,13 +1314,25 @@ export class ClankerV4 {
         break;
       case "sniperAuctionV0":
         mevModule = this.addresses.sniperAuctionV0;
+        // V0 doesn't need config data
         break;
       case "sniperAuctionV2":
         mevModule = this.addresses.sniperAuctionV2;
+        // V2 requires FeeConfig: (uint24 startingFee, uint24 endingFee, uint24 secondsToDecay)
+        const config = sniperAuction || DEFAULT_SNIPER_AUCTION_CONFIG;
+        mevModuleData = encodeAbiParameters(
+          parseAbiParameters("uint24, uint24, uint24"),
+          [config.startingFee, config.endingFee, config.secondsToDecay]
+        );
         break;
       default:
-        mevModule = this.addresses.mevTimeDelay;
-        mevModuleData = encodeAbiParameters(parseAbiParameters("uint256"), [BigInt(2)]);
+        // Default to sniperAuctionV2 with default config
+        mevModule = this.addresses.sniperAuctionV2;
+        const defaultConfig = DEFAULT_SNIPER_AUCTION_CONFIG;
+        mevModuleData = encodeAbiParameters(
+          parseAbiParameters("uint24, uint24, uint24"),
+          [defaultConfig.startingFee, defaultConfig.endingFee, defaultConfig.secondsToDecay]
+        );
     }
     
     return { mevModule, mevModuleData };

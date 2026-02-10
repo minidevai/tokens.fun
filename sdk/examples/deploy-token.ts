@@ -107,26 +107,29 @@ async function main() {
       }),
     },
     
-    // Dynamic fee configuration (default)
+    // Dynamic fee configuration - Clanker recommended
+    // See: https://clanker.gitbook.io/clanker-documentation/references/core-contracts/v4/clankerhook/clankerhookdynamicfee
     fees: {
       type: "dynamic" as const,
-      clankerFee: 100,     // 1%
-      pairedFee: 100,      // 1%
-      baseFee: 50,         // 0.5% minimum
-      maxFee: 500,         // 5% maximum
-      referenceTickFilterPeriod: 3600,
-      resetPeriod: 86400,
-      resetTickFilter: 100,
-      feeControlNumerator: 1000,
-      decayFilterBps: 50,
+      baseFee: 10000,                   // 1% minimum (like MINI token)
+      maxFee: 30000,                    // 3% maximum (like MINI token)
+      referenceTickFilterPeriod: 30,   // 30 seconds (Clanker recommended)
+      resetPeriod: 120,                // 2 minutes (Clanker recommended)
+      resetTickFilter: 200,            // 2% price movement
+      feeControlNumerator: 500000000,  // 500M (Clanker recommended)
+      decayFilterBps: 7500,            // 75% decay (Clanker recommended)
     },
     
-    // Pool configuration with custom positions
+    // Pool configuration with Clanker's official "Project" liquidity staircase
+    // From: https://github.com/clanker-devco/clanker-sdk/blob/main/src/constants.ts
     pool: {
-      tickIfToken0IsClanker: -423_800,
+      tickIfToken0IsClanker: -230_400, // Clanker SDK default: ~$27K market cap
       positions: [
-        { tickLower: -423_800, tickUpper: -318_400, positionBps: 9500 }, // 95%
-        { tickLower: -318_400, tickUpper: -100_000, positionBps: 500 },  // 5%
+        { tickLower: -230_400, tickUpper: -214_000, positionBps: 1000 }, // 10% initial (~$27K-$130K)
+        { tickLower: -214_000, tickUpper: -155_000, positionBps: 5000 }, // 50% early pump (~$130K-$50M)
+        { tickLower: -202_000, tickUpper: -155_000, positionBps: 1500 }, // 15% mid pump (~$450K-$50M)
+        { tickLower: -155_000, tickUpper: -120_000, positionBps: 2000 }, // 20% appreciation (~$50M-$1.5B)
+        { tickLower: -141_000, tickUpper: -120_000, positionBps: 500 },  // 5% moon (~$200M-$1.5B)
       ],
     },
     

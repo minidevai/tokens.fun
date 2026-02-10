@@ -24,7 +24,8 @@ interface DeploymentConfig {
   };
   creatorVault?: {
     vaultAmount: number;
-    vestingDuration: number;
+    lockupDays: number;
+    vestingDays?: number;
   };
   sniperTax?: {
     taxRate: number;
@@ -39,17 +40,34 @@ interface DeploymentResult {
   error?: string;
 }
 
-// Standard pool positions for meme/community tokens
+// Liquidity staircase matching Clanker's official SDK "Project" positions
+// From: https://github.com/clanker-devco/clanker-sdk/blob/main/src/constants.ts
+// Starting tick: -230400 (~$27K market cap)
 const STANDARD_POSITIONS = [
   {
-    tickLower: -423_800,
-    tickUpper: -318_400,
-    positionBps: 9500, // 95% of liquidity
+    tickLower: -230_400, // ~$27K market cap (starting tick)
+    tickUpper: -214_000, // ~$130K market cap
+    positionBps: 1000, // 10% - initial trading range
   },
   {
-    tickLower: -318_400,
-    tickUpper: -100_000,
-    positionBps: 500, // 5% of liquidity
+    tickLower: -214_000, // ~$130K market cap
+    tickUpper: -155_000, // ~$50M market cap
+    positionBps: 5000, // 50% - early pump range (main liquidity)
+  },
+  {
+    tickLower: -202_000, // ~$450K market cap
+    tickUpper: -155_000, // ~$50M market cap
+    positionBps: 1500, // 15% - mid pump range
+  },
+  {
+    tickLower: -155_000, // ~$50M market cap
+    tickUpper: -120_000, // ~$1.5B market cap
+    positionBps: 2000, // 20% - significant appreciation
+  },
+  {
+    tickLower: -141_000, // ~$200M market cap
+    tickUpper: -120_000, // ~$1.5B market cap
+    positionBps: 500, // 5% - moon territory
   },
 ];
 
@@ -132,24 +150,23 @@ export function useTokenDeployment() {
           symbol: config.symbol.trim().toUpperCase(),
           tokenAdmin: config.userWalletAddress as Hex,
 
-          // Dynamic fees - SDK expects basis points and all parameters
+          // Dynamic fees - Clanker recommended config
+          // See: https://clanker.gitbook.io/clanker-documentation/references/core-contracts/v4/clankerhook/clankerhookdynamicfee
           fees: {
             type: "dynamic",
-            clankerFee: 100, // 1%
-            pairedFee: 100, // 1%
-            baseFee: 50, // 0.5% in basis points (minimum 25 = 0.25%)
-            maxFee: 500, // 5% in basis points (maximum 3000 = 30%)
-            referenceTickFilterPeriod: 3600, // 1 hour
-            resetPeriod: 86400, // 24 hours
-            resetTickFilter: 100,
-            feeControlNumerator: 1000,
-            decayFilterBps: 50,
+            baseFee: 10000,                   // 1% minimum (like MINI token)
+            maxFee: 30000,                    // 3% maximum (like MINI token)
+            referenceTickFilterPeriod: 30,   // 30 seconds (Clanker recommended)
+            resetPeriod: 120,                // 2 minutes (Clanker recommended)
+            resetTickFilter: 200,            // 2% price movement (Clanker recommended)
+            feeControlNumerator: 500000000,  // 500M (Clanker recommended)
+            decayFilterBps: 7500,            // 75% decay (Clanker recommended)
           },
 
-          // Pool configuration - WETH with ~10 ETH market cap
+          // Pool configuration - WETH with ~$27K starting market cap (Clanker default)
           pool: {
             pairedToken: "0x4200000000000000000000000000000000000006", // WETH on Base
-            tickIfToken0IsClanker: -423_800,
+            tickIfToken0IsClanker: -230_400, // Clanker SDK default: ~$27K market cap
             positions: STANDARD_POSITIONS,
           },
 
@@ -160,15 +177,27 @@ export function useTokenDeployment() {
                 recipient: config.userWalletAddress as Hex,
                 admin: config.userWalletAddress as Hex,
                 bps: 4000, // 40% in basis points
-                token: "Both",
+                feeIn: "Paired", // WETH only (requires feeConversion locker)
               },
               {
                 recipient: PLATFORM_WALLET as Hex,
                 admin: PLATFORM_WALLET as Hex,
                 bps: 6000, // 60% in basis points
-                token: "Both",
+                feeIn: "Paired", // WETH only (requires feeConversion locker)
               },
             ],
+          },
+
+          // Use feeConversion locker for WETH-only fee payouts
+          locker: "feeConversion",
+
+          // MEV protection with sniper auction (like MINI token)
+          // 80% starting fee, 5% ending fee, 15 second decay
+          mevProtection: "sniperAuctionV2",
+          sniperAuction: {
+            startingFee: 800000,   // 80% max MEV LP fee (must not exceed hook's MAX_MEV_LP_FEE)
+            endingFee: 50000,      // 5% ending fee
+            secondsToDecay: 15,    // 15 seconds (like MINI token)
           },
 
           // Context for tracking
@@ -200,16 +229,16 @@ export function useTokenDeployment() {
           };
         }
 
-        // Add vault extension if provided (correct field name is 'vault')
+        // Add vault extension if provided (SDK expects lockupDays and vestingDays)
         if (config.creatorVault && config.creatorVault.vaultAmount > 0) {
-          // Convert days to seconds (minimum 7 days = 604800 seconds)
-          const lockupSeconds = config.creatorVault.vestingDuration * 24 * 60 * 60;
-          const minLockup = 604800; // 7 days in seconds
+          // SDK expects days (minimum 7 days for lockup)
+          const lockupDays = Math.max(config.creatorVault.lockupDays, 7);
+          const vestingDays = config.creatorVault.vestingDays ?? 0;
           
           tokenConfig.vault = {
             percentage: config.creatorVault.vaultAmount,
-            lockupDuration: Math.max(lockupSeconds, minLockup), // Ensure minimum 7 days
-            vestingDuration: 0, // Set to 0 for immediate unlock after lockup
+            lockupDays: lockupDays,
+            vestingDays: vestingDays,
           };
         }
 
@@ -281,7 +310,8 @@ export function useTokenDeployment() {
               socialMediaUrls: config.socialMediaUrls?.filter((url) => url.trim()) || null,
               devBuyEthAmount: config.devBuy?.ethAmount ? String(config.devBuy.ethAmount) : null,
               vaultPercentage: config.creatorVault?.vaultAmount ? String(config.creatorVault.vaultAmount) : null,
-              vaultLockupDays: config.creatorVault?.vestingDuration ? String(config.creatorVault.vestingDuration) : null,
+              vaultLockupDays: config.creatorVault?.lockupDays ? String(config.creatorVault.lockupDays) : null,
+              vaultVestingDays: config.creatorVault?.vestingDays ? String(config.creatorVault.vestingDays) : null,
               contextPlatform: config.context?.platform || null,
               contextMessageId: config.context?.messageId || null,
               contextUserId: config.context?.id || null,

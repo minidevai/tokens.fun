@@ -53,7 +53,6 @@ import {
  * - twitter: Twitter/X URL (string)
  * - telegram: Telegram URL (string)
  * - farcaster: Farcaster URL (string)
- * - devBuyEth: Amount of ETH for creator's initial buy (number, e.g. 0.01)
  * 
  * Response:
  * - success: boolean
@@ -88,17 +87,34 @@ const DAILY_RATE_LIMIT: RateLimitConfig = {
   keyPrefix: "deploy-daily",
 };
 
-// Standard pool positions for meme/community tokens
+// Liquidity staircase matching Clanker's official SDK "Project" positions
+// From: https://github.com/clanker-devco/clanker-sdk/blob/main/src/constants.ts
+// Starting tick: -230400 (~$27K market cap)
 const STANDARD_POSITIONS = [
   {
-    tickLower: -423_800,
-    tickUpper: -318_400,
-    positionBps: 9500, // 95% of liquidity
+    tickLower: -230_400, // ~$27K market cap (starting tick)
+    tickUpper: -214_000, // ~$130K market cap
+    positionBps: 1000, // 10% - initial trading range
   },
   {
-    tickLower: -318_400,
-    tickUpper: -100_000,
-    positionBps: 500, // 5% of liquidity
+    tickLower: -214_000, // ~$130K market cap
+    tickUpper: -155_000, // ~$50M market cap
+    positionBps: 5000, // 50% - early pump range (main liquidity)
+  },
+  {
+    tickLower: -202_000, // ~$450K market cap
+    tickUpper: -155_000, // ~$50M market cap
+    positionBps: 1500, // 15% - mid pump range
+  },
+  {
+    tickLower: -155_000, // ~$50M market cap
+    tickUpper: -120_000, // ~$1.5B market cap
+    positionBps: 2000, // 20% - significant appreciation
+  },
+  {
+    tickLower: -141_000, // ~$200M market cap
+    tickUpper: -120_000, // ~$1.5B market cap
+    positionBps: 500, // 5% - moon territory
   },
 ];
 
@@ -116,9 +132,6 @@ interface PublicDeployRequest {
   telegram?: string;
   farcaster?: string;
   
-  // Optional dev buy
-  devBuyEth?: number;
-  
   // Optional vault configuration
   vault?: {
     percentage: number;      // Percentage of tokens to vault (1-100)
@@ -132,6 +145,15 @@ interface PublicDeployRequest {
   // Optional source tracking
   source?: string;
   sourceUserId?: string;
+  
+  // Optional agent token flag (true if this is a user's agent token vs app token)
+  isAgentToken?: boolean;
+  
+  // Creator social accounts (verified via Privy OAuth)
+  creatorFarcasterFid?: number;
+  creatorFarcasterUsername?: string;
+  creatorTwitterHandle?: string;
+  creatorTwitterUserId?: string;
 }
 
 export async function POST(request: NextRequest) {
@@ -162,6 +184,10 @@ export async function POST(request: NextRequest) {
   
   const clientIp = getClientIp(request);
   
+  // Rate limiting is disabled for API key holders
+  // API key validation above already gates access to this endpoint
+  // Uncomment below to re-enable rate limiting:
+  /*
   // Check hourly rate limit
   const hourlyResult = checkRateLimit(clientIp, HOURLY_RATE_LIMIT);
   if (!hourlyResult.success) {
@@ -193,6 +219,7 @@ export async function POST(request: NextRequest) {
       }
     );
   }
+  */
 
   try {
     const body: PublicDeployRequest = await request.json();
@@ -241,16 +268,6 @@ export async function POST(request: NextRequest) {
         { error: "Invalid request", message: "Token name must be 50 characters or less" },
         { status: 400 }
       );
-    }
-
-    // Validate dev buy amount if provided
-    if (body.devBuyEth !== undefined) {
-      if (typeof body.devBuyEth !== "number" || body.devBuyEth < 0 || body.devBuyEth > 10) {
-        return NextResponse.json(
-          { error: "Invalid request", message: "Dev buy amount must be between 0 and 10 ETH" },
-          { status: 400 }
-        );
-      }
     }
 
     // Create account from gas wallet private key (used to pay gas fees)
@@ -335,7 +352,7 @@ export async function POST(request: NextRequest) {
     if (body.farcaster) socialMediaUrls.push({ platform: "farcaster", url: body.farcaster });
 
     // Determine fee configuration (default to dynamic)
-    // Note: baseFee must be at least 2500 (0.25%) per SDK validation
+    // Clanker recommended config: https://clanker.gitbook.io/clanker-documentation/references/core-contracts/v4/clankerhook/clankerhookdynamicfee
     const feeType = body.feeType || "dynamic";
     const feeConfig = feeType === "static" 
       ? {
@@ -345,15 +362,13 @@ export async function POST(request: NextRequest) {
         }
       : {
           type: "dynamic" as const,
-          clankerFee: 100, // 1%
-          pairedFee: 100,  // 1%
-          baseFee: 2500,   // 0.25% minimum (SDK requirement)
-          maxFee: 10000,   // 1% maximum
-          referenceTickFilterPeriod: 3600, // 1 hour
-          resetPeriod: 86400, // 24 hours
-          resetTickFilter: 100,
-          feeControlNumerator: 1000,
-          decayFilterBps: 50,
+          baseFee: 10000,                   // 1% minimum (like MINI token)
+          maxFee: 30000,                    // 3% maximum (like MINI token)
+          referenceTickFilterPeriod: 30,   // 30 seconds (Clanker recommended)
+          resetPeriod: 120,                // 2 minutes (Clanker recommended)
+          resetTickFilter: 200,            // 2% price movement (Clanker recommended)
+          feeControlNumerator: 500000000,  // 500M (Clanker recommended)
+          decayFilterBps: 7500,            // 75% decay (Clanker recommended)
         };
 
     // Build token configuration
@@ -366,10 +381,10 @@ export async function POST(request: NextRequest) {
       // Fee configuration (dynamic by default)
       fees: feeConfig,
 
-      // Pool configuration - WETH with ~10 ETH market cap
+      // Pool configuration - WETH with ~$27K starting market cap (Clanker default)
       pool: {
         pairedToken: "0x4200000000000000000000000000000000000006", // WETH on Base
-        tickIfToken0IsClanker: -423_800,
+        tickIfToken0IsClanker: -230_400, // Clanker SDK default: ~$27K market cap
         positions: STANDARD_POSITIONS,
       },
 
@@ -397,6 +412,15 @@ export async function POST(request: NextRequest) {
         platform: body.source || "external",
         id: body.sourceUserId || undefined,
       },
+      
+      // MEV protection with sniper auction (like MINI token)
+      // 80% starting fee, 5% ending fee, 15 second decay
+      mevProtection: "sniperAuctionV2",
+      sniperAuction: {
+        startingFee: 800000,   // 80% max MEV LP fee (must not exceed hook's MAX_MEV_LP_FEE)
+        endingFee: 50000,      // 5% ending fee
+        secondsToDecay: 15,    // 15 seconds (like MINI token)
+      },
     };
 
     // Add image if provided
@@ -409,13 +433,6 @@ export async function POST(request: NextRequest) {
       tokenConfig.metadata = {
         description: body.description,
         socialMediaUrls: socialMediaUrls.length > 0 ? socialMediaUrls : undefined,
-      };
-    }
-
-    // Add dev buy if provided
-    if (body.devBuyEth && body.devBuyEth > 0) {
-      tokenConfig.devBuy = {
-        ethAmount: body.devBuyEth,
       };
     }
 
@@ -596,10 +613,6 @@ export async function POST(request: NextRequest) {
         vaultVestingSeconds: body.vault?.vestingDays ? body.vault.vestingDays * 24 * 60 * 60 : null,
         vaultAddress: body.vault?.percentage ? "0xAc94FBBd8FE7Ca4ce453d8B589aC4f2A367c6105" : null,
         
-        // Dev buy
-        devBuyEthAmount: body.devBuyEth?.toString() || null,
-        devBuyRecipient: body.devBuyEth ? body.creatorWallet : null,
-        
         // Context & tracking
         contextInterface: "tokens.fun",
         contextPlatform: "api",
@@ -609,6 +622,14 @@ export async function POST(request: NextRequest) {
         // Status
         isVerified: false,
         isActive: true,
+        isAgentToken: body.isAgentToken || false,
+        
+        // Creator social accounts (verified via Privy OAuth)
+        creatorFarcasterFid: body.creatorFarcasterFid || null,
+        creatorFarcasterUsername: body.creatorFarcasterUsername || null,
+        creatorTwitterHandle: body.creatorTwitterHandle || null,
+        creatorTwitterUserId: body.creatorTwitterUserId || null,
+        
         deployedAt: new Date(),
       });
 
@@ -618,23 +639,16 @@ export async function POST(request: NextRequest) {
       // Don't fail the request if DB save fails - token is already deployed
     }
 
-    // Return success response with rate limit headers
-    return NextResponse.json(
-      {
-        success: true,
-        tokenAddress: address,
-        txHash,
-        urls: {
-          tokensfun: `https://tokens.fun/coin/${address}`,
-          basescan: `https://basescan.org/address/${address}`,
-        },
+    // Return success response
+    return NextResponse.json({
+      success: true,
+      tokenAddress: address,
+      txHash,
+      urls: {
+        tokensfun: `https://tokens.fun/coin/${address}`,
+        basescan: `https://basescan.org/address/${address}`,
       },
-      {
-        headers: {
-          ...createRateLimitHeaders(hourlyResult, HOURLY_RATE_LIMIT.maxRequests),
-        },
-      }
-    );
+    });
   } catch (error) {
     console.error("[API v1] Token deployment error:", error);
     return NextResponse.json(
@@ -662,8 +676,7 @@ export async function GET() {
         note: "Contact admin for API key",
       },
       rateLimits: {
-        hourly: `${HOURLY_RATE_LIMIT.maxRequests} requests per hour`,
-        daily: `${DAILY_RATE_LIMIT.maxRequests} requests per day`,
+        note: "No rate limits for API key holders",
       },
       requiredFields: {
         name: "Token name (string, max 50 chars)",
@@ -677,7 +690,6 @@ export async function GET() {
         twitter: "Twitter/X URL (string)",
         telegram: "Telegram URL (string)",
         farcaster: "Farcaster URL (string)",
-        devBuyEth: "Initial buy amount in ETH (number, 0-10)",
         source: "Source application name for tracking (string)",
         sourceUserId: "User ID from source application (string)",
       },
@@ -697,7 +709,6 @@ export async function GET() {
           creatorWallet: "0x1234567890123456789012345678901234567890",
           description: "A cool token",
           imageUrl: "https://example.com/image.png",
-          devBuyEth: 0.01,
         },
       },
     },
