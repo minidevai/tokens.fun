@@ -44,9 +44,9 @@ export default React.memo(function Card({
   const hasFarcaster = !!creatorFarcasterUsername;
   const hasTwitter = !!creatorTwitterHandle;
   // Use the appropriate avatar based on which social is displayed (Farcaster priority)
-  const displayAvatar = hasFarcaster 
-    ? (farcasterAvatarUrl || creatorAvatar || authorAvatar)
-    : (twitterAvatarUrl || creatorAvatar || authorAvatar);
+  const displayAvatar = hasFarcaster
+    ? farcasterAvatarUrl || creatorAvatar || authorAvatar
+    : twitterAvatarUrl || creatorAvatar || authorAvatar;
 
   const [copiedContract, setCopiedContract] = useState(false);
 
@@ -106,7 +106,7 @@ export default React.memo(function Card({
           <img
             src={tokenImage}
             alt={appName}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-500"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-gray-100 to-gray-200" />
@@ -132,38 +132,44 @@ export default React.memo(function Card({
 
         {/* Bottom overlay with creator info and contract address */}
         <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between">
-          {/* Creator info - left side (only show if Farcaster or Twitter is present) */}
-          {(hasFarcaster || hasTwitter) ? (
+          {/* Creator info - left side */}
+          {hasFarcaster || hasTwitter ? (
             <div className="flex items-center gap-2 min-w-0">
-              <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm flex-shrink-0">
-                {displayAvatar ? (
-                  <img
-                    src={displayAvatar}
-                    alt={authorHandle}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div
-                    className={`h-full w-full ${authorGradient} flex items-center justify-center text-white text-xs font-semibold`}
-                  >
-                    {authorFirstLetter}
-                  </div>
-                )}
+              {/* Relative Container for Avatar + Badge */}
+              <div className="relative flex-shrink-0">
+                <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm">
+                  {displayAvatar ? (
+                    <img
+                      src={displayAvatar}
+                      alt={authorHandle}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      className={`h-full w-full ${authorGradient} flex items-center justify-center text-white text-xs font-semibold`}
+                    >
+                      {authorFirstLetter}
+                    </div>
+                  )}
+                </div>
+
+                {/* Social Badge - Positioned Top Right */}
+                <div className="absolute -top-1 -right-2 bg-white rounded-full shadow-sm border border-gray-100 flex items-center justify-center">
+                  {hasFarcaster ? (
+                    <SiFarcaster className="w-3.5 h-3.5 rounded-full text-purple-700" />
+                  ) : (
+                    <FaXTwitter className="w-3 h-3 text-black" />
+                  )}
+                </div>
               </div>
-              {/* Farcaster icon if creator has Farcaster username */}
-              {hasFarcaster && (
-                <SiFarcaster className="w-4 h-4 text-purple-400 flex-shrink-0" />
-              )}
-              {/* Twitter icon if creator has Twitter but not Farcaster */}
-              {!hasFarcaster && hasTwitter && (
-                <FaXTwitter className="w-4 h-4 text-white/80 flex-shrink-0" />
-              )}
+
               <span className="text-xs font-bold text-white truncate max-w-[100px]">
-                @{hasFarcaster ? creatorFarcasterUsername : creatorTwitterHandle}
+                @
+                {hasFarcaster ? creatorFarcasterUsername : creatorTwitterHandle}
               </span>
             </div>
           ) : (
-            <div /> /* Empty div to maintain flex spacing */
+            <div />
           )}
 
           {/* Contract address and chain - right side */}
@@ -198,10 +204,10 @@ export default React.memo(function Card({
                 e.stopPropagation();
                 copyToClipboard(tokenAddress!, "contract");
               }}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border hover:border-primary transition-colors group"
+              className="flex items-center gap-2 px-1.5  py-1.5 rounded-full border border-border hover:border-primary transition-colors group"
               title="Click to copy contract address"
             >
-              <span className="text-sm font-medium text-bg">
+              <span className="text-sm text-bg">
                 {shortenAddress(tokenAddress!)}
               </span>
               {copiedContract ? (
