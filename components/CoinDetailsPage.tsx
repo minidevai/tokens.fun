@@ -520,36 +520,48 @@ export default function CoinDetailsPage({
                         @{data.creatorFarcasterUsername}
                       </span>
 
-                      {/* Hover Card Content */}
-                      <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-56 p-4 bg-bg border border-border rounded-2xl shadow-2xl transition-all duration-200 z-50">
-                        <div className="flex flex-col items-center text-center gap-2">
-                          <div className="h-16 w-16 overflow-hidden rounded-full border-2 border-purple-500/30">
-                            <img
-                              src={farcasterAvatar || creatorPfp}
-                              className="h-full w-full object-cover"
-                              alt="pfp"
-                            />
+                      {/* Farcaster Hover Card Content */}
+                      <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-72 p-3 bg-bg border border-border rounded-[2rem] shadow-2xl transition-all duration-300 z-50 overflow-hidden">
+                        <div className="flex flex-col gap-3">
+                          {/* Iframe Container: Force a 4:3 Aspect Ratio */}
+                          <div className="relative rounded-2xl border border-border aspect-[4/3] w-full overflow-hidden bg-zinc-900 shadow-inner">
+                            <div className="w-full h-full pointer-events-none">
+                              <iframe
+                                src={`https://warpcast.com/${data.creatorFarcasterUsername}`}
+                                title="Farcaster Profile"
+                                scrolling="no"
+                                loading="lazy"
+                                className="w-[400%] h-[400%] border-none scale-[0.399] origin-top-left transition-transform duration-500"
+                                style={{ overflow: "hidden" }}
+                              />
+                            </div>
+
+                            {/* Subtle Gradient Overlay to make text above it pop */}
+                            <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_40px_rgba(0,0,0,0.1)]" />
                           </div>
-                          <div>
+
+                          {/* User Details */}
+                          <div className="flex flex-col items-center text-center px-1">
                             <p className="text-sm font-bold text-text">
                               @{data.creatorFarcasterUsername}
                             </p>
-                            <p className="text-[10px] text-purple-500 font-semibold uppercase tracking-wider">
-                              Farcaster Creator
+                            <p className="text-[10px] text-purple-500 font-semibold uppercase tracking-wider mb-2">
+                              Farcaster Profile
                             </p>
-                          </div>
 
-                          <a
-                            href={`https://farcaster.xyz/${data.creatorFarcasterUsername}`}
-                            target="_blank"
-                            rel="noopener"
-                            className="w-full py-2 bg-purple-700 text-white text-xs rounded-full font-bold hover:bg-purple-600 transition-colors text-center"
-                          >
-                            View Profile
-                          </a>
+                            <a
+                              href={`https://warpcast.com/${data.creatorFarcasterUsername}`}
+                              target="_blank"
+                              rel="noopener"
+                              className="w-full py-2 bg-purple-700 text-white text-xs rounded-full font-bold hover:bg-purple-600 transition-colors text-center shadow-md"
+                            >
+                              View Full Profile
+                            </a>
+                          </div>
                         </div>
-                        {/* Arrow moved to top */}
-                        <div className="absolute -top-1 left-4 w-2 h-2 bg-bg border-t border-l border-border rotate-45"></div>
+
+                        {/* Tooltip Arrow */}
+                        <div className="absolute -top-1 left-6 w-3 h-3 bg-bg border-t border-l border-border rotate-45"></div>
                       </div>
                     </div>
                   )}
@@ -729,6 +741,8 @@ export default function CoinDetailsPage({
                 </div>
               ))}
           </div>
+
+          {<div className="h-32">Production Apps</div>}
 
           {/* Tabs (scrollable on mobile) */}
           <div className="mb-3">

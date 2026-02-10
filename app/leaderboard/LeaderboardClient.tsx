@@ -8,6 +8,7 @@ import { IoChevronBack, IoChevronForward } from "react-icons/io5";
 import { FiLoader } from "react-icons/fi";
 
 const TABS: { id: TokenSortOption; label: string }[] = [
+  { id: "tx-h24-agents", label: "Top agents 24h" },
   { id: "tx-h24", label: "Top apps 24h" },
   { id: "market-cap", label: "Market Cap" },
   { id: "deployed-at", label: "Newest Tokens" },
@@ -21,7 +22,7 @@ export default function LeaderboardClient({
   initialData: Record<string, Leaderboard[]>;
 }) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<TokenSortOption>("tx-h24");
+  const [activeTab, setActiveTab] = useState<TokenSortOption>("tx-h24-agents");
   const [currentPage, setCurrentPage] = useState(1);
   const [loadingTokenId, setLoadingTokenId] = useState<string | null>(null);
 

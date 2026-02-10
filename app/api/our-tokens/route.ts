@@ -1,12 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, and, or, isNull } from "drizzle-orm";
 
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
     const limit = parseInt(searchParams.get("limit") || "10");
+    const isAgentTokenParam = searchParams.get("isAgentToken");
+
+    // Build where conditions
+    const whereConditions = [];
+    if (isAgentTokenParam !== null) {
+      const isAgent = isAgentTokenParam === "true";
+      if (isAgent) {
+        // Agent tokens: isAgentToken = true
+        whereConditions.push(eq(deployedTokens.isAgentToken, true));
+      } else {
+        // App tokens: isAgentToken = false OR isAgentToken IS NULL (treat NULL as app token)
+        whereConditions.push(
+          or(
+            eq(deployedTokens.isAgentToken, false),
+            isNull(deployedTokens.isAgentToken)
+          )
+        );
+      }
+    }
 
     // Fetch our deployed tokens from database with user info
     const tokens = await db
@@ -16,6 +35,7 @@ export async function GET(request: NextRequest) {
       })
       .from(deployedTokens)
       .leftJoin(users, eq(deployedTokens.userId, users.id))
+      .where(whereConditions.length > 0 ? and(...whereConditions) : undefined)
       .orderBy(desc(deployedTokens.createdAt))
       .limit(limit);
 
