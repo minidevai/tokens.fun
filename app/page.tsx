@@ -25,10 +25,10 @@ const formatMoney = (n: number) => {
 // Fetch market data from DexScreener (same source as leaderboard)
 async function getMarketDataForToken(tokenAddress: string) {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
     const res = await fetch(
       `${baseUrl}/api/market-data?tokenAddress=${tokenAddress}&live=true`,
-      { cache: "no-store" }
+      { cache: "no-store" },
     );
     if (!res.ok) return null;
     const json = await res.json();
@@ -40,18 +40,21 @@ async function getMarketDataForToken(tokenAddress: string) {
 }
 
 // Fetch social profile data (avatar, display name) from Farcaster or Twitter
-async function getSocialProfile(farcasterUsername?: string | null, twitterHandle?: string | null) {
+async function getSocialProfile(
+  farcasterUsername?: string | null,
+  twitterHandle?: string | null,
+) {
   if (!farcasterUsername && !twitterHandle) return null;
-  
+
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
     const params = new URLSearchParams();
-    if (farcasterUsername) params.set('farcasterUsername', farcasterUsername);
-    if (twitterHandle) params.set('twitterHandle', twitterHandle);
-    
+    if (farcasterUsername) params.set("farcasterUsername", farcasterUsername);
+    if (twitterHandle) params.set("twitterHandle", twitterHandle);
+
     const res = await fetch(
       `${baseUrl}/api/social-profile?${params.toString()}`,
-      { next: { revalidate: 3600 } } // Cache for 1 hour
+      { next: { revalidate: 3600 } }, // Cache for 1 hour
     );
     if (!res.ok) return null;
     const json = await res.json();
@@ -83,22 +86,30 @@ async function getOurTokens(limit: number = 20): Promise<CardData[]> {
         const [market, socialProfile] = await Promise.all([
           getMarketDataForToken(row.token.tokenAddress),
           // Fetch social profile if we have a Farcaster or Twitter username
-          (row.token.creatorFarcasterUsername || row.token.creatorTwitterHandle)
-            ? getSocialProfile(row.token.creatorFarcasterUsername, row.token.creatorTwitterHandle)
+          row.token.creatorFarcasterUsername || row.token.creatorTwitterHandle
+            ? getSocialProfile(
+                row.token.creatorFarcasterUsername,
+                row.token.creatorTwitterHandle,
+              )
             : Promise.resolve(null),
         ]);
-        
+
         const mcap = market?.marketCap ?? 0;
         const vol = market?.volume?.h24 ?? 0;
         const change = market?.priceChange?.h24 ?? 0;
-        
+
         // Get avatars from social profile (Farcaster priority for primary)
-        const creatorAvatar = socialProfile?.avatarUrl || row.user?.avatarUrl || undefined;
-        const farcasterAvatarUrl = socialProfile?.farcaster?.avatarUrl || undefined;
+        const creatorAvatar =
+          socialProfile?.avatarUrl || row.user?.avatarUrl || undefined;
+        const farcasterAvatarUrl =
+          socialProfile?.farcaster?.avatarUrl || undefined;
         const twitterAvatarUrl = socialProfile?.twitter?.avatarUrl || undefined;
-        
+
         // Display handle: prefer Farcaster, then Twitter (no address fallback for cards)
-        const displayHandle = row.token.creatorFarcasterUsername || row.token.creatorTwitterHandle || "";
+        const displayHandle =
+          row.token.creatorFarcasterUsername ||
+          row.token.creatorTwitterHandle ||
+          "";
 
         return {
           id: row.token.tokenAddress,
@@ -121,7 +132,8 @@ async function getOurTokens(limit: number = 20): Promise<CardData[]> {
             },
           ],
           // Creator social fields
-          creatorFarcasterUsername: row.token.creatorFarcasterUsername || undefined,
+          creatorFarcasterUsername:
+            row.token.creatorFarcasterUsername || undefined,
           creatorTwitterHandle: row.token.creatorTwitterHandle || undefined,
           creatorAvatar: creatorAvatar,
           farcasterAvatarUrl,
@@ -161,13 +173,13 @@ export default async function Home() {
         {/* <Section title="OpenClaw Agents" apps={volApps.slice(0, 8)} /> */}
 
         <Section
-          title={
-            <img
-              src="/images/section_title.png"
-              className="h-16 lg:h-20 -ml-3 lg:-ml-5"
-              alt="Made with Minidev"
-            />
-          }
+          title={"AppCoin Tokens"}
+          apps={ourTokens}
+          showVerifiedTick={true}
+        />
+
+        <Section
+          title={"AgentCoin Tokens"}
           apps={ourTokens}
           showVerifiedTick={true}
         />
