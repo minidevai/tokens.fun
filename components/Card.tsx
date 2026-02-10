@@ -1,10 +1,12 @@
 "use client";
 
 import clsx from "clsx";
-import React from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import CTAButton from "./CTAButton";
 import type { CardData } from "@/types/card";
+import { IoCheckmarkOutline } from "react-icons/io5";
+import { FiCopy } from "react-icons/fi";
 
 type Props = {
   data: CardData;
@@ -30,6 +32,8 @@ export default React.memo(function Card({
     tokenImage = "",
     stats = [],
   } = data ?? {};
+
+  const [copiedContract, setCopiedContract] = useState(false);
 
   // Token info for swap modal (Tokens functionality preserved)
   const tokenInfo = tokenAddress
@@ -58,6 +62,20 @@ export default React.memo(function Card({
   const navigate = () => {
     router.push(`/coin/${id}`);
   };
+
+  const copyToClipboard = async (text: string, type: "contract") => {
+    try {
+      await navigator.clipboard.writeText(text);
+
+      setCopiedContract(true);
+      setTimeout(() => setCopiedContract(false), 1500);
+    } catch (error) {
+      console.error("Copy failed:", error);
+    }
+  };
+
+  const shortenAddress = (addr: string) =>
+    `${addr.slice(0, 6)}...${addr.slice(-4)}`;
 
   return (
     <article
@@ -97,8 +115,8 @@ export default React.memo(function Card({
           </div>
         )}
 
-        <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="absolute bottom-2 right-2 flex items-center justify-between">
+          {/* <div className="flex items-center gap-2 min-w-0">
             <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm">
               {authorAvatar ? (
                 <img
@@ -117,6 +135,30 @@ export default React.memo(function Card({
             <span className="text-xs font-bold text-white truncate">
               @{authorHandle}
             </span>
+          </div> */}
+
+          <div className="flex gap-2 items-center">
+            <img
+              src={"/images/Base_square_blue.png"}
+              className="h-5 w-5"
+              alt="Base"
+              title="Chain: Base"
+            />
+            {/* Contract Address Badge */}
+            <button
+              onClick={() => copyToClipboard(tokenAddress!, "contract")}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border hover:border-primary transition-colors group"
+              title="Click to copy contract address"
+            >
+              <span className="text-sm font-medium text-bg">
+                {shortenAddress(tokenAddress!)}
+              </span>
+              {copiedContract ? (
+                <IoCheckmarkOutline className="w-4 h-4 text-primary" />
+              ) : (
+                <FiCopy className="w-4 h-4 text-bg" />
+              )}
+            </button>
           </div>
         </div>
       </div>

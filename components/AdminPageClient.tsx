@@ -60,7 +60,7 @@ export default function AdminPageClient({
   tokenData,
 }: AdminPageClientProps) {
   const { login, user, ready } = usePrivy();
-  
+
   // Pass isOurToken and locker to use correct contracts
   const {
     isConnected,
@@ -88,9 +88,13 @@ export default function AdminPageClient({
   } = useClankerAdmin(tokenAddress, tokenData.locker);
 
   // Local state for form inputs
-  const [selectedRecipientIndices, setSelectedRecipientIndices] = useState<number[]>([]);
+  const [selectedRecipientIndices, setSelectedRecipientIndices] = useState<
+    number[]
+  >([]);
   const [newRecipientAddress, setNewRecipientAddress] = useState("");
-  const [selectedFeeToken, setSelectedFeeToken] = useState<"token" | "weth">("weth");
+  const [selectedFeeToken, setSelectedFeeToken] = useState<"token" | "weth">(
+    "weth",
+  );
 
   const shortAddress = formatAddress(tokenAddress);
   const { name, symbol, imageUrl, creatorHandle } = tokenData;
@@ -98,15 +102,14 @@ export default function AdminPageClient({
   // Toggle selection for reward recipient
   const toggleRecipientSelection = (index: number) => {
     setSelectedRecipientIndices((prev) =>
-      prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index]
+      prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index],
     );
   };
-
 
   // Handle update recipients
   const handleUpdateRecipients = async () => {
     if (selectedRecipientIndices.length === 0 || !newRecipientAddress) return;
-    
+
     for (const index of selectedRecipientIndices) {
       await updateRewardRecipient(index, newRecipientAddress);
     }
@@ -114,14 +117,14 @@ export default function AdminPageClient({
     setNewRecipientAddress("");
   };
 
-
   // Check claimable fees across ALL recipients
   const hasClaimableFees =
-    totalClaimableFees.tokenFees > BigInt(0) || totalClaimableFees.wethFees > BigInt(0);
+    totalClaimableFees.tokenFees > BigInt(0) ||
+    totalClaimableFees.wethFees > BigInt(0);
 
   // Check if user can claim (is a reward recipient) - kept for UI display purposes
   const isRecipient = rewardInfo.some(
-    (r) => r.recipient.toLowerCase() === walletAddress?.toLowerCase()
+    (r) => r.recipient.toLowerCase() === walletAddress?.toLowerCase(),
   );
 
   return (
@@ -170,7 +173,9 @@ export default function AdminPageClient({
               <h1 className="font-title font-bold text-3xl text-gray-900">
                 {name}
               </h1>
-              <span className="text-gray-500 font-medium text-lg">${symbol}</span>
+              <span className="text-gray-500 font-medium text-lg">
+                ${symbol}
+              </span>
             </div>
           </div>
 
@@ -230,7 +235,11 @@ export default function AdminPageClient({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-1 font-bold">
-                <img src="/images/base.png" className="h-4 mr-1" alt="Base" />
+                <img
+                  src="/images/Base_square_blue.png"
+                  className="h-4 mr-1"
+                  alt="Base"
+                />
                 <span className="text-slate-800">Base</span>
               </div>
 
@@ -277,7 +286,8 @@ export default function AdminPageClient({
                 {/* Info banner */}
                 <div className="bg-blue-50 border border-blue-100 rounded-lg p-3 mb-4">
                   <p className="text-xs text-blue-700">
-                    Anyone can trigger fee claims. You pay gas, fees go directly to all recipients.
+                    Anyone can trigger fee claims. You pay gas, fees go directly
+                    to all recipients.
                   </p>
                 </div>
 
@@ -304,23 +314,28 @@ export default function AdminPageClient({
                         : "border-gray-200 hover:bg-gray-50"
                     }`}
                   >
-                    {tokenSymbol}: {formatTokenAmount(totalClaimableFees.tokenFees, tokenDecimals)}
+                    {tokenSymbol}:{" "}
+                    {formatTokenAmount(
+                      totalClaimableFees.tokenFees,
+                      tokenDecimals,
+                    )}
                   </button>
                 </div>
 
                 {/* Show recipients that will receive fees */}
                 {totalClaimableFees.perRecipient.length > 0 && (
                   <div className="text-xs text-gray-500 mb-4 bg-gray-50 rounded-lg p-3">
-                    <span className="font-medium">Recipients ({totalClaimableFees.perRecipient.length}):</span>
+                    <span className="font-medium">
+                      Recipients ({totalClaimableFees.perRecipient.length}):
+                    </span>
                     <div className="mt-1 space-y-1">
                       {totalClaimableFees.perRecipient.map((r, i) => (
                         <div key={i} className="flex justify-between font-mono">
                           <span>{formatAddress(r.recipient)}</span>
                           <span>
-                            {selectedFeeToken === "weth" 
+                            {selectedFeeToken === "weth"
                               ? `${formatTokenAmount(r.wethFees, 18)} WETH`
-                              : `${formatTokenAmount(r.tokenFees, tokenDecimals)} ${tokenSymbol}`
-                            }
+                              : `${formatTokenAmount(r.tokenFees, tokenDecimals)} ${tokenSymbol}`}
                           </span>
                         </div>
                       ))}
@@ -331,7 +346,11 @@ export default function AdminPageClient({
                 {/* Connected wallet info */}
                 <div className="text-xs text-gray-500 mb-4">
                   Connected: {formatAddress(walletAddress || "")}
-                  {isRecipient && <span className="ml-2 text-green-600">(You are a recipient)</span>}
+                  {isRecipient && (
+                    <span className="ml-2 text-green-600">
+                      (You are a recipient)
+                    </span>
+                  )}
                 </div>
 
                 <button
@@ -349,7 +368,9 @@ export default function AdminPageClient({
 
                 {txHash && (
                   <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg">
-                    <p className="text-xs text-green-700 font-medium mb-1">Transaction Submitted!</p>
+                    <p className="text-xs text-green-700 font-medium mb-1">
+                      Transaction Submitted!
+                    </p>
                     <div className="flex items-center gap-2 bg-white p-2 rounded border border-green-100">
                       <code className="text-xs text-gray-600 font-mono flex-1 truncate">
                         {txHash}
@@ -376,7 +397,9 @@ export default function AdminPageClient({
                 )}
 
                 {txError && (
-                  <p className="mt-2 text-xs text-red-500 text-center">{txError}</p>
+                  <p className="mt-2 text-xs text-red-500 text-center">
+                    {txError}
+                  </p>
                 )}
               </div>
             )}
@@ -473,7 +496,6 @@ export default function AdminPageClient({
             </button>
           )}
         </AdminCard>
-
       </div>
 
       {/* --- COLUMN 3 --- */}
@@ -514,7 +536,10 @@ export default function AdminPageClient({
                 <div className="flex justify-between mb-2">
                   <span className="text-gray-600">Available Now:</span>
                   <span className="font-medium text-primary">
-                    {formatTokenAmount(vaultInfo.availableToClaim, tokenDecimals)}{" "}
+                    {formatTokenAmount(
+                      vaultInfo.availableToClaim,
+                      tokenDecimals,
+                    )}{" "}
                     {tokenSymbol}
                   </span>
                 </div>
@@ -522,7 +547,9 @@ export default function AdminPageClient({
                   <span className="text-gray-600">Lockup Ends:</span>
                   <span className="font-medium">
                     {vaultInfo.lockupEnd > 0
-                      ? new Date(vaultInfo.lockupEnd * 1000).toLocaleDateString()
+                      ? new Date(
+                          vaultInfo.lockupEnd * 1000,
+                        ).toLocaleDateString()
                       : "N/A"}
                   </span>
                 </div>
@@ -530,7 +557,9 @@ export default function AdminPageClient({
                   <span className="text-gray-600">Vesting Ends:</span>
                   <span className="font-medium">
                     {vaultInfo.vestingEnd > 0
-                      ? new Date(vaultInfo.vestingEnd * 1000).toLocaleDateString()
+                      ? new Date(
+                          vaultInfo.vestingEnd * 1000,
+                        ).toLocaleDateString()
                       : "N/A"}
                   </span>
                 </div>
@@ -539,7 +568,9 @@ export default function AdminPageClient({
               {isVaultAdmin() ? (
                 <button
                   onClick={claimVaultTokens}
-                  disabled={txPending || vaultInfo.availableToClaim === BigInt(0)}
+                  disabled={
+                    txPending || vaultInfo.availableToClaim === BigInt(0)
+                  }
                   className="w-full bg-primary text-white font-medium py-3 rounded-full mt-2 hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
                 >
                   {txPending ? "Claiming..." : "Claim Vault Tokens"}
@@ -577,7 +608,8 @@ export default function AdminPageClient({
                 <LuWallet className="mr-2" />
                 Your Balance:{" "}
                 <span className="ml-1 font-bold">
-                  {formatTokenAmount(tokenBalance, tokenDecimals)} {tokenSymbol || symbol}
+                  {formatTokenAmount(tokenBalance, tokenDecimals)}{" "}
+                  {tokenSymbol || symbol}
                 </span>
               </div>
 

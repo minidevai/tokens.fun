@@ -342,7 +342,7 @@ function InfoBar({
     <div className="flex flex-wrap items-center gap-2 mb-4">
       {/* Chain Badge */}
       <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary">
-        <img src={"/images/base.png"} className="h-4 w-4" />
+        <img src={"/images/Base_square_blue.png"} className="h-4 w-4" />
         <span className="text-sm font-medium text-text">{chainName}</span>
       </div>
 
