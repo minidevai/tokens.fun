@@ -4,7 +4,7 @@ import type { CardData } from "@/types/card";
 /*                              Type Definitions                               */
 /* -------------------------------------------------------------------------- */
 
-export type TokenSortOption = "tx-h24" | "market-cap" | "deployed-at";
+export type TokenSortOption = "tx-h24" | "tx-h24-agents" | "market-cap" | "deployed-at";
 export type SortOption = "asc" | "desc";
 
 export interface Leaderboard {
@@ -178,11 +178,15 @@ export async function getSocialProfile(farcasterUsername?: string, twitterHandle
   }
 }
 
-export async function getOurTokens(limit: number = 20): Promise<CardData[]> {
+export async function getOurTokens(limit: number = 20, isAgentToken?: boolean): Promise<CardData[]> {
   try {
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (isAgentToken !== undefined) {
+      params.set('isAgentToken', String(isAgentToken));
+    }
     const res = await fetch(
-      `${baseUrl}/api/our-tokens?limit=${limit}`,
+      `${baseUrl}/api/our-tokens?${params.toString()}`,
       { cache: "no-store" } // Always fetch fresh data
     );
     if (!res.ok) return [];
@@ -262,7 +266,10 @@ export async function getTokens(
 export async function getLeaderboardData(
   sortBy: TokenSortOption
 ): Promise<Leaderboard[]> {
-  const tokens = await getOurTokens(20);
+  // Filter by isAgentToken based on sortBy
+  const isAgentFilter = sortBy === "tx-h24-agents" ? true : 
+                        sortBy === "tx-h24" ? false : undefined;
+  const tokens = await getOurTokens(20, isAgentFilter);
   return tokens.map((t: any) => ({
     id: t.id,
     name: t.appName,

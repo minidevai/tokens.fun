@@ -7,7 +7,7 @@ import { getLeaderboardData } from "./lib/api";
 import { CardData } from "@/types/card";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, and, or, isNull } from "drizzle-orm";
 import WarningMsg from "@/components/WarningMsg";
 
 // Force dynamic rendering - no caching
@@ -66,8 +66,23 @@ async function getSocialProfile(
 }
 
 // Fetch tokens deployed by us from our database
-async function getOurTokens(limit: number = 20): Promise<CardData[]> {
+async function getOurTokens(limit: number = 20, isAgentToken?: boolean): Promise<CardData[]> {
   try {
+    // Build where conditions
+    let whereClause = undefined;
+    if (isAgentToken !== undefined) {
+      if (isAgentToken) {
+        // Agent tokens: isAgentToken = true
+        whereClause = eq(deployedTokens.isAgentToken, true);
+      } else {
+        // App tokens: isAgentToken = false OR isAgentToken IS NULL (treat NULL as app token)
+        whereClause = or(
+          eq(deployedTokens.isAgentToken, false),
+          isNull(deployedTokens.isAgentToken)
+        );
+      }
+    }
+
     // Fetch directly from database instead of API route
     const tokens = await db
       .select({
@@ -76,6 +91,7 @@ async function getOurTokens(limit: number = 20): Promise<CardData[]> {
       })
       .from(deployedTokens)
       .leftJoin(users, eq(deployedTokens.userId, users.id))
+      .where(whereClause)
       .orderBy(desc(deployedTokens.createdAt))
       .limit(limit);
 
@@ -150,17 +166,21 @@ async function getOurTokens(limit: number = 20): Promise<CardData[]> {
 }
 
 export default async function Home() {
-  // Fetch our tokens from database
-  const [ourTokens, leaderboardData] = await Promise.all([
-    getOurTokens(8),
-    getLeaderboardData("deployed-at"),
+  // Fetch app tokens, agent tokens, and leaderboard data in parallel
+  const [appTokens, agentTokens, agentLeaderboard, appLeaderboard, allLeaderboard] = await Promise.all([
+    getOurTokens(8, false),   // App coins (isAgentToken = false)
+    getOurTokens(8, true),    // Agent coins (isAgentToken = true)
+    getLeaderboardData("tx-h24-agents"),  // Agent tokens for "Top agents 24h"
+    getLeaderboardData("tx-h24"),          // App tokens for "Top apps 24h"
+    getLeaderboardData("deployed-at"),     // All tokens for other tabs
   ]);
 
-  // Use our tokens for all leaderboard tabs
+  // Separate leaderboard data for each tab
   const initialData = {
-    "tx-h24": leaderboardData,
-    "market-cap": leaderboardData,
-    "deployed-at": leaderboardData,
+    "tx-h24-agents": agentLeaderboard,
+    "tx-h24": appLeaderboard,
+    "market-cap": allLeaderboard,
+    "deployed-at": allLeaderboard,
   };
 
   return (
@@ -171,13 +191,13 @@ export default async function Home() {
         <Header />
 
         <Section
-          title={"AppCoin Tokens"}
-          apps={ourTokens}
+          title={"AgentCoin Tokens"}
+          apps={agentTokens}
           showVerifiedTick={true}
         />
         <Section
-          title={"AgentCoin Tokens"}
-          apps={ourTokens}
+          title={"AppCoin Tokens"}
+          apps={appTokens}
           showVerifiedTick={true}
         />
         <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
