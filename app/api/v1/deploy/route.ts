@@ -148,6 +148,12 @@ interface PublicDeployRequest {
   
   // Optional agent token flag (true if this is a user's agent token vs app token)
   isAgentToken?: boolean;
+  
+  // Creator social accounts (verified via Privy OAuth)
+  creatorFarcasterFid?: number;
+  creatorFarcasterUsername?: string;
+  creatorTwitterHandle?: string;
+  creatorTwitterUserId?: string;
 }
 
 export async function POST(request: NextRequest) {
@@ -617,6 +623,13 @@ export async function POST(request: NextRequest) {
         isVerified: false,
         isActive: true,
         isAgentToken: body.isAgentToken || false,
+        
+        // Creator social accounts (verified via Privy OAuth)
+        creatorFarcasterFid: body.creatorFarcasterFid || null,
+        creatorFarcasterUsername: body.creatorFarcasterUsername || null,
+        creatorTwitterHandle: body.creatorTwitterHandle || null,
+        creatorTwitterUserId: body.creatorTwitterUserId || null,
+        
         deployedAt: new Date(),
       });
 
