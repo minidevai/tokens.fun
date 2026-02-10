@@ -66,7 +66,10 @@ async function getSocialProfile(
 }
 
 // Fetch tokens deployed by us from our database
-async function getOurTokens(limit: number = 20, isAgentToken?: boolean): Promise<CardData[]> {
+async function getOurTokens(
+  limit: number = 20,
+  isAgentToken?: boolean,
+): Promise<CardData[]> {
   try {
     // Build where conditions
     let whereClause = undefined;
@@ -78,7 +81,7 @@ async function getOurTokens(limit: number = 20, isAgentToken?: boolean): Promise
         // App tokens: isAgentToken = false OR isAgentToken IS NULL (treat NULL as app token)
         whereClause = or(
           eq(deployedTokens.isAgentToken, false),
-          isNull(deployedTokens.isAgentToken)
+          isNull(deployedTokens.isAgentToken),
         );
       }
     }
@@ -167,12 +170,18 @@ async function getOurTokens(limit: number = 20, isAgentToken?: boolean): Promise
 
 export default async function Home() {
   // Fetch app tokens, agent tokens, and leaderboard data in parallel
-  const [appTokens, agentTokens, agentLeaderboard, appLeaderboard, allLeaderboard] = await Promise.all([
-    getOurTokens(8, false),   // App coins (isAgentToken = false)
-    getOurTokens(8, true),    // Agent coins (isAgentToken = true)
-    getLeaderboardData("tx-h24-agents"),  // Agent tokens for "Top agents 24h"
-    getLeaderboardData("tx-h24"),          // App tokens for "Top apps 24h"
-    getLeaderboardData("deployed-at"),     // All tokens for other tabs
+  const [
+    appTokens,
+    agentTokens,
+    agentLeaderboard,
+    appLeaderboard,
+    allLeaderboard,
+  ] = await Promise.all([
+    getOurTokens(8, false), // App coins (isAgentToken = false)
+    getOurTokens(8, true), // Agent coins (isAgentToken = true)
+    getLeaderboardData("tx-h24-agents"), // Agent tokens for "Top agents 24h"
+    getLeaderboardData("tx-h24"), // App tokens for "Top apps 24h"
+    getLeaderboardData("deployed-at"), // All tokens for other tabs
   ]);
 
   // Separate leaderboard data for each tab
@@ -191,15 +200,11 @@ export default async function Home() {
         <Header />
 
         <Section
-          title={"AgentCoin Tokens"}
+          title={"AgentCoins"}
           apps={agentTokens}
           showVerifiedTick={true}
         />
-        <Section
-          title={"AppCoin Tokens"}
-          apps={appTokens}
-          showVerifiedTick={true}
-        />
+        <Section title={"AppCoins"} apps={appTokens} showVerifiedTick={true} />
         <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
           <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-bg shadow-sm overflow-hidden">
             <div className="p-4 sm:p-8">
