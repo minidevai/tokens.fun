@@ -145,6 +145,9 @@ interface PublicDeployRequest {
   // Optional source tracking
   source?: string;
   sourceUserId?: string;
+  
+  // Optional agent token flag (true if this is a user's agent token vs app token)
+  isAgentToken?: boolean;
 }
 
 export async function POST(request: NextRequest) {
@@ -613,6 +616,7 @@ export async function POST(request: NextRequest) {
         // Status
         isVerified: false,
         isActive: true,
+        isAgentToken: body.isAgentToken || false,
         deployedAt: new Date(),
       });
 
