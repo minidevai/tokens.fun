@@ -158,7 +158,7 @@ export default React.memo(function Card({
                   {hasFarcaster ? (
                     <SiFarcaster className="w-3.5 h-3.5 rounded-full text-purple-700" />
                   ) : (
-                    <FaXTwitter className="w-3 h-3 text-black" />
+                    <FaXTwitter className="w-3 h-3 p-[1px] text-white bg-black rounded-full" />
                   )}
                 </div>
               </div>
