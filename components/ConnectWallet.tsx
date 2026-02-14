@@ -80,7 +80,12 @@ export default function ConnectWalletButton() {
     <>
       {!user ? (
         <div className="px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border rounded-full flex items-center justify-center text-sm md:text-base hover:border-gray-400 hover:cursor-pointer">
-          <button onClick={handleConnectClick}>Connect Wallet</button>
+          <button onClick={handleConnectClick} className="hidden lg:block">
+            Connect Wallet
+          </button>
+          <button onClick={handleConnectClick} className="block lg:hidden">
+            Connect
+          </button>
         </div>
       ) : (
         <div className="relative" ref={dropdownRef}>
