@@ -1,25 +1,29 @@
 "use client";
 
-import Link from "next/link";
-
-// import { useRouter } from "next/navigation";
-// import { useDropdown } from "@/hooks/useDropdown";
-// import { useModal } from "@/app/providers/ModalProvider";
-// import { ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { CreateModal } from "./CreateModal";
 
 export default function CreateButton() {
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
   return (
-    <div className="relative inline-block">
-      {/* Trigger Button */}
-      <div
-        className="flex items-center justify-center px-3 md:px-4
-        py-2 md:py-2.5
-        min-h-[40px] md:min-h-[44px] border border-text bg-text text-bg rounded-full text-sm md:text-base hover:opacity-90 cursor-pointer select-none active:scale-95 transition-transform"
-      >
-        <span className="hidden md:block">+ Create</span>
-        <span className="block md:hidden">Create</span>
+    <>
+      <div className="relative inline-block">
+        {/* Trigger Button */}
+        <div
+          onClick={() => setIsModalOpen(true)}
+          className="flex items-center justify-center px-3 md:px-4 
+          py-2 md:py-2.5 
+          min-h-[40px] md:min-h-[44px] border border-text bg-text text-bg rounded-full text-sm md:text-base hover:opacity-90 cursor-pointer select-none active:scale-95 transition-transform"
+        >
+          <span className="hidden md:block">+ Create</span>
+          <span className="block md:hidden">Create</span>
+        </div>
       </div>
-    </div>
+
+      {/* Modal Component */}
+      <CreateModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+    </>
   );
 }
 
