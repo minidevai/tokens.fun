@@ -163,7 +163,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                     value={tokenName}
                     onChange={(e) => setTokenName(e.target.value)}
                     maxLength={50}
-                    className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
+                    className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -178,7 +178,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                       setTokenSymbol(e.target.value.toUpperCase())
                     }
                     maxLength={10}
-                    className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm uppercase text-foreground"
+                    className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm uppercase text-foreground"
                   />
                 </div>
               </div>
@@ -193,7 +193,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                   value={tokenDescription}
                   onChange={(e) => setTokenDescription(e.target.value)}
                   rows={2}
-                  className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground resize-none"
+                  className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground resize-none"
                 />
               </div>
 
@@ -212,7 +212,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                   />
                   <label
                     htmlFor="token-image-upload"
-                    className="px-5 py-3 bg-secondary border border-border rounded-2xl hover:bg-bg transition-colors cursor-pointer text-sm font-bold text-foreground"
+                    className="px-5 py-3 bg-bg-secondary border border-border rounded-2xl hover:bg-bg transition-colors cursor-pointer text-sm font-bold text-foreground"
                   >
                     Choose Image
                   </label>
@@ -277,7 +277,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                           onChange={(e) =>
                             setVaultPercentage(parseInt(e.target.value) || 1)
                           }
-                          className="w-16 px-2 py-1.5 bg-secondary border border-border rounded-xl text-xs font-bold text-foreground"
+                          className="w-16 px-2 py-1.5 bg-bg-secondary border border-border rounded-xl text-xs font-bold text-foreground"
                         />
                         <input
                           type="range"
@@ -287,7 +287,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                           onChange={(e) =>
                             setVaultPercentage(parseInt(e.target.value))
                           }
-                          className="flex-1 h-1.5 bg-secondary rounded-lg appearance-none cursor-pointer accent-primary"
+                          className="flex-1 h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-primary"
                         />
                         <span className="text-xs font-bold text-foreground w-10">
                           {vaultPercentage}%
@@ -307,7 +307,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                           onChange={(e) =>
                             setVaultLockupDays(parseInt(e.target.value) || 7)
                           }
-                          className="w-full px-3 py-2 bg-secondary border border-border rounded-xl text-sm text-foreground"
+                          className="w-full px-3 py-2 bg-bg-secondary border border-border rounded-xl text-sm text-foreground"
                         />
                       </div>
                       <div>
@@ -322,7 +322,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                           onChange={(e) =>
                             setVaultVestingDays(parseInt(e.target.value) || 0)
                           }
-                          className="w-full px-3 py-2 bg-secondary border border-border rounded-xl text-sm text-foreground"
+                          className="w-full px-3 py-2 bg-bg-secondary border border-border rounded-xl text-sm text-foreground"
                         />
                       </div>
                     </div>
@@ -343,7 +343,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
 
                 <div className="space-y-3">
                   {/* Farcaster */}
-                  <div className="flex items-center justify-between p-3 bg-secondary/40 rounded-xl border border-border-light">
+                  <div className="flex items-center justify-between p-3 bg-bg-secondary/40 rounded-xl border border-border-light">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-full flex items-center justify-center">
                         <img
@@ -367,7 +367,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                   </div>
 
                   {/* Twitter */}
-                  <div className="flex items-center justify-between p-3 bg-secondary/40 rounded-xl border border-border-light">
+                  <div className="flex items-center justify-between p-3 bg-bg-secondary/40 rounded-xl border border-border-light">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 bg-foreground rounded-full flex items-center justify-center">
                         <svg
@@ -405,7 +405,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                     placeholder="0x..."
                     value={creatorWallet}
                     onChange={(e) => setCreatorWallet(e.target.value)}
-                    className="w-full px-4 py-3 bg-secondary border border-border-light rounded-2xl focus:ring-2 focus:ring-primary/20 outline-none font-mono text-sm text-foreground"
+                    className="w-full px-4 py-3 bg-bg-secondary border border-border-light rounded-2xl focus:ring-2 focus:ring-primary/20 outline-none font-mono text-sm text-foreground"
                   />
                   <p className="text-xs text-text-muted/50 mt-1">
                     You will receive 40% of trading fees from this token.
@@ -443,28 +443,28 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                       placeholder="Website URL"
                       value={tokenWebsite}
                       onChange={(e) => setTokenWebsite(e.target.value)}
-                      className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
+                      className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-foreground"
                     />
                     <input
                       type="url"
                       placeholder="Twitter/X URL"
                       value={tokenTwitter}
                       onChange={(e) => setTokenTwitter(e.target.value)}
-                      className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
+                      className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-foreground"
                     />
                     <input
                       type="url"
                       placeholder="Telegram URL"
                       value={tokenTelegram}
                       onChange={(e) => setTokenTelegram(e.target.value)}
-                      className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
+                      className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-foreground"
                     />
                     <input
                       type="url"
                       placeholder="Farcaster URL"
                       value={tokenFarcaster}
                       onChange={(e) => setTokenFarcaster(e.target.value)}
-                      className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
+                      className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-foreground"
                     />
                   </div>
                 )}
@@ -509,7 +509,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
             <>
               <button
                 onClick={handleClose}
-                className="px-6 py-2 text-text-muted hover:text-error-600 font-bold transition-colors"
+                className="px-6 py-2 text-text-muted hover:text-red-600 font-bold transition-colors"
               >
                 Cancel
               </button>
