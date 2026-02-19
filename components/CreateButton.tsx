@@ -16,14 +16,8 @@ export default function CreateButton() {
         py-2 md:py-2.5
         min-h-[40px] md:min-h-[44px] border border-text bg-text text-bg rounded-full text-sm md:text-base hover:opacity-90 cursor-pointer select-none active:scale-95 transition-transform"
       >
-        <Link
-          href="https://app.minidev.fun/?showApiKeyModal=true"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <span className="hidden md:block">+ Create</span>
-          <span className="block md:hidden">Create</span>
-        </Link>
+        <span className="hidden md:block">+ Create</span>
+        <span className="block md:hidden">Create</span>
       </div>
     </div>
   );
