@@ -132,41 +132,121 @@ export default React.memo(function Card({
 
         {/* Bottom overlay with creator info and contract address */}
         <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between">
-          {/* Creator info - left side */}
+          {/* Creator info - left side with Hover Card logic integrated */}
           {hasFarcaster || hasTwitter ? (
-            <div className="flex items-center gap-2 min-w-0">
-              {/* Relative Container for Avatar + Badge */}
-              <div className="relative flex-shrink-0">
-                <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm">
-                  {displayAvatar ? (
-                    <img
-                      src={displayAvatar}
-                      alt={authorHandle}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div
-                      className={`h-full w-full ${authorGradient} flex items-center justify-center text-white text-xs font-semibold`}
-                    >
-                      {authorFirstLetter}
-                    </div>
-                  )}
+            <div className="group/creator relative flex items-center gap-2 min-w-0">
+              {/* Trigger Area */}
+              <div className="flex items-center gap-2 min-w-0">
+                {/* Relative Container for Avatar + Badge */}
+                <div className="relative flex-shrink-0">
+                  <div className="h-8 w-8 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm">
+                    {displayAvatar ? (
+                      <img
+                        src={displayAvatar}
+                        alt={authorHandle}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div
+                        className={`h-full w-full ${authorGradient} flex items-center justify-center text-white text-xs font-semibold`}
+                      >
+                        {authorFirstLetter}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Social Badge - Positioned Top Right */}
+                  <div className="absolute -top-1 -right-2 bg-white rounded-full shadow-sm border border-gray-100 flex items-center justify-center">
+                    {hasFarcaster ? (
+                      <SiFarcaster className="w-3.5 h-3.5 rounded-full text-purple-700" />
+                    ) : (
+                      <FaXTwitter className="w-3 h-3 p-[1px] text-white bg-black rounded-full" />
+                    )}
+                  </div>
                 </div>
 
-                {/* Social Badge - Positioned Top Right */}
-                <div className="absolute -top-1 -right-2 bg-white rounded-full shadow-sm border border-gray-100 flex items-center justify-center">
-                  {hasFarcaster ? (
-                    <SiFarcaster className="w-3.5 h-3.5 rounded-full text-purple-700" />
-                  ) : (
-                    <FaXTwitter className="w-3 h-3 p-[1px] text-white bg-black rounded-full" />
-                  )}
-                </div>
+                <span className="text-xs font-medium text-white truncate max-w-[100px]">
+                  @
+                  {hasFarcaster
+                    ? creatorFarcasterUsername
+                    : creatorTwitterHandle}
+                </span>
               </div>
 
-              <span className="text-xs font-bold text-white truncate max-w-[100px]">
-                @
-                {hasFarcaster ? creatorFarcasterUsername : creatorTwitterHandle}
-              </span>
+              {/* Hover Card Content - Positioned Above via bottom-full and z-100 */}
+              <div
+                className="invisible opacity-0 group-hover/creator:visible group-hover/creator:opacity-100 absolute bottom-full left-0 mb-1 z-10 transition-all duration-300 pointer-events-auto"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {hasFarcaster ? (
+                  /* Farcaster Hover Card */
+                  <div className="w-56 p-2 bg-bg border border-border rounded-[1.5rem] shadow-2xl overflow-hidden">
+                    <div className="flex flex-col gap-2">
+                      <div className="relative rounded-xl border border-border aspect-[4/3] w-full overflow-hidden bg-zinc-900 shadow-inner">
+                        <div className="w-full h-full pointer-events-none">
+                          <iframe
+                            src={`https://warpcast.com/${creatorFarcasterUsername}`}
+                            title="Farcaster Profile"
+                            scrolling="no"
+                            loading="lazy"
+                            className="w-[500%] h-[500%] border-none scale-[0.36] origin-top-left"
+                            style={{ overflow: "hidden" }}
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-col items-center text-center px-1">
+                        <p className="text-xs font-bold text-text truncate w-full">
+                          @{creatorFarcasterUsername}
+                        </p>
+                        <p className="text-[9px] text-purple-500 font-semibold uppercase tracking-wider mb-1">
+                          Farcaster
+                        </p>
+                        <a
+                          href={`https://warpcast.com/${creatorFarcasterUsername}`}
+                          target="_blank"
+                          rel="noopener"
+                          className="w-full py-1.5 bg-purple-700 text-white text-[10px] rounded-full font-bold hover:bg-purple-600 transition-colors text-center shadow-md"
+                        >
+                          View Profile
+                        </a>
+                      </div>
+                    </div>
+                    {/* Tooltip Arrow pointing down */}
+                    <div className="absolute -bottom-1 left-4 w-2 h-2 bg-bg border-b border-r border-border rotate-45"></div>
+                  </div>
+                ) : (
+                  /* Smaller Twitter Hover Card */
+                  <div className="w-48 p-3 bg-bg border border-border rounded-xl shadow-2xl">
+                    <div className="flex flex-col items-center text-center gap-1.5">
+                      <div className="h-12 w-12 overflow-hidden rounded-full border-2 border-white/20">
+                        <img
+                          src={displayAvatar}
+                          className="h-full w-full object-cover"
+                          alt="pfp"
+                        />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-text truncate max-w-[140px]">
+                          @{creatorTwitterHandle}
+                        </p>
+                        <p className="text-[9px] text-text-muted font-semibold uppercase tracking-wider">
+                          Twitter
+                        </p>
+                      </div>
+                      <a
+                        href={`https://x.com/${creatorTwitterHandle}`}
+                        target="_blank"
+                        rel="noopener"
+                        className="w-full py-1.5 bg-text text-bg text-[10px] rounded-full font-bold hover:opacity-80 transition-colors text-center"
+                      >
+                        View Profile
+                      </a>
+                    </div>
+                    {/* Tooltip Arrow pointing down */}
+                    <div className="absolute bottom-0 left-4 w-2 h-2 bg-bg border-b border-r border-border rotate-45"></div>
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
             <div />
@@ -174,12 +254,6 @@ export default React.memo(function Card({
 
           {/* Contract address and chain - right side */}
           <div className="flex gap-2 items-center">
-            {/* <img
-              src={"/images/Base_square_blue.png"}
-              className="h-5 w-5"
-              alt="Base"
-              title="Chain: Base"
-            /> */}
             <div title="Chain: Base">
               <svg
                 viewBox="0 0 15 14"
