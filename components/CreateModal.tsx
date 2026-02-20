@@ -101,7 +101,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                 <img src={"/images/token.png"} className="h-9 w-9" />
               </div>
               <div>
-                <h2 className="text-xl font-bold text-foreground">
+                <h2 className="text-xl font-bold text-text">
                   Create New Token
                 </h2>
                 <p className="text-text-muted text-sm">
@@ -125,25 +125,74 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
         </div>
 
         {/* Content Section */}
-        <div className="p-8 overflow-y-auto flex-1 bg-bg chat-scrollbar">
+        <div className="p-8 overflow-y-auto flex-1 bg-bg custom-scrollbar">
           {/* Step 1: Get Idea */}
           {step === "get-idea" && (
             <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4">
               <div className="space-y-2">
                 <label className="text-xs font-bold text-text-muted uppercase tracking-widest">
-                  App Idea <span className="text-error-500">*</span>
+                  App Idea <span className="text-red-500">*</span>
                 </label>
                 <textarea
-                  placeholder="Describe your App Idea..."
+                  placeholder="Describe your app idea..."
                   value={appIdea}
                   onChange={(e) => setAppIdea(e.target.value)}
-                  rows={6}
-                  className="w-full px-4 py-4 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground resize-none shadow-sm"
+                  rows={4}
+                  className="w-full px-4 py-4 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none shadow-sm"
                 />
-                <p className="text-xs text-text-muted/60">
+                <p className="text-[10px] text-text-muted/60">
                   Describe your app with as much detail as possible about
                   features, target audience, and goals.
                 </p>
+              </div>
+              <div className="space-y-3">
+                {/* Farcaster */}
+                <div className="flex items-center justify-between p-3 bg-bg-secondary/40 rounded-xl border border-border-light">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center">
+                      <img
+                        src={"/images/farcaster.svg"}
+                        className="rounded-full w-8 h-8"
+                        alt="Farcaster"
+                      />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-text">Farcaster</p>
+                      <p className="text-xs text-text-muted/60">
+                        Not connected
+                      </p>
+                    </div>
+                  </div>
+                  <button className="px-4 py-2 text-purple-600 text-xs font-bold rounded-full hover:bg-primary/30 transition-colors">
+                    Connect
+                  </button>
+                </div>
+
+                {/* Twitter */}
+                <div className="flex items-center justify-between p-3 bg-bg-secondary/40 rounded-xl border border-border-light">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center">
+                      <svg
+                        className="w-4 h-4 text-text"
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                      >
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                      </svg>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-text">
+                        Twitter / X
+                      </p>
+                      <p className="text-xs text-text-muted/60">
+                        Not connected
+                      </p>
+                    </div>
+                  </div>
+                  <button className="px-4 py-2 text-text text-xs font-bold rounded-full hover:opacity-90 transition-colors">
+                    Connect
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -155,7 +204,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-text-muted uppercase">
-                    Token Name <span className="text-error-500">*</span>
+                    Token Name <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -163,12 +212,12 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                     value={tokenName}
                     onChange={(e) => setTokenName(e.target.value)}
                     maxLength={50}
-                    className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
+                    className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-text-muted uppercase">
-                    Token Symbol <span className="text-error-500">*</span>
+                    Token Symbol <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -178,7 +227,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                       setTokenSymbol(e.target.value.toUpperCase())
                     }
                     maxLength={10}
-                    className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm uppercase text-foreground"
+                    className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm uppercase text-text"
                   />
                 </div>
               </div>
@@ -193,7 +242,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                   value={tokenDescription}
                   onChange={(e) => setTokenDescription(e.target.value)}
                   rows={2}
-                  className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground resize-none"
+                  className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none"
                 />
               </div>
 
@@ -212,7 +261,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                   />
                   <label
                     htmlFor="token-image-upload"
-                    className="px-5 py-3 bg-bg-secondary border border-border rounded-2xl hover:bg-bg transition-colors cursor-pointer text-sm font-bold text-foreground"
+                    className="px-5 py-3 bg-bg-secondary border border-border rounded-2xl hover:bg-bg transition-colors cursor-pointer text-sm font-bold text-text"
                   >
                     Choose Image
                   </label>
@@ -225,7 +274,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                       />
                       <button
                         onClick={() => setTokenImagePreview("")}
-                        className="text-error-500 hover:text-error-600 text-xs font-bold uppercase tracking-widest"
+                        className="text-red-500 hover:text-red-600 text-xs font-bold uppercase tracking-widest"
                       >
                         Remove
                       </button>
@@ -241,7 +290,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
               <div className="pt-4 border-t border-border-light">
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h4 className="text-sm font-bold text-foreground">
+                    <h4 className="text-sm font-bold text-text">
                       Creator Vault
                     </h4>
                     <p className="text-xs text-text-muted">
@@ -277,7 +326,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                           onChange={(e) =>
                             setVaultPercentage(parseInt(e.target.value) || 1)
                           }
-                          className="w-16 px-2 py-1.5 bg-bg-secondary border border-border rounded-xl text-xs font-bold text-foreground"
+                          className="w-16 px-2 py-1.5 bg-bg-secondary border border-border rounded-xl text-xs font-bold text-text"
                         />
                         <input
                           type="range"
@@ -289,7 +338,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                           }
                           className="flex-1 h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-primary"
                         />
-                        <span className="text-xs font-bold text-foreground w-10">
+                        <span className="text-xs font-bold text-text w-10">
                           {vaultPercentage}%
                         </span>
                       </div>
@@ -307,7 +356,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                           onChange={(e) =>
                             setVaultLockupDays(parseInt(e.target.value) || 7)
                           }
-                          className="w-full px-3 py-2 bg-bg-secondary border border-border rounded-xl text-sm text-foreground"
+                          className="w-full px-3 py-2 bg-bg-secondary border border-border rounded-xl text-sm text-text"
                         />
                       </div>
                       <div>
@@ -322,7 +371,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                           onChange={(e) =>
                             setVaultVestingDays(parseInt(e.target.value) || 0)
                           }
-                          className="w-full px-3 py-2 bg-bg-secondary border border-border rounded-xl text-sm text-foreground"
+                          className="w-full px-3 py-2 bg-bg-secondary border border-border rounded-xl text-sm text-text"
                         />
                       </div>
                     </div>
@@ -333,64 +382,12 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
               {/* Creator Identity (Verified Social Accounts UI) */}
               <div className="pt-4 border-t border-border-light">
                 <div className="mb-4">
-                  <h4 className="text-sm font-bold text-foreground">
+                  <h4 className="text-sm font-bold text-text">
                     Creator Identity
                   </h4>
                   <p className="text-xs text-text-muted">
                     Verify your social accounts to build trust
                   </p>
-                </div>
-
-                <div className="space-y-3">
-                  {/* Farcaster */}
-                  <div className="flex items-center justify-between p-3 bg-bg-secondary/40 rounded-xl border border-border-light">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center">
-                        <img
-                          src={"/images/farcaster.svg"}
-                          className="rounded-full w-8 h-8"
-                          alt="Farcaster"
-                        />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-foreground">
-                          Farcaster
-                        </p>
-                        <p className="text-xs text-text-muted/60">
-                          Not connected
-                        </p>
-                      </div>
-                    </div>
-                    <button className="px-4 py-2 bg-primary/20 text-purple-600 text-xs font-bold rounded-full hover:bg-primary/30 transition-colors">
-                      Connect
-                    </button>
-                  </div>
-
-                  {/* Twitter */}
-                  <div className="flex items-center justify-between p-3 bg-bg-secondary/40 rounded-xl border border-border-light">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 bg-foreground rounded-full flex items-center justify-center">
-                        <svg
-                          className="w-4 h-4 text-text"
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                        >
-                          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                        </svg>
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-foreground">
-                          Twitter / X
-                        </p>
-                        <p className="text-xs text-text-muted/60">
-                          Not connected
-                        </p>
-                      </div>
-                    </div>
-                    <button className="px-4 py-2 bg-foreground text-text text-xs font-bold rounded-full hover:opacity-90 transition-colors">
-                      Connect
-                    </button>
-                  </div>
                 </div>
               </div>
 
@@ -398,14 +395,14 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
               <div className="bg-primary/5 rounded-2xl p-4 border border-primary/10">
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-text-muted uppercase">
-                    Creator Wallet <span className="text-error-500">*</span>
+                    Creator Wallet <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
                     placeholder="0x..."
                     value={creatorWallet}
                     onChange={(e) => setCreatorWallet(e.target.value)}
-                    className="w-full px-4 py-3 bg-bg-secondary border border-border-light rounded-2xl focus:ring-2 focus:ring-primary/20 outline-none font-mono text-sm text-foreground"
+                    className="w-full px-4 py-3 bg-bg-secondary border border-border-light rounded-2xl focus:ring-2 focus:ring-primary/20 outline-none font-mono text-sm text-text"
                   />
                   <p className="text-xs text-text-muted/50 mt-1">
                     You will receive 40% of trading fees from this token.
@@ -417,7 +414,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
               <div className="pt-2">
                 <button
                   onClick={() => setShowSocialLinks(!showSocialLinks)}
-                  className="flex items-center gap-2 text-xs font-bold text-text-muted hover:text-foreground transition-colors uppercase tracking-widest"
+                  className="flex items-center gap-2 text-xs font-bold text-text-muted hover:text-text transition-colors uppercase tracking-widest"
                 >
                   <svg
                     className={`w-3 h-3 transition-transform ${showSocialLinks ? "rotate-90" : ""}`}
@@ -443,28 +440,28 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                       placeholder="Website URL"
                       value={tokenWebsite}
                       onChange={(e) => setTokenWebsite(e.target.value)}
-                      className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-foreground"
+                      className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
                     />
                     <input
                       type="url"
                       placeholder="Twitter/X URL"
                       value={tokenTwitter}
                       onChange={(e) => setTokenTwitter(e.target.value)}
-                      className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-foreground"
+                      className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
                     />
                     <input
                       type="url"
                       placeholder="Telegram URL"
                       value={tokenTelegram}
                       onChange={(e) => setTokenTelegram(e.target.value)}
-                      className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-foreground"
+                      className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
                     />
                     <input
                       type="url"
                       placeholder="Farcaster URL"
                       value={tokenFarcaster}
                       onChange={(e) => setTokenFarcaster(e.target.value)}
-                      className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-foreground"
+                      className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
                     />
                   </div>
                 )}
@@ -491,11 +488,11 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                 </svg>
               </div>
               <div className="text-center max-w-sm space-y-2">
-                <h3 className="text-2xl font-bold text-foreground">
+                <h3 className="text-2xl font-bold text-text">
                   Saved Successfully!
                 </h3>
                 <p className="text-text-muted leading-relaxed">
-                  Your App Idea has been Saved Successfully. You'll be notified
+                  Your app idea has been saved successfully. You'll be notified
                   once your token has been generated.
                 </p>
               </div>
@@ -527,7 +524,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
             <>
               <button
                 onClick={() => setStep("get-idea")}
-                className="px-6 py-2 text-text-muted hover:text-foreground font-bold transition-colors"
+                className="px-6 py-2 text-text-muted hover:text-text font-bold transition-colors"
               >
                 Back
               </button>
