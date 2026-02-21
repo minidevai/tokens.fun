@@ -11,7 +11,7 @@ interface CreateModalProps {
 export function CreateModal({ isOpen, onClose }: CreateModalProps) {
   // Navigation state
   const [step, setStep] = useState<"get-idea" | "create-token" | "success">(
-    "create-token",
+    "get-idea",
   );
 
   // Step 1: Idea state
