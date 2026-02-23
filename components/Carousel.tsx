@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useEffect, ReactNode } from "react";
+import { useRef, useState, useEffect } from "react";
 import Card from "./Card";
 import type { CardData } from "@/types/card";
 
@@ -27,7 +27,7 @@ export default function Carousel({
 
     setCanScrollPrev(container.scrollLeft > 0);
     setCanScrollNext(
-      container.scrollLeft < container.scrollWidth - container.clientWidth - 10
+      container.scrollLeft < container.scrollWidth - container.clientWidth - 10,
     );
   };
 
@@ -52,7 +52,7 @@ export default function Carousel({
     const card = container.querySelector<HTMLElement>("[data-card]");
     if (!card) return;
 
-    const scrollAmount = card.offsetWidth + 16; // gap-4 = 16px
+    const scrollAmount = card.offsetWidth + 16;
     container.scrollBy({
       left: direction === "next" ? scrollAmount : -scrollAmount,
       behavior: "smooth",
@@ -87,7 +87,7 @@ export default function Carousel({
     if (!container) return;
 
     const x = e.pageX - container.offsetLeft;
-    const walk = (x - startX) * 2; // Scroll speed multiplier
+    const walk = (x - startX) * 2;
     container.scrollLeft = scrollLeft - walk;
   };
 
@@ -107,7 +107,7 @@ export default function Carousel({
         <button
           onClick={() => scrollByCard("prev")}
           disabled={!canScrollPrev}
-          className="p-2 rounded-full border border-border transition hover:bg-gray-50 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+          className="p-2 rounded-full border border-border transition hover:bg-gray-50 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
           aria-label="Previous card"
         >
           <svg width="20" height="20" viewBox="0 0 24 24">
@@ -123,7 +123,7 @@ export default function Carousel({
         <button
           onClick={() => scrollByCard("next")}
           disabled={!canScrollNext}
-          className="p-2 rounded-full border border-border transition hover:bg-gray-50 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+          className="p-2 rounded-full border border-border transition hover:bg-gray-50 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
           aria-label="Next card"
         >
           <svg width="20" height="20" viewBox="0 0 24 24">
@@ -144,7 +144,7 @@ export default function Carousel({
         onMouseUp={handleMouseUp}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
-        className="flex gap-4 overflow-x-auto scroll-smooth scrollbar-hide cursor-grab active:cursor-grabbing select-none"
+        className="flex gap-4 overflow-x-auto scroll-smooth scrollbar-hide cursor-grab active:cursor-grabbing select-none pb-4"
         style={{
           scrollSnapType: "x mandatory",
           WebkitOverflowScrolling: "touch",
@@ -154,7 +154,11 @@ export default function Carousel({
           <div
             key={app.id || app.appName}
             data-card
-            className="snap-start snap-always flex-shrink-0 w-[85%] sm:w-[70%] md:w-[calc(50%-8px)] lg:w-[calc(25%-12px)]"
+            /* Mobile: 1 card (w-full)
+               Medium (768px+): 2 cards (50% - 8px gap)
+               Large (1024px+): 3 cards (33.33% - 11px gap)
+            */
+            className="snap-start snap-always flex-shrink-0 w-full md:w-[calc(50%-8px)] lg:w-[calc(33.333%-10.66px)]"
             style={{ scrollSnapStop: "always" }}
           >
             <Card data={app} showVerifiedTick={showVerifiedTick} />
