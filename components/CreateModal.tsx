@@ -15,7 +15,10 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
   );
 
   // Step 1: Idea state
+  const [appName, setAppName] = useState("");
   const [appIdea, setAppIdea] = useState("");
+  const [appPrompt, setAppPrompt] = useState("");
+  const [appIconPreview, setAppIconPreview] = useState("");
 
   // Step 2: Token state
   const [tokenName, setTokenName] = useState("");
@@ -41,7 +44,10 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
   const handleClose = () => {
     // Reset state on close
     setStep("get-idea");
+    setAppName("");
     setAppIdea("");
+    setAppPrompt("");
+    setAppIconPreview("");
     setTokenName("");
     setTokenSymbol("");
     setTokenDescription("");
@@ -64,10 +70,20 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
     if (file) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        setTokenImagePreview(reader.result as string);
+        // Shared logic for setting previews
+        if (step === "get-idea") {
+          setAppIconPreview(reader.result as string);
+        } else {
+          setTokenImagePreview(reader.result as string);
+        }
       };
       reader.readAsDataURL(file);
     }
+  };
+
+  // Helper for word count
+  const getWordCount = (str: string) => {
+    return str.trim() === "" ? 0 : str.trim().split(/\s+/).length;
   };
 
   // Helper for progress bar
@@ -80,11 +96,11 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
   const getStepDescription = () => {
     switch (step) {
       case "get-idea":
-        return "Tell us about the app idea you want to build";
+        return "Tell us about the app you want to build";
       case "create-token":
-        return "Deploy your token to represent your idea";
+        return "Deploy your token to represent your app";
       case "success":
-        return "Your idea is saved!";
+        return "Your token is saved!";
       default:
         return "";
     }
@@ -129,22 +145,92 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
           {/* Step 1: Get Idea */}
           {step === "get-idea" && (
             <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4">
+              {/* App Name */}
               <div className="space-y-2">
                 <label className="text-xs font-bold text-text-muted uppercase tracking-widest">
-                  App Idea <span className="text-red-500">*</span>
+                  App Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  placeholder="Enter app name"
+                  value={appName}
+                  onChange={(e) => setAppName(e.target.value)}
+                  className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text shadow-sm"
+                />
+              </div>
+
+              {/* App Description */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-text-muted uppercase tracking-widest flex justify-between">
+                  <span>
+                    App Description <span className="text-red-500">*</span>
+                  </span>
+                  <span
+                    className={`text-[10px] font-normal ${getWordCount(appIdea) > 10 ? "text-red-500" : "text-text-muted"}`}
+                  >
+                    {getWordCount(appIdea)}/10 words
+                  </span>
                 </label>
                 <textarea
-                  placeholder="Describe your app idea..."
+                  placeholder="Describe your app"
                   value={appIdea}
                   onChange={(e) => setAppIdea(e.target.value)}
-                  rows={4}
+                  rows={2}
                   className="w-full px-4 py-4 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none shadow-sm"
                 />
-                <p className="text-[10px] text-text-muted/60">
-                  Describe your app with as much detail as possible about
-                  features, target audience, and goals.
-                </p>
               </div>
+
+              {/* App Prompt */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-text-muted uppercase tracking-widest">
+                  App Prompt <span className="text-red-500">*</span>
+                </label>
+                <textarea
+                  placeholder="Describe your app in detail"
+                  value={appPrompt}
+                  onChange={(e) => setAppPrompt(e.target.value)}
+                  rows={3}
+                  className="w-full px-4 py-4 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none shadow-sm"
+                />
+              </div>
+
+              {/* App Icon (Formerly Token Image) */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-text-muted uppercase tracking-widest">
+                  App Icon <span className="opacity-40">(optional)</span>
+                </label>
+                <div className="flex items-center gap-4">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    className="hidden"
+                    id="app-icon-upload"
+                  />
+                  <label
+                    htmlFor="app-icon-upload"
+                    className="px-5 py-3 bg-bg-secondary border border-border rounded-2xl hover:bg-bg transition-colors cursor-pointer text-sm font-bold text-text"
+                  >
+                    Choose Icon
+                  </label>
+                  {appIconPreview && (
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={appIconPreview}
+                        alt="Icon preview"
+                        className="w-12 h-12 rounded-xl object-cover border-2 border-border shadow-sm"
+                      />
+                      <button
+                        onClick={() => setAppIconPreview("")}
+                        className="text-red-500 hover:text-red-600 text-xs font-bold uppercase tracking-widest"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
               <div className="space-y-3">
                 {/* Farcaster */}
                 <div className="flex items-center justify-between p-3 bg-bg-secondary/40 rounded-xl border border-border-light">
@@ -200,6 +286,33 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
           {/* Step 2: Create Token */}
           {step === "create-token" && (
             <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+              <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-4">
+                <div className="flex items-start gap-3">
+                  <svg
+                    className="w-5 h-5 text-blue-700 flex-shrink-0 mt-0.5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                    />
+                  </svg>
+                  <div>
+                    <p className="text-sm font-medium text-blue-700">
+                      Generation Fee
+                    </p>
+                    <p className="text-xs text-blue-500 mt-1">
+                      You'll be charged{" "}
+                      <span className="font-bold">$10 USD</span> to deploy your
+                      app and token.
+                    </p>
+                  </div>
+                </div>
+              </div>
               {/* Token Name and Symbol in row */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
@@ -238,52 +351,12 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                   Description <span className="opacity-40">(optional)</span>
                 </label>
                 <textarea
-                  placeholder="Describe your token..."
+                  placeholder="Describe your token"
                   value={tokenDescription}
                   onChange={(e) => setTokenDescription(e.target.value)}
                   rows={2}
                   className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none"
                 />
-              </div>
-
-              {/* Token Image */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-text-muted uppercase">
-                  Token Image <span className="opacity-40">(optional)</span>
-                </label>
-                <div className="flex items-center gap-4">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageChange}
-                    className="hidden"
-                    id="token-image-upload"
-                  />
-                  <label
-                    htmlFor="token-image-upload"
-                    className="px-5 py-3 bg-bg-secondary border border-border rounded-2xl hover:bg-bg transition-colors cursor-pointer text-sm font-bold text-text"
-                  >
-                    Choose Image
-                  </label>
-                  {tokenImagePreview && (
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={tokenImagePreview}
-                        alt="Token preview"
-                        className="w-12 h-12 rounded-xl object-cover border-2 border-border shadow-sm"
-                      />
-                      <button
-                        onClick={() => setTokenImagePreview("")}
-                        className="text-red-500 hover:text-red-600 text-xs font-bold uppercase tracking-widest"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  )}
-                </div>
-                <p className="text-xs text-text-muted/60 mt-1">
-                  PNG, JPG, or GIF. Max 5MB.
-                </p>
               </div>
 
               {/* Creator Vault Configuration */}
@@ -492,8 +565,8 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                   Saved Successfully!
                 </h3>
                 <p className="text-text-muted leading-relaxed">
-                  Your app idea has been saved successfully. You'll be notified
-                  once your token has been generated.
+                  Your token has launched. You'll be notified once your app has
+                  been generated.
                 </p>
               </div>
             </div>
@@ -512,10 +585,15 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
               </button>
               <button
                 onClick={() => setStep("create-token")}
-                disabled={!appIdea.trim()}
+                disabled={
+                  !appIdea.trim() ||
+                  !appName.trim() ||
+                  !appPrompt.trim() ||
+                  getWordCount(appIdea) > 10
+                }
                 className="px-8 py-3 bg-primary text-white rounded-full font-bold transition-all shadow-lg disabled:opacity-20 hover:bg-primary-hover"
               >
-                Submit
+                Generate
               </button>
             </>
           )}
@@ -537,7 +615,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                 }
                 className="px-8 py-3 bg-primary text-white rounded-full font-bold transition-all shadow-lg disabled:opacity-20 flex items-center gap-2 hover:bg-primary-hover"
               >
-                Create Token
+                Launch
               </button>
             </>
           )}
