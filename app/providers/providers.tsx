@@ -1,9 +1,12 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { PrivyProvider } from "@privy-io/react-auth";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const [queryClient] = useState(() => new QueryClient());
+
   useEffect(() => {
     console.log("Privy App ID:", process.env.NEXT_PUBLIC_PRIVY_APP_ID);
     console.log("Privy App ID exists:", !!process.env.NEXT_PUBLIC_PRIVY_APP_ID);
@@ -17,8 +20,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
           typeof first === "string"
             ? first
             : first && typeof first.toString === "function"
-            ? String(first)
-            : "";
+              ? String(first)
+              : "";
       } catch {
         // If we couldn't stringify the arg, fall through and forward (safer)
         try {
@@ -62,7 +65,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           console.log(
             "[dev] console.error forwarding failed:",
             applyErr,
-            ...args
+            ...args,
           );
         } catch {
           // last resort: swallow
@@ -82,9 +85,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <h2 className="text-xl font-bold text-red-600 mb-4">Configuration Error</h2>
-          <p className="text-gray-600">NEXT_PUBLIC_PRIVY_APP_ID environment variable is not set.</p>
-          <p className="text-gray-500 text-sm mt-2">Please check your .env file and restart the server.</p>
+          <h2 className="text-xl font-bold text-red-600 mb-4">
+            Configuration Error
+          </h2>
+          <p className="text-gray-600">
+            NEXT_PUBLIC_PRIVY_APP_ID environment variable is not set.
+          </p>
+          <p className="text-gray-500 text-sm mt-2">
+            Please check your .env file and restart the server.
+          </p>
         </div>
       </div>
     );
@@ -92,41 +101,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <React.Fragment key="privy-root">
-      <PrivyProvider
-        appId={privyAppId}
-        config={{
-          appearance: {
-            theme: "light",
-          },
-          loginMethods: ["wallet"],
-          // Configure Base as the default network
-          defaultChain: {
-            id: 8453,
-            name: "Base",
-            network: "base",
-            nativeCurrency: {
-              name: "Ether",
-              symbol: "ETH",
-              decimals: 18,
+      <QueryClientProvider client={queryClient}>
+        <PrivyProvider
+          appId={privyAppId}
+          config={{
+            appearance: {
+              theme: "light",
             },
-            rpcUrls: {
-              default: {
-                http: ["https://mainnet.base.org"],
-              },
-              public: {
-                http: ["https://mainnet.base.org"],
-              },
-            },
-            blockExplorers: {
-              default: {
-                name: "BaseScan",
-                url: "https://basescan.org",
-              },
-            },
-          },
-          // Supported chains
-          supportedChains: [
-            {
+            loginMethods: ["wallet"],
+            // Configure Base as the default network
+            defaultChain: {
               id: 8453,
               name: "Base",
               network: "base",
@@ -150,11 +134,38 @@ export function Providers({ children }: { children: React.ReactNode }) {
                 },
               },
             },
-          ],
-        }}
-      >
-        {children}
-      </PrivyProvider>
+            // Supported chains
+            supportedChains: [
+              {
+                id: 8453,
+                name: "Base",
+                network: "base",
+                nativeCurrency: {
+                  name: "Ether",
+                  symbol: "ETH",
+                  decimals: 18,
+                },
+                rpcUrls: {
+                  default: {
+                    http: ["https://mainnet.base.org"],
+                  },
+                  public: {
+                    http: ["https://mainnet.base.org"],
+                  },
+                },
+                blockExplorers: {
+                  default: {
+                    name: "BaseScan",
+                    url: "https://basescan.org",
+                  },
+                },
+              },
+            ],
+          }}
+        >
+          {children}
+        </PrivyProvider>
+      </QueryClientProvider>
     </React.Fragment>
   );
 }
