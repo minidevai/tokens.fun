@@ -249,7 +249,7 @@ export default React.memo(function Card({
                 </div>
 
                 {/* Hover Card Content */}
-                <div className="invisible opacity-0 group-hover/creator:visible group-hover/creator:opacity-100 absolute -bottom-16 right-full pr-2 mb-2 z-50 transition-all duration-300">
+                <div className="invisible opacity-0 group-hover/creator:visible group-hover/creator:opacity-100 absolute -bottom-16 right-full pr-2 mb-2 z-10 transition-all duration-300">
                   {hasFarcaster ? (
                     <div className="w-64 p-2 bg-bg border border-border rounded-[1.5rem]">
                       <div className="flex flex-col gap-2">
