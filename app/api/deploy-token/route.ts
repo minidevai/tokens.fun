@@ -28,6 +28,7 @@ import { eq } from "drizzle-orm";
 
 // Admin wallet configuration
 const ADMIN_WALLET = process.env.ADMIN_WALLET_ADDRESS as Hex;
+const BUYBACK_WALLET = process.env.BUYBACK_WALLET_ADDRESS as Hex;
 const ADMIN_PRIVATE_KEY = process.env.ADMIN_PRIVATE_KEY as Hex;
 
 if (!ADMIN_WALLET) {
@@ -91,6 +92,18 @@ const STANDARD_POSITIONS = [
 ];
 
 export async function POST(request: NextRequest) {
+  // DISABLED: This endpoint is deprecated and disabled for security reasons.
+  // It previously allowed unauthenticated token deployment using admin private key.
+  // Use client-side deployment with user wallet signing instead.
+  return NextResponse.json(
+    {
+      error: "Endpoint disabled",
+      message: "This endpoint has been disabled for security. Use client-side deployment instead.",
+    },
+    { status: 410 } // 410 Gone
+  );
+
+  /* DISABLED CODE - DO NOT ENABLE WITHOUT AUTHENTICATION
   console.warn("[DEPRECATED] /api/deploy-token is deprecated. Use client-side deployment with user wallet signing instead.");
   
   try {
@@ -164,7 +177,7 @@ export async function POST(request: NextRequest) {
         positions: STANDARD_POSITIONS,
       },
 
-      // Rewards split: 40% to user, 60% to admin
+      // Rewards split: 40% to user, 50% to admin, 10% to buyback wallet
       rewards: {
         recipients: [
           {
@@ -176,7 +189,13 @@ export async function POST(request: NextRequest) {
           {
             recipient: ADMIN_WALLET || account.address,
             admin: ADMIN_WALLET || account.address,
-            bps: 6_000, // 60%
+            bps: 5_000, // 50%
+            feeIn: "Paired", // WETH only (requires feeConversion locker)
+          },
+          {
+            recipient: BUYBACK_WALLET || account.address,
+            admin: BUYBACK_WALLET || account.address,
+            bps: 1_000, // 10% (for MINI buyback and burn)
             feeIn: "Paired", // WETH only (requires feeConversion locker)
           },
         ],
@@ -371,4 +390,5 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+  END DISABLED CODE */
 }

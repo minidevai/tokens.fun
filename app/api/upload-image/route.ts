@@ -8,8 +8,39 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
+// Simple rate limiting for uploads (in-memory, resets on server restart)
+const uploadRateLimit = new Map<string, { count: number; resetAt: number }>();
+const MAX_UPLOADS_PER_HOUR = 10;
+
+function getClientIp(request: NextRequest): string {
+  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() 
+    || request.headers.get("x-real-ip") 
+    || "unknown";
+}
+
 export async function POST(request: NextRequest) {
   try {
+    // Rate limiting
+    const clientIp = getClientIp(request);
+    const now = Date.now();
+    const rateData = uploadRateLimit.get(clientIp);
+    
+    if (rateData) {
+      if (now < rateData.resetAt) {
+        if (rateData.count >= MAX_UPLOADS_PER_HOUR) {
+          return NextResponse.json(
+            { error: "Rate limit exceeded. Please try again later." },
+            { status: 429 }
+          );
+        }
+        rateData.count++;
+      } else {
+        uploadRateLimit.set(clientIp, { count: 1, resetAt: now + 3600000 });
+      }
+    } else {
+      uploadRateLimit.set(clientIp, { count: 1, resetAt: now + 3600000 });
+    }
+
     const formData = await request.formData();
     const file = formData.get("file") as File;
 
@@ -20,18 +51,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate file type
-    if (!file.type.startsWith("image/")) {
+    // Validate file type - only allow specific image types
+    const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
       return NextResponse.json(
-        { error: "File must be an image" },
+        { error: "File must be an image (JPEG, PNG, GIF, or WebP)" },
         { status: 400 }
       );
     }
 
-    // Validate file size (max 10MB)
-    if (file.size > 10 * 1024 * 1024) {
+    // Validate file size (max 5MB - reduced from 10MB)
+    if (file.size > 5 * 1024 * 1024) {
       return NextResponse.json(
-        { error: "File size must be less than 10MB" },
+        { error: "File size must be less than 5MB" },
         { status: 400 }
       );
     }

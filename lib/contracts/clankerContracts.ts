@@ -19,6 +19,12 @@ export const CLANKER_CONTRACTS = {
   
   // Common tokens
   WETH: "0x4200000000000000000000000000000000000006",
+  
+  // MINI token (for buyback and burn)
+  MINI: "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07",
+  
+  // Burn address (tokens sent here are permanently removed from circulation)
+  BURN_ADDRESS: "0x000000000000000000000000000000000000dEaD",
 } as const;
 
 // ClankerFeeLocker ABI - for claiming LP fees

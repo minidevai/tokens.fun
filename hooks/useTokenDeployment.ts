@@ -71,8 +71,11 @@ const STANDARD_POSITIONS = [
   },
 ];
 
-// Platform wallet for 60% of rewards
+// Platform wallet for 50% of rewards
 const PLATFORM_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET as Hex;
+
+// Buyback wallet for 10% of rewards (used for MINI buyback and burn)
+const BUYBACK_WALLET = process.env.NEXT_PUBLIC_BUYBACK_WALLET as Hex;
 
 export function useTokenDeployment() {
   const { authenticated, user } = usePrivy();
@@ -170,7 +173,7 @@ export function useTokenDeployment() {
             positions: STANDARD_POSITIONS,
           },
 
-          // Rewards split: 40% to user, 60% to platform (SDK expects object with recipients array)
+          // Rewards split: 40% to user, 50% to platform, 10% to buyback wallet
           rewards: {
             recipients: [
               {
@@ -182,7 +185,13 @@ export function useTokenDeployment() {
               {
                 recipient: PLATFORM_WALLET as Hex,
                 admin: PLATFORM_WALLET as Hex,
-                bps: 6000, // 60% in basis points
+                bps: 5000, // 50% in basis points
+                feeIn: "Paired", // WETH only (requires feeConversion locker)
+              },
+              {
+                recipient: BUYBACK_WALLET as Hex,
+                admin: BUYBACK_WALLET as Hex,
+                bps: 1000, // 10% in basis points (for MINI buyback and burn)
                 feeIn: "Paired", // WETH only (requires feeConversion locker)
               },
             ],
@@ -253,6 +262,7 @@ export function useTokenDeployment() {
 
         console.log("Deploying token with user wallet:", config.userWalletAddress);
         console.log("Platform wallet (admin):", PLATFORM_WALLET);
+        console.log("Buyback wallet:", BUYBACK_WALLET);
         console.log("Token config:", JSON.stringify(tokenConfig, null, 2));
 
         // Deploy the token - this will prompt user to sign the transaction
