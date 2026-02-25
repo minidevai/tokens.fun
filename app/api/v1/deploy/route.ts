@@ -63,6 +63,7 @@ import {
 
 // Wallet configuration
 const ADMIN_WALLET = process.env.ADMIN_WALLET_ADDRESS as Hex;
+const BUYBACK_WALLET = process.env.BUYBACK_WALLET_ADDRESS as Hex;
 const TOKENS_GAS_WALLET_PRIVATE_KEY = process.env.TOKENS_GAS_WALLET_PRIVATE_KEY as Hex;
 const DEPLOY_API_KEY = process.env.DEPLOY_API_KEY;
 
@@ -388,7 +389,7 @@ export async function POST(request: NextRequest) {
         positions: STANDARD_POSITIONS,
       },
 
-      // Rewards split: 40% to creator, 60% to platform
+      // Rewards split: 40% to creator, 50% to platform, 10% to buyback wallet
       rewards: {
         recipients: [
           {
@@ -400,7 +401,13 @@ export async function POST(request: NextRequest) {
           {
             recipient: ADMIN_WALLET || account.address,
             admin: ADMIN_WALLET || account.address,
-            bps: 6_000, // 60%
+            bps: 5_000, // 50%
+            token: "Both",
+          },
+          {
+            recipient: BUYBACK_WALLET || account.address,
+            admin: BUYBACK_WALLET || account.address,
+            bps: 1_000, // 10% (for MINI buyback and burn)
             token: "Both",
           },
         ],
