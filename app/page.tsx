@@ -149,6 +149,7 @@ async function getOurTokens(
               label: "24h△",
               value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
             },
+            { id: "revenue", label: "Revenue", value: formatMoney(mcap) }, // need to change with revenue data
           ],
           // Creator social fields
           creatorFarcasterUsername:

@@ -186,7 +186,7 @@ export default React.memo(function Card({
 
         {/* Stats and Builder Section in same line */}
         <div className="flex items-start justify-between mb-7">
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-4 gap-3">
             {stats.map((stat) => (
               <div key={stat.id} className="flex flex-col min-w-0">
                 <div className="text-[10px] mb-2.5 font-bold uppercase text-gray-400 truncate">
