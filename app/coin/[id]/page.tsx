@@ -36,8 +36,8 @@ interface OurTokenData {
 async function fetchOurToken(address: string): Promise<OurTokenData | null> {
   try {
     const res = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/our-token?contractAddress=${address}`,
-      { next: { revalidate: 60 } }
+      `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/our-token?contractAddress=${address}`,
+      { next: { revalidate: 60 } },
     );
     if (!res.ok) return null;
     const json = await res.json();
@@ -61,8 +61,8 @@ async function fetchMarketData(address: string): Promise<MarketData | null> {
   try {
     // Fetch live data (no cache) for token details page
     const res = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/market-data?tokenAddress=${address}&live=true`,
-      { cache: 'no-store' }
+      `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/market-data?tokenAddress=${address}&live=true`,
+      { cache: "no-store" },
     );
     if (!res.ok) return null;
     const json = await res.json();
@@ -86,17 +86,20 @@ interface SocialProfile {
   twitter?: ProfileData;
 }
 
-async function fetchSocialProfile(farcasterUsername?: string | null, twitterHandle?: string | null): Promise<SocialProfile | null> {
+async function fetchSocialProfile(
+  farcasterUsername?: string | null,
+  twitterHandle?: string | null,
+): Promise<SocialProfile | null> {
   if (!farcasterUsername && !twitterHandle) return null;
-  
+
   try {
     const params = new URLSearchParams();
-    if (farcasterUsername) params.set('farcasterUsername', farcasterUsername);
-    if (twitterHandle) params.set('twitterHandle', twitterHandle);
-    
+    if (farcasterUsername) params.set("farcasterUsername", farcasterUsername);
+    if (twitterHandle) params.set("twitterHandle", twitterHandle);
+
     const res = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/social-profile?${params.toString()}`,
-      { next: { revalidate: 3600 } } // Cache for 1 hour
+      `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/social-profile?${params.toString()}`,
+      { next: { revalidate: 3600 } }, // Cache for 1 hour
     );
     if (!res.ok) return null;
     const json = await res.json();
@@ -112,16 +115,19 @@ export default async function CoinPage({ params }: Props) {
 
   // Fetch token first to get social usernames
   const token = await fetchOurToken(id);
-  
+
   // If token not found, return 404
   if (!token) notFound();
 
   // Fetch market data and social profile in parallel
   const [marketData, socialProfile] = await Promise.all([
     fetchMarketData(id),
-    fetchSocialProfile(token.creatorFarcasterUsername, token.creatorTwitterHandle),
+    fetchSocialProfile(
+      token.creatorFarcasterUsername,
+      token.creatorTwitterHandle,
+    ),
   ]);
-  
+
   console.log("[CoinPage] Token data:", token);
   console.log("[CoinPage] Market data:", marketData);
   console.log("[CoinPage] Social profile:", socialProfile);
@@ -139,9 +145,10 @@ export default async function CoinPage({ params }: Props) {
   const tokenSymbol = token.symbol;
   const tokenDescription = token.description || `${tokenSymbol} token`;
   const tokenImage = token.imageUrl || undefined;
-  
+
   // Display handle: prefer Farcaster, then Twitter (no address fallback)
-  const displayHandle = token.creatorFarcasterUsername || token.creatorTwitterHandle || "";
+  const displayHandle =
+    token.creatorFarcasterUsername || token.creatorTwitterHandle || "";
 
   // Market data from DexScreener (live)
   const marketCap = marketData?.marketCap || 0;
@@ -156,9 +163,26 @@ export default async function CoinPage({ params }: Props) {
     authorAvatar: tokenImage,
     description: tokenDescription,
     stats: [
-      { id: "mktcap", label: "Market Cap", value: marketCap > 0 ? formatNumber(marketCap) : "—" },
-      { id: "24h", label: "24h Volume", value: volume24h > 0 ? formatNumber(volume24h) : "—" },
-      { id: "24h△", label: "24h Change", value: `${priceChange24h > 0 ? "+" : ""}${priceChange24h.toFixed(2)}%` },
+      {
+        id: "mktcap",
+        label: "Market Cap",
+        value: marketCap > 0 ? formatNumber(marketCap) : "—",
+      },
+      {
+        id: "24h",
+        label: "24h Volume",
+        value: volume24h > 0 ? formatNumber(volume24h) : "—",
+      },
+      {
+        id: "24h△",
+        label: "24h Change",
+        value: `${priceChange24h > 0 ? "+" : ""}${priceChange24h.toFixed(2)}%`,
+      },
+      {
+        id: "revenue",
+        label: "Revenue",
+        value: marketCap > 0 ? formatNumber(marketCap) : "—",
+      },
     ],
     // Creator social fields
     creatorFarcasterUsername: token.creatorFarcasterUsername || undefined,
@@ -189,7 +213,7 @@ export default async function CoinPage({ params }: Props) {
     locker: token.locker,
     feeType: token.feeType,
   };
-  
+
   console.log("[CoinPage] tokenDetails:", tokenDetails);
 
   return (
@@ -221,10 +245,15 @@ export default async function CoinPage({ params }: Props) {
         {/* LEFT: GeckoTerminal */}
         <section className="">
           {tokenDetails.poolAddress ? (
-            <GeckoTerminal poolAddress={tokenDetails.poolAddress} chainId={tokenDetails.chainId} />
+            <GeckoTerminal
+              poolAddress={tokenDetails.poolAddress}
+              chainId={tokenDetails.chainId}
+            />
           ) : (
             <div className="flex items-center justify-center h-full bg-gray-100 rounded-lg">
-              <p className="text-gray-500">Chart not available - Pool data pending</p>
+              <p className="text-gray-500">
+                Chart not available - Pool data pending
+              </p>
             </div>
           )}
         </section>

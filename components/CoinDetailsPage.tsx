@@ -714,7 +714,7 @@ export default function CoinDetailsPage({
           />
 
           {/* Stats */}
-          <div className="grid grid-cols-3 gap-3 mb-4 lg:mb-10">
+          <div className="grid grid-cols-4 gap-3 mb-4 lg:mb-10">
             {data.stats
               .filter((stat) => stat.id !== "eth")
               .map((stat) => (
