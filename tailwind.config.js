@@ -58,6 +58,7 @@ module.exports = {
       fontFamily: {
         title: "var(--font-funnel-display)",
         body: "var(--font-funnel-sans)",
+        sans: "var(--font-awesome-serif)",
       },
     },
   },

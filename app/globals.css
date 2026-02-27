@@ -38,6 +38,7 @@ body.modal-open {
   /* Font variables (from next/font) */
   --font-funnel-display: "";
   --font-funnel-sans: "";
+  --font-awesome-serif: "";
 
   /* Success Colors */
   --color-success-50: #f0fdf4;
@@ -112,4 +113,23 @@ body {
 
 .animate-ticker:hover {
   animation-play-state: paused;
+}
+
+.app-container {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image:
+    linear-gradient(color-mix(in oklch, var(--color-text) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--color-text) 4%, transparent) 1px, transparent 1px);
+  background-size: 12px 15px;
+  pointer-events: none;
+  z-index: 0;
+
+  /* The Mask Fade Effect */
+  -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
 }

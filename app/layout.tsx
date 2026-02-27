@@ -4,6 +4,7 @@ import "./globals.css";
 import { ReactNode } from "react";
 import { Providers } from "./providers/providers";
 import { ModalProvider } from "./providers/ModalProvider";
+import localFont from "next/font/local";
 
 const funnelDisplay = Funnel_Display({
   variable: "--font-funnel-display",
@@ -13,6 +14,12 @@ const funnelDisplay = Funnel_Display({
 const funnelSans = Funnel_Sans({
   variable: "--font-funnel-sans",
   subsets: ["latin"],
+});
+
+const awesomeSerif = localFont({
+  src: "../public/fonts/Awesome-serif-VAR-VF.ttf",
+  variable: "--font-awesome-serif",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -164,7 +171,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <meta name="apple-mobile-web-app-title" content="Tokens.fun" />
       </head>
       <body
-        className={`${funnelDisplay.variable} ${funnelSans.variable} font-title antialiased selection:text-bg selection:bg-text`}
+        className={`${funnelDisplay.variable} ${funnelSans.variable} ${awesomeSerif.variable} font-title antialiased selection:text-bg selection:bg-text`}
       >
         <Providers>
           <ModalProvider>{children}</ModalProvider>
