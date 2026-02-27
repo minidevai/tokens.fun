@@ -5,6 +5,7 @@ import GeckoTerminal from "@/components/GeckoTerminal";
 import Navbar from "@/components/NavBar";
 import { notFound } from "next/navigation";
 import { FiArrowUpRight } from "react-icons/fi";
+import TokenViewSection from "@/components/TokenViewSection";
 
 type ParamsPromise = Promise<{ id: string }>;
 type Props = { params: ParamsPromise };
@@ -222,19 +223,12 @@ export default async function CoinPage({ params }: Props) {
 
       <div className="flex justify-between px-5 pt-3">
         <Link href="/">
-          <button
-            className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh]
-      inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-gray-400"
-          >
+          <button className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-gray-400">
             <IoArrowBack /> Back
           </button>
         </Link>
-
         <Link href={`/coin/${id}/admin`}>
-          <button
-            className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh]
-              inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400"
-          >
+          <button className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400">
             Admin <FiArrowUpRight />
           </button>
         </Link>
@@ -242,21 +236,12 @@ export default async function CoinPage({ params }: Props) {
 
       {/* 2-column layout */}
       <main className="grid grid-cols-1 md:grid-cols-[1fr_480px] gap-6 w-full p-5 pt-4 md:h-[78vh]">
-        {/* LEFT: GeckoTerminal */}
-        <section className="">
-          {tokenDetails.poolAddress ? (
-            <GeckoTerminal
-              poolAddress={tokenDetails.poolAddress}
-              chainId={tokenDetails.chainId}
-            />
-          ) : (
-            <div className="flex items-center justify-center h-full bg-gray-100 rounded-lg">
-              <p className="text-gray-500">
-                Chart not available - Pool data pending
-              </p>
-            </div>
-          )}
-        </section>
+        {/* LEFT: Section with integrated toggles */}
+        <TokenViewSection
+          poolAddress={token.poolId || null}
+          chainId={8453}
+          contractAddress={token.tokenAddress}
+        />
 
         {/* RIGHT: Coin Details */}
         <aside className="h-[80vh] lg:h-full overflow-hidden flex flex-col">
