@@ -10,9 +10,13 @@ export default function Header() {
         >
           {/* Background image with fading gradient for Desktop */}
           <div
-            className="absolute inset-0 bg-cover"
+            className="absolute inset-0"
             style={{
-              backgroundImage: `linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.7) 20%), url('/images/white_dotted_grid.png')`,
+              backgroundImage: `
+              linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 1) 90%),
+              radial-gradient(circle, #d1d5db 1px, transparent 1px)
+              `,
+              backgroundSize: "100% 100%, 15px 15px",
             }}
           />
 
