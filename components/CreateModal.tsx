@@ -6,6 +6,7 @@ import { EarnKit } from "@earnkit/earn";
 import { usePrivy } from "@privy-io/react-auth";
 import TopUpDialog from "./top-up-dialog";
 import { IoIosWarning } from "react-icons/io";
+import { FieldLabel, SectionHeader } from "./create/FieldBits";
 
 interface CreateModalProps {
   isOpen: boolean;
@@ -15,13 +16,12 @@ interface CreateModalProps {
 export function CreateModal({ isOpen, onClose }: CreateModalProps) {
   const { authenticated, login, user } = usePrivy();
 
-  // Navigation state
-  const [step, setStep] = useState<"get-idea" | "create-token" | "success">(
-    "get-idea",
-  );
+  // Navigation state - Now only two steps
+  const [step, setStep] = useState<"create-token" | "success">("create-token");
+
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   // Step 1: Idea state
-  const [appName, setAppName] = useState("");
   const [appIdea, setAppIdea] = useState("");
   const [appPrompt, setAppPrompt] = useState("");
   const [appIconPreview, setAppIconPreview] = useState("");
@@ -29,8 +29,6 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
   // Step 2: Token state
   const [tokenName, setTokenName] = useState("");
   const [tokenSymbol, setTokenSymbol] = useState("");
-  const [tokenDescription, setTokenDescription] = useState("");
-  const [tokenImagePreview, setTokenImagePreview] = useState("");
 
   // Vault configuration state
   const [enableVault, setEnableVault] = useState(false);
@@ -45,19 +43,29 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
   const [tokenTelegram, setTokenTelegram] = useState("");
   const [tokenFarcaster, setTokenFarcaster] = useState("");
 
+  // Example state additions for CreateModal.tsx
+  const [showMetadata, setShowMetadata] = useState(false);
+  const [showInitialBuy, setShowInitialBuy] = useState(false);
+  const [showVesting, setShowVesting] = useState(false);
+  const [showRewards, setShowRewards] = useState(false);
+
+  // Reward Recipient State
+  const [rewardAddress, setRewardAddress] = useState("");
+  const [rewardToken, setRewardToken] = useState<"WETH" | "CLANKER" | "BOTH">(
+    "WETH",
+  );
+  const [rewardPercentage, setRewardPercentage] = useState("100");
+
   const [creatorWallet, setCreatorWallet] = useState("");
 
   const handleClose = () => {
     // Reset state on close
-    setStep("get-idea");
-    setAppName("");
+    setStep("create-token");
     setAppIdea("");
     setAppPrompt("");
     setAppIconPreview("");
     setTokenName("");
     setTokenSymbol("");
-    setTokenDescription("");
-    setTokenImagePreview("");
     setEnableVault(false);
     setVaultPercentage(20);
     setVaultLockupDays(30);
@@ -68,6 +76,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
     setTokenTelegram("");
     setTokenFarcaster("");
     setCreatorWallet("");
+    setAgreedToTerms(false);
     onClose();
   };
 
@@ -76,12 +85,8 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
     if (file) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        // Shared logic for setting previews
-        if (step === "get-idea") {
-          setAppIconPreview(reader.result as string);
-        } else {
-          setTokenImagePreview(reader.result as string);
-        }
+        // Since steps are merged, we prioritize App Icon then Token Preview
+        setAppIconPreview(reader.result as string);
       };
       reader.readAsDataURL(file);
     }
@@ -100,19 +105,16 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
     return str.trim() === "" ? 0 : str.trim().split(/\s+/).length;
   };
 
-  // Helper for progress bar
+  // Helper for progress bar - Now updated for 2 steps
   const getStepNumber = () => {
-    if (step === "get-idea") return 1;
-    if (step === "create-token") return 2;
-    return 3;
+    if (step === "create-token") return 1;
+    return 2;
   };
 
   const getStepDescription = () => {
     switch (step) {
-      case "get-idea":
-        return "Tell us about the app you want to build";
       case "create-token":
-        return "Deploy your token to represent your app";
+        return "Tell us about your app and deploy your token";
       case "success":
         return "Your token is saved!";
       default:
@@ -134,7 +136,6 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
       hasApiKey: !!apiKey,
     });
 
-    // If credits are disabled, return null to disable the credit system
     if (credsOff) {
       console.log("💰 Credits disabled via CREDS_OFF flag");
       return null;
@@ -199,9 +200,9 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                 </div>
               </div>
 
-              {/* Progress Step Indicators */}
+              {/* Progress Step Indicators - Updated for 2 steps */}
               <div className="flex items-center gap-2 mt-6">
-                {[1, 2, 3].map((stepIdx) => (
+                {[1, 2].map((stepIdx) => (
                   <div
                     key={stepIdx}
                     className={`h-1.5 flex-1 rounded-full transition-all ${
@@ -214,92 +215,109 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
 
             {/* Content Section */}
             <div className="p-8 overflow-y-auto flex-1 bg-bg custom-scrollbar">
-              {/* Step 1: Get Idea */}
-              {step === "get-idea" && (
-                <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4">
-                  {/* App Name */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-text-muted uppercase tracking-widest">
-                      App Name <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Enter app name"
-                      value={appName}
-                      onChange={(e) => setAppName(e.target.value)}
-                      className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text shadow-sm"
-                    />
-                  </div>
+              {/* Step 1: Combined Idea & Create Token */}
+              {step === "create-token" && (
+                <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4">
+                  {/* APP IDEA SECTION (Formerly Step 1) */}
+                  <div className="space-y-5">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-text-muted uppercase">
+                          Name <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g., My App Token"
+                          value={tokenName}
+                          onChange={(e) => setTokenName(e.target.value)}
+                          maxLength={50}
+                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-text-muted uppercase">
+                          Ticker <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g., MTK"
+                          value={tokenSymbol}
+                          onChange={(e) =>
+                            setTokenSymbol(e.target.value.toUpperCase())
+                          }
+                          maxLength={10}
+                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
+                        />
+                      </div>
+                    </div>
 
-                  {/* App Description */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-text-muted uppercase tracking-widest flex justify-between">
-                      <span>
-                        App Description <span className="text-red-500">*</span>
-                      </span>
-                      <span
-                        className={`text-[10px] font-normal ${getWordCount(appIdea) > 10 ? "text-red-500" : "text-text-muted"}`}
-                      >
-                        {getWordCount(appIdea)}/10 words
-                      </span>
-                    </label>
-                    <textarea
-                      placeholder="Describe your app"
-                      value={appIdea}
-                      onChange={(e) => setAppIdea(e.target.value)}
-                      rows={2}
-                      className="w-full px-4 py-4 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none shadow-sm"
-                    />
-                  </div>
-
-                  {/* App Prompt */}
-                  <div className="space-y-2">
-                    <label className="text-xs font-bold text-text-muted uppercase tracking-widest">
-                      App Prompt <span className="text-red-500">*</span>
-                    </label>
-                    <textarea
-                      placeholder="Describe your app in detail"
-                      value={appPrompt}
-                      onChange={(e) => setAppPrompt(e.target.value)}
-                      rows={3}
-                      className="w-full px-4 py-4 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none shadow-sm"
-                    />
-                  </div>
-
-                  {/* App Icon (Formerly Token Image) */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-text-muted uppercase tracking-widest">
-                      App Icon <span className="opacity-40">(optional)</span>
-                    </label>
-                    <div className="flex items-center gap-4">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleImageChange}
-                        className="hidden"
-                        id="app-icon-upload"
-                      />
-                      <label
-                        htmlFor="app-icon-upload"
-                        className="px-5 py-3 bg-bg-secondary border border-border rounded-2xl hover:bg-bg transition-colors cursor-pointer text-sm font-bold text-text"
-                      >
-                        Choose Icon
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-text-muted uppercase tracking-widest">
+                        Image <span className="opacity-40">(optional)</span>
                       </label>
-                      {appIconPreview && (
-                        <div className="flex items-center gap-3">
-                          <img
-                            src={appIconPreview}
-                            alt="Icon preview"
-                            className="w-12 h-12 rounded-xl object-cover border-2 border-border shadow-sm"
-                          />
-                          <button
-                            onClick={() => setAppIconPreview("")}
-                            className="text-red-500 hover:text-red-600 text-xs font-bold uppercase tracking-widest"
-                          >
-                            Remove
-                          </button>
-                        </div>
-                      )}
+                      <div className="flex items-center gap-4">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageChange}
+                          className="hidden"
+                          id="app-icon-upload"
+                        />
+                        <label
+                          htmlFor="app-icon-upload"
+                          className="px-5 py-5 bg-bg-secondary border border-border rounded-2xl hover:bg-bg transition-colors cursor-pointer text-sm font-bold text-text"
+                        >
+                          Choose Image
+                        </label>
+                        {appIconPreview && (
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={appIconPreview}
+                              alt="Icon preview"
+                              className="w-12 h-12 rounded-xl object-cover border-2 border-border shadow-sm"
+                            />
+                            <button
+                              onClick={() => setAppIconPreview("")}
+                              className="text-red-500 hover:text-red-600 text-xs font-bold uppercase tracking-widest"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-text-muted uppercase tracking-widest flex justify-between">
+                        <span>
+                          Description <span className="text-red-500">*</span>
+                        </span>
+                        <span
+                          className={`text-[10px] font-normal ${getWordCount(appIdea) > 10 ? "text-red-500" : "text-text-muted"}`}
+                        >
+                          {getWordCount(appIdea)}/10 words
+                        </span>
+                      </label>
+                      <textarea
+                        placeholder="Describe your app"
+                        value={appIdea}
+                        onChange={(e) => setAppIdea(e.target.value)}
+                        rows={2}
+                        className="w-full px-4 py-4 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none shadow-sm"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold text-text-muted uppercase tracking-widest">
+                        App Prompt <span className="text-red-500">*</span>
+                      </label>
+                      <textarea
+                        placeholder="Describe your app in detail"
+                        value={appPrompt}
+                        onChange={(e) => setAppPrompt(e.target.value)}
+                        rows={3}
+                        className="w-full px-4 py-4 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none shadow-sm"
+                      />
                     </div>
                   </div>
 
@@ -354,13 +372,8 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                       </button>
                     </div>
                   </div>
-                </div>
-              )}
 
-              {/* Step 2: Create Token */}
-              {step === "create-token" && (
-                <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
-                  <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-4">
+                  {/* <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-4">
                     <div className="flex items-start gap-3">
                       <svg
                         className="w-5 h-5 text-blue-700 flex-shrink-0 mt-0.5"
@@ -386,55 +399,10 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                         </p>
                       </div>
                     </div>
-                  </div>
-                  {/* Token Name and Symbol in row */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-text-muted uppercase">
-                        Token Name <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g., My Token"
-                        value={tokenName}
-                        onChange={(e) => setTokenName(e.target.value)}
-                        maxLength={50}
-                        className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-text-muted uppercase">
-                        Token Symbol <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g., MTK"
-                        value={tokenSymbol}
-                        onChange={(e) =>
-                          setTokenSymbol(e.target.value.toUpperCase())
-                        }
-                        maxLength={10}
-                        className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm uppercase text-text"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Description */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-text-muted uppercase">
-                      Description <span className="opacity-40">(optional)</span>
-                    </label>
-                    <textarea
-                      placeholder="Describe your token"
-                      value={tokenDescription}
-                      onChange={(e) => setTokenDescription(e.target.value)}
-                      rows={2}
-                      className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none"
-                    />
-                  </div>
+                  </div> */}
 
                   {/* Creator Vault Configuration */}
-                  <div className="pt-4 border-t border-border-light">
+                  {/* <div className="pt-4 border-t border-border-light">
                     <div className="flex items-center justify-between mb-4">
                       <div>
                         <h4 className="text-sm font-bold text-text">
@@ -530,18 +498,191 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                         </div>
                       </div>
                     )}
+                  </div> */}
+
+                  {/* 1. Token Metadata Accordion (formerly Builder Socials) */}
+                  <div>
+                    <SectionHeader
+                      title="Token Metadata (Optional)"
+                      isOpen={showMetadata}
+                      onToggle={() => setShowMetadata(!showMetadata)}
+                    />
+                    {showMetadata && (
+                      <div className="pt-2">
+                        <div className="grid grid-cols-2 gap-3">
+                          <input
+                            type="url"
+                            placeholder="Website URL"
+                            value={tokenWebsite}
+                            onChange={(e) => setTokenWebsite(e.target.value)}
+                            className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
+                          />
+                          <input
+                            type="url"
+                            placeholder="Twitter/X URL"
+                            value={tokenTwitter}
+                            onChange={(e) => setTokenTwitter(e.target.value)}
+                            className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
+                          />
+                          <input
+                            type="url"
+                            placeholder="Telegram URL"
+                            value={tokenTelegram}
+                            onChange={(e) => setTokenTelegram(e.target.value)}
+                            className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
+                          />
+                          <input
+                            type="url"
+                            placeholder="Farcaster URL"
+                            value={tokenFarcaster}
+                            onChange={(e) => setTokenFarcaster(e.target.value)}
+                            className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
-                  {/* Creator Identity (Verified Social Accounts UI) */}
-                  <div className="pt-4 border-t border-border-light">
-                    <div className="mb-4">
-                      <h4 className="text-sm font-bold text-text">
-                        Creator Identity
-                      </h4>
-                      <p className="text-xs text-text-muted">
-                        Verify your social accounts to build trust
-                      </p>
-                    </div>
+                  {/* 2. Initial Buy Accordion (formerly Dev Buy) */}
+                  <div>
+                    <SectionHeader
+                      title="Initial Buy (Optional)"
+                      isOpen={showInitialBuy}
+                      onToggle={() => setShowInitialBuy(!showInitialBuy)}
+                    />
+                    {showInitialBuy && (
+                      <div className="mt-4 space-y-4 p-4 bg-bg-secondary/40 rounded-2xl border border-border-light">
+                        <div className="flex items-center gap-3">
+                          <input
+                            type="checkbox"
+                            id="enableInitialBuy"
+                            className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary"
+                          />
+                          <label
+                            htmlFor="enableInitialBuy"
+                            className="text-sm text-text font-medium cursor-pointer"
+                          >
+                            Purchase tokens at launch
+                          </label>
+                        </div>
+                        <div className="space-y-1.5">
+                          <FieldLabel label="ETH Amount" />
+                          <input
+                            type="number"
+                            step="0.01"
+                            placeholder="0.1"
+                            className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 3. Token Vesting Accordion (formerly Creator Vault) */}
+                  <div>
+                    <SectionHeader
+                      title="Token Vesting (Optional)"
+                      isOpen={showVesting}
+                      onToggle={() => setShowVesting(!showVesting)}
+                    />
+                    {showVesting && (
+                      <div className="mt-4 space-y-4 p-4 bg-bg-secondary/40 rounded-2xl border border-border-light">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-1.5">
+                            <FieldLabel label="Vesting %" />
+                            <input
+                              type="number"
+                              placeholder="20"
+                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <FieldLabel label="Lockup (Days)" />
+                            <input
+                              type="number"
+                              placeholder="30"
+                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 4. Reward Recipients Accordion (Based on Image) */}
+                  <div>
+                    <SectionHeader
+                      title="Reward Recipients (Optional)"
+                      isOpen={showRewards}
+                      onToggle={() => setShowRewards(!showRewards)}
+                    />
+                    {showRewards && (
+                      <div className="mt-4 space-y-5 p-4 bg-bg-secondary/40 rounded-2xl border border-border-light">
+                        <div className="space-y-1.5">
+                          <FieldLabel label="Admin Address" />
+                          <input
+                            type="text"
+                            readOnly
+                            value={creatorWallet}
+                            className="w-full px-4 py-3 bg-bg-secondary/50 border border-border rounded-xl text-xs font-mono text-text-muted"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <FieldLabel label="Reward Recipient Address" />
+                          <input
+                            type="text"
+                            placeholder="0x..."
+                            className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl focus:ring-1 focus:ring-primary outline-none text-xs font-mono text-text"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <FieldLabel label="Reward Token" />
+                          <div className="grid grid-cols-3 gap-2">
+                            {[
+                              { label: "WETH", value: "WETH" },
+                              { label: "$Your Token", value: "CLANKER" },
+                              { label: "Both", value: "BOTH" },
+                            ].map((opt) => {
+                              const isSelected = rewardToken === opt.value;
+
+                              return (
+                                <button
+                                  key={opt.value}
+                                  onClick={() =>
+                                    setRewardToken(
+                                      opt.value as "WETH" | "CLANKER" | "BOTH",
+                                    )
+                                  }
+                                  className={`py-3 text-[10px] font-bold rounded-xl border transition-all ${
+                                    isSelected
+                                      ? "bg-primary/10 border-primary text-primary" // Highlighted style
+                                      : "bg-bg-secondary border-border text-text-muted hover:border-primary/50" // Default style
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <FieldLabel label="Reward Percentage" />
+                          <div className="relative">
+                            <input
+                              type="number"
+                              defaultValue="100"
+                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
+                            />
+                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-text-muted text-sm">
+                              %
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Creator Wallet Info */}
@@ -563,67 +704,10 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                       </p>
                     </div>
                   </div>
-
-                  {/* Social Links Collapsible */}
-                  <div className="pt-2">
-                    <button
-                      onClick={() => setShowSocialLinks(!showSocialLinks)}
-                      className="flex items-center gap-2 text-xs font-bold text-text-muted hover:text-text transition-colors uppercase tracking-widest"
-                    >
-                      <svg
-                        className={`w-3 h-3 transition-transform ${showSocialLinks ? "rotate-90" : ""}`}
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={3}
-                          d="M9 5l7 7-7 7"
-                        />
-                      </svg>
-                      Token Social Links{" "}
-                      <span className="opacity-40">(optional)</span>
-                    </button>
-
-                    {showSocialLinks && (
-                      <div className="mt-4 grid grid-cols-2 gap-3">
-                        <input
-                          type="url"
-                          placeholder="Website URL"
-                          value={tokenWebsite}
-                          onChange={(e) => setTokenWebsite(e.target.value)}
-                          className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
-                        />
-                        <input
-                          type="url"
-                          placeholder="Twitter/X URL"
-                          value={tokenTwitter}
-                          onChange={(e) => setTokenTwitter(e.target.value)}
-                          className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
-                        />
-                        <input
-                          type="url"
-                          placeholder="Telegram URL"
-                          value={tokenTelegram}
-                          onChange={(e) => setTokenTelegram(e.target.value)}
-                          className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
-                        />
-                        <input
-                          type="url"
-                          placeholder="Farcaster URL"
-                          value={tokenFarcaster}
-                          onChange={(e) => setTokenFarcaster(e.target.value)}
-                          className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
-                        />
-                      </div>
-                    )}
-                  </div>
                 </div>
               )}
 
-              {/* Step 3: Success */}
+              {/* Step 2: Success */}
               {step === "success" && (
                 <div className="flex flex-col items-center justify-center space-y-6 py-12 animate-in zoom-in-95 duration-300">
                   <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center">
@@ -655,75 +739,98 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
             </div>
 
             {/* Footer Section */}
-            <div className="px-8 py-6 border-t border-border-light bg-bg/50 flex items-center justify-between">
-              {step === "get-idea" && (
-                <>
-                  <button
-                    onClick={handleClose}
-                    className="px-6 py-2 text-text-muted hover:text-red-600 font-bold transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={() => setStep("create-token")}
-                    disabled={
-                      !appIdea.trim() ||
-                      !appName.trim() ||
-                      !appPrompt.trim() ||
-                      getWordCount(appIdea) > 10
-                    }
-                    className="px-8 py-3 bg-primary text-white rounded-full font-bold transition-all shadow-lg disabled:opacity-20 hover:bg-primary-hover"
-                  >
-                    Generate
-                  </button>
-                </>
-              )}
-
+            <div className="px-8 py-5 border-t border-border-light bg-bg/50">
               {step === "create-token" && (
-                <>
-                  <button
-                    onClick={() => setStep("get-idea")}
-                    className="px-6 py-2 text-text-muted hover:text-text font-bold transition-colors"
-                  >
-                    Back
-                  </button>
-                  {/* Top Up Button */}
-                  {activeAgent ? (
-                    <TopUpDialog
-                      activeAgent={activeAgent || undefined}
-                      feeModelType={feeModelType}
-                      onSuccess={() => console.log("Top up successful!")}
+                <div className="max-w-md mx-auto flex flex-col items-center space-y-4">
+                  {/* 1. Terms and Conditions Checkbox */}
+                  <div className="flex items-start gap-3 text-left w-full">
+                    <input
+                      type="checkbox"
+                      id="terms-checkbox"
+                      checked={agreedToTerms}
+                      onChange={(e) => setAgreedToTerms(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer appearance-none rounded-md border border-gray-400 bg-transparent 
+                     checked:bg-primary checked:border-primary transition-all duration-200 relative
+                     after:content-[''] after:absolute after:hidden after:checked:block 
+                     after:left-[5px] after:top-[1px] after:w-[4px] after:h-[8px] 
+                     after:border-white after:border-r-2 after:border-b-2 after:rotate-45"
+                    />
+                    <label
+                      htmlFor="terms-checkbox"
+                      className="text-[11px] text-text-muted leading-relaxed cursor-pointer"
                     >
-                      <button
-                        onClick={() => setStep("success")}
-                        disabled={
-                          !tokenName.trim() ||
-                          !tokenSymbol.trim() ||
-                          !creatorWallet.trim()
-                        }
-                        className="px-8 py-3 bg-primary text-white rounded-full font-bold transition-all shadow-lg disabled:opacity-20 flex items-center gap-2 hover:bg-primary-hover"
+                      I have read and agree to the{" "}
+                      <a
+                        href="/token-creator-agreement"
+                        target="_blank"
+                        className="text-primary hover:underline"
                       >
-                        Pay & Launch
+                        Token Creator Agreement
+                      </a>{" "}
+                      and{" "}
+                      <a
+                        href="/risk-disclosure"
+                        target="_blank"
+                        className="text-primary hover:underline"
+                      >
+                        Risk Disclosure
+                      </a>
+                      . I understand tokens are high-risk and I may lose my
+                      entire investment.
+                    </label>
+                  </div>
+
+                  {/* 2. Side-by-Side Buttons */}
+                  <div className="flex w-full items-center">
+                    {activeAgent ? (
+                      <TopUpDialog
+                        activeAgent={activeAgent || undefined}
+                        feeModelType={feeModelType}
+                        onSuccess={() => console.log("Top up successful!")}
+                      >
+                        <button
+                          onClick={() => setStep("success")}
+                          disabled={
+                            !appIdea.trim() ||
+                            !appPrompt.trim() ||
+                            getWordCount(appIdea) > 10 ||
+                            !tokenName.trim() ||
+                            !tokenSymbol.trim() ||
+                            !creatorWallet.trim() ||
+                            !agreedToTerms
+                          }
+                          className="px-10 py-2.5 w-full bg-primary text-white rounded-full font-bold transition-all shadow-md disabled:opacity-20 hover:bg-primary-hover whitespace-nowrap"
+                        >
+                          Launch
+                        </button>
+                      </TopUpDialog>
+                    ) : (
+                      <button
+                        disabled
+                        className="flex-1 py-2.5 bg-gray-400 text-white rounded-full font-bold opacity-50 cursor-not-allowed whitespace-nowrap"
+                      >
+                        Unavailable
                       </button>
-                    </TopUpDialog>
-                  ) : (
-                    <button
-                      disabled
-                      className="px-8 py-3 bg-gray-400 text-white rounded-full font-bold opacity-50 cursor-not-allowed"
-                    >
-                      Service Unavailable
-                    </button>
-                  )}
-                </>
+                    )}
+                  </div>
+
+                  {/* 3. Fee Info Message */}
+                  <p className="text-[10px] text-blue-500 font-medium">
+                    You'll be charged <span className="font-bold">$10 USD</span>{" "}
+                    to deploy your app and token.
+                  </p>
+                </div>
               )}
 
               {step === "success" && (
-                <button
-                  onClick={handleClose}
-                  className="w-full py-4 bg-primary text-white rounded-full font-bold shadow-lg transition-all hover:bg-primary-hover"
-                >
-                  Done
-                </button>
+                <div className="max-w-md mx-auto">
+                  <button
+                    onClick={handleClose}
+                    className="w-full py-3 bg-primary text-white rounded-full font-bold shadow-lg transition-all hover:bg-primary-hover"
+                  >
+                    Done
+                  </button>
+                </div>
               )}
             </div>
           </DialogContent>
