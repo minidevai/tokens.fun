@@ -742,8 +742,6 @@ export default function CoinDetailsPage({
               ))}
           </div>
 
-          {<div className="h-32">Production Apps</div>}
-
           {/* Tabs (scrollable on mobile) */}
           <div className="mb-3">
             <nav className="flex gap-2 overflow-x-auto whitespace-nowrap border-b border-bg-tertiary pb-3 scrollbar-hide">
