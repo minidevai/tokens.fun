@@ -1,8 +1,7 @@
 "use client";
 
 import React from "react";
-import { FaRegQuestionCircle } from "react-icons/fa";
-import { IoMdClose } from "react-icons/io";
+import { AiOutlineQuestionCircle } from "react-icons/ai";
 import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
 
 export function HowItWorksButton() {
@@ -10,7 +9,7 @@ export function HowItWorksButton() {
     <Dialog>
       <DialogTrigger asChild>
         <button className="flex items-center px-3 md:px-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full hover:border-gray-400 transition-colors duration-200">
-          <FaRegQuestionCircle className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
+          <AiOutlineQuestionCircle className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
         </button>
       </DialogTrigger>
 

@@ -13,7 +13,7 @@ export default function WarningMsg() {
       There is no tokens.fun token.{" "}
       <a
         href="https://clanker.world/clanker/0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07"
-        className="underline underline-offset-4"
+        className="underline font-semibold underline-offset-4"
         target="_blank"
       >
         MINI
