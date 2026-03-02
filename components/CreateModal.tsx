@@ -80,6 +80,23 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
     onClose();
   };
 
+  const handleLaunch = async () => {
+    // 1. Determine the final image URL
+    let finalImageUrl = appIconPreview;
+
+    if (!finalImageUrl) {
+      // If empty, generate the dynamic one using the name provided in the input
+      const params = new URLSearchParams({ name: tokenName || "TOKEN" });
+      finalImageUrl = `${window.location.origin}/api/token-image?${params.toString()}`;
+    }
+
+    console.log("Launching with Image:", finalImageUrl);
+
+    // 2. Here you would typically send finalImageUrl to your backend/EarnKit
+    // For now, we proceed to success step
+    setStep("success");
+  };
+
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -789,7 +806,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                         onSuccess={() => console.log("Top up successful!")}
                       >
                         <button
-                          onClick={() => setStep("success")}
+                          onClick={handleLaunch}
                           disabled={
                             !appIdea.trim() ||
                             !appPrompt.trim() ||
