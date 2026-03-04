@@ -143,8 +143,7 @@ export default function CreateSection() {
                   text-3xl sm:text-4xl md:text-5xl italic
                 "
                 >
-                  Create new <span className=" text-primary italic">Token</span>
-                  !
+                  Launch your <span className=" text-primary italic">app</span>
                 </h1>
               </div>
             </div>
