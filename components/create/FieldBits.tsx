@@ -30,16 +30,25 @@ export function InfoTooltip({ text }: InfoTooltipProps) {
 interface FieldLabelProps {
   label: string;
   required?: boolean;
+  optional?: boolean;
 }
 
-export function FieldLabel({ label, required }: FieldLabelProps) {
+interface FieldLabelProps {
+  label: string;
+  required?: boolean;
+  optional?: boolean;
+}
+
+export function FieldLabel({ label, required, optional }: FieldLabelProps) {
   return (
-    <div className="flex items-center gap-1 mb-2">
-      <span className="text-sm font-medium font-title text-gray-700">
-        {label}
-      </span>
-      {required && <span className="text-red-500">*</span>}
-    </div>
+    <label className="text-xs font-bold text-text-muted uppercase block mb-1.5">
+      {label}{" "}
+      {required ? (
+        <span className="text-red-500">*</span>
+      ) : optional ? (
+        <span className="opacity-50 normal-case font-normal">(optional)</span>
+      ) : null}
+    </label>
   );
 }
 
