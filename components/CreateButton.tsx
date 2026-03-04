@@ -1,17 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { CreateModal } from "./CreateModal";
+import { useRouter } from "next/navigation";
+// import { CreateModal } from "./CreateModal";
 
 export default function CreateButton() {
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  // const [isModalOpen, setIsModalOpen] = useState(false);
+  const router = useRouter();
 
   return (
     <>
       <div className="relative inline-block">
         {/* Trigger Button */}
         <div
-          onClick={() => setIsModalOpen(true)}
+          onClick={() => router.push("/create")}
           className="flex items-center justify-center px-3 md:px-4 
           py-2 md:py-2.5 
           min-h-[40px] md:min-h-[44px] border border-text bg-text text-bg rounded-full text-sm md:text-base hover:opacity-90 cursor-pointer select-none active:scale-95 transition-transform"
@@ -22,7 +23,7 @@ export default function CreateButton() {
       </div>
 
       {/* Modal Component */}
-      <CreateModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+      {/* <CreateModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} /> */}
     </>
   );
 }

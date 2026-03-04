@@ -1,4 +1,9 @@
+"use client";
+import { useRouter } from "next/navigation";
+
 export default function Header() {
+  const router = useRouter();
+
   return (
     <header className="w-full flex justify-center">
       <div className="w-full">
@@ -46,6 +51,7 @@ export default function Header() {
               with a token.
             </p>
             <button
+              onClick={() => router.push("/create")}
               className="
                 bg-primary text-bg font-semibold text-lg rounded-full 
                 py-4 px-10
