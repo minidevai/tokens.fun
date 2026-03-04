@@ -2,9 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent } from "./ui/dialog";
-import { EarnKit } from "@earnkit/earn";
 import { usePrivy } from "@privy-io/react-auth";
-import TopUpDialog from "./top-up-dialog";
 import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "./create/FieldBits";
 
@@ -138,39 +136,6 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
         return "";
     }
   };
-
-  // Initialize EarnKit
-  const activeAgent = useMemo(() => {
-    const credsOff = process.env.NEXT_PUBLIC_CREDS_OFF === "true";
-    const agentId = process.env.NEXT_PUBLIC_EARNKIT_AGENT_ID;
-    const apiKey = process.env.NEXT_PUBLIC_EARNKIT_API_KEY;
-
-    console.log("🔧 EarnKit Initialization:", {
-      credsOff,
-      agentId: agentId ? `${agentId.substring(0, 8)}...` : "missing",
-      apiKey: apiKey ? `${apiKey.substring(0, 8)}...` : "missing",
-      hasAgentId: !!agentId,
-      hasApiKey: !!apiKey,
-    });
-
-    if (credsOff) {
-      console.log("💰 Credits disabled via CREDS_OFF flag");
-      return null;
-    }
-
-    if (!agentId || !apiKey) {
-      console.warn("⚠️ EarnKit credentials not configured");
-      return null;
-    }
-
-    console.log("✅ EarnKit instance created successfully");
-    return new EarnKit({
-      agentId,
-      apiKey,
-    });
-  }, []);
-
-  const feeModelType: "free-tier" | "credit-based" = "credit-based";
 
   return (
     <>
@@ -799,43 +764,22 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
 
                   {/* 2. Side-by-Side Buttons */}
                   <div className="flex w-full items-center">
-                    {activeAgent ? (
-                      <TopUpDialog
-                        activeAgent={activeAgent || undefined}
-                        feeModelType={feeModelType}
-                        onSuccess={() => console.log("Top up successful!")}
-                      >
-                        <button
-                          onClick={handleLaunch}
-                          disabled={
-                            !appIdea.trim() ||
-                            !appPrompt.trim() ||
-                            getWordCount(appIdea) > 10 ||
-                            !tokenName.trim() ||
-                            !tokenSymbol.trim() ||
-                            !creatorWallet.trim() ||
-                            !agreedToTerms
-                          }
-                          className="px-10 py-2.5 w-full bg-primary text-white rounded-full font-bold transition-all shadow-md disabled:opacity-20 hover:bg-primary-hover whitespace-nowrap"
-                        >
-                          Launch
-                        </button>
-                      </TopUpDialog>
-                    ) : (
-                      <button
-                        disabled
-                        className="flex-1 py-2.5 bg-gray-400 text-white rounded-full font-bold opacity-50 cursor-not-allowed whitespace-nowrap"
-                      >
-                        Unavailable
-                      </button>
-                    )}
+                    <button
+                      onClick={handleLaunch}
+                      disabled={
+                        !appIdea.trim() ||
+                        !appPrompt.trim() ||
+                        getWordCount(appIdea) > 10 ||
+                        !tokenName.trim() ||
+                        !tokenSymbol.trim() ||
+                        !creatorWallet.trim() ||
+                        !agreedToTerms
+                      }
+                      className="px-10 py-2.5 w-full bg-primary text-white rounded-full font-bold transition-all shadow-md disabled:opacity-20 hover:bg-primary-hover whitespace-nowrap"
+                    >
+                      Launch
+                    </button>
                   </div>
-
-                  {/* 3. Fee Info Message */}
-                  <p className="text-[10px] text-blue-500 font-medium">
-                    You'll be charged <span className="font-bold">$10 USD</span>{" "}
-                    to deploy your app and token.
-                  </p>
                 </div>
               )}
 
