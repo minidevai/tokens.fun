@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "./create/FieldBits";
+import { IoCheckmarkOutline } from "react-icons/io5";
+import { FiCopy } from "react-icons/fi";
 
 export default function CreateSection() {
   const { authenticated, login, user } = usePrivy();
@@ -74,6 +76,19 @@ export default function CreateSection() {
     setStep("success");
   };
 
+  const [copiedURL, setCopiedURL] = useState(false);
+
+  const copyToClipboard = async (text: string, type: "url") => {
+    try {
+      await navigator.clipboard.writeText(text);
+
+      setCopiedURL(true);
+      setTimeout(() => setCopiedURL(false), 1500);
+    } catch (error) {
+      console.error("Copy failed:", error);
+    }
+  };
+
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -140,10 +155,10 @@ export default function CreateSection() {
                 <h1
                   className="
                   font-title font-bold
-                  text-3xl sm:text-4xl md:text-5xl italic
+                  text-3xl sm:text-4xl md:text-5xl
                 "
                 >
-                  Launch your <span className=" text-primary italic">app</span>
+                  Launch your <span className=" text-primary">app</span>
                 </h1>
               </div>
             </div>
@@ -210,17 +225,19 @@ export default function CreateSection() {
                   />
                   <label
                     htmlFor="section-upload"
-                    className="px-5 py-12 bg-bg border border-border rounded-xl text-xs font-bold cursor-pointer hover:bg-bg-tertiary transition-colors"
+                    className={`${appIconPreview ? "px-2" : "px-4"} ${appIconPreview ? "py-2" : "py-12"} bg-bg border border-border rounded-xl text-xs font-bold cursor-pointer hover:bg-bg-tertiary transition-colors`}
                   >
-                    Upload Image
+                    {!appIconPreview && <>Upload Image</>}
+                    {appIconPreview && (
+                      <img
+                        src={appIconPreview}
+                        className="w-24 h-24 rounded-lg object-cover"
+                        alt="preview"
+                      />
+                    )}
                   </label>
                   {appIconPreview && (
                     <div className="flex items-center gap-2">
-                      <img
-                        src={appIconPreview}
-                        className="w-24 h-24 rounded-lg object-cover border border-border"
-                        alt="preview"
-                      />
                       <button
                         onClick={() => setAppIconPreview("")}
                         className="text-negative text-xs font-bold uppercase"
@@ -557,13 +574,34 @@ export default function CreateSection() {
                   />
                 </svg>
               </div>
-              <h2 className="text-3xl font-bold text-text">Launch Initiated</h2>
-              <p className="text-text-muted mt-2">
-                You'll be notified once your token has been deployed.
+              <h2 className="text-3xl font-bold text-text">
+                Launched Successfully
+              </h2>
+              <p className="text-text-muted mt-2 max-w-md">
+                Your token has been deployed. The app will be generated once
+                your token hits 100k MCAP.
               </p>
+              <div className="flex items-center mt-5 gap-2">
+                <code className="flex-1 text-xs text-foreground px-4 py-3 rounded-2xl border border-border break-all font-mono">
+                  https://tokens.fun/coin/0x92C6...8cD0{" "}
+                  {/* needs to be replaced with real url */}
+                </code>
+                <button
+                  onClick={() => {
+                    copyToClipboard("", "url");
+                  }}
+                  className="p-3 border border-border rounded-xl hover:bg-gray-100 transition-colors"
+                >
+                  {copiedURL ? (
+                    <IoCheckmarkOutline className="w-4 h-4 text-primary" />
+                  ) : (
+                    <FiCopy className="w-4 h-4 text-foreground" />
+                  )}
+                </button>
+              </div>
               <button
                 onClick={() => setStep("create-token")}
-                className="mt-10 px-8 py-3 bg-bg-secondary border border-border rounded-full font-bold text-sm hover:bg-bg-tertiary transition-colors"
+                className="mt-6 px-8 py-3 bg-bg-secondary border border-border rounded-full font-bold text-sm hover:bg-bg-tertiary transition-colors"
               >
                 Create Another
               </button>
