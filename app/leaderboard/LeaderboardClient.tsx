@@ -125,6 +125,24 @@ export default function LeaderboardClient({
     </span>
   );
 
+  const formatRevenue = (n: number) => {
+    let formattedValue: string;
+
+    if (n >= 1e6) {
+      formattedValue = `$${(n / 1e6).toFixed(1)}m`;
+    } else if (n >= 1e3) {
+      formattedValue = `$${(n / 1e3).toFixed(1)}k`;
+    } else {
+      formattedValue = `$${n.toFixed(0)}`;
+    }
+
+    return (
+      <span className="bg-gradient-to-br from-green-400 via-green-500 to-green-700 bg-clip-text text-transparent font-bold">
+        {formattedValue}
+      </span>
+    );
+  };
+
   const formatMoney = (n: number) => {
     if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}m`;
     if (n >= 1e3) return `$${(n / 1e3).toFixed(1)}k`;
@@ -281,7 +299,7 @@ export default function LeaderboardClient({
                       </div>
                     </td>
                     <td className="py-4 text-right font-mono text-sm font-semibold text-text">
-                      {formatMoney(token.volume * 0.05)}
+                      {formatRevenue(token.volume * 0.05)}
                     </td>
                     <td className="py-4 text-right font-mono text-sm">
                       {formatPercent(token.priceChange.h24)}
