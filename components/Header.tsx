@@ -36,19 +36,11 @@ export default function Header() {
                   text-3xl sm:text-4xl md:text-5xl
                 "
             >
-              Launch viral onchain apps{" "}
-              <span className=" text-primary italic">in minutes</span>.
+              Launch your idea as a token.
             </h1>
             <p className="my-8 text-lg text-text-muted">
-              Describe your idea.{" "}
-              <a
-                href="https://app.minidev.fun/"
-                className="underline underline-offset-4 font-semibold"
-              >
-                Minidev
-              </a>{" "}
-              generates your app with built in monetisation. Go live instantly
-              with a token.
+              If demand hits, the app gets built. App revenue buys back the
+              token.
             </p>
             <button
               onClick={() => router.push("/create")}
@@ -60,7 +52,7 @@ export default function Header() {
                 active:scale-95
               "
             >
-              + Create
+              Launch your idea
             </button>
           </div>
         </div>
