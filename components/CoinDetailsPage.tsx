@@ -301,12 +301,10 @@ function InfoBar({
   chainId,
   contractAddress,
   ownerAddress,
-  deployerAddress,
 }: {
   chainId: number;
   contractAddress: string;
   ownerAddress?: string | null;
-  deployerAddress?: string | null;
 }) {
   const [copiedContract, setCopiedContract] = useState(false);
   const [copiedOwner, setCopiedOwner] = useState(false);
@@ -389,25 +387,6 @@ function InfoBar({
             {shortenAddress(ownerAddress)}
           </span>
           {copiedOwner ? (
-            <IoCheckmarkOutline className="w-4 h-4 text-primary" />
-          ) : (
-            <FiCopy className="w-4 h-4 text-text-muted group-hover:text-text" />
-          )}
-        </button>
-      )}
-
-      {/* Deployer Address Badge - platform wallet that paid for gas */}
-      {deployerAddress && (
-        <button
-          onClick={() => copyToClipboard(deployerAddress, "deployer")}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary hover:bg-bg-tertiary transition-colors group"
-          title="Click to copy deployer address"
-        >
-          <span className="text-sm text-text-muted">Deployer</span>
-          <span className="text-sm font-medium text-text">
-            {shortenAddress(deployerAddress)}
-          </span>
-          {copiedDeployer ? (
             <IoCheckmarkOutline className="w-4 h-4 text-primary" />
           ) : (
             <FiCopy className="w-4 h-4 text-text-muted group-hover:text-text" />
@@ -710,7 +689,6 @@ export default function CoinDetailsPage({
             chainId={tokenDetails.chainId}
             contractAddress={tokenDetails.contractAddress}
             ownerAddress={tokenDetails.tokenAdmin}
-            deployerAddress={tokenDetails.deployerAddress}
           />
 
           {/* Stats */}
@@ -765,7 +743,7 @@ export default function CoinDetailsPage({
                     onClick={() => setActiveTab(k)}
                     aria-pressed={active}
                     className={clsx(
-                      "flex-shrink-0 py-1 px-5 text-sm font-medium transition rounded-full truncate max-w-[140px]",
+                      "flex-shrink-0 py-1.5 px-5 text-sm font-medium transition rounded-full truncate max-w-[140px]",
                       active
                         ? "text-bg bg-primary border border-primary"
                         : "text-text-muted hover:text-text",

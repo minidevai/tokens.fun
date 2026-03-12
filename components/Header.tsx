@@ -36,11 +36,11 @@ export default function Header() {
                   text-3xl sm:text-4xl md:text-5xl
                 "
             >
-              Launch your idea as a token.
+              Launch your onchain startup
             </h1>
             <p className="my-8 text-lg text-text-muted">
-              If demand hits, the app gets built. App revenue buys back the
-              token.
+              Create an appcoin, generate your app for free, and let early
+              backers support you from day one.
             </p>
             <button
               onClick={() => router.push("/create")}
@@ -52,7 +52,7 @@ export default function Header() {
                 active:scale-95
               "
             >
-              Launch your idea
+              Launch
             </button>
           </div>
         </div>

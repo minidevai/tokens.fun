@@ -158,12 +158,12 @@ export default function CreateSection() {
                   text-3xl sm:text-4xl md:text-5xl
                 "
                 >
-                  Launch your <span className=" text-primary">app</span>
+                  Launch your onchain startup
                 </h1>
               </div>
             </div>
           </div>
-          <div className="max-w-2xl w-full space-y-8">
+          <div className="max-w-3xl w-full space-y-8">
             <div className="bg-bg p-8 pt-10 space-y-6">
               {/* Network */}
               <div className="space-y-1.5">
