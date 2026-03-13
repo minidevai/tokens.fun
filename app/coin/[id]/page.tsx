@@ -6,6 +6,27 @@ import Navbar from "@/components/NavBar";
 import { notFound } from "next/navigation";
 import { FiArrowUpRight } from "react-icons/fi";
 import TokenViewSection from "@/components/TokenViewSection";
+import { Metadata } from "next";
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const token = await fetchOurToken(id);
+
+  if (!token) {
+    return {
+      title: "Token Not Found",
+    };
+  }
+
+  const title = `${token.name} (${token.symbol})`;
+  const description =
+    token.description || `Trade ${token.name} on Base with tokens.fun.`;
+
+  return {
+    title: title,
+    description: description,
+  };
+}
 
 type ParamsPromise = Promise<{ id: string }>;
 type Props = { params: ParamsPromise };

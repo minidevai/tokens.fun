@@ -23,7 +23,10 @@ const awesomeSerif = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "tokens.fun | Believe in Builders",
+  title: {
+    template: "%s | tokens.fun",
+    default: "tokens.fun | Believe in Builders",
+  },
   description:
     "Trade tokens of AI-powered apps and agents. Back the builders shaping crypto's future on Base.",
   keywords: [

@@ -1,7 +1,12 @@
-"use client";
-
 import Navbar from "@/components/NavBar";
 import Footer from "@/components/Footer";
+import { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Risk Disclosure",
+  description:
+    "Understanding the risks of crypto assets. Read our disclaimer regarding token volatility, smart contract risks, and capital loss.",
+};
 
 export default function RiskDisclosurePage() {
   return (

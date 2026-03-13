@@ -1,7 +1,13 @@
-"use client";
-
 import Navbar from "@/components/NavBar";
 import Footer from "@/components/Footer";
+import { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Terms of Service",
+  description:
+    "Read the terms and conditions for using tokens.fun. Learn about your rights and responsibilities when launching and trading tokens.",
+  robots: { index: true, follow: false },
+};
 
 export default function TermsPage() {
   return (
