@@ -1,14 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePrivy } from "@privy-io/react-auth";
+import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "./create/FieldBits";
 import { IoCheckmarkOutline } from "react-icons/io5";
 import { FiCopy } from "react-icons/fi";
+import { useTokenDeployment } from "@/hooks/useTokenDeployment";
+import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 
 export default function CreateSection() {
-  const { authenticated, login, user } = usePrivy();
+  const { authenticated, login, user, linkFarcaster, linkTwitter } = usePrivy();
+  const { wallets } = useWallets();
+  const { deployToken, txHash: deployTxHash, error: deployError, clearError } = useTokenDeployment();
+  const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } = useEnsureBaseNetwork();
 
   // Navigation state (Original Modal Logic)
   const [step, setStep] = useState<"create-token" | "success">("create-token");
@@ -17,7 +22,8 @@ export default function CreateSection() {
   // Original Modal Content State
   const [appIdea, setAppIdea] = useState("");
   const [appPrompt, setAppPrompt] = useState("");
-  const [appIconPreview, setAppIconPreview] = useState("");
+  const [appIconPreview, setAppIconPreview] = useState(""); // local preview (base64)
+  const [appIconUrl, setAppIconUrl] = useState(""); // uploaded Cloudinary URL
   const [tokenName, setTokenName] = useState("");
   const [tokenSymbol, setTokenSymbol] = useState("");
 
@@ -25,6 +31,24 @@ export default function CreateSection() {
   const [network, setNetwork] = useState("Base");
   const [template, setTemplate] = useState("");
   const [audience, setAudience] = useState("");
+
+  // Pre-fill prompt when template is selected
+  useEffect(() => {
+    if (template === "Launchpad") {
+      setAppPrompt("Build a launchpad for ");
+    }
+  }, [template]);
+
+  // Compute the full prompt with audience modifier
+  const getFullPrompt = () => {
+    let prompt = appPrompt;
+    if (audience === "Agents & Humans") {
+      prompt += " Focusing on both agents and human audience.";
+    } else if (audience === "Agents Only") {
+      prompt += " Focusing only on agent audience.";
+    }
+    return prompt;
+  };
 
   // Original Vault/Config State
   const [enableVault, setEnableVault] = useState(false);
@@ -51,37 +75,193 @@ export default function CreateSection() {
   const [rewardPercentage, setRewardPercentage] = useState("100");
 
   const [creatorWallet, setCreatorWallet] = useState("");
+  const [creatorEmail, setCreatorEmail] = useState("");
+
+  // Privy App ID for launchpad deployments
+  const [privyAppId, setPrivyAppId] = useState("");
+
+  // Derive connected social accounts from Privy user
+  const farcasterAccount = user?.linkedAccounts?.find(
+    (account: any) => account.type === "farcaster"
+  ) as { type: string; username?: string; displayName?: string; pfp?: string; fid?: number } | undefined;
+
+  const twitterAccount = user?.linkedAccounts?.find(
+    (account: any) => account.type === "twitter_oauth"
+  ) as { type: string; username?: string; name?: string } | undefined;
+
+  // Launch state
+  const [launching, setLaunching] = useState(false);
+  const [launchError, setLaunchError] = useState<string | null>(null);
+  const [launchStatus, setLaunchStatus] = useState("");
+  const [deployedTokenAddress, setDeployedTokenAddress] = useState("");
 
   const handleLaunch = async () => {
-    setStep("create-token");
-    setAppIdea("");
-    setAppPrompt("");
-    setAppIconPreview("");
-    setTokenName("");
-    setNetwork("Base");
-    setTemplate("");
-    setAudience("");
-    setTokenSymbol("");
-    setEnableVault(false);
-    setVaultPercentage(20);
-    setVaultLockupDays(30);
-    setVaultVestingDays(0);
-    setShowMetadata(false);
-    setTokenWebsite("");
-    setTokenTwitter("");
-    setTokenTelegram("");
-    setTokenFarcaster("");
-    setCreatorWallet("");
-    setAgreedToTerms(false);
-    setStep("success");
+    if (!authenticated || !wallets.length) {
+      login();
+      return;
+    }
+
+    if (!isCorrectNetwork) {
+      setLaunchError("Please switch to Base network to deploy your token.");
+      return;
+    }
+
+    setLaunching(true);
+    setLaunchError(null);
+    clearError();
+
+    try {
+      // Step 1: Upload image to Cloudinary if local preview exists but no URL yet
+      let imageUrl = appIconUrl;
+      if (appIconPreview && !appIconUrl) {
+        setLaunchStatus("Uploading image...");
+        try {
+          // Convert base64 to File for upload
+          const blob = await fetch(appIconPreview).then(r => r.blob());
+          const file = new File([blob], "token-image.png", { type: blob.type });
+          const formData = new FormData();
+          formData.append("file", file);
+
+          const uploadRes = await fetch("/api/upload-image", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (uploadRes.ok) {
+            const uploadData = await uploadRes.json();
+            imageUrl = uploadData.url;
+            setAppIconUrl(imageUrl);
+          }
+          // Non-critical: if upload fails, proceed without image
+        } catch (uploadErr) {
+          console.error("Image upload failed:", uploadErr);
+        }
+      }
+
+      // Step 2: Deploy token on-chain (user signs tx, pays gas)
+      setLaunchStatus("Deploying token on Base... Please confirm in your wallet.");
+
+      const socialUrls: string[] = [];
+      if (tokenWebsite) socialUrls.push(tokenWebsite);
+      if (tokenTwitter) socialUrls.push(tokenTwitter);
+      if (tokenTelegram) socialUrls.push(tokenTelegram);
+      if (tokenFarcaster) socialUrls.push(tokenFarcaster);
+
+      const deployResult = await deployToken({
+        name: tokenName,
+        symbol: tokenSymbol,
+        userWalletAddress: creatorWallet,
+        description: appIdea || undefined,
+        socialMediaUrls: socialUrls.length > 0 ? socialUrls : undefined,
+        imageUrl: imageUrl || undefined,
+        context: {
+          interface: "Crystals",
+          platform: "web",
+        },
+        devBuy: showInitialBuy ? { ethAmount: 0.01 } : undefined,
+        creatorVault: enableVault
+          ? {
+              vaultAmount: vaultPercentage,
+              lockupDays: vaultLockupDays,
+              vestingDays: vaultVestingDays || undefined,
+            }
+          : undefined,
+      });
+
+      if (!deployResult.success || !deployResult.tokenAddress) {
+        setLaunchError(deployResult.error || "Token deployment failed. Please try again.");
+        setLaunching(false);
+        setLaunchStatus("");
+        return;
+      }
+
+      const tokenAddress = deployResult.tokenAddress;
+      setDeployedTokenAddress(tokenAddress);
+
+      // Step 3: Save idea to minidev backend
+      setLaunchStatus("Saving your app idea...");
+
+      const minidevApiUrl = process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_URL || "https://api.minidev.fun";
+      const minidevApiKey = process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_KEY || "";
+
+      const fullPrompt = getFullPrompt();
+
+      const ideaRes = await fetch(`${minidevApiUrl}/api/internal/idea`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-internal-api-key": minidevApiKey,
+        },
+        body: JSON.stringify({
+          tokenAddress,
+          tokenName,
+          tokenSymbol,
+          description: appIdea,
+          appPrompt: fullPrompt,
+          template,
+          audience,
+          creatorWallet,
+          rewardRecipientWallet: rewardAddress || creatorWallet,
+          creatorEmail: creatorEmail || undefined,
+          imageUrl: imageUrl || undefined,
+          privyAppId: privyAppId || undefined,
+          website: tokenWebsite || undefined,
+          twitter: tokenTwitter || undefined,
+          telegram: tokenTelegram || undefined,
+          farcaster: tokenFarcaster || undefined,
+        }),
+      });
+
+      if (!ideaRes.ok) {
+        const errData = await ideaRes.json().catch(() => ({}));
+        console.error("Failed to save idea:", errData);
+        // Token is deployed but idea save failed — still show success with warning
+        setLaunchError(`Token deployed but failed to save app idea: ${errData.error || 'Unknown error'}. Your token is live at ${tokenAddress}.`);
+        setStep("success");
+        setLaunching(false);
+        setLaunchStatus("");
+        return;
+      }
+
+      // Reset form
+      setAppIdea("");
+      setAppPrompt("");
+      setAppIconPreview("");
+      setAppIconUrl("");
+      setTokenName("");
+      setNetwork("Base");
+      setTemplate("");
+      setAudience("");
+      setPrivyAppId("");
+      setTokenSymbol("");
+      setEnableVault(false);
+      setVaultPercentage(20);
+      setVaultLockupDays(30);
+      setVaultVestingDays(0);
+      setShowMetadata(false);
+      setTokenWebsite("");
+      setTokenTwitter("");
+      setTokenTelegram("");
+      setTokenFarcaster("");
+      setCreatorWallet("");
+      setAgreedToTerms(false);
+      setLaunchError(null);
+      setLaunchStatus("");
+      setStep("success");
+    } catch (error) {
+      console.error("Launch failed:", error);
+      setLaunchError(error instanceof Error ? error.message : "Launch failed. Please try again.");
+      setLaunchStatus("");
+    } finally {
+      setLaunching(false);
+    }
   };
 
   const [copiedURL, setCopiedURL] = useState(false);
 
-  const copyToClipboard = async (text: string, type: "url") => {
+  const copyToClipboard = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-
       setCopiedURL(true);
       setTimeout(() => setCopiedURL(false), 1500);
     } catch (error) {
@@ -93,7 +273,10 @@ export default function CreateSection() {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
-      reader.onloadend = () => setAppIconPreview(reader.result as string);
+      reader.onloadend = () => {
+        setAppIconPreview(reader.result as string);
+        setAppIconUrl(""); // Reset URL so it gets re-uploaded on launch
+      };
       reader.readAsDataURL(file);
     }
   };
@@ -102,7 +285,10 @@ export default function CreateSection() {
     if (authenticated && user?.wallet?.address && !creatorWallet) {
       setCreatorWallet(user.wallet.address);
     }
-  }, [authenticated, user, creatorWallet]);
+    if (authenticated && user?.email?.address && !creatorEmail) {
+      setCreatorEmail(user.email.address);
+    }
+  }, [authenticated, user, creatorWallet, creatorEmail]);
 
   const getWordCount = (str: string) =>
     str.trim() === "" ? 0 : str.trim().split(/\s+/).length;
@@ -293,16 +479,41 @@ export default function CreateSection() {
                 </div>
 
                 {template && (
-                  <div className="space-y-1.5">
-                    <FieldLabel label="App Prompt" required />
-                    <textarea
-                      placeholder="Describe your app in detail"
-                      value={appPrompt}
-                      onChange={(e) => setAppPrompt(e.target.value)}
-                      rows={4}
-                      className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none"
-                    />
-                  </div>
+                  <>
+                    <div className="space-y-1.5">
+                      <FieldLabel label="App Prompt" required />
+                      <div className="flex items-center gap-2 w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus-within:ring-1 focus-within:ring-primary">
+                        <span className="text-sm text-text whitespace-nowrap">Build a launchpad for</span>
+                        <input
+                          type="text"
+                          placeholder="your token/project..."
+                          value={appPrompt.replace("Build a launchpad for ", "")}
+                          onChange={(e) => setAppPrompt("Build a launchpad for " + e.target.value)}
+                          className="flex-1 bg-transparent outline-none text-sm text-text"
+                        />
+                      </div>
+                    </div>
+
+                    {template === "Launchpad" && (
+                      <div className="space-y-1.5">
+                        <FieldLabel label="Privy App ID" required />
+                        <input
+                          type="text"
+                          placeholder="e.g., clxxxxxxxxxxxxxxxxx"
+                          value={privyAppId}
+                          onChange={(e) => setPrivyAppId(e.target.value)}
+                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
+                        />
+                        <p className="text-xs text-text-muted/50 mt-1">
+                          Create a Privy app at{" "}
+                          <a href="https://dashboard.privy.io" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                            dashboard.privy.io
+                          </a>{" "}
+                          and paste the App ID here. This is used for authentication on your deployed launchpad.
+                        </p>
+                      </div>
+                    )}
+                  </>
                 )}
 
                 {/* Audience */}
@@ -340,13 +551,22 @@ export default function CreateSection() {
                     <div>
                       <p className="text-sm font-medium text-text">Farcaster</p>
                       <p className="text-xs text-text-muted/60">
-                        Not connected
+                        {farcasterAccount
+                          ? `@${farcasterAccount.username || farcasterAccount.displayName}`
+                          : "Not connected"}
                       </p>
                     </div>
                   </div>
-                  <button className="px-4 py-2 text-purple-600 text-xs font-bold rounded-full hover:bg-primary/30 transition-colors">
-                    Connect
-                  </button>
+                  {farcasterAccount ? (
+                    <span className="px-4 py-2 text-primary text-xs font-bold">Connected</span>
+                  ) : (
+                    <button
+                      onClick={() => linkFarcaster()}
+                      className="px-4 py-2 text-purple-600 text-xs font-bold rounded-full hover:bg-purple-600/10 transition-colors"
+                    >
+                      Connect
+                    </button>
+                  )}
                 </div>
 
                 {/* Twitter */}
@@ -366,13 +586,22 @@ export default function CreateSection() {
                         Twitter / X
                       </p>
                       <p className="text-xs text-text-muted/60">
-                        Not connected
+                        {twitterAccount
+                          ? `@${twitterAccount.username}`
+                          : "Not connected"}
                       </p>
                     </div>
                   </div>
-                  <button className="px-4 py-2 text-text text-xs font-bold rounded-full hover:opacity-90 transition-colors">
-                    Connect
-                  </button>
+                  {twitterAccount ? (
+                    <span className="px-4 py-2 text-text text-xs font-bold">Connected</span>
+                  ) : (
+                    <button
+                      onClick={() => linkTwitter()}
+                      className="px-4 py-2 text-text text-xs font-bold rounded-full hover:bg-text/10 transition-colors"
+                    >
+                      Connect
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -460,21 +689,6 @@ export default function CreateSection() {
                 />
                 {showRewards && (
                   <div className="space-y-3 pt-1 animate-in fade-in slide-in-from-top-2">
-                    <div className="grid grid-cols-3 gap-2">
-                      {["WETH", "TOKEN", "BOTH"].map((opt) => (
-                        <button
-                          key={opt}
-                          onClick={() => setRewardToken(opt as any)}
-                          className={`py-3 text-[10px] font-bold rounded-full border transition-all ${
-                            rewardToken === opt
-                              ? "bg-[#34C759]/10 border-primary text-primary"
-                              : "bg-bg-secondary border-border text-text-muted"
-                          }`}
-                        >
-                          {opt}
-                        </button>
-                      ))}
-                    </div>
                     <input
                       type="text"
                       placeholder="Recipient Wallet Address"
@@ -484,6 +698,21 @@ export default function CreateSection() {
                     />
                   </div>
                 )}
+              </div>
+
+              {/* Email for Updates */}
+              <div className="space-y-1.5">
+                <FieldLabel label="Email" required />
+                <input
+                  type="email"
+                  placeholder="you@example.com"
+                  value={creatorEmail}
+                  onChange={(e) => setCreatorEmail(e.target.value)}
+                  className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-hidden text-sm text-text"
+                />
+                <p className="text-xs text-text-muted/50 mt-1">
+                  We&apos;ll send you updates about your app and token activity.
+                </p>
               </div>
 
               {/* Creator Wallet Info */}
@@ -499,6 +728,39 @@ export default function CreateSection() {
                   You will receive 40% of trading fees from this token.
                 </p>
               </div>
+
+              {/* Network Warning */}
+              {!isCorrectNetwork && (
+                <div className="flex items-center gap-3 p-4 bg-amber-50 border border-amber-200 rounded-2xl">
+                  <IoIosWarning className="w-5 h-5 text-amber-500 shrink-0" />
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-amber-800">Wrong network</p>
+                    <p className="text-xs text-amber-600">Please switch to Base to deploy your token.</p>
+                  </div>
+                  <button
+                    onClick={retrySwitchNetwork}
+                    disabled={isSwitching}
+                    className="px-4 py-2 text-xs font-bold text-amber-700 bg-amber-100 rounded-full hover:bg-amber-200 transition-colors"
+                  >
+                    {isSwitching ? "Switching..." : "Switch"}
+                  </button>
+                </div>
+              )}
+
+              {/* Error Display */}
+              {(launchError || deployError) && (
+                <div className="p-4 bg-red-50 border border-red-200 rounded-2xl">
+                  <p className="text-sm text-red-700">{launchError || deployError}</p>
+                </div>
+              )}
+
+              {/* Deployment Status */}
+              {launching && launchStatus && (
+                <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-2xl">
+                  <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin shrink-0" />
+                  <p className="text-sm text-blue-700">{launchStatus}</p>
+                </div>
+              )}
 
               {/* Terms & Action */}
               <div className="space-y-4 pt-6">
@@ -537,6 +799,7 @@ export default function CreateSection() {
                 <button
                   onClick={handleLaunch}
                   disabled={
+                    launching ||
                     !tokenName ||
                     !tokenSymbol ||
                     !appIdea ||
@@ -544,11 +807,14 @@ export default function CreateSection() {
                     !agreedToTerms ||
                     !template ||
                     !network ||
-                    !audience
+                    !audience ||
+                    !creatorEmail ||
+                    !isCorrectNetwork ||
+                    (template === "Launchpad" && !privyAppId)
                   }
                   className="w-full py-4 text-xl bg-primary text-white rounded-full font-bold shadow-lg transition-all hover:bg-primary-hover disabled:opacity-20 active:scale-[0.98]"
                 >
-                  Launch
+                  {launching ? (deployTxHash ? "Confirming..." : "Deploying...") : "Launch"}
                 </button>
               </div>
             </div>
@@ -579,28 +845,49 @@ export default function CreateSection() {
               </h2>
               <p className="text-text-muted mt-2 max-w-md">
                 Your token has been deployed. The app will be generated once
-                your token hits 100k MCAP.
+                your token hits the volume threshold.
               </p>
-              <div className="flex items-center mt-5 gap-2">
-                <code className="flex-1 text-xs text-foreground px-4 py-3 rounded-2xl border border-border break-all font-mono">
-                  https://tokens.fun/coin/0x92C6...8cD0{" "}
-                  {/* needs to be replaced with real url */}
-                </code>
-                <button
-                  onClick={() => {
-                    copyToClipboard("", "url");
-                  }}
-                  className="p-3 border border-border rounded-xl hover:bg-gray-100 transition-colors"
-                >
-                  {copiedURL ? (
-                    <IoCheckmarkOutline className="w-4 h-4 text-primary" />
-                  ) : (
-                    <FiCopy className="w-4 h-4 text-foreground" />
-                  )}
-                </button>
-              </div>
+
+              {launchError && (
+                <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-2xl w-full">
+                  <p className="text-xs text-amber-700">{launchError}</p>
+                </div>
+              )}
+
+              {deployedTokenAddress && (
+                <>
+                  <div className="flex items-center mt-5 gap-2 w-full max-w-md">
+                    <code className="flex-1 text-xs text-foreground px-4 py-3 rounded-2xl border border-border break-all font-mono text-left">
+                      {deployedTokenAddress}
+                    </code>
+                    <button
+                      onClick={() => copyToClipboard(deployedTokenAddress)}
+                      className="p-3 border border-border rounded-xl hover:bg-gray-100 transition-colors shrink-0"
+                    >
+                      {copiedURL ? (
+                        <IoCheckmarkOutline className="w-4 h-4 text-primary" />
+                      ) : (
+                        <FiCopy className="w-4 h-4 text-foreground" />
+                      )}
+                    </button>
+                  </div>
+                  <a
+                    href={`https://basescan.org/token/${deployedTokenAddress}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 text-xs text-primary hover:underline"
+                  >
+                    View on BaseScan
+                  </a>
+                </>
+              )}
+
               <button
-                onClick={() => setStep("create-token")}
+                onClick={() => {
+                  setStep("create-token");
+                  setDeployedTokenAddress("");
+                  setLaunchError(null);
+                }}
                 className="mt-6 px-8 py-3 bg-bg-secondary border border-border rounded-full font-bold text-sm hover:bg-bg-tertiary transition-colors"
               >
                 Create Another
