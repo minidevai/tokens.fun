@@ -160,6 +160,7 @@ export default async function CoinPage({ params }: Props) {
     id: contractAddress,
     position: 1,
     appName: tokenName,
+    symbol: tokenSymbol,
     authorHandle: displayHandle,
     authorAvatar: tokenImage,
     description: tokenDescription,

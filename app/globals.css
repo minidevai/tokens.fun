@@ -133,3 +133,11 @@ body {
   -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
   mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
 }
+
+@keyframes pill-glow {
+  0%, 100% { border-color: rgba(34, 197, 94, 0.4); box-shadow: 0 0 4px rgba(34, 197, 94, 0.2); }
+  50% { border-color: rgba(34, 197, 94, 1); box-shadow: 0 0 12px rgba(34, 197, 94, 0.5); }
+}
+.animate-pill-glow {
+  animation: pill-glow 2s infinite ease-in-out;
+}
