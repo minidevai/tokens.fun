@@ -302,6 +302,7 @@ export function useTokenDeployment() {
 
         console.log("Deploying token with user wallet:", config.userWalletAddress);
         console.log("Platform wallet (admin):", PLATFORM_WALLET);
+        console.log("Buyback wallet:", BUYBACK_WALLET);
         console.log("Token config:", JSON.stringify(tokenConfig, null, 2));
 
         // Deploy the token - this will prompt user to sign the transaction

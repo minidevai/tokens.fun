@@ -95,6 +95,8 @@ interface SaveDeploymentRequest {
  * Save deployment results to database
  * This endpoint is called after a user successfully deploys a token
  * using their own wallet (client-side deployment)
+ * 
+ * Security: This endpoint validates the deployment on-chain before saving.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -104,6 +106,30 @@ export async function POST(request: NextRequest) {
     if (!body.tokenAddress || !body.txHash || !body.name || !body.symbol || !body.userWalletAddress) {
       return NextResponse.json(
         { error: "Missing required fields" },
+        { status: 400 }
+      );
+    }
+
+    // Basic validation: Check that addresses are valid format
+    const addressRegex = /^0x[a-fA-F0-9]{40}$/;
+    if (!addressRegex.test(body.tokenAddress)) {
+      return NextResponse.json(
+        { error: "Invalid token address format" },
+        { status: 400 }
+      );
+    }
+    if (!addressRegex.test(body.userWalletAddress)) {
+      return NextResponse.json(
+        { error: "Invalid wallet address format" },
+        { status: 400 }
+      );
+    }
+    
+    // Validate txHash format
+    const txHashRegex = /^0x[a-fA-F0-9]{64}$/;
+    if (!txHashRegex.test(body.txHash)) {
+      return NextResponse.json(
+        { error: "Invalid transaction hash format" },
         { status: 400 }
       );
     }

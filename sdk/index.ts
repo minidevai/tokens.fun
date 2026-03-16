@@ -475,7 +475,7 @@ export interface RewardRecipient {
   admin: Address;
   bps: number; // basis points, must sum to 10000
   token?: "Both" | "Clanker" | "Paired"; // not used in contract, kept for SDK compatibility
-  feeIn?: "Both" | "Clanker" | "Paired"; // Fee payout preference (requires feeConversion locker)
+  feeIn?: "Both" | "Clanker" | "Paired"; // Fee payout preference (defaults to "Paired" for WETH-only fees)
 }
 
 // Fee payout preference enum (matches contract FeeIn enum)
@@ -526,7 +526,7 @@ export interface DeployConfig {
     recipients: RewardRecipient[];
   };
   
-  // Locker type (defaults to "multiple", use "feeConversion" for WETH-only fees)
+  // Locker type (defaults to "feeConversion" for WETH-only fees, use "multiple" for both tokens)
   locker?: LockerType;
   
   // Vault configuration
@@ -1150,8 +1150,8 @@ export class ClankerV4 {
       throw new Error(`Position BPS must sum to 10000, got ${positionBpsSum}`);
     }
     
-    // Locker config
-    const useFeeConversion = config.locker === "feeConversion";
+    // Locker config - default to feeConversion for WETH-only fees
+    const useFeeConversion = config.locker !== "multiple";
     const lockerAddress = useFeeConversion 
       ? this.addresses.lpLockerFeeConversion 
       : this.addresses.lpLockerMultiple;
@@ -1160,12 +1160,13 @@ export class ClankerV4 {
     let lockerData: Hex = "0x";
     if (useFeeConversion) {
       // Encode fee preferences: FeeIn enum (0=Both, 1=Paired/WETH, 2=Clanker)
+      // Default to Paired (WETH-only) for all recipients
       const feePreferences = rewards.map((r) => {
         switch (r.feeIn) {
-          case "Paired": return FeeIn.Paired;
+          case "Both": return FeeIn.Both;
           case "Clanker": return FeeIn.Clanker;
-          case "Both":
-          default: return FeeIn.Both;
+          case "Paired":
+          default: return FeeIn.Paired;  // Default to WETH-only fees
         }
       });
       // Encode as LpFeeConversionInfo struct: { feePreference: FeeIn[] }

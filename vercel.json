@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/refresh-dune",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/buyback",
+      "schedule": "0 14 * * *"
     }
   ]
 }
