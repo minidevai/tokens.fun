@@ -38,6 +38,35 @@ body.modal-open {
   /* Font variables (from next/font) */
   --font-funnel-display: "";
   --font-funnel-sans: "";
+  --font-awesome-serif: "";
+
+  /* Success Colors */
+  --color-success-50: #f0fdf4;
+  --color-success-100: #dcfce7;
+  --color-success-500: #22c55e;
+  --color-success-600: #16a34a;
+  --color-success-700: #15803d;
+
+  /* Error Colors */
+  --color-error-50: #fef2f2;
+  --color-error-100: #fee2e2;
+  --color-error-500: #ef4444;
+  --color-error-600: #dc2626;
+  --color-error-700: #b91c1c;
+
+  /* Warning Colors */
+  --color-warning-50: #fffbeb;
+  --color-warning-100: #fef3c7;
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #d97706;
+  --color-warning-700: #b45309;
+
+  /* Info Colors */
+  --color-info-50: #eff6ff;
+  --color-info-100: #dbeafe;
+  --color-info-500: #3b82f6;
+  --color-info-600: #2563eb;
+  --color-info-700: #1d4ed8;
 }
 
 body {
@@ -84,4 +113,31 @@ body {
 
 .animate-ticker:hover {
   animation-play-state: paused;
+}
+
+.app-container {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image:
+    linear-gradient(color-mix(in oklch, var(--color-text) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklch, var(--color-text) 4%, transparent) 1px, transparent 1px);
+  background-size: 12px 15px;
+  pointer-events: none;
+  z-index: 0;
+
+  /* The Mask Fade Effect */
+  -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
+}
+
+@keyframes pill-glow {
+  0%, 100% { border-color: rgba(34, 197, 94, 0.4); box-shadow: 0 0 4px rgba(34, 197, 94, 0.2); }
+  50% { border-color: rgba(34, 197, 94, 1); box-shadow: 0 0 12px rgba(34, 197, 94, 0.5); }
+}
+.animate-pill-glow {
+  animation: pill-glow 2s infinite ease-in-out;
 }

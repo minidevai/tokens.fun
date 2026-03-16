@@ -31,6 +31,18 @@ interface DeploymentConfig {
     taxRate: number;
     taxDuration: number;
   };
+  // External app & Dune revenue tracking
+  tokenSource?: "minidev" | "external";
+  appUrl?: string;
+  duneQueryIds?: string[];
+  // Referral
+  referrerWallet?: string;
+  referralCode?: string;
+  // Creator social accounts
+  creatorFarcasterFid?: number;
+  creatorFarcasterUsername?: string;
+  creatorTwitterHandle?: string;
+  creatorTwitterUserId?: string;
 }
 
 interface DeploymentResult {
@@ -71,10 +83,9 @@ const STANDARD_POSITIONS = [
   },
 ];
 
-// Platform wallet for 50% of rewards
+// Platform wallet for rewards
 const PLATFORM_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET as Hex;
-
-// Buyback wallet for 10% of rewards (used for MINI buyback and burn)
+// Buyback wallet for 10% MINI buyback
 const BUYBACK_WALLET = process.env.NEXT_PUBLIC_BUYBACK_WALLET as Hex;
 
 export function useTokenDeployment() {
@@ -173,28 +184,57 @@ export function useTokenDeployment() {
             positions: STANDARD_POSITIONS,
           },
 
-          // Rewards split: 40% to user, 50% to platform, 10% to buyback wallet
+          // Rewards split (SDK expects object with recipients array)
           rewards: {
-            recipients: [
-              {
-                recipient: config.userWalletAddress as Hex,
-                admin: config.userWalletAddress as Hex,
-                bps: 4000, // 40% in basis points
-                feeIn: "Paired", // WETH only (requires feeConversion locker)
-              },
-              {
-                recipient: PLATFORM_WALLET as Hex,
-                admin: PLATFORM_WALLET as Hex,
-                bps: 5000, // 50% in basis points
-                feeIn: "Paired", // WETH only (requires feeConversion locker)
-              },
-              {
-                recipient: BUYBACK_WALLET as Hex,
-                admin: BUYBACK_WALLET as Hex,
-                bps: 1000, // 10% in basis points (for MINI buyback and burn)
-                feeIn: "Paired", // WETH only (requires feeConversion locker)
-              },
-            ],
+            recipients: config.referrerWallet
+              ? [
+                  // WITH REFERRAL: 4-way split
+                  {
+                    recipient: config.userWalletAddress as Hex,
+                    admin: config.userWalletAddress as Hex,
+                    bps: 4000, // 40% to deployer
+                    feeIn: "Paired",
+                  },
+                  {
+                    recipient: BUYBACK_WALLET as Hex,
+                    admin: PLATFORM_WALLET as Hex,
+                    bps: 1000, // 10% to MINI buyback
+                    feeIn: "Paired",
+                  },
+                  {
+                    recipient: config.referrerWallet as Hex,
+                    admin: config.referrerWallet as Hex,
+                    bps: 1000, // 10% to referrer
+                    feeIn: "Paired",
+                  },
+                  {
+                    recipient: PLATFORM_WALLET as Hex,
+                    admin: PLATFORM_WALLET as Hex,
+                    bps: 4000, // 40% to platform
+                    feeIn: "Paired",
+                  },
+                ]
+              : [
+                  // WITHOUT REFERRAL: 3-way split
+                  {
+                    recipient: config.userWalletAddress as Hex,
+                    admin: config.userWalletAddress as Hex,
+                    bps: 4000, // 40% to deployer
+                    feeIn: "Paired",
+                  },
+                  {
+                    recipient: BUYBACK_WALLET as Hex,
+                    admin: PLATFORM_WALLET as Hex,
+                    bps: 1000, // 10% to MINI buyback
+                    feeIn: "Paired",
+                  },
+                  {
+                    recipient: PLATFORM_WALLET as Hex,
+                    admin: PLATFORM_WALLET as Hex,
+                    bps: 5000, // 50% to platform
+                    feeIn: "Paired",
+                  },
+                ],
           },
 
           // Use feeConversion locker for WETH-only fee payouts
@@ -300,8 +340,9 @@ export function useTokenDeployment() {
         console.log("Transaction submitted:", deployTxHash);
 
         // Wait for transaction confirmation
-        const { address } = await waitForTransaction();
-        console.log("Token deployed at:", address);
+        const deploymentResult = await waitForTransaction();
+        const { address, blockNumber, poolId, poolHook, locker: deployedLocker, mevModule, pairedToken, extensions } = deploymentResult;
+        console.log("Token deployed at:", address, "poolId:", poolId);
 
         // Save to database via API
         try {
@@ -311,6 +352,16 @@ export function useTokenDeployment() {
             body: JSON.stringify({
               tokenAddress: address,
               txHash: deployTxHash,
+              // On-chain deployment results
+              blockNumber: blockNumber ? String(blockNumber) : null,
+              poolId: poolId || null,
+              poolHook: poolHook || null,
+              locker: deployedLocker || null,
+              mevModule: mevModule || null,
+              mevProtectionType: "sniperAuctionV2",
+              pairedToken: pairedToken || null,
+              extensions: extensions?.map((e: unknown) => String(e)) || null,
+              // Token config
               name: config.name,
               symbol: config.symbol,
               deployerAddress: config.userWalletAddress,
@@ -318,6 +369,9 @@ export function useTokenDeployment() {
               imageUrl: config.imageUrl || null,
               description: config.description || null,
               socialMediaUrls: config.socialMediaUrls?.filter((url) => url.trim()) || null,
+              feeType: tokenConfig.fees?.type || "dynamic",
+              feeConfig: tokenConfig.fees || null,
+              rewardRecipients: tokenConfig.rewards?.recipients || null,
               devBuyEthAmount: config.devBuy?.ethAmount ? String(config.devBuy.ethAmount) : null,
               vaultPercentage: config.creatorVault?.vaultAmount ? String(config.creatorVault.vaultAmount) : null,
               vaultLockupDays: config.creatorVault?.lockupDays ? String(config.creatorVault.lockupDays) : null,
@@ -331,6 +385,16 @@ export function useTokenDeployment() {
                 email: user.email?.address,
                 privyDid: user.id,
               } : undefined,
+              tokenSource: config.tokenSource || "minidev",
+              appUrl: config.appUrl || undefined,
+              duneQueryIds: config.duneQueryIds?.length ? config.duneQueryIds : undefined,
+              referrerWallet: config.referrerWallet || null,
+              referralCode: config.referralCode || null,
+              // Creator social accounts
+              creatorFarcasterFid: config.creatorFarcasterFid || null,
+              creatorFarcasterUsername: config.creatorFarcasterUsername || null,
+              creatorTwitterHandle: config.creatorTwitterHandle || null,
+              creatorTwitterUserId: config.creatorTwitterUserId || null,
             }),
           });
         } catch (dbError) {

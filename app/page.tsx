@@ -3,8 +3,8 @@ import Header from "@/components/Header";
 import Navbar from "@/components/NavBar";
 import Section from "@/components/sections/Section";
 import LeaderboardClient from "./leaderboard/LeaderboardClient";
-import { getLeaderboardData } from "./lib/api";
 import { CardData } from "@/types/card";
+import { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { desc, eq, and, or, isNull } from "drizzle-orm";
@@ -22,45 +22,55 @@ const formatMoney = (n: number) => {
   return "$0";
 };
 
-// Fetch market data from DexScreener (same source as leaderboard)
+// Fetch market data directly from DexScreener (no self-fetch)
 async function getMarketDataForToken(tokenAddress: string) {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
     const res = await fetch(
-      `${baseUrl}/api/market-data?tokenAddress=${tokenAddress}&live=true`,
+      `https://api.dexscreener.com/latest/dex/tokens/${tokenAddress}`,
       { cache: "no-store" },
     );
     if (!res.ok) return null;
-    const json = await res.json();
-    return json.success ? json.data : null;
+
+    const data = await res.json() as {
+      pairs?: {
+        chainId: string;
+        marketCap?: number;
+        fdv?: number;
+        volume?: { h1?: number; h6?: number; h24?: number };
+        priceChange?: { h1?: number; h6?: number; h24?: number };
+        liquidity?: { usd?: number };
+        priceUsd?: string;
+        pairAddress?: string;
+        url?: string;
+      }[];
+    };
+
+    // Find best Base pair by liquidity
+    const basePairs = data.pairs?.filter((p) => p.chainId === "base") || [];
+    const best = basePairs.sort(
+      (a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0),
+    )[0];
+
+    if (!best) return null;
+
+    return {
+      found: true,
+      marketCap: best.marketCap || 0,
+      fdv: best.fdv || 0,
+      priceUsd: best.priceUsd || "0",
+      volume: {
+        h1: best.volume?.h1 || 0,
+        h6: best.volume?.h6 || 0,
+        h24: best.volume?.h24 || 0,
+      },
+      priceChange: {
+        h1: best.priceChange?.h1 || 0,
+        h6: best.priceChange?.h6 || 0,
+        h24: best.priceChange?.h24 || 0,
+      },
+    };
   } catch (error) {
-    console.error(`[Home] Market data fetch error for ${tokenAddress}:`, error);
-    return null;
-  }
-}
-
-// Fetch social profile data (avatar, display name) from Farcaster or Twitter
-async function getSocialProfile(
-  farcasterUsername?: string | null,
-  twitterHandle?: string | null,
-) {
-  if (!farcasterUsername && !twitterHandle) return null;
-
-  try {
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
-    const params = new URLSearchParams();
-    if (farcasterUsername) params.set("farcasterUsername", farcasterUsername);
-    if (twitterHandle) params.set("twitterHandle", twitterHandle);
-
-    const res = await fetch(
-      `${baseUrl}/api/social-profile?${params.toString()}`,
-      { next: { revalidate: 3600 } }, // Cache for 1 hour
-    );
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json.success ? json.data : null;
-  } catch (error) {
-    console.error("Social profile fetch error:", error);
+    console.error(`[Home] DexScreener error for ${tokenAddress}:`, error);
     return null;
   }
 }
@@ -98,33 +108,18 @@ async function getOurTokens(
       .orderBy(desc(deployedTokens.createdAt))
       .limit(limit);
 
-    // Fetch market data and social profiles for each token
+    // Fetch market data for each token directly from DexScreener
     const tokensWithMarketData = await Promise.all(
       tokens.map(async (row) => {
-        // Fetch market data and social profile in parallel
-        const [market, socialProfile] = await Promise.all([
-          getMarketDataForToken(row.token.tokenAddress),
-          // Fetch social profile if we have a Farcaster or Twitter username
-          row.token.creatorFarcasterUsername || row.token.creatorTwitterHandle
-            ? getSocialProfile(
-                row.token.creatorFarcasterUsername,
-                row.token.creatorTwitterHandle,
-              )
-            : Promise.resolve(null),
-        ]);
+        const market = await getMarketDataForToken(row.token.tokenAddress);
 
         const mcap = market?.marketCap ?? 0;
         const vol = market?.volume?.h24 ?? 0;
         const change = market?.priceChange?.h24 ?? 0;
 
-        // Get avatars from social profile (Farcaster priority for primary)
-        const creatorAvatar =
-          socialProfile?.avatarUrl || row.user?.avatarUrl || undefined;
-        const farcasterAvatarUrl =
-          socialProfile?.farcaster?.avatarUrl || undefined;
-        const twitterAvatarUrl = socialProfile?.twitter?.avatarUrl || undefined;
+        const creatorAvatar = row.user?.avatarUrl || undefined;
 
-        // Display handle: prefer Farcaster, then Twitter (no address fallback for cards)
+        // Display handle: prefer Farcaster, then Twitter
         const displayHandle =
           row.token.creatorFarcasterUsername ||
           row.token.creatorTwitterHandle ||
@@ -149,14 +144,16 @@ async function getOurTokens(
               label: "24h△",
               value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
             },
+            { id: "revenue", label: "Revenue", value: formatMoney(mcap) },
           ],
           // Creator social fields
           creatorFarcasterUsername:
             row.token.creatorFarcasterUsername || undefined,
           creatorTwitterHandle: row.token.creatorTwitterHandle || undefined,
           creatorAvatar: creatorAvatar,
-          farcasterAvatarUrl,
-          twitterAvatarUrl,
+          // Raw data for leaderboard conversion
+          marketData: market,
+          tokenAdmin: row.token.tokenAdmin,
         } as CardData;
       }),
     );
@@ -168,28 +165,42 @@ async function getOurTokens(
   }
 }
 
+// Convert CardData to Leaderboard format
+function toLeaderboard(cards: CardData[]): Leaderboard[] {
+  return cards.map((t: any) => ({
+    id: t.id,
+    name: t.appName,
+    symbol: t.symbol || "???",
+    image: t.tokenImage,
+    creator: {
+      handle: t.authorHandle || "anon",
+      avatar: t.creatorAvatar || t.authorAvatar,
+      address: t.tokenAdmin || t.tokenAddress || "",
+    },
+    priceChange: {
+      h1: t.marketData?.priceChange?.h1 || 0,
+      h6: t.marketData?.priceChange?.h6 || 0,
+      h24: t.marketData?.priceChange?.h24 || 0,
+    },
+    volume: t.marketData?.volume?.h24 || 0,
+    marketCap: t.marketData?.marketCap || 0,
+  }));
+}
+
 export default async function Home() {
-  // Fetch app tokens, agent tokens, and leaderboard data in parallel
-  const [
-    appTokens,
-    agentTokens,
-    agentLeaderboard,
-    appLeaderboard,
-    allLeaderboard,
-  ] = await Promise.all([
-    getOurTokens(8, false), // App coins (isAgentToken = false)
-    getOurTokens(8, true), // Agent coins (isAgentToken = true)
-    getLeaderboardData("tx-h24-agents"), // Agent tokens for "Top agents 24h"
-    getLeaderboardData("tx-h24"), // App tokens for "Top apps 24h"
-    getLeaderboardData("deployed-at"), // All tokens for other tabs
+  // Fetch app tokens and agent tokens directly from DB
+  const [appTokens, agentTokens, allTokens] = await Promise.all([
+    getOurTokens(20, false), // App coins (isAgentToken = false)
+    getOurTokens(20, true), // Agent coins (isAgentToken = true)
+    getOurTokens(20), // All tokens (no filter)
   ]);
 
-  // Separate leaderboard data for each tab
+  // Build leaderboard data from the already-fetched tokens (no extra API calls)
   const initialData = {
-    "tx-h24-agents": agentLeaderboard,
-    "tx-h24": appLeaderboard,
-    "market-cap": allLeaderboard,
-    "deployed-at": allLeaderboard,
+    "tx-h24-agents": toLeaderboard(agentTokens),
+    "tx-h24": toLeaderboard(appTokens),
+    "market-cap": toLeaderboard(allTokens),
+    "deployed-at": toLeaderboard(allTokens),
   };
 
   return (
@@ -199,8 +210,17 @@ export default async function Home() {
       <main className="w-full flex flex-col items-center">
         <Header />
 
-        <Section title={"Agents"} apps={agentTokens} showVerifiedTick={true} />
-        <Section title={"Apps"} apps={appTokens} showVerifiedTick={true} />
+        <Section
+          title={"Featured"}
+          apps={agentTokens.slice(0, 8)}
+          showVerifiedTick={true}
+        />
+
+        <Section
+          title={"Recent"}
+          apps={allTokens}
+          showVerifiedTick={false}
+        />
         <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
           <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-bg shadow-sm overflow-hidden">
             <div className="p-4 sm:p-8">

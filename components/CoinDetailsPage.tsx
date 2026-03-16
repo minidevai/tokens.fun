@@ -296,17 +296,34 @@ function buildTokenomicsFromToken(
   };
 }
 
+function AppCategoryPill({ label }: { label: string }) {
+  return (
+    <div className="relative flex items-center justify-center px-3 py-1 mb-1.5 rounded-full border animate-pill-glow overflow-hidden">
+      {/* 1. Green Gradient Background Layer */}
+      <div className="absolute inset-0 bg-gradient-to-r from-green-500 via-emerald-400 to-green-500" />
+
+      {/* 2. Black Overlay Layer (keeps the center dark) */}
+      <div className="absolute inset-[1.5px] bg-black/80 rounded-full z-0" />
+
+      {/* 3. Content Layer */}
+      <div className="relative flex items-center">
+        <span className="text-xs p-0.5 font-black text-green-400 uppercase tracking-tighter">
+          {label}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 // InfoBar component for displaying chain, contract address, owner, and deployer
 function InfoBar({
   chainId,
   contractAddress,
   ownerAddress,
-  deployerAddress,
 }: {
   chainId: number;
   contractAddress: string;
   ownerAddress?: string | null;
-  deployerAddress?: string | null;
 }) {
   const [copiedContract, setCopiedContract] = useState(false);
   const [copiedOwner, setCopiedOwner] = useState(false);
@@ -395,25 +412,6 @@ function InfoBar({
           )}
         </button>
       )}
-
-      {/* Deployer Address Badge - platform wallet that paid for gas */}
-      {deployerAddress && (
-        <button
-          onClick={() => copyToClipboard(deployerAddress, "deployer")}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary hover:bg-bg-tertiary transition-colors group"
-          title="Click to copy deployer address"
-        >
-          <span className="text-sm text-text-muted">Deployer</span>
-          <span className="text-sm font-medium text-text">
-            {shortenAddress(deployerAddress)}
-          </span>
-          {copiedDeployer ? (
-            <IoCheckmarkOutline className="w-4 h-4 text-primary" />
-          ) : (
-            <FiCopy className="w-4 h-4 text-text-muted group-hover:text-text" />
-          )}
-        </button>
-      )}
     </div>
   );
 }
@@ -486,222 +484,228 @@ export default function CoinDetailsPage({
       <div className="rounded-[2.5rem] border overflow-hidden">
         <div className="h-full flex flex-col bg-bg text-text rounded-2xl p-6">
           {/* Header */}
-          <div className="mb-5 min-w-0">
-            <div className="flex items-center gap-3 mb-1 min-w-0 flex-wrap">
+          <div className="mb-2 min-w-0">
+            <div className="flex items-center gap-3 min-w-0 justify-between">
               {/* Container renders only if at least one social handle exists */}
-              {(hasFarcaster || hasTwitter) && (
-                <div className="flex items-center gap-4 mb-1 min-w-0 flex-wrap">
-                  {/* Farcaster Section with Hover Card */}
-                  {hasFarcaster && (
-                    <div className="group relative flex items-center gap-2 min-w-0">
-                      <div className="relative flex-shrink-0 cursor-pointer">
-                        <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm">
-                          {farcasterAvatar ? (
-                            <img
-                              src={farcasterAvatar}
-                              alt={data.creatorFarcasterUsername}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div
-                              className={`h-full w-full ${gradientClass} flex items-center justify-center text-white text-[10px] font-bold`}
-                            >
-                              {(data.creatorFarcasterUsername || "U")
-                                .charAt(0)
-                                .toUpperCase()}
-                            </div>
-                          )}
+              <div className="flex items-center gap-3 mb-1 min-w-0 flex-wrap">
+                {(hasFarcaster || hasTwitter) && (
+                  <div className="flex items-center gap-4 mb-1 min-w-0 flex-wrap">
+                    {/* Farcaster Section with Hover Card */}
+                    {hasFarcaster && (
+                      <div className="group relative flex items-center gap-2 min-w-0">
+                        <div className="relative flex-shrink-0 cursor-pointer">
+                          <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm">
+                            {farcasterAvatar ? (
+                              <img
+                                src={farcasterAvatar}
+                                alt={data.creatorFarcasterUsername}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div
+                                className={`h-full w-full ${gradientClass} flex items-center justify-center text-white text-[10px] font-bold`}
+                              >
+                                {(data.creatorFarcasterUsername || "U")
+                                  .charAt(0)
+                                  .toUpperCase()}
+                              </div>
+                            )}
+                          </div>
+                          <div className="absolute -top-1 -right-2 bg-white rounded-full shadow-sm border border-gray-100 flex items-center justify-center">
+                            <SiFarcaster className="w-3.5 h-3.5 rounded-full text-purple-700" />
+                          </div>
                         </div>
-                        <div className="absolute -top-1 -right-2 bg-white rounded-full shadow-sm border border-gray-100 flex items-center justify-center">
-                          <SiFarcaster className="w-3.5 h-3.5 rounded-full text-purple-700" />
+                        <span className="text-sm font-medium text-text-muted truncate max-w-[120px]">
+                          @{data.creatorFarcasterUsername}
+                        </span>
+
+                        {/* Farcaster Hover Card Content */}
+                        <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-72 p-3 bg-bg border border-border rounded-[2rem] shadow-2xl transition-all duration-300 z-50 overflow-hidden">
+                          <div className="flex flex-col gap-3">
+                            {/* Iframe Container: Force a 4:3 Aspect Ratio */}
+                            <div className="relative rounded-2xl border border-border aspect-[4/3] w-full overflow-hidden bg-zinc-900 shadow-inner">
+                              <div className="w-full h-full pointer-events-none">
+                                <iframe
+                                  src={`https://warpcast.com/${data.creatorFarcasterUsername}`}
+                                  title="Farcaster Profile"
+                                  scrolling="no"
+                                  loading="lazy"
+                                  className="w-[400%] h-[400%] border-none scale-[0.399] origin-top-left transition-transform duration-500"
+                                  style={{ overflow: "hidden" }}
+                                />
+                              </div>
+
+                              {/* Subtle Gradient Overlay to make text above it pop */}
+                              <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_40px_rgba(0,0,0,0.1)]" />
+                            </div>
+
+                            {/* User Details */}
+                            <div className="flex flex-col items-center text-center px-1">
+                              <p className="text-sm font-bold text-text">
+                                @{data.creatorFarcasterUsername}
+                              </p>
+                              <p className="text-[10px] text-purple-500 font-semibold uppercase tracking-wider mb-2">
+                                Farcaster Profile
+                              </p>
+
+                              <a
+                                href={`https://warpcast.com/${data.creatorFarcasterUsername}`}
+                                target="_blank"
+                                rel="noopener"
+                                className="w-full py-2 bg-purple-700 text-white text-xs rounded-full font-bold hover:bg-purple-600 transition-colors text-center shadow-md"
+                              >
+                                View Full Profile
+                              </a>
+                            </div>
+                          </div>
+
+                          {/* Tooltip Arrow */}
+                          <div className="absolute -top-1 left-6 w-3 h-3 bg-bg border-t border-l border-border rotate-45"></div>
                         </div>
                       </div>
-                      <span className="text-sm font-medium text-text-muted truncate max-w-[120px]">
-                        @{data.creatorFarcasterUsername}
-                      </span>
+                    )}
 
-                      {/* Farcaster Hover Card Content */}
-                      <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-72 p-3 bg-bg border border-border rounded-[2rem] shadow-2xl transition-all duration-300 z-50 overflow-hidden">
-                        <div className="flex flex-col gap-3">
-                          {/* Iframe Container: Force a 4:3 Aspect Ratio */}
-                          <div className="relative rounded-2xl border border-border aspect-[4/3] w-full overflow-hidden bg-zinc-900 shadow-inner">
-                            <div className="w-full h-full pointer-events-none">
-                              <iframe
-                                src={`https://warpcast.com/${data.creatorFarcasterUsername}`}
-                                title="Farcaster Profile"
-                                scrolling="no"
-                                loading="lazy"
-                                className="w-[400%] h-[400%] border-none scale-[0.399] origin-top-left transition-transform duration-500"
-                                style={{ overflow: "hidden" }}
+                    {/* Twitter Section with Hover Card */}
+                    {hasTwitter && (
+                      <div className="group relative flex items-center gap-2 min-w-0">
+                        <div className="relative flex-shrink-0 cursor-pointer">
+                          <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm">
+                            {twitterAvatar ? (
+                              <img
+                                src={twitterAvatar}
+                                alt={data.creatorTwitterHandle}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div
+                                className={`h-full w-full ${gradientClass} flex items-center justify-center text-white text-[10px] font-bold`}
+                              >
+                                {(data.creatorTwitterHandle || "U")
+                                  .charAt(0)
+                                  .toUpperCase()}
+                              </div>
+                            )}
+                          </div>
+                          <div className="absolute -top-1 -right-2 bg-black rounded-full flex items-center justify-center p-0.5 shadow-sm">
+                            <FaXTwitter className="w-2.5 h-2.5 rounded-full text-white" />
+                          </div>
+                        </div>
+                        <span className="text-sm font-bold text-text-muted truncate max-w-[120px]">
+                          @{data.creatorTwitterHandle}
+                        </span>
+
+                        {/* Hover Card Content */}
+                        <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-56 p-4 bg-bg border border-border rounded-2xl shadow-2xl transition-all duration-200 z-50">
+                          <div className="flex flex-col items-center text-center gap-2">
+                            <div className="h-16 w-16 overflow-hidden rounded-full border-2 border-white/20">
+                              <img
+                                src={twitterAvatar || creatorPfp}
+                                className="h-full w-full object-cover"
+                                alt="pfp"
                               />
                             </div>
-
-                            {/* Subtle Gradient Overlay to make text above it pop */}
-                            <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_40px_rgba(0,0,0,0.1)]" />
-                          </div>
-
-                          {/* User Details */}
-                          <div className="flex flex-col items-center text-center px-1">
-                            <p className="text-sm font-bold text-text">
-                              @{data.creatorFarcasterUsername}
-                            </p>
-                            <p className="text-[10px] text-purple-500 font-semibold uppercase tracking-wider mb-2">
-                              Farcaster Profile
-                            </p>
-
+                            <div>
+                              <p className="text-sm font-bold text-text">
+                                @{data.creatorTwitterHandle}
+                              </p>
+                              <p className="text-[10px] text-text-muted font-semibold uppercase tracking-wider">
+                                Twitter Creator
+                              </p>
+                            </div>
                             <a
-                              href={`https://warpcast.com/${data.creatorFarcasterUsername}`}
+                              href={`https://x.com/${data.creatorTwitterHandle}`}
                               target="_blank"
                               rel="noopener"
-                              className="w-full py-2 bg-purple-700 text-white text-xs rounded-full font-bold hover:bg-purple-600 transition-colors text-center shadow-md"
+                              // Updated classes: added rounded-full and w-full
+                              className="w-full py-2 bg-text text-bg text-xs rounded-full font-bold hover:opacity-80 transition-colors text-center"
                             >
-                              View Full Profile
+                              View Profile
                             </a>
                           </div>
-                        </div>
-
-                        {/* Tooltip Arrow */}
-                        <div className="absolute -top-1 left-6 w-3 h-3 bg-bg border-t border-l border-border rotate-45"></div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Twitter Section with Hover Card */}
-                  {hasTwitter && (
-                    <div className="group relative flex items-center gap-2 min-w-0">
-                      <div className="relative flex-shrink-0 cursor-pointer">
-                        <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm">
-                          {twitterAvatar ? (
-                            <img
-                              src={twitterAvatar}
-                              alt={data.creatorTwitterHandle}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div
-                              className={`h-full w-full ${gradientClass} flex items-center justify-center text-white text-[10px] font-bold`}
-                            >
-                              {(data.creatorTwitterHandle || "U")
-                                .charAt(0)
-                                .toUpperCase()}
-                            </div>
-                          )}
-                        </div>
-                        <div className="absolute -top-1 -right-2 bg-black rounded-full flex items-center justify-center p-0.5 shadow-sm">
-                          <FaXTwitter className="w-2.5 h-2.5 rounded-full text-white" />
+                          {/* Arrow moved to top */}
+                          <div className="absolute -top-1 left-4 w-2 h-2 bg-bg border-t border-l border-border rotate-45"></div>
                         </div>
                       </div>
-                      <span className="text-sm font-bold text-text-muted truncate max-w-[120px]">
-                        @{data.creatorTwitterHandle}
-                      </span>
-
-                      {/* Hover Card Content */}
-                      <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-56 p-4 bg-bg border border-border rounded-2xl shadow-2xl transition-all duration-200 z-50">
-                        <div className="flex flex-col items-center text-center gap-2">
-                          <div className="h-16 w-16 overflow-hidden rounded-full border-2 border-white/20">
-                            <img
-                              src={twitterAvatar || creatorPfp}
-                              className="h-full w-full object-cover"
-                              alt="pfp"
-                            />
-                          </div>
-                          <div>
-                            <p className="text-sm font-bold text-text">
-                              @{data.creatorTwitterHandle}
-                            </p>
-                            <p className="text-[10px] text-text-muted font-semibold uppercase tracking-wider">
-                              Twitter Creator
-                            </p>
-                          </div>
-                          <a
-                            href={`https://x.com/${data.creatorTwitterHandle}`}
-                            target="_blank"
-                            rel="noopener"
-                            // Updated classes: added rounded-full and w-full
-                            className="w-full py-2 bg-text text-bg text-xs rounded-full font-bold hover:opacity-80 transition-colors text-center"
-                          >
-                            View Profile
-                          </a>
-                        </div>
-                        {/* Arrow moved to top */}
-                        <div className="absolute -top-1 left-4 w-2 h-2 bg-bg border-t border-l border-border rotate-45"></div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                  </div>
+                )}
+              </div>
+              <AppCategoryPill label="crypto X AI" />
             </div>
 
             <h1 className="text-3xl font-title leading-tight break-words">
-              {data.appName}
+              {data.appName}{" "}
+              <span className="text-2xl text-text-muted">({data.symbol})</span>
             </h1>
 
-            <div className="flex items-center gap-3 mt-1 ml-1 min-w-0 flex-wrap">
-              {/* Conditionally render social media icons */}
-              {websiteUrl && (
-                <a
-                  href={websiteUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0 transition-colors"
-                  title="Website"
-                >
-                  <IoGlobeOutline />
-                </a>
-              )}
-
-              {discordUrl && (
-                <a
-                  href={discordUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0 transition-colors"
-                  title="Discord"
-                >
-                  <FaDiscord />
-                </a>
-              )}
-
-              {twitterUrl && (
-                <a
-                  href={twitterUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0 transition-colors"
-                  title="Twitter/X"
-                >
-                  <FaXTwitter />
-                </a>
-              )}
-
-              {farcasterUrl && (
-                <a
-                  href={farcasterUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0 transition-colors"
-                  title="Farcaster"
-                >
-                  <SiFarcaster />
-                </a>
-              )}
-
-              {telegramUrl && (
-                <a
-                  href={telegramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary flex-shrink-0 transition-colors"
-                  title="Telegram"
-                >
-                  <FaTelegram />
-                </a>
-              )}
-            </div>
+            {/* Social Links Row */}
+            {(websiteUrl ||
+              discordUrl ||
+              twitterUrl ||
+              farcasterUrl ||
+              telegramUrl) && (
+              <div className="flex items-center gap-3 mt-2 ml-1 min-w-0 flex-wrap">
+                {websiteUrl && (
+                  <a
+                    href={websiteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary transition-colors"
+                    title="Website"
+                  >
+                    <IoGlobeOutline />
+                  </a>
+                )}
+                {discordUrl && (
+                  <a
+                    href={discordUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary transition-colors"
+                    title="Discord"
+                  >
+                    <FaDiscord />
+                  </a>
+                )}
+                {twitterUrl && (
+                  <a
+                    href={twitterUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary transition-colors"
+                    title="Twitter/X"
+                  >
+                    <FaXTwitter />
+                  </a>
+                )}
+                {farcasterUrl && (
+                  <a
+                    href={farcasterUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary transition-colors"
+                    title="Farcaster"
+                  >
+                    <SiFarcaster />
+                  </a>
+                )}
+                {telegramUrl && (
+                  <a
+                    href={telegramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary transition-colors"
+                    title="Telegram"
+                  >
+                    <FaTelegram />
+                  </a>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Description */}
-          <p className="text-sm text-text-subtle mt-1 mb-6 break-words line-clamp-3">
+          <p className="text-sm text-text-subtle mb-6 break-words line-clamp-3">
             {data.description}
           </p>
 
@@ -710,11 +714,10 @@ export default function CoinDetailsPage({
             chainId={tokenDetails.chainId}
             contractAddress={tokenDetails.contractAddress}
             ownerAddress={tokenDetails.tokenAdmin}
-            deployerAddress={tokenDetails.deployerAddress}
           />
 
           {/* Stats */}
-          <div className="grid grid-cols-3 gap-3 mb-4 lg:mb-10">
+          <div className="grid grid-cols-4 gap-3 mb-4 lg:mb-10">
             {data.stats
               .filter((stat) => stat.id !== "eth")
               .map((stat) => (
@@ -728,9 +731,12 @@ export default function CoinDetailsPage({
                   <div
                     className={clsx(
                       "text-base font-semibold truncate",
+                      stat.id === "revenue" &&
+                        "bg-gradient-to-br from-green-400 via-green-500 to-green-700 bg-clip-text text-transparent font-bold",
+
                       stat.id === "24h△"
                         ? parseFloat(stat.value) >= 0
-                          ? "text-primary"
+                          ? "text-emerald-500"
                           : "text-negative"
                         : "text-text",
                     )}
@@ -741,8 +747,6 @@ export default function CoinDetailsPage({
                 </div>
               ))}
           </div>
-
-          {<div className="h-32">Production Apps</div>}
 
           {/* Tabs (scrollable on mobile) */}
           <div className="mb-3">
@@ -767,7 +771,7 @@ export default function CoinDetailsPage({
                     onClick={() => setActiveTab(k)}
                     aria-pressed={active}
                     className={clsx(
-                      "flex-shrink-0 py-1 px-5 text-sm font-medium transition rounded-full truncate max-w-[140px]",
+                      "flex-shrink-0 py-1.5 px-5 text-sm font-medium transition rounded-full truncate max-w-[140px]",
                       active
                         ? "text-bg bg-primary border border-primary"
                         : "text-text-muted hover:text-text",

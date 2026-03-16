@@ -4,6 +4,9 @@ import CreateButton from "./CreateButton";
 import ConnectWalletButton from "./ConnectWallet";
 import Link from "next/link";
 import SearchBar from "./SearchBar";
+import { HowItWorksButton } from "./HowItWorksButton";
+import { SkillButton } from "./SkillButton";
+import { ReferButton } from "./ReferButton";
 // import TickerBar from "./TickerBar";
 
 export default function Navbar() {
@@ -23,12 +26,24 @@ export default function Navbar() {
               </div>
             </Link>
           </div>
-          <div className="flex-1">
+          <div className="flex-1 hidden md:block">
             <SearchBar />
           </div>
-          {/* <div className="flex-1  md:hidden" /> */}
-          {/* Right side */}
-          <div className="flex items-center gap-3">
+          <div className="flex-1  md:hidden" />
+          {/* Right side - mobile */}
+          <div className="flex md:hidden items-center gap-2 md:gap-2.5">
+            <SearchBar />
+            <ReferButton />
+            <SkillButton />
+            <HowItWorksButton />
+            <CreateButton />
+            <ConnectWalletButton />
+          </div>
+          {/* Right side - desktop */}
+          <div className="md:flex hidden items-center gap-2 md:gap-2.5">
+            <ReferButton />
+            <SkillButton />
+            <HowItWorksButton />
             <CreateButton />
             <ConnectWalletButton />
           </div>

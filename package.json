@@ -17,6 +17,7 @@
     "test:buyback:interactive": "npx tsx scripts/test-buyback-interactive.ts"
   },
   "dependencies": {
+    "@earnkit/earn": "^0.1.4",
     "@neondatabase/serverless": "^1.0.2",
     "@privy-io/react-auth": "^3.8.1",
     "@solana-program/system": "^0.10.0",
@@ -37,6 +38,7 @@
     "next": "^16.0.10",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
+    "react-hot-toast": "^2.6.0",
     "react-icons": "^5.5.0",
     "react-use": "^17.6.0",
     "use-debounce": "^10.1.0",

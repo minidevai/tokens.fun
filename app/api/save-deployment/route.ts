@@ -74,6 +74,21 @@ interface SaveDeploymentRequest {
     email?: string;
     privyDid?: string;
   };
+
+  // External app & Dune revenue tracking
+  tokenSource?: "minidev" | "external";
+  appUrl?: string;
+  duneQueryIds?: string[];
+
+  // Referral tracking
+  referralCode?: string | null;
+  referrerWallet?: string | null;
+
+  // Creator social accounts
+  creatorFarcasterFid?: number | null;
+  creatorFarcasterUsername?: string | null;
+  creatorTwitterHandle?: string | null;
+  creatorTwitterUserId?: string | null;
 }
 
 /**
@@ -265,6 +280,21 @@ export async function POST(request: NextRequest) {
       isVerified: false,
       isActive: true,
       deployedAt: new Date(),
+
+      // External app & Dune revenue tracking
+      tokenSource: body.tokenSource || "minidev",
+      appUrl: body.appUrl || null,
+      duneQueryIds: body.duneQueryIds?.length ? body.duneQueryIds : null,
+
+      // Referral tracking
+      referralCode: body.referralCode || null,
+      referrerWallet: body.referrerWallet || null,
+
+      // Creator social accounts
+      creatorFarcasterFid: body.creatorFarcasterFid || null,
+      creatorFarcasterUsername: body.creatorFarcasterUsername || null,
+      creatorTwitterHandle: body.creatorTwitterHandle || null,
+      creatorTwitterUserId: body.creatorTwitterUserId || null,
     });
 
     console.log("Token saved to database:", body.tokenAddress);

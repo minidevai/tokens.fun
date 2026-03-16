@@ -1,7 +1,13 @@
-"use client";
-
 import Navbar from "@/components/NavBar";
 import Footer from "@/components/Footer";
+import { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description:
+    "Learn how tokens.fun collects, uses, and protects your information while you interact with our platform.",
+  robots: { index: true, follow: false },
+};
 
 export default function PrivacyPage() {
   return (

@@ -1,7 +1,12 @@
-"use client";
-
 import Navbar from "@/components/NavBar";
 import Footer from "@/components/Footer";
+import { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Token Creator Agreement",
+  description:
+    "The legal framework for builders launching tokens on tokens.fun. Understand your obligations regarding tokenomics and security.",
+};
 
 export default function TokenCreatorAgreementPage() {
   return (

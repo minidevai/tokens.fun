@@ -137,6 +137,21 @@ export const deployedTokens = pgTable("deployed_tokens", {
   creatorTwitterUserId: varchar("creator_twitter_user_id", { length: 255 }),
   
   // ============================================================================
+  // External App & Dune Revenue Tracking
+  // ============================================================================
+  tokenSource: varchar("token_source", { length: 20 }).default("minidev"), // 'minidev' or 'external'
+  appUrl: text("app_url"), // External app URL for preview iframe
+  duneQueryIds: jsonb("dune_query_ids").$type<string[]>(),
+  duneRevenueCached: text("dune_revenue_cached"), // stored as string for precision (USD)
+  duneLastFetchedAt: timestamp("dune_last_fetched_at"),
+
+  // ============================================================================
+  // Referral Tracking
+  // ============================================================================
+  referralCode: varchar("referral_code", { length: 20 }),
+  referrerWallet: varchar("referrer_wallet", { length: 42 }),
+
+  // ============================================================================
   // Timestamps
   // ============================================================================
   deployedAt: timestamp("deployed_at"), // actual deployment time from block
@@ -144,9 +159,19 @@ export const deployedTokens = pgTable("deployed_tokens", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+// Referral codes table - stores user referral codes for fee sharing
+export const referralCodes = pgTable("referral_codes", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  code: varchar("code", { length: 20 }).notNull().unique(),
+  walletAddress: varchar("wallet_address", { length: 42 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // Relations
-export const usersRelations = relations(users, ({ many }) => ({
+export const usersRelations = relations(users, ({ many, one }) => ({
   deployedTokens: many(deployedTokens),
+  referralCode: one(referralCodes),
 }));
 
 export const deployedTokensRelations = relations(deployedTokens, ({ one }) => ({
@@ -156,8 +181,17 @@ export const deployedTokensRelations = relations(deployedTokens, ({ one }) => ({
   }),
 }));
 
+export const referralCodesRelations = relations(referralCodes, ({ one }) => ({
+  user: one(users, {
+    fields: [referralCodes.userId],
+    references: [users.id],
+  }),
+}));
+
 // Types
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type DeployedToken = typeof deployedTokens.$inferSelect;
 export type NewDeployedToken = typeof deployedTokens.$inferInsert;
+export type ReferralCode = typeof referralCodes.$inferSelect;
+export type NewReferralCode = typeof referralCodes.$inferInsert;
