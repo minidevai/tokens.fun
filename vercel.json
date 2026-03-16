@@ -2,7 +2,7 @@
   "crons": [
     {
       "path": "/api/cron/refresh-dune",
-      "schedule": "0 0 * * *"
+      "schedule": "0 19 * * *"
     },
     {
       "path": "/api/buyback",
