@@ -9,7 +9,7 @@ import { FiCopy } from "react-icons/fi";
 import { useTokenDeployment } from "@/hooks/useTokenDeployment";
 import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 
-export default function CreateSection() {
+export default function CreateSection({ referralCode }: { referralCode?: string }) {
   const { authenticated, login, user, linkFarcaster, linkTwitter } = usePrivy();
   const { wallets } = useWallets();
   const { deployToken, txHash: deployTxHash, error: deployError, clearError } = useTokenDeployment();
@@ -26,6 +26,13 @@ export default function CreateSection() {
   const [appIconUrl, setAppIconUrl] = useState(""); // uploaded Cloudinary URL
   const [tokenName, setTokenName] = useState("");
   const [tokenSymbol, setTokenSymbol] = useState("");
+
+  // Mode toggle: "minidev" (build with minidev) or "external" (already have an app)
+  const [mode, setMode] = useState<"minidev" | "external">("minidev");
+
+  // External app fields
+  const [appUrl, setAppUrl] = useState("");
+  const [duneQueryIds, setDuneQueryIds] = useState("");
 
   // New Toggle States
   const [network, setNetwork] = useState("Base");
@@ -59,6 +66,7 @@ export default function CreateSection() {
   // Original Social/Metadata State
   const [showMetadata, setShowMetadata] = useState(false);
   const [showInitialBuy, setShowInitialBuy] = useState(false);
+  const [devBuyAmount, setDevBuyAmount] = useState("0.01");
   const [showVesting, setShowVesting] = useState(false);
   const [showRewards, setShowRewards] = useState(false);
 
@@ -88,6 +96,23 @@ export default function CreateSection() {
   const twitterAccount = user?.linkedAccounts?.find(
     (account: any) => account.type === "twitter_oauth"
   ) as { type: string; username?: string; name?: string } | undefined;
+
+  // Referral state
+  const [referrerWallet, setReferrerWallet] = useState<string | null>(null);
+
+  // Resolve referral code to wallet address
+  useEffect(() => {
+    if (referralCode) {
+      fetch(`/api/referral/lookup?code=${referralCode}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.found) {
+            setReferrerWallet(data.walletAddress);
+          }
+        })
+        .catch(console.error);
+    }
+  }, [referralCode]);
 
   // Launch state
   const [launching, setLaunching] = useState(false);
@@ -147,6 +172,18 @@ export default function CreateSection() {
       if (tokenTelegram) socialUrls.push(tokenTelegram);
       if (tokenFarcaster) socialUrls.push(tokenFarcaster);
 
+      // Parse Dune query IDs for external mode
+      const parsedDuneQueryIds = mode === "external" && duneQueryIds.trim()
+        ? duneQueryIds.split(",").map((id) => id.trim()).filter(Boolean)
+        : undefined;
+
+      // Determine effective referrer: block self-referral and exclude template tokens
+      const isTemplateToken = mode === "minidev" && !!template;
+      const isSelfReferral = referrerWallet && referrerWallet.toLowerCase() === creatorWallet.toLowerCase();
+      const effectiveReferrer = referrerWallet && !isTemplateToken && !isSelfReferral
+        ? referrerWallet
+        : undefined;
+
       const deployResult = await deployToken({
         name: tokenName,
         symbol: tokenSymbol,
@@ -158,7 +195,9 @@ export default function CreateSection() {
           interface: "Crystals",
           platform: "web",
         },
-        devBuy: showInitialBuy ? { ethAmount: 0.01 } : undefined,
+        devBuy: showInitialBuy && parseFloat(devBuyAmount) > 0
+          ? { ethAmount: parseFloat(devBuyAmount) }
+          : undefined,
         creatorVault: enableVault
           ? {
               vaultAmount: vaultPercentage,
@@ -166,6 +205,11 @@ export default function CreateSection() {
               vestingDays: vaultVestingDays || undefined,
             }
           : undefined,
+        referrerWallet: effectiveReferrer,
+        referralCode: effectiveReferrer ? referralCode : undefined,
+        tokenSource: mode === "external" ? "external" : "minidev",
+        appUrl: mode === "external" && appUrl.trim() ? appUrl.trim() : undefined,
+        duneQueryIds: parsedDuneQueryIds,
       });
 
       if (!deployResult.success || !deployResult.tokenAddress) {
@@ -178,49 +222,50 @@ export default function CreateSection() {
       const tokenAddress = deployResult.tokenAddress;
       setDeployedTokenAddress(tokenAddress);
 
-      // Step 3: Save idea to minidev backend
-      setLaunchStatus("Saving your app idea...");
+      // Step 3: Save idea to minidev backend (skip for external apps)
+      if (mode === "minidev") {
+        setLaunchStatus("Saving your app idea...");
 
-      const minidevApiUrl = process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_URL || "https://api.minidev.fun";
-      const minidevApiKey = process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_KEY || "";
+        const minidevApiUrl = process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_URL || "https://api.minidev.fun";
+        const minidevApiKey = process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_KEY || "";
 
-      const fullPrompt = getFullPrompt();
+        const fullPrompt = getFullPrompt();
 
-      const ideaRes = await fetch(`${minidevApiUrl}/api/internal/idea`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-internal-api-key": minidevApiKey,
-        },
-        body: JSON.stringify({
-          tokenAddress,
-          tokenName,
-          tokenSymbol,
-          description: appIdea,
-          appPrompt: fullPrompt,
-          template,
-          audience,
-          creatorWallet,
-          rewardRecipientWallet: rewardAddress || creatorWallet,
-          creatorEmail: creatorEmail || undefined,
-          imageUrl: imageUrl || undefined,
-          privyAppId: privyAppId || undefined,
-          website: tokenWebsite || undefined,
-          twitter: tokenTwitter || undefined,
-          telegram: tokenTelegram || undefined,
-          farcaster: tokenFarcaster || undefined,
-        }),
-      });
+        const ideaRes = await fetch(`${minidevApiUrl}/api/internal/idea`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-internal-api-key": minidevApiKey,
+          },
+          body: JSON.stringify({
+            tokenAddress,
+            tokenName,
+            tokenSymbol,
+            description: appIdea,
+            appPrompt: fullPrompt,
+            template,
+            audience,
+            creatorWallet,
+            rewardRecipientWallet: rewardAddress || creatorWallet,
+            creatorEmail: creatorEmail || undefined,
+            imageUrl: imageUrl || undefined,
+            privyAppId: privyAppId || undefined,
+            website: tokenWebsite || undefined,
+            twitter: tokenTwitter || undefined,
+            telegram: tokenTelegram || undefined,
+            farcaster: tokenFarcaster || undefined,
+          }),
+        });
 
-      if (!ideaRes.ok) {
-        const errData = await ideaRes.json().catch(() => ({}));
-        console.error("Failed to save idea:", errData);
-        // Token is deployed but idea save failed — still show success with warning
-        setLaunchError(`Token deployed but failed to save app idea: ${errData.error || 'Unknown error'}. Your token is live at ${tokenAddress}.`);
-        setStep("success");
-        setLaunching(false);
-        setLaunchStatus("");
-        return;
+        if (!ideaRes.ok) {
+          const errData = await ideaRes.json().catch(() => ({}));
+          console.error("Failed to save idea:", errData);
+          setLaunchError(`Token deployed but failed to save app idea: ${errData.error || 'Unknown error'}. Your token is live at ${tokenAddress}.`);
+          setStep("success");
+          setLaunching(false);
+          setLaunchStatus("");
+          return;
+        }
       }
 
       // Reset form
@@ -232,6 +277,9 @@ export default function CreateSection() {
       setNetwork("Base");
       setTemplate("");
       setAudience("");
+      setAppUrl("");
+      setDuneQueryIds("");
+      setMode("minidev");
       setPrivyAppId("");
       setTokenSymbol("");
       setEnableVault(false);
@@ -351,6 +399,44 @@ export default function CreateSection() {
           </div>
           <div className="max-w-3xl w-full space-y-8">
             <div className="bg-bg p-8 pt-10 space-y-6">
+              {/* Mode Toggle */}
+              <div className="flex justify-center">
+                <div className="inline-flex rounded-full border border-border bg-bg-secondary p-1">
+                  <button
+                    onClick={() => setMode("minidev")}
+                    className={`px-5 py-2 text-sm font-medium rounded-full transition-all ${
+                      mode === "minidev"
+                        ? "bg-primary text-white shadow-sm"
+                        : "text-text-muted hover:text-text"
+                    }`}
+                  >
+                    Build with Minidev
+                  </button>
+                  <button
+                    onClick={() => setMode("external")}
+                    className={`px-5 py-2 text-sm font-medium rounded-full transition-all ${
+                      mode === "external"
+                        ? "bg-primary text-white shadow-sm"
+                        : "text-text-muted hover:text-text"
+                    }`}
+                  >
+                    I already have an app
+                  </button>
+                </div>
+              </div>
+
+              {/* Referral Banner - hidden for self-referral and template tokens */}
+              {referralCode && referrerWallet &&
+                !(mode === "minidev" && !!template) &&
+                !(creatorWallet && referrerWallet.toLowerCase() === creatorWallet.toLowerCase()) && (
+                <div className="flex items-center gap-3 p-3 bg-primary/5 border border-primary/20 rounded-2xl">
+                  <div className="w-2 h-2 bg-primary rounded-full shrink-0" />
+                  <p className="text-sm text-text">
+                    Referred by: <span className="font-medium text-primary">{referralCode}</span>
+                  </p>
+                </div>
+              )}
+
               {/* Network */}
               <div className="space-y-1.5">
                 <FieldLabel label="Network" required />
@@ -455,86 +541,124 @@ export default function CreateSection() {
                   />
                 </div>
 
-                {/* Template */}
-                <div className="space-y-1.5">
-                  <FieldLabel label="Template" required />
-                  <div className="flex flex-wrap gap-2">
-                    {[{ name: "Launchpad", icon: "/images/token.png" }].map(
-                      (temp) => (
-                        <button
-                          key={temp.name}
-                          onClick={() => setTemplate(temp.name)}
-                          className={`flex items-center justify-center gap-2 px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
-                            template === temp.name
-                              ? "bg-[#34C759]/10 border-primary text-primary"
-                              : "bg-bg-secondary border-border text-text-muted"
-                          }`}
-                        >
-                          <img src={temp.icon} alt="" className="w-5 h-5" />
-                          {temp.name}
-                        </button>
-                      ),
-                    )}
-                  </div>
-                </div>
-
-                {template && (
+                {/* Minidev-only fields: Template, Prompt, Audience */}
+                {mode === "minidev" && (
                   <>
+                    {/* Template */}
                     <div className="space-y-1.5">
-                      <FieldLabel label="App Prompt" required />
-                      <div className="flex items-center gap-2 w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus-within:ring-1 focus-within:ring-primary">
-                        <span className="text-sm text-text whitespace-nowrap">Build a launchpad for</span>
-                        <input
-                          type="text"
-                          placeholder="your token/project..."
-                          value={appPrompt.replace("Build a launchpad for ", "")}
-                          onChange={(e) => setAppPrompt("Build a launchpad for " + e.target.value)}
-                          className="flex-1 bg-transparent outline-none text-sm text-text"
-                        />
+                      <FieldLabel label="Template" required />
+                      <div className="flex flex-wrap gap-2">
+                        {[{ name: "Launchpad", icon: "/images/token.png" }].map(
+                          (temp) => (
+                            <button
+                              key={temp.name}
+                              onClick={() => setTemplate(temp.name)}
+                              className={`flex items-center justify-center gap-2 px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
+                                template === temp.name
+                                  ? "bg-[#34C759]/10 border-primary text-primary"
+                                  : "bg-bg-secondary border-border text-text-muted"
+                              }`}
+                            >
+                              <img src={temp.icon} alt="" className="w-5 h-5" />
+                              {temp.name}
+                            </button>
+                          ),
+                        )}
                       </div>
                     </div>
 
-                    {template === "Launchpad" && (
-                      <div className="space-y-1.5">
-                        <FieldLabel label="Privy App ID" required />
-                        <input
-                          type="text"
-                          placeholder="e.g., clxxxxxxxxxxxxxxxxx"
-                          value={privyAppId}
-                          onChange={(e) => setPrivyAppId(e.target.value)}
-                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
-                        />
-                        <p className="text-xs text-text-muted/50 mt-1">
-                          Create a Privy app at{" "}
-                          <a href="https://dashboard.privy.io" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                            dashboard.privy.io
-                          </a>{" "}
-                          and paste the App ID here. This is used for authentication on your deployed launchpad.
-                        </p>
-                      </div>
+                    {template && (
+                      <>
+                        <div className="space-y-1.5">
+                          <FieldLabel label="App Prompt" required />
+                          <div className="flex items-center gap-2 w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus-within:ring-1 focus-within:ring-primary">
+                            <span className="text-sm text-text whitespace-nowrap">Build a launchpad for</span>
+                            <input
+                              type="text"
+                              placeholder="your token/project..."
+                              value={appPrompt.replace("Build a launchpad for ", "")}
+                              onChange={(e) => setAppPrompt("Build a launchpad for " + e.target.value)}
+                              className="flex-1 bg-transparent outline-none text-sm text-text"
+                            />
+                          </div>
+                        </div>
+
+                        {template === "Launchpad" && (
+                          <div className="space-y-1.5">
+                            <FieldLabel label="Privy App ID" required />
+                            <input
+                              type="text"
+                              placeholder="e.g., clxxxxxxxxxxxxxxxxx"
+                              value={privyAppId}
+                              onChange={(e) => setPrivyAppId(e.target.value)}
+                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
+                            />
+                            <p className="text-xs text-text-muted/50 mt-1">
+                              Create a Privy app at{" "}
+                              <a href="https://dashboard.privy.io" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                dashboard.privy.io
+                              </a>{" "}
+                              and paste the App ID here. This is used for authentication on your deployed launchpad.
+                            </p>
+                          </div>
+                        )}
+                      </>
                     )}
+
+                    {/* Audience */}
+                    <div className="space-y-1.5">
+                      <FieldLabel label="Audience" required />
+                      <div className="flex flex-wrap gap-2">
+                        {["Agents & Humans", "Agents Only"].map((aud) => (
+                          <button
+                            key={aud}
+                            onClick={() => setAudience(aud)}
+                            className={`flex items-center justify-center px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
+                              audience === aud
+                                ? "bg-[#34C759]/10 border-primary text-primary"
+                                : "bg-bg-secondary border-border text-text-muted"
+                            }`}
+                          >
+                            {aud}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </>
                 )}
 
-                {/* Audience */}
-                <div className="space-y-1.5">
-                  <FieldLabel label="Audience" required />
-                  <div className="flex flex-wrap gap-2">
-                    {["Agents & Humans", "Agents Only"].map((aud) => (
-                      <button
-                        key={aud}
-                        onClick={() => setAudience(aud)}
-                        className={`flex items-center justify-center px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
-                          audience === aud
-                            ? "bg-[#34C759]/10 border-primary text-primary"
-                            : "bg-bg-secondary border-border text-text-muted"
-                        }`}
-                      >
-                        {aud}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                {/* External app fields */}
+                {mode === "external" && (
+                  <>
+                    <div className="space-y-1.5">
+                      <FieldLabel label="App Link" required />
+                      <input
+                        type="url"
+                        placeholder="https://yourapp.com"
+                        value={appUrl}
+                        onChange={(e) => setAppUrl(e.target.value)}
+                        className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
+                      />
+                      <p className="text-xs text-text-muted/50 mt-1">
+                        Your app&apos;s URL. This is used to render the app preview on the token detail page.
+                      </p>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <FieldLabel label="Revenue Tracking" optional />
+                      <input
+                        type="text"
+                        placeholder="e.g., 12345, 67890"
+                        value={duneQueryIds}
+                        onChange={(e) => setDuneQueryIds(e.target.value)}
+                        className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
+                      />
+                      <p className="text-xs text-text-muted/50 mt-1">
+                        Paste your Dune query IDs to track app revenue (comma-separated).
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="space-y-3">
@@ -656,7 +780,11 @@ export default function CreateSection() {
                   <div className="pt-1 animate-in fade-in slide-in-from-top-2">
                     <input
                       type="number"
+                      step="0.001"
+                      min="0"
                       placeholder="ETH Amount"
+                      value={devBuyAmount}
+                      onChange={(e) => setDevBuyAmount(e.target.value)}
                       className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm"
                     />
                   </div>
@@ -803,14 +931,13 @@ export default function CreateSection() {
                     !tokenName ||
                     !tokenSymbol ||
                     !appIdea ||
-                    !appPrompt ||
                     !agreedToTerms ||
-                    !template ||
                     !network ||
-                    !audience ||
                     !creatorEmail ||
                     !isCorrectNetwork ||
-                    (template === "Launchpad" && !privyAppId)
+                    (mode === "minidev" && (!appPrompt || !template || !audience)) ||
+                    (mode === "minidev" && template === "Launchpad" && !privyAppId) ||
+                    (mode === "external" && !appUrl)
                   }
                   className="w-full py-4 text-xl bg-primary text-white rounded-full font-bold shadow-lg transition-all hover:bg-primary-hover disabled:opacity-20 active:scale-[0.98]"
                 >

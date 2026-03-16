@@ -44,9 +44,16 @@ interface AdminState {
   tokenBalance: bigint;
   tokenSymbol: string;
   tokenDecimals: number;
+  resolvedLpLocker: string | null; // The actual LP locker address resolved for this token
   loading: boolean;
   error: string | null;
 }
+
+// Known LP locker addresses
+const KNOWN_LP_LOCKERS = [
+  CLANKER_CONTRACTS.LpLockerFeeConversion,
+  CLANKER_CONTRACTS.LpLockerMultiple,
+];
 
 export function useClankerAdmin(tokenAddress: string, locker?: string) {
   const { authenticated } = usePrivy();
@@ -62,6 +69,7 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
     tokenBalance: BigInt(0),
     tokenSymbol: "",
     tokenDecimals: 18,
+    resolvedLpLocker: null,
     loading: true,
     error: null,
   });
@@ -110,15 +118,21 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
     try {
       const walletAddress = await signer.getAddress();
 
-      // Use ClankerV4 contracts - FeeLocker is always the same contract
-      // The locker param from token data is the LP locker, not the fee locker
+      // Use ClankerV4 contracts
       const feeLockerAddress = CLANKER_CONTRACTS.FeeLocker;
-      const lpLockerAddress = locker || CLANKER_CONTRACTS.LpLockerMultiple;
       const vaultAddress = CLANKER_CONTRACTS.Vault;
+
+      // Resolve the correct LP locker for this token:
+      // - If the DB locker value IS a known LP locker address, use it directly
+      // - Otherwise (e.g., DB stores FeeLocker address by mistake), try both
+      const isKnownLpLocker = locker && KNOWN_LP_LOCKERS.includes(locker as any);
+      const lpLockersToTry = isKnownLpLocker
+        ? [locker!]
+        : [CLANKER_CONTRACTS.LpLockerFeeConversion, CLANKER_CONTRACTS.LpLockerMultiple];
 
       console.log("[useClankerAdmin] Using contracts:", {
         feeLocker: feeLockerAddress,
-        lpLocker: lpLockerAddress,
+        lpLockersToTry,
         vault: vaultAddress,
       });
 
@@ -126,12 +140,6 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
       const feeLocker = new ethers.Contract(
         feeLockerAddress,
         CLANKER_FEE_LOCKER_ABI,
-        provider
-      );
-
-      const lpLocker = new ethers.Contract(
-        lpLockerAddress,
-        CLANKER_LP_LOCKER_FEE_CONVERSION_ABI,
         provider
       );
 
@@ -172,61 +180,75 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
       console.log("[useClankerAdmin] Raw tokenFeesResult:", tokenFeesResult?.toString());
       console.log("[useClankerAdmin] Raw wethFeesResult:", wethFeesResult?.toString());
 
-      // Try to get reward info (may fail if token doesn't have LP locker)
+      // Try to get reward info - try each LP locker until we find one with data
       let rewardInfo: RewardInfo[] = [];
+      let resolvedLpLocker: string | null = null;
       let totalClaimableFees: TotalClaimableFees = {
         tokenFees: BigInt(0),
         wethFees: BigInt(0),
         perRecipient: [],
       };
-      
-      try {
-        const tokenRewardInfo = await lpLocker.tokenRewards(tokenAddress);
-        // tokenRewardInfo is a struct with rewardAdmins, rewardRecipients, rewardBps arrays
-        const admins = tokenRewardInfo.rewardAdmins || [];
-        const recipients = tokenRewardInfo.rewardRecipients || [];
-        const bps = tokenRewardInfo.rewardBps || [];
-        
-        rewardInfo = admins.map((admin: string, i: number) => ({
-          index: i,
-          admin,
-          recipient: recipients[i],
-          bps: Number(bps[i]),
-        }));
 
-        // Get unique recipients to fetch claimable fees for each
-        const recipientAddresses = recipients as string[];
-        const uniqueRecipients: string[] = [...new Set(recipientAddresses.map((r) => r.toLowerCase()))];
-        
-        // Fetch claimable fees for ALL recipients (not just connected wallet)
-        const recipientFeesPromises = uniqueRecipients.map(async (recipient) => {
-          const [tokenFees, wethFees] = await Promise.all([
-            feeLocker.availableFees(recipient, tokenAddress).catch(() => BigInt(0)),
-            feeLocker.availableFees(recipient, CLANKER_CONTRACTS.WETH).catch(() => BigInt(0)),
-          ]);
-          return {
-            recipient,
-            tokenFees: BigInt(tokenFees.toString()),
-            wethFees: BigInt(wethFees.toString()),
+      for (const lpLockerAddr of lpLockersToTry) {
+        try {
+          const lpLocker = new ethers.Contract(
+            lpLockerAddr,
+            CLANKER_LP_LOCKER_FEE_CONVERSION_ABI,
+            provider
+          );
+
+          const tokenRewardInfo = await lpLocker.tokenRewards(tokenAddress);
+          const admins = tokenRewardInfo.rewardAdmins || [];
+          const recipients = tokenRewardInfo.rewardRecipients || [];
+          const bps = tokenRewardInfo.rewardBps || [];
+
+          if (admins.length === 0) continue; // No data in this locker, try next
+
+          resolvedLpLocker = lpLockerAddr;
+          console.log("[useClankerAdmin] Found reward info in LP locker:", lpLockerAddr);
+
+          rewardInfo = admins.map((admin: string, i: number) => ({
+            index: i,
+            admin,
+            recipient: recipients[i],
+            bps: Number(bps[i]),
+          }));
+
+          // Get unique recipients to fetch claimable fees for each
+          const recipientAddresses = recipients as string[];
+          const uniqueRecipients: string[] = [...new Set(recipientAddresses.map((r) => r.toLowerCase()))];
+
+          const recipientFeesPromises = uniqueRecipients.map(async (recipient) => {
+            const [tokenFees, wethFees] = await Promise.all([
+              feeLocker.availableFees(recipient, tokenAddress).catch(() => BigInt(0)),
+              feeLocker.availableFees(recipient, CLANKER_CONTRACTS.WETH).catch(() => BigInt(0)),
+            ]);
+            return {
+              recipient,
+              tokenFees: BigInt(tokenFees.toString()),
+              wethFees: BigInt(wethFees.toString()),
+            };
+          });
+
+          const allRecipientFees = await Promise.all(recipientFeesPromises);
+
+          totalClaimableFees = {
+            tokenFees: allRecipientFees.reduce((sum, r) => sum + r.tokenFees, BigInt(0)),
+            wethFees: allRecipientFees.reduce((sum, r) => sum + r.wethFees, BigInt(0)),
+            perRecipient: allRecipientFees.filter(r => r.tokenFees > BigInt(0) || r.wethFees > BigInt(0)),
           };
-        });
 
-        const allRecipientFees = await Promise.all(recipientFeesPromises);
-        
-        // Sum up total claimable fees across all recipients
-        totalClaimableFees = {
-          tokenFees: allRecipientFees.reduce((sum, r) => sum + r.tokenFees, BigInt(0)),
-          wethFees: allRecipientFees.reduce((sum, r) => sum + r.wethFees, BigInt(0)),
-          perRecipient: allRecipientFees.filter(r => r.tokenFees > BigInt(0) || r.wethFees > BigInt(0)),
-        };
-        
-        console.log("[useClankerAdmin] Total claimable fees across all recipients:", {
-          tokenFees: totalClaimableFees.tokenFees.toString(),
-          wethFees: totalClaimableFees.wethFees.toString(),
-          recipients: totalClaimableFees.perRecipient.length,
-        });
-      } catch {
-        // Token may not have reward info set up
+          console.log("[useClankerAdmin] Total claimable fees across all recipients:", {
+            tokenFees: totalClaimableFees.tokenFees.toString(),
+            wethFees: totalClaimableFees.wethFees.toString(),
+            recipients: totalClaimableFees.perRecipient.length,
+          });
+
+          break; // Found data, stop trying
+        } catch {
+          // This locker doesn't have data for this token, try next
+          continue;
+        }
       }
 
       // Try to get vault info
@@ -263,6 +285,7 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
         tokenBalance: BigInt(tokenBalance.toString()),
         tokenSymbol,
         tokenDecimals: Number(tokenDecimals),
+        resolvedLpLocker,
         loading: false,
         error: null,
       });
@@ -371,30 +394,53 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
         console.log("[claimAllFees] Claiming for recipients:", recipientsWithFees.map(r => r.recipient));
 
         // Claim for each recipient that has fees
+        // Wrap each claim in try/catch — if fees were already claimed or balance is 0, skip gracefully
         let lastTxHash: string | null = null;
+        let claimedCount = 0;
         for (const recipient of recipientsWithFees) {
           // Claim token fees if selected and available
           if ((feeType === "token" || feeType === "both") && recipient.tokenFees > BigInt(0)) {
-            console.log(`[claimAllFees] Claiming token fees for ${recipient.recipient}`);
-            const tx = await feeLocker.claim(recipient.recipient, tokenAddress);
-            lastTxHash = tx.hash;
-            await tx.wait();
+            try {
+              // Verify fees still exist on-chain before claiming
+              const currentFees = await feeLocker.availableFees(recipient.recipient, tokenAddress);
+              if (BigInt(currentFees.toString()) > BigInt(0)) {
+                console.log(`[claimAllFees] Claiming token fees for ${recipient.recipient}`);
+                const tx = await feeLocker.claim(recipient.recipient, tokenAddress);
+                lastTxHash = tx.hash;
+                await tx.wait();
+                claimedCount++;
+              }
+            } catch (claimErr: any) {
+              console.warn(`[claimAllFees] Skipping token claim for ${recipient.recipient}:`, claimErr.reason || claimErr.message);
+            }
           }
-          
+
           // Claim WETH fees if selected and available
           if ((feeType === "weth" || feeType === "both") && recipient.wethFees > BigInt(0)) {
-            console.log(`[claimAllFees] Claiming WETH fees for ${recipient.recipient}`);
-            const tx = await feeLocker.claim(recipient.recipient, CLANKER_CONTRACTS.WETH);
-            lastTxHash = tx.hash;
-            await tx.wait();
+            try {
+              const currentFees = await feeLocker.availableFees(recipient.recipient, CLANKER_CONTRACTS.WETH);
+              if (BigInt(currentFees.toString()) > BigInt(0)) {
+                console.log(`[claimAllFees] Claiming WETH fees for ${recipient.recipient}`);
+                const tx = await feeLocker.claim(recipient.recipient, CLANKER_CONTRACTS.WETH);
+                lastTxHash = tx.hash;
+                await tx.wait();
+                claimedCount++;
+              }
+            } catch (claimErr: any) {
+              console.warn(`[claimAllFees] Skipping WETH claim for ${recipient.recipient}:`, claimErr.reason || claimErr.message);
+            }
           }
         }
 
         if (lastTxHash) {
           setTxHash(lastTxHash);
         }
-        
-        console.log("[claimAllFees] All claims completed");
+
+        if (claimedCount === 0) {
+          setTxError("No fees available to claim");
+        } else {
+          console.log(`[claimAllFees] Claimed ${claimedCount} fee(s) successfully`);
+        }
         
         // Refresh data after successful claims
         await fetchAdminData();
@@ -415,46 +461,8 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
         setTxError("Invalid recipient address");
         return;
       }
-
-      const providerData = await getProviderAndSigner();
-      if (!providerData) return;
-
-      setTxPending(true);
-      setTxError(null);
-      setTxHash(null);
-
-      try {
-        const { signer } = providerData;
-        const lpLocker = new ethers.Contract(
-          CLANKER_CONTRACTS.LpLockerMultiple,
-          CLANKER_LP_LOCKER_FEE_CONVERSION_ABI,
-          signer
-        );
-
-        const tx = await lpLocker.updateRewardRecipient(
-          tokenAddress,
-          rewardIndex,
-          newRecipient
-        );
-        setTxHash(tx.hash);
-        await tx.wait();
-        
-        await fetchAdminData();
-      } catch (err: any) {
-        console.error("Update recipient error:", err);
-        setTxError(err.reason || err.message || "Failed to update recipient");
-      } finally {
-        setTxPending(false);
-      }
-    },
-    [tokenAddress, getProviderAndSigner, fetchAdminData]
-  );
-
-  // Update reward admin
-  const updateRewardAdmin = useCallback(
-    async (rewardIndex: number, newAdmin: string) => {
-      if (!ethers.utils.isAddress(newAdmin)) {
-        setTxError("Invalid admin address");
+      if (!state.resolvedLpLocker) {
+        setTxError("No LP locker found for this token");
         return;
       }
 
@@ -468,7 +476,53 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
       try {
         const { signer } = providerData;
         const lpLocker = new ethers.Contract(
-          CLANKER_CONTRACTS.LpLockerMultiple,
+          state.resolvedLpLocker,
+          CLANKER_LP_LOCKER_FEE_CONVERSION_ABI,
+          signer
+        );
+
+        const tx = await lpLocker.updateRewardRecipient(
+          tokenAddress,
+          rewardIndex,
+          newRecipient
+        );
+        setTxHash(tx.hash);
+        await tx.wait();
+
+        await fetchAdminData();
+      } catch (err: any) {
+        console.error("Update recipient error:", err);
+        setTxError(err.reason || err.message || "Failed to update recipient");
+      } finally {
+        setTxPending(false);
+      }
+    },
+    [tokenAddress, getProviderAndSigner, fetchAdminData, state.resolvedLpLocker]
+  );
+
+  // Update reward admin
+  const updateRewardAdmin = useCallback(
+    async (rewardIndex: number, newAdmin: string) => {
+      if (!ethers.utils.isAddress(newAdmin)) {
+        setTxError("Invalid admin address");
+        return;
+      }
+      if (!state.resolvedLpLocker) {
+        setTxError("No LP locker found for this token");
+        return;
+      }
+
+      const providerData = await getProviderAndSigner();
+      if (!providerData) return;
+
+      setTxPending(true);
+      setTxError(null);
+      setTxHash(null);
+
+      try {
+        const { signer } = providerData;
+        const lpLocker = new ethers.Contract(
+          state.resolvedLpLocker,
           CLANKER_LP_LOCKER_FEE_CONVERSION_ABI,
           signer
         );
@@ -476,7 +530,7 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
         const tx = await lpLocker.updateRewardAdmin(tokenAddress, rewardIndex, newAdmin);
         setTxHash(tx.hash);
         await tx.wait();
-        
+
         await fetchAdminData();
       } catch (err: any) {
         console.error("Update admin error:", err);
@@ -485,7 +539,7 @@ export function useClankerAdmin(tokenAddress: string, locker?: string) {
         setTxPending(false);
       }
     },
-    [tokenAddress, getProviderAndSigner, fetchAdminData]
+    [tokenAddress, getProviderAndSigner, fetchAdminData, state.resolvedLpLocker]
   );
 
   // Claim vaulted tokens

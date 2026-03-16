@@ -65,6 +65,10 @@ export async function GET(request: NextRequest) {
         creatorFarcasterFid: token.creatorFarcasterFid,
         creatorFarcasterUsername: token.creatorFarcasterUsername,
         creatorTwitterHandle: token.creatorTwitterHandle,
+        // External app
+        appUrl: token.appUrl,
+        // Dune revenue
+        duneRevenueCached: token.duneRevenueCached,
       },
     });
   } catch (error) {

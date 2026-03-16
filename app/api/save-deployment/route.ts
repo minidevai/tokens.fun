@@ -74,6 +74,15 @@ interface SaveDeploymentRequest {
     email?: string;
     privyDid?: string;
   };
+
+  // External app & Dune revenue tracking
+  tokenSource?: "minidev" | "external";
+  appUrl?: string;
+  duneQueryIds?: string[];
+
+  // Referral tracking
+  referralCode?: string | null;
+  referrerWallet?: string | null;
 }
 
 /**
@@ -239,6 +248,15 @@ export async function POST(request: NextRequest) {
       isVerified: false,
       isActive: true,
       deployedAt: new Date(),
+
+      // External app & Dune revenue tracking
+      tokenSource: body.tokenSource || "minidev",
+      appUrl: body.appUrl || null,
+      duneQueryIds: body.duneQueryIds?.length ? body.duneQueryIds : null,
+
+      // Referral tracking
+      referralCode: body.referralCode || null,
+      referrerWallet: body.referrerWallet || null,
     });
 
     console.log("Token saved to database:", body.tokenAddress);

@@ -63,6 +63,7 @@ import {
 
 // Wallet configuration
 const ADMIN_WALLET = process.env.ADMIN_WALLET_ADDRESS as Hex;
+const BUYBACK_WALLET = process.env.NEXT_PUBLIC_BUYBACK_WALLET as Hex;
 const TOKENS_GAS_WALLET_PRIVATE_KEY = process.env.TOKENS_GAS_WALLET_PRIVATE_KEY as Hex;
 const DEPLOY_API_KEY = process.env.DEPLOY_API_KEY;
 
@@ -145,7 +146,13 @@ interface PublicDeployRequest {
   // Optional source tracking
   source?: string;
   sourceUserId?: string;
-  
+
+  // Token source: "minidev" (built via MiniDev) or "external" (pre-existing app)
+  tokenSource?: "minidev" | "external";
+
+  // Dune revenue query ID (for external apps tracking revenue)
+  duneQueryId?: string;
+
   // Optional agent token flag (true if this is a user's agent token vs app token)
   isAgentToken?: boolean;
   
@@ -388,20 +395,26 @@ export async function POST(request: NextRequest) {
         positions: STANDARD_POSITIONS,
       },
 
-      // Rewards split: 40% to creator, 60% to platform
+      // Rewards split: 40% creator, 10% buyback, 50% platform
       rewards: {
         recipients: [
           {
             recipient: body.creatorWallet as Hex,
             admin: body.creatorWallet as Hex,
             bps: 4_000, // 40%
-            token: "Both",
+            feeIn: "Paired",
           },
           {
-            recipient: ADMIN_WALLET || account.address,
-            admin: ADMIN_WALLET || account.address,
-            bps: 6_000, // 60%
-            token: "Both",
+            recipient: BUYBACK_WALLET as Hex,
+            admin: (ADMIN_WALLET || account.address) as Hex,
+            bps: 1_000, // 10% MINI buyback
+            feeIn: "Paired",
+          },
+          {
+            recipient: (ADMIN_WALLET || account.address) as Hex,
+            admin: (ADMIN_WALLET || account.address) as Hex,
+            bps: 5_000, // 50%
+            feeIn: "Paired",
           },
         ],
       },
@@ -629,7 +642,11 @@ export async function POST(request: NextRequest) {
         creatorFarcasterUsername: body.creatorFarcasterUsername || null,
         creatorTwitterHandle: body.creatorTwitterHandle || null,
         creatorTwitterUserId: body.creatorTwitterUserId || null,
-        
+
+        // Token source & Dune revenue tracking
+        tokenSource: body.tokenSource || "minidev",
+        duneQueryIds: body.duneQueryId ? [body.duneQueryId] : null,
+
         deployedAt: new Date(),
       });
 
@@ -692,6 +709,8 @@ export async function GET() {
         farcaster: "Farcaster URL (string)",
         source: "Source application name for tracking (string)",
         sourceUserId: "User ID from source application (string)",
+        tokenSource: "'minidev' or 'external' — indicates if token is for a MiniDev-built app or an existing app (default: 'minidev')",
+        duneQueryId: "Dune Analytics revenue query ID for tracking app revenue (string)",
       },
       response: {
         success: "boolean",

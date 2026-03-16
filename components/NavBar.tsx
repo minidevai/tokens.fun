@@ -6,6 +6,7 @@ import Link from "next/link";
 import SearchBar from "./SearchBar";
 import { HowItWorksButton } from "./HowItWorksButton";
 import { SkillButton } from "./SkillButton";
+import { ReferButton } from "./ReferButton";
 // import TickerBar from "./TickerBar";
 
 export default function Navbar() {
@@ -31,6 +32,7 @@ export default function Navbar() {
           {/* <div className="flex-1  md:hidden" /> */}
           {/* Right side */}
           <div className="flex items-center gap-2 md:gap-2.5">
+            <ReferButton />
             <SkillButton />
             <HowItWorksButton />
             <CreateButton />

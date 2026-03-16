@@ -12,6 +12,7 @@ export const CLANKER_CONTRACTS = {
   
   // Lockers
   LpLockerMultiple: "0x3Fa6e767B48e0f24aF3753F432669C1ac2bd7437",
+  LpLockerFeeConversion: "0x9e922A1Fd4Bcf296D96e891DA6714A0286a316f9",
   
   // Extensions
   Vault: "0xAc94FBBd8FE7Ca4ce453d8B589aC4f2A367c6105",

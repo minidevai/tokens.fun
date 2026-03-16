@@ -8,12 +8,14 @@ interface TokenViewSectionProps {
   poolAddress: string | null;
   chainId: number;
   contractAddress: string;
+  appUrl?: string;
 }
 
 export default function TokenViewSection({
   poolAddress,
   chainId,
   contractAddress,
+  appUrl,
 }: TokenViewSectionProps) {
   const [activeTab, setActiveTab] = useState<"gecko" | "preview">("gecko");
 
@@ -60,7 +62,7 @@ export default function TokenViewSection({
             </div>
           )
         ) : (
-          <AppPreview url={""} />
+          <AppPreview url={appUrl || ""} />
         )}
       </div>
     </section>

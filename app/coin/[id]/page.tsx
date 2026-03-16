@@ -32,6 +32,10 @@ interface OurTokenData {
   creatorFarcasterFid?: number | null;
   creatorFarcasterUsername?: string | null;
   creatorTwitterHandle?: string | null;
+  // External app
+  appUrl?: string | null;
+  // Dune revenue
+  duneRevenueCached?: string | null;
 }
 
 async function fetchOurToken(address: string): Promise<OurTokenData | null> {
@@ -156,6 +160,36 @@ export default async function CoinPage({ params }: Props) {
   const volume24h = marketData?.volume?.h24 || 0;
   const priceChange24h = marketData?.priceChange?.h24 || 0;
 
+  // Dune revenue data
+  const duneRevenue = token.duneRevenueCached ? parseFloat(token.duneRevenueCached) : null;
+
+  // Build stats array — only include Revenue if we have Dune data
+  const stats = [
+    {
+      id: "mktcap",
+      label: "Market Cap",
+      value: marketCap > 0 ? formatNumber(marketCap) : "—",
+    },
+    {
+      id: "24h",
+      label: "24h Volume",
+      value: volume24h > 0 ? formatNumber(volume24h) : "—",
+    },
+    {
+      id: "24h△",
+      label: "24h Change",
+      value: `${priceChange24h > 0 ? "+" : ""}${priceChange24h.toFixed(2)}%`,
+    },
+  ];
+
+  if (duneRevenue !== null) {
+    stats.push({
+      id: "revenue",
+      label: "Revenue",
+      value: formatNumber(duneRevenue),
+    });
+  }
+
   const data = {
     id: contractAddress,
     position: 1,
@@ -163,28 +197,7 @@ export default async function CoinPage({ params }: Props) {
     authorHandle: displayHandle,
     authorAvatar: tokenImage,
     description: tokenDescription,
-    stats: [
-      {
-        id: "mktcap",
-        label: "Market Cap",
-        value: marketCap > 0 ? formatNumber(marketCap) : "—",
-      },
-      {
-        id: "24h",
-        label: "24h Volume",
-        value: volume24h > 0 ? formatNumber(volume24h) : "—",
-      },
-      {
-        id: "24h△",
-        label: "24h Change",
-        value: `${priceChange24h > 0 ? "+" : ""}${priceChange24h.toFixed(2)}%`,
-      },
-      {
-        id: "revenue",
-        label: "Revenue",
-        value: marketCap > 0 ? formatNumber(marketCap) : "—",
-      },
-    ],
+    stats,
     // Creator social fields
     creatorFarcasterUsername: token.creatorFarcasterUsername || undefined,
     creatorTwitterHandle: token.creatorTwitterHandle || undefined,
@@ -241,6 +254,7 @@ export default async function CoinPage({ params }: Props) {
           poolAddress={token.poolId || null}
           chainId={8453}
           contractAddress={token.tokenAddress}
+          appUrl={token.appUrl || undefined}
         />
 
         {/* RIGHT: Coin Details */}

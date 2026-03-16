@@ -1368,13 +1368,14 @@ export class ClankerV4 {
     // Dev buy extension
     if (config.devBuy && config.devBuy.ethAmount > 0) {
       const recipient = config.devBuy.recipient || config.tokenAdmin;
-      
-      // For WETH paired tokens, we don't need intermediate swap
+
+      // Encoding must match Univ4EthDevBuyExtensionData struct:
+      // { PoolKey pairedTokenPoolKey, uint128 pairedTokenAmountOutMinimum, address recipient }
+      // For WETH paired tokens, zero pool key = no intermediate swap needed
       const devBuyData = encodeAbiParameters(
-        parseAbiParameters("address, (address, address, uint24, int24, address), uint128"),
+        parseAbiParameters("(address, address, uint24, int24, address), uint128, address"),
         [
-          recipient,
-          // Empty pool key for direct WETH pairs
+          // Empty pool key for direct WETH pairs (no intermediate swap)
           [
             "0x0000000000000000000000000000000000000000",
             "0x0000000000000000000000000000000000000000",
@@ -1383,6 +1384,7 @@ export class ClankerV4 {
             "0x0000000000000000000000000000000000000000",
           ],
           BigInt(0), // pairedTokenAmountOutMinimum
+          recipient,
         ]
       );
       
