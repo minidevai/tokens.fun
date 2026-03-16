@@ -67,7 +67,8 @@ export async function GET(request: NextRequest) {
         creatorTwitterHandle: token.creatorTwitterHandle,
         // External app
         appUrl: token.appUrl,
-        // Dune revenue
+        // Token source & Dune revenue
+        tokenSource: token.tokenSource,
         duneRevenueCached: token.duneRevenueCached,
       },
     });

@@ -195,6 +195,8 @@ export default React.memo(function Card({
                 <div
                   className={clsx(
                     "text-sm font-bold truncate",
+                    stat.id === "revenue" &&
+                      "bg-gradient-to-br from-green-400 via-green-500 to-green-700 bg-clip-text text-transparent font-bold",
                     stat.id === "24h△" || stat.label.includes("%")
                       ? getPriceChangeNum(stat.value) >= 0
                         ? "text-emerald-500"

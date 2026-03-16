@@ -77,7 +77,12 @@ export function SkillButton() {
               </span>
             </div>
             <div className="pt-4 flex flex-col items-start gap-4">
-              <button className="w-full py-3 bg-primary text-bg rounded-full font-medium hover:bg-primary-hover transition-colors flex items-center justify-center gap-2">
+              <a
+                href="https://app.minidev.fun"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-3 bg-primary text-bg rounded-full font-medium hover:bg-primary-hover transition-colors flex items-center justify-center gap-2"
+              >
                 <svg
                   className="w-5 h-5"
                   fill="none"
@@ -92,7 +97,7 @@ export function SkillButton() {
                   />
                 </svg>{" "}
                 Create New API Key
-              </button>
+              </a>
             </div>
             <div className="bg-gray-50 rounded-xl p-4">
               <p className="text-xs text-gray-600">

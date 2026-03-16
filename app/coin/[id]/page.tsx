@@ -6,6 +6,27 @@ import Navbar from "@/components/NavBar";
 import { notFound } from "next/navigation";
 import { FiArrowUpRight } from "react-icons/fi";
 import TokenViewSection from "@/components/TokenViewSection";
+import { Metadata } from "next";
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const token = await fetchOurToken(id);
+
+  if (!token) {
+    return {
+      title: "Token Not Found",
+    };
+  }
+
+  const title = `${token.name} (${token.symbol})`;
+  const description =
+    token.description || `Trade ${token.name} on Base with tokens.fun.`;
+
+  return {
+    title: title,
+    description: description,
+  };
+}
 
 type ParamsPromise = Promise<{ id: string }>;
 type Props = { params: ParamsPromise };
@@ -34,7 +55,8 @@ interface OurTokenData {
   creatorTwitterHandle?: string | null;
   // External app
   appUrl?: string | null;
-  // Dune revenue
+  // Token source & Dune revenue
+  tokenSource?: string | null;
   duneRevenueCached?: string | null;
 }
 
@@ -194,6 +216,7 @@ export default async function CoinPage({ params }: Props) {
     id: contractAddress,
     position: 1,
     appName: tokenName,
+    symbol: tokenSymbol,
     authorHandle: displayHandle,
     authorAvatar: tokenImage,
     description: tokenDescription,
@@ -246,6 +269,27 @@ export default async function CoinPage({ params }: Props) {
           </button>
         </Link>
       </div>
+
+      {/* Volume threshold progress bar for minidev tokens */}
+      {token.tokenSource === "minidev" && volume24h < 1 && (
+        <div className="mx-5 mt-2 p-4 bg-bg border border-border rounded-2xl">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm font-medium text-text">App Deploy Progress</span>
+            <span className="text-xs text-text-muted">
+              ${volume24h.toFixed(2)} / $1.00
+            </span>
+          </div>
+          <div className="w-full h-2 bg-bg-secondary rounded-full overflow-hidden">
+            <div
+              className="h-full bg-primary rounded-full transition-all duration-500"
+              style={{ width: `${Math.min(100, (volume24h / 1) * 100)}%` }}
+            />
+          </div>
+          <p className="text-xs text-text-muted mt-2">
+            Your app will auto-deploy once 24h trading volume reaches the threshold.
+          </p>
+        </div>
+      )}
 
       {/* 2-column layout */}
       <main className="grid grid-cols-1 md:grid-cols-[1fr_480px] gap-6 w-full p-5 pt-4 md:h-[78vh]">

@@ -1352,9 +1352,11 @@ export class ClankerV4 {
       const lockupDuration = lockupDays * 24 * 60 * 60;
       const vestingDuration = (config.vault.vestingDays || 0) * 24 * 60 * 60;
       
+      // Encoding must match VaultExtensionData struct:
+      // { address admin, uint256 lockupDuration, uint256 vestingDuration }
       const vaultData = encodeAbiParameters(
-        parseAbiParameters("uint256, uint256, address"),
-        [BigInt(lockupDuration), BigInt(vestingDuration), config.tokenAdmin]
+        parseAbiParameters("address, uint256, uint256"),
+        [config.tokenAdmin, BigInt(lockupDuration), BigInt(vestingDuration)]
       );
       
       extensions.push({

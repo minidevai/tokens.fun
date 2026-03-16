@@ -5,6 +5,24 @@ import Navbar from "@/components/NavBar";
 import { notFound } from "next/navigation";
 import Footer from "@/components/Footer";
 import AdminPageClient from "@/components/AdminPageClient";
+import { Metadata } from "next";
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const token = await getOurTokenData(id);
+
+  // If token is missing, let the page component handle the 404
+  if (!token) {
+    return { title: "Token Admin" };
+  }
+
+  const title = `${token.name} admin`;
+
+  return {
+    title: title,
+    description: `Manage settings and configuration for ${token.name} on tokens.fun.`,
+  };
+}
 
 type ParamsPromise = Promise<{ id: string }>;
 type Props = { params: ParamsPromise };
@@ -13,8 +31,8 @@ type Props = { params: ParamsPromise };
 async function getOurTokenData(tokenAddress: string) {
   try {
     const res = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/api/our-token?contractAddress=${tokenAddress}`,
-      { next: { revalidate: 60 } }
+      `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/our-token?contractAddress=${tokenAddress}`,
+      { next: { revalidate: 60 } },
     );
 
     if (!res.ok) return null;
@@ -23,11 +41,11 @@ async function getOurTokenData(tokenAddress: string) {
     if (!json.success || !json.data) return null;
 
     const token = json.data;
-    
+
     // Parse social media URLs if available
     let websiteUrl, twitterUrl, farcasterUrl, telegramUrl;
     // Social URLs might be stored in the description or as separate fields
-    
+
     return {
       name: token.name || "Unknown Token",
       symbol: token.symbol || "TOKEN",
@@ -49,7 +67,6 @@ async function getOurTokenData(tokenAddress: string) {
   }
 }
 
-
 export default async function AdminPage({ params }: Props) {
   const { id } = await params;
 
@@ -62,7 +79,7 @@ export default async function AdminPage({ params }: Props) {
   if (!tokenData) {
     notFound();
   }
-  
+
   console.log("[AdminPage] Token data:", tokenData);
 
   return (

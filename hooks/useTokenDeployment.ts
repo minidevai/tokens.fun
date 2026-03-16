@@ -38,6 +38,11 @@ interface DeploymentConfig {
   // Referral
   referrerWallet?: string;
   referralCode?: string;
+  // Creator social accounts
+  creatorFarcasterFid?: number;
+  creatorFarcasterUsername?: string;
+  creatorTwitterHandle?: string;
+  creatorTwitterUserId?: string;
 }
 
 interface DeploymentResult {
@@ -384,6 +389,11 @@ export function useTokenDeployment() {
               duneQueryIds: config.duneQueryIds?.length ? config.duneQueryIds : undefined,
               referrerWallet: config.referrerWallet || null,
               referralCode: config.referralCode || null,
+              // Creator social accounts
+              creatorFarcasterFid: config.creatorFarcasterFid || null,
+              creatorFarcasterUsername: config.creatorFarcasterUsername || null,
+              creatorTwitterHandle: config.creatorTwitterHandle || null,
+              creatorTwitterUserId: config.creatorTwitterUserId || null,
             }),
           });
         } catch (dbError) {
