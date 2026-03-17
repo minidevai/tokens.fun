@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { Menu, X } from "lucide-react"; // Using Lucide for clean, professional icons
 import CreateButton from "./CreateButton";
 import ConnectWalletButton from "./ConnectWallet";
 import Link from "next/link";
@@ -7,45 +9,111 @@ import SearchBar from "./SearchBar";
 import { HowItWorksButton } from "./HowItWorksButton";
 import { SkillButton } from "./SkillButton";
 import { ReferButton } from "./ReferButton";
-// import TickerBar from "./TickerBar";
+import FoundersButton from "./FoundersButton";
+import AboutButton from "./AboutButton";
 
 export default function Navbar() {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
+
   return (
     <nav className="sticky bg-bg border-b top-0 z-40">
-      {/* <TickerBar /> */}
-      <div className="w-full mx-auto px-2 sm:px-2 lg:px-4">
-        <div className="flex items-center h-16 lg:h-[12vh]">
-          {/* Logo */}
-          <div className="relative">
+      <div className="w-full mx-auto px-2 sm:px-4 lg:px-4">
+        <div className="flex items-center h-16 lg:h-[12vh] justify-between">
+          {/* Logo Section */}
+          <div className="relative mb-1.5 flex-shrink-0">
             <Link href={"/"}>
               <div className="hidden md:flex cursor-pointer gap-2 px-2 items-center">
-                <img src={"/images/token_logo.png"} className="h-6 md:h-8" />
+                <img
+                  src={"/images/token_logo.png"}
+                  className="h-6 md:h-8"
+                  alt="Logo"
+                />
               </div>
               <div className="flex md:hidden cursor-pointer gap-2 px-1 items-center">
-                <img src={"/images/token_mobile_logo.png"} className="h-7" />
+                <img
+                  src={"/images/token_mobile_logo.png"}
+                  className="h-7"
+                  alt="Logo"
+                />
               </div>
             </Link>
           </div>
+
+          {/* LEFT SIDE: DESKTOP (md and up) - Unchanged */}
+          <div className="hidden pl-2 md:flex items-center gap-2 md:gap-2.5">
+            <AboutButton />
+            <FoundersButton />
+          </div>
+
+          {/* Desktop Search Bar (Hidden on Mobile/SM) */}
           <div className="flex-1 hidden md:block">
             <SearchBar />
           </div>
-          <div className="flex-1  md:hidden" />
-          {/* Right side - mobile */}
-          <div className="flex md:hidden items-center gap-2 md:gap-2.5">
-            <SearchBar />
+
+          {/* RIGHT SIDE: DESKTOP (md and up) - Unchanged */}
+          <div className="hidden md:flex items-center gap-2 md:gap-2.5">
             <ReferButton />
             <SkillButton />
             <HowItWorksButton />
             <CreateButton />
             <ConnectWalletButton />
           </div>
-          {/* Right side - desktop */}
-          <div className="md:flex hidden items-center gap-2 md:gap-2.5">
-            <ReferButton />
-            <SkillButton />
-            <HowItWorksButton />
+
+          {/* RIGHT SIDE: MOBILE/SM - Updated Layout */}
+          <div className="flex md:hidden items-center gap-2">
             <CreateButton />
             <ConnectWalletButton />
+            <button
+              onClick={toggleMenu}
+              className="p-1 text-foreground hover:bg-accent rounded-md transition-colors"
+              aria-label="Toggle menu"
+            >
+              <Menu size={28} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* MOBILE MENU OVERLAY & DRAWER */}
+      {/* Background Dimmer */}
+      <div
+        className={`fixed inset-0 bg-black/40 backdrop-blur-sm z-50 transition-opacity duration-300 md:hidden ${
+          isMenuOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`}
+        onClick={toggleMenu}
+      />
+
+      {/* Slide-out Panel (65% Width) */}
+      <div
+        className={`fixed top-0 right-0 h-full w-[100%] bg-bg border-l z-50 transform transition-transform duration-300 ease-in-out md:hidden shadow-2xl ${
+          isMenuOpen ? "translate-x-0" : "translate-x-full"
+        }`}
+      >
+        <div className="flex flex-col h-full p-4">
+          {/* Close Button Area */}
+          <div className="flex justify-end mb-6">
+            <button
+              onClick={toggleMenu}
+              className="p-2 hover:bg-accent rounded-full transition-colors"
+            >
+              <X size={24} />
+            </button>
+          </div>
+
+          {/* Menu Items */}
+          <div className="flex flex-col items-center gap-5">
+            <div className="w-full pb-4 items-center border-b">
+              <SearchBar />
+            </div>
+            <div className="flex flex-col items-center gap-4">
+              <AboutButton />
+              <FoundersButton />
+              <ReferButton />
+              <SkillButton />
+              <HowItWorksButton />
+            </div>
           </div>
         </div>
       </div>

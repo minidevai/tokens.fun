@@ -4,15 +4,18 @@ import React from "react";
 import { useRouter } from "next/navigation";
 import { AiOutlineQuestionCircle } from "react-icons/ai";
 import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
+import { useRouter } from "next/navigation";
 
 export function HowItWorksButton() {
   const router = useRouter();
-
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button className="flex items-center px-3 md:px-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full hover:border-gray-400 transition-colors duration-200">
+        <button className="hidden md:flex items-center px-3 md:px-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full hover:border-gray-400 transition-colors duration-200">
           <AiOutlineQuestionCircle className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
+        </button>
+        <button className="flex md:hidden hover:text-text-muted">
+          How it works
         </button>
       </DialogTrigger>
 
@@ -32,40 +35,36 @@ export function HowItWorksButton() {
 
             <Step
               number={1}
-              title="Pick an app template and describe your idea"
+              title="Pick a template and describe what you want to build. Or import an existing app."
             />
             <Step
               number={2}
-              title="Minidev generates your app with monetisation built in (powered by EarnKit)"
+              title="Your app is generated for free, fully working, with revenue built in from day one. No coding required."
             />
             <Step
               number={3}
-              title="Your token goes live instantly — trade on Base"
+              title="Once your token hits a threshold, demand is proven. Your app gets built automatically."
             />
             <Step
               number={4}
-              title="Earn revenue from two streams: your app's usage and token trading fees"
+              title="Start earning from two streams: app revenue and trading fees from your token."
               isLast
             />
           </div>
 
           {/* Action Button */}
-          <div className="mt-10 p-6 rounded-[3rem] bg-gradient-to-br from-[#34C759]/20 via-[#34C759]/40 to-[#34C759]/60 border border-[#34C759]">
+          <div className="mt-10 p-6 rounded-[3rem] border border-[#34C759]">
             <div className="space-y-4 mb-6">
               <h2 className="font-bold">Fee Model</h2>
               <p className="text-sm text-text leading-relaxed">
-                <span className="font-bold">Token Trading Fees</span> Every time
-                your token is traded, fees are generated. 40% goes to you as the
-                builder. 60% goes to Minidev Protocol.
+                <span className="font-bold">Token Trading Fees:</span> You keep
+                40% of every token trade. The rest goes back into the protocol
+                revenue and MINI buybacks.
               </p>
               <p className="text-sm text-text leading-relaxed">
-                <span className="font-bold">App Revenue</span> Every transaction
-                inside your app earns fees. 80% goes to you as the builder. 20%
-                goes to Minidev Protocol.
-              </p>
-              <p className="text-sm italic font-medium text-text-muted">
-                Minidev Protocol allocates 10% of its share to MINI buyback and
-                burns.
+                <span className="font-bold">App Revenue:</span> You keep 90% of
+                app revenue. 10% of app revenue goes back into your token's
+                buyback.
               </p>
             </div>
           </div>
@@ -73,7 +72,7 @@ export function HowItWorksButton() {
         <div className="px-8 py-5 border-t border-border-light bg-bg/50 flex items-center">
           <button
             onClick={() => router.push("/create")}
-            className="px-8 py-3 w-full bg-primary text-white rounded-full font-bold transition-all shadow-lg hover:bg-primary-hover uppercase tracking-tight"
+            className="px-8 py-3 w-full bg-primary text-white rounded-full font-bold uppercase tracking-tight"
           >
             Launch
           </button>

@@ -13,7 +13,9 @@ export function ReferButton() {
   const [codeInput, setCodeInput] = useState("");
   const [isChecking, setIsChecking] = useState(false);
   const [isAvailable, setIsAvailable] = useState<boolean | null>(null);
-  const [availabilityError, setAvailabilityError] = useState<string | null>(null);
+  const [availabilityError, setAvailabilityError] = useState<string | null>(
+    null,
+  );
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -85,7 +87,9 @@ export function ReferButton() {
       const res = await fetch(`/api/referral/check?code=${code}`);
       const data = await res.json();
       setIsAvailable(data.available);
-      setAvailabilityError(data.available ? null : "This code is already taken");
+      setAvailabilityError(
+        data.available ? null : "This code is already taken",
+      );
     } catch {
       setIsAvailable(null);
       setAvailabilityError("Failed to check availability");
@@ -106,7 +110,7 @@ export function ReferButton() {
       }
       checkAvailability(val);
     },
-    [checkAvailability]
+    [checkAvailability],
   );
 
   const handleCreate = async () => {
@@ -146,7 +150,7 @@ export function ReferButton() {
     if (!existingCode) return;
     try {
       await navigator.clipboard.writeText(
-        `https://tokens.fun/create?ref=${existingCode}`
+        `https://tokens.fun/create?ref=${existingCode}`,
       );
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -160,9 +164,10 @@ export function ReferButton() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button className="px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full border border-border hover:border-gray-400 transition-all duration-200 text-sm font-medium flex items-center gap-2">
+        <button className="hidden md:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-gray-400 transition-all duration-200 text-sm font-medium items-center gap-2">
           <span>Refer</span>
         </button>
+        <button className="flex md:hidden hover:text-text-muted">Refer</button>
       </DialogTrigger>
 
       <DialogContent className="max-w-2xl bg-bg p-0 overflow-hidden border border-border rounded-[3rem] shadow-2xl flex flex-col max-h-[90vh]">
