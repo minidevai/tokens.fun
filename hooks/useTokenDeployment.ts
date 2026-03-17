@@ -115,15 +115,44 @@ export function useTokenDeployment() {
         const eip1193Provider = await wallet.getEthereumProvider();
 
         // Get the account address from the provider
-        const accounts = await eip1193Provider.request({ 
-          method: 'eth_requestAccounts' 
+        const accounts = await eip1193Provider.request({
+          method: 'eth_requestAccounts'
         }) as string[];
-        
+
         if (!accounts || accounts.length === 0) {
           throw new Error("No accounts found in wallet");
         }
 
         const accountAddress = accounts[0] as Hex;
+
+        // Ensure wallet is on Base before deploying
+        const currentChainId = parseInt(
+          await eip1193Provider.request({ method: 'eth_chainId' }) as string,
+          16
+        );
+        if (currentChainId !== 8453) {
+          try {
+            await eip1193Provider.request({
+              method: 'wallet_switchEthereumChain',
+              params: [{ chainId: '0x2105' }],
+            });
+          } catch (switchErr: any) {
+            if (switchErr.code === 4902) {
+              await eip1193Provider.request({
+                method: 'wallet_addEthereumChain',
+                params: [{
+                  chainId: '0x2105',
+                  chainName: 'Base',
+                  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+                  rpcUrls: ['https://mainnet.base.org'],
+                  blockExplorerUrls: ['https://basescan.org'],
+                }],
+              });
+            } else {
+              throw new Error('Please switch your wallet to Base network and try again.');
+            }
+          }
+        }
 
         // Create viem clients using user's wallet - use reliable public RPC
         const rpcUrl = process.env.NEXT_PUBLIC_BASE_RPC_URL || "https://base.publicnode.com";
