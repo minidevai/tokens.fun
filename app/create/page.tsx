@@ -4,12 +4,26 @@ import Footer from "@/components/Footer";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Launch your startup",
+  title: "Tokens | Launch Your Onchain Startup",
   description:
     "Create and launch your app token on Base in minutes. No coding required—just deploy, lock, and go.",
+  openGraph: {
+    title: "Tokens | Launch Your Onchain Startup",
+    description: `Create and launch your app token on Base in minutes. No coding required—just deploy, lock, and go.`,
+    images: ["https://tokens.fun/og-image.png"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Tokens | Launch Your Onchain Startup",
+    images: ["https://tokens.fun/og-image.png"],
+  },
 };
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ ref?: string }>;
+}) {
   const params = await searchParams;
 
   return (

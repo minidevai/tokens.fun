@@ -3,10 +3,20 @@ import Footer from "@/components/Footer";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Terms of Service",
+  title: "Terms of Service | Tokens",
   description:
     "Read the terms and conditions for using tokens.fun. Learn about your rights and responsibilities when launching and trading tokens.",
   robots: { index: true, follow: false },
+  openGraph: {
+    title: "Terms of Service | Tokens",
+    description: `Read the terms and conditions for using tokens.fun. Learn about your rights and responsibilities when launching and trading tokens.`,
+    images: ["https://tokens.fun/og-image.png"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Terms of Service | Tokens",
+    images: ["https://tokens.fun/og-image.png"],
+  },
 };
 
 export default function TermsPage() {

@@ -20,13 +20,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
 
-  const title = `${token.name} (${token.symbol})`;
+  const title = `${token.name} (${token.symbol}) | Tokens`;
   const description =
-    token.description || `Trade ${token.name} on Base with tokens.fun.`;
+    token.description || `Trade ${token.name} on Base with Tokens.`;
 
   return {
     title: title,
     description: description,
+    openGraph: {
+      title: title,
+      description: description,
+      images: [token.imageUrl || "https://tokens.fun/og-image.png"],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: title,
+      images: [token.imageUrl || "https://tokens.fun/og-image.png"],
+    },
   };
 }
 
@@ -290,7 +300,9 @@ export default async function CoinPage({ params }: Props) {
       {token.tokenSource === "minidev" && volume24h < 1 && (
         <div className="mx-5 mt-2 p-4 bg-bg border border-border rounded-2xl">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-text">App Deploy Progress</span>
+            <span className="text-sm font-medium text-text">
+              App Deploy Progress
+            </span>
             <span className="text-xs text-text-muted">
               ${volume24h.toFixed(2)} / $1.00
             </span>
@@ -302,7 +314,8 @@ export default async function CoinPage({ params }: Props) {
             />
           </div>
           <p className="text-xs text-text-muted mt-2">
-            Your app will auto-deploy once 24h trading volume reaches the threshold.
+            Your app will auto-deploy once 24h trading volume reaches the
+            threshold.
           </p>
         </div>
       )}

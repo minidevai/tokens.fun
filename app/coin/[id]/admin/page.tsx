@@ -16,11 +16,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Token Admin" };
   }
 
-  const title = `${token.name} admin`;
+  const title = `${token.name} admin | Tokens`;
 
   return {
     title: title,
-    description: `Manage settings and configuration for ${token.name} on tokens.fun.`,
+    description: `Manage settings and configuration for ${token.name} on Tokens.`,
+    openGraph: {
+      title: title,
+      description: `Manage settings and configuration for ${token.name} on Tokens.`,
+      images: [token.imageUrl || "https://tokens.fun/og-image.png"],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: title,
+      images: [token.imageUrl || "https://tokens.fun/og-image.png"],
+    },
   };
 }
 

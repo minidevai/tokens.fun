@@ -24,130 +24,63 @@ const awesomeSerif = localFont({
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | tokens.fun",
-    default: "tokens.fun | Believe in Builders",
+    template: "%s",
+    default: "Tokens | Launch Your Onchain Startup",
   },
   description:
-    "Trade tokens of AI-powered apps and agents. Back the builders shaping crypto's future on Base.",
+    "Bring an idea. We build the app, launch the token, and your community backs you from day one. Free to launch, live in minutes.",
   keywords: [
-    // Core Appcoin / Product
-    "appcoin launchpad",
-    "app token launchpad",
-    "appcoin platform",
-    "launch app token",
-    "web3 app tokens",
-    "appcoin trading",
-    "appcoin marketplace",
-    "app based tokens",
-    "tokenized apps",
-    "tokenized ai apps",
-
-    // Clanker Alternative / Comparisons
-    "clanker alternative",
-    "alternative to clanker",
-    "clanker appcoin",
-    "clanker launchpad",
-    "clanker competitor",
-    "appcoin launchpad like clanker",
-
-    // Trading / ETH
-    "trade app tokens",
-    "trade appcoins",
-    "trade tokens with eth",
-    "eth token trading platform",
-    "buy app tokens with eth",
-    "sell app tokens",
-    "onchain token trading",
-    "dex for app tokens",
-    "base chain token trading",
-
-    // Web3 / Blockchain
-    "web3 launchpad",
-    "blockchain launchpad",
+    // Primary Keywords from Image
+    "onchain startup",
     "token launchpad",
-    "dapp launchpad",
-    "smart contract launchpad",
-    "onchain launchpad",
-    "base chain launchpad",
-    "ethereum based tokens",
-    "evm token platform",
+    "launch a token",
+    "launch an appcoin",
+    "app token launch",
+    "crypto launchpad",
 
-    // App Tokens / Monetization
-    "app utility token",
-    "tokenized app economy",
-    "in-app crypto token",
-    "app reward token",
-    "tokenized app monetization",
-    "creator tokens",
-    "builder tokens",
-    "app revenue tokens",
-    "usage based crypto tokens",
+    // Secondary Keywords
+    "launch token free",
+    "build app with token",
+    "token with revenue",
+    "onchain app builder",
+    "Web3 app builder",
+    "crypto app builder",
+    "crypto startup platform",
+    "token buyback mechanism",
+    "appcoin",
 
-    // AI Apps / Agents
-    "ai app tokens",
+    // Long-tail & Search Intent
+    "how to launch a token with an app",
+    "launch onchain startup for free",
+    "token launchpad that builds the app",
+    "no code crypto startup launch",
+    "token with real product behind it",
+    "validate startup idea with token",
+
+    // Categorical / Tech
+    "appcoin launchpad",
+    "clanker alternative",
+    "base chain token trading",
     "ai agent tokens",
-    "tokens for ai apps",
-    "tokenized ai agents",
-    "ai powered app economy",
-    "ai startup tokens",
-
-    // Founders / Builders
-    "launch token without coding",
-    "no code token launchpad",
-    "web3 tools for founders",
-    "token creation platform",
-    "launch crypto token easily",
-    "founder token platform",
+    "tokenized ai apps",
     "startup token launchpad",
-    "indie hacker crypto tools",
-
-    // Investors / Discovery
-    "discover new app tokens",
-    "early stage crypto apps",
-    "invest in appcoins",
-    "appcoin investing",
-    "onchain startup investing",
-    "crypto for builders",
-
-    // Geography
-    "best appcoin launchpad usa",
-    "best appcoin launchpad india",
-    "crypto launchpad usa",
-    "crypto launchpad india",
-    "web3 platform usa",
-    "web3 platform india",
-
-    // Brand / Context (existing + expanded)
     "tokens.fun",
-    "tokens fun",
-    "Tokens.fun",
-    "Minidev",
-    "Minidevai",
-    "Minidev tokens",
-    "Tokens by Minidev",
-
-    // Generic / Support
-    "token",
-    "crypto tokens",
-    "web3 tokens",
-    "onchain economy",
-    "crypto builders platform",
   ],
 
   openGraph: {
-    title: "tokens.fun | Believe in Builders",
+    title: "Tokens | Launch Your Onchain Startup",
     siteName: "Tokens",
     url: "https://tokens.fun",
     type: "website",
     locale: "en_US",
     description:
-      "Trade tokens of AI-powered apps and agents. Back the builders shaping crypto's future on Base.",
+      "Bring an idea. We build the app, launch the token, and your community backs you from day one. Free to launch, live in minutes.",
     images: [
       {
         url: "https://tokens.fun/og-image.png",
         width: 1200,
         height: 630,
-        alt: "Tokens.fun Platform Preview",
+        alt: "Tokens | Launch Your Onchain Startup",
       },
     ],
   },
@@ -155,13 +88,13 @@ export const metadata: Metadata = {
     site: "@tokensdotfun",
     creator: "@tokensdotfun",
     card: "summary_large_image",
-    title: "tokens.fun | Believe in Builders",
+    title: "Tokens | Launch Your Onchain Startup",
     description:
-      "Trade tokens of AI-powered apps and agents. Back the builders shaping crypto's future on Base.",
+      "Bring an idea. We build the app, launch the token, and your community backs you from day one.",
     images: [
       {
         url: "https://tokens.fun/og-image.png",
-        alt: "Tokens.fun Platform Preview",
+        alt: "Tokens | Launch Your Onchain Startup",
       },
     ],
   },
