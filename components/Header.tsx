@@ -1,5 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
+import WarningMsg from "./WarningMsg";
 
 export default function Header() {
   const router = useRouter();
@@ -10,7 +11,7 @@ export default function Header() {
         <div
           className="
             relative overflow-hidden backdrop-blur-lg
-            h-[40vh] flex justify-center items-center
+            h-[45vh] flex justify-center items-center
           "
         >
           {/* Background image with fading gradient for Desktop */}
@@ -29,16 +30,18 @@ export default function Header() {
           {/* <div className="absolute inset-0 bg-black/40" /> */}
 
           {/* Content */}
+
           <div className="relative z-10 mt-10 w-full text-center">
+            <WarningMsg />
             <h1
               className="
-                  font-title font-bold
+                  font-title font-bold 
                   text-2xl sm:text-4xl md:text-5xl
                 "
             >
               Launch your onchain startup
             </h1>
-            <p className="my-5 md:my-8 px-1 text-sm md:text-lg text-text-muted">
+            <p className="my-5 md:my-6 px-1 text-sm md:text-lg text-text-muted">
               Describe your idea. We build the app and launch the token.
             </p>
             <button

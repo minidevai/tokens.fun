@@ -33,7 +33,7 @@ export default function Section({
   };
 
   return (
-    <section className="w-full flex justify-center py-8 lg:py-12 bg-bg">
+    <section className="w-full flex justify-center pb-8 pt-4 lg:pb-12 bg-bg">
       <div className="w-full max-w-7xl px-4 lg:px-6">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
