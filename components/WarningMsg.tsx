@@ -19,7 +19,6 @@ export default function WarningMsg() {
       "
     >
       <span>
-        There is no tokens.fun token.{" "}
         <a
           href="https://clanker.world/clanker/0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07"
           className="underline font-semibold underline-offset-4"
@@ -28,8 +27,7 @@ export default function WarningMsg() {
         >
           MINI
         </a>{" "}
-        is the only official token. Any token claiming to be the official
-        tokens.fun token is a scam.
+        is the only official token.
       </span>
 
       <button
