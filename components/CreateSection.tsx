@@ -371,16 +371,12 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
       if (appType === "Start from scratch") {
         setLaunchStatus("Saving your app idea...");
 
-        const minidevApiUrl = process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_URL || "https://api.minidev.fun";
-        const minidevApiKey = process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_KEY || "";
-
         const fullPrompt = getFullPrompt();
 
-        const ideaRes = await fetch(`${minidevApiUrl}/api/internal/idea`, {
+        const ideaRes = await fetch("/api/save-idea", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "x-internal-api-key": minidevApiKey,
           },
           body: JSON.stringify({
             tokenAddress,
