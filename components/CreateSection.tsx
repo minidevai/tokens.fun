@@ -553,7 +553,7 @@ export default function CreateSection({
           {activeSection === "none" && (
             <>
               <div className="w-full">
-                <div className="relative overflow-hidden backdrop-blur-lg h-[25vh] flex justify-center items-center">
+                <div className="relative overflow-hidden backdrop-blur-lg h-[30vh] flex justify-center items-center">
                   <div
                     className="absolute inset-0"
                     style={{
@@ -565,9 +565,15 @@ export default function CreateSection({
                     }}
                   />
                   <div className="relative z-10 mt-10 w-full text-center">
-                    <h1 className="font-title font-bold text-3xl sm:text-4xl md:text-5xl">
+                    <h1 className="font-title font-bold text-3xl sm:text-4xl md:text-[2.75rem]">
                       Launch your onchain startup
                     </h1>
+                    <p className="my-5 md:my-6 px-1 text-sm md:text-lg text-text-muted">
+                      Set up your app, connect your socials, configure how you
+                      earn, and create your token.{" "}
+                      <br className="hidden md:block" />
+                      Takes less than 5 minutes.
+                    </p>
                   </div>
                 </div>
               </div>
@@ -575,19 +581,47 @@ export default function CreateSection({
               <div className="w-full max-w-2xl mx-auto space-y-4 px-4 md:px-0 sm:px-8 pt-4 md:pt-6 pb-8">
                 {/* Section Cards */}
                 {[
-                  { id: "app", name: "App", progress: appProgress },
-                  { id: "socials", name: "Socials", progress: socialsProgress },
-                  { id: "revenue", name: "Revenue", progress: revenueProgress },
-                  { id: "token", name: "Token", progress: tokenProgress },
+                  {
+                    id: "app",
+                    name: "App",
+                    subtitle:
+                      "Give your startup a name, description, and choose a template or import your own.",
+                    progress: appProgress,
+                  },
+                  {
+                    id: "socials",
+                    name: "Socials",
+                    subtitle:
+                      "Connect your Twitter/X and any other channels. This is how your early backers will find and follow you.",
+                    progress: socialsProgress,
+                  },
+                  {
+                    id: "revenue",
+                    name: "Revenue",
+                    subtitle:
+                      "Choose how your app makes money. This is built in, you don't need to set up payments or integrate anything separately.",
+                    progress: revenueProgress,
+                  },
+                  {
+                    id: "token",
+                    name: "Token",
+                    subtitle:
+                      "Your token is created alongside your app. Give it a name and ticker.",
+                    progress: tokenProgress,
+                  },
                 ].map((sec) => (
                   <button
                     key={sec.id}
                     onClick={() => setActiveSection(sec.id as any)}
-                    className="w-full flex items-center justify-between p-6 bg-bg-secondary border border-border rounded-3xl hover:border-primary/50 transition-all group"
+                    className="w-full flex items-center justify-between p-6 bg-bg-secondary border border-border rounded-3xl hover:border-gray-400 transition-all group"
                   >
-                    <span className="font-bold text-lg text-text group-hover:text-primary transition-colors">
+                    <div className="font-bold max-w-xl text-start text-lg text-text leading-snug">
                       {sec.name}
-                    </span>
+                      <br />
+                      <span className="font-normal text-[0.825rem] text-text-muted">
+                        {sec.subtitle}
+                      </span>
+                    </div>
                     <CircularProgress value={sec.progress} />
                   </button>
                 ))}
@@ -717,7 +751,7 @@ export default function CreateSection({
           <div className="max-w-2xl px-4 md:px-0 mx-auto w-full">
             {activeSection === "app" && (
               <div className="bg-bg py-8 px-1 lg:px-0 pt-10 space-y-6 animate-in slide-in-from-right-4 duration-300">
-                <SectionTopHeader title="App Details" />
+                <SectionTopHeader title="App" />
 
                 {/* App Type */}
                 <div className="space-y-1.5">
@@ -1081,7 +1115,7 @@ export default function CreateSection({
 
             {activeSection === "revenue" && (
               <div className="bg-bg py-8 px-1 lg:px-0 pt-10 space-y-6 animate-in slide-in-from-right-4 duration-300">
-                <SectionTopHeader title="Revenue Setup" />
+                <SectionTopHeader title="Revenue" />
 
                 {appType === "Start from scratch" ? (
                   <>

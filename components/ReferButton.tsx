@@ -138,10 +138,12 @@ export function ReferButton() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button className="hidden md:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-gray-400 transition-all duration-200 text-sm font-medium items-center gap-2">
+        <button className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-gray-400 transition-all duration-200 text-sm font-medium items-center gap-2">
           <span>Refer</span>
         </button>
-        <button className="flex md:hidden hover:text-text-muted">Refer</button>
+        <button className="flex text-xl lg:hidden hover:text-text-muted">
+          Refer
+        </button>
       </DialogTrigger>
 
       <DialogContent className="max-w-2xl bg-bg p-0 overflow-hidden border border-border rounded-[3rem] shadow-2xl flex flex-col max-h-[90vh]">

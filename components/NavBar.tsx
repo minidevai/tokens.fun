@@ -22,12 +22,12 @@ export default function Navbar() {
       <div className="w-full mx-auto px-2 sm:px-4 lg:px-4">
         <div className="flex items-center h-16 lg:h-[12vh] justify-between">
           {/* Logo Section */}
-          <div className="relative mb-1.5 flex-shrink-0">
+          <div className="relative lg:mb-1.5 flex-shrink-0">
             <Link href={"/"}>
               <div className="hidden md:flex cursor-pointer gap-2 px-2 items-center">
                 <img
                   src={"/images/token_logo.png"}
-                  className="h-6 md:h-8"
+                  className="h-6 lg:h-8"
                   alt="Logo"
                 />
               </div>
@@ -41,19 +41,19 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* LEFT SIDE: DESKTOP (md and up) - Unchanged */}
-          <div className="hidden pl-2 md:flex items-center gap-2 md:gap-2.5">
+          {/* LEFT SIDE: DESKTOP (lg and up) - Unchanged */}
+          <div className="hidden pl-2 lg:flex items-center gap-2 lg:gap-2.5">
             <AboutButton />
             <FoundersButton />
           </div>
 
           {/* Desktop Search Bar (Hidden on Mobile/SM) */}
-          <div className="flex-1 hidden md:block">
+          <div className="flex-1 hidden lg:block">
             <SearchBar />
           </div>
 
-          {/* RIGHT SIDE: DESKTOP (md and up) - Unchanged */}
-          <div className="hidden md:flex items-center gap-2 md:gap-2.5">
+          {/* RIGHT SIDE: DESKTOP (lg and up) - Unchanged */}
+          <div className="hidden lg:flex items-center gap-2 lg:gap-2.5">
             <ReferButton />
             <SkillButton />
             <HowItWorksButton />
@@ -62,12 +62,12 @@ export default function Navbar() {
           </div>
 
           {/* RIGHT SIDE: MOBILE/SM - Updated Layout */}
-          <div className="flex md:hidden items-center gap-2">
+          <div className="flex lg:hidden items-center gap-2">
             <CreateButton />
             <ConnectWalletButton />
             <button
               onClick={toggleMenu}
-              className="p-1 text-foreground hover:bg-accent rounded-md transition-colors"
+              className="p-1 text-foreground hover:bg-accent rounded-lg transition-colors"
               aria-label="Toggle menu"
             >
               <Menu size={28} />
@@ -79,7 +79,7 @@ export default function Navbar() {
       {/* MOBILE MENU OVERLAY & DRAWER */}
       {/* Background Dimmer */}
       <div
-        className={`fixed inset-0 bg-black/40 backdrop-blur-sm z-50 transition-opacity duration-300 md:hidden ${
+        className={`fixed inset-0 bg-black/40 backdrop-blur-sm z-50 transition-opacity duration-300 lg:hidden ${
           isMenuOpen ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
         onClick={toggleMenu}
@@ -87,7 +87,7 @@ export default function Navbar() {
 
       {/* Slide-out Panel (65% Width) */}
       <div
-        className={`fixed top-0 right-0 h-full w-[100%] bg-bg border-l z-50 transform transition-transform duration-300 ease-in-out md:hidden shadow-2xl ${
+        className={`fixed top-0 right-0 h-full w-[100%] bg-bg border-l z-50 transform transition-transform duration-300 ease-in-out lg:hidden shadow-2xl ${
           isMenuOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
@@ -104,7 +104,7 @@ export default function Navbar() {
 
           {/* Menu Items */}
           <div className="flex flex-col items-center gap-5">
-            <div className="w-full pb-4 items-center border-b">
+            <div className="w-full pb-4 mb-10 items-center border-b">
               <SearchBar />
             </div>
             <div className="flex flex-col items-center gap-4">

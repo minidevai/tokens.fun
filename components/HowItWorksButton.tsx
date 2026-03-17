@@ -10,10 +10,10 @@ export function HowItWorksButton() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button className="hidden md:flex items-center px-3 md:px-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full hover:border-gray-400 transition-colors duration-200">
+        <button className="hidden lg:flex items-center px-3 md:px-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full hover:border-gray-400 transition-colors duration-200">
           <AiOutlineQuestionCircle className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
         </button>
-        <button className="flex md:hidden hover:text-text-muted">
+        <button className="flex text-xl lg:hidden hover:text-text-muted">
           How it works
         </button>
       </DialogTrigger>
