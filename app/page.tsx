@@ -32,7 +32,7 @@ async function getMarketDataForToken(tokenAddress: string) {
     );
     if (!res.ok) return null;
 
-    const data = await res.json() as {
+    const data = (await res.json()) as {
       pairs?: {
         chainId: string;
         marketCap?: number;
@@ -83,37 +83,34 @@ async function getOurTokens(
   revenueMap?: Map<string, number>,
 ): Promise<CardData[]> {
   try {
-    // Build where conditions
     let whereClause = undefined;
     if (isAgentToken !== undefined) {
-      if (isAgentToken) {
-        // Agent tokens: isAgentToken = true
-        whereClause = eq(deployedTokens.isAgentToken, true);
-      } else {
-        // App tokens: isAgentToken = false OR isAgentToken IS NULL (treat NULL as app token)
-        whereClause = or(
-          eq(deployedTokens.isAgentToken, false),
-          isNull(deployedTokens.isAgentToken),
-        );
-      }
+      whereClause = isAgentToken
+        ? eq(deployedTokens.isAgentToken, true)
+        : or(
+            eq(deployedTokens.isAgentToken, false),
+            isNull(deployedTokens.isAgentToken),
+          );
     }
 
-    // Fetch directly from database instead of API route
     const tokens = await db
-      .select({
-        token: deployedTokens,
-        user: users,
-      })
+      .select({ token: deployedTokens, user: users })
       .from(deployedTokens)
       .leftJoin(users, eq(deployedTokens.userId, users.id))
       .where(whereClause)
       .orderBy(desc(deployedTokens.createdAt))
       .limit(limit);
 
-    // Fetch market data for each token directly from DexScreener
     const tokensWithMarketData = await Promise.all(
       tokens.map(async (row) => {
-        const market = await getMarketDataForToken(row.token.tokenAddress);
+        // Fetch Market Data and Social Profile in parallel
+        const [market, social] = await Promise.all([
+          getMarketDataForToken(row.token.tokenAddress),
+          fetchSocialProfile(
+            row.token.creatorFarcasterUsername,
+            row.token.creatorTwitterHandle,
+          ),
+        ]);
 
         const mcap = market?.marketCap ?? 0;
         const vol = market?.volume?.h24 ?? 0;
@@ -163,21 +160,22 @@ async function getOurTokens(
           tokenImage: row.token.imageUrl || undefined,
           description: row.token.description || "Deployed with Minidev",
           stats: [
-            { id: "mktcap", label: "MCAP", value: formatMoney(mcap) },
-            { id: "24h", label: "24h Vol", value: formatMoney(vol) },
+            // Updated labels to match Card.tsx requirements
+            { id: "mktcap", label: "Market Cap", value: formatMoney(mcap) },
+            { id: "24h", label: "Volume", value: formatMoney(vol) },
             {
               id: "24h△",
-              label: "24h△",
+              label: "24h Change",
               value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
             },
             { id: "revenue", label: "Revenue", value: revenue > 0 ? formatMoney(revenue) : "$0" },
           ],
-          // Creator social fields
           creatorFarcasterUsername:
             row.token.creatorFarcasterUsername || undefined,
           creatorTwitterHandle: row.token.creatorTwitterHandle || undefined,
           creatorAvatar: creatorAvatar,
-          // Raw data for leaderboard conversion
+          farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
+          twitterAvatarUrl: social?.twitter?.avatarUrl || creatorAvatar,
           marketData: market,
           tokenAdmin: row.token.tokenAdmin,
         } as CardData;
@@ -211,6 +209,29 @@ function toLeaderboard(cards: CardData[]): Leaderboard[] {
     volume: t.marketData?.volume?.h24 || 0,
     marketCap: t.marketData?.marketCap || 0,
   }));
+}
+
+async function fetchSocialProfile(
+  farcasterUsername?: string | null,
+  twitterHandle?: string | null,
+) {
+  if (!farcasterUsername && !twitterHandle) return null;
+  try {
+    const params = new URLSearchParams();
+    if (farcasterUsername) params.set("farcasterUsername", farcasterUsername);
+    if (twitterHandle) params.set("twitterHandle", twitterHandle);
+
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/social-profile?${params.toString()}`,
+      { next: { revalidate: 3600 } },
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json.success ? json.data : null;
+  } catch (error) {
+    console.error("Social fetch error:", error);
+    return null;
+  }
 }
 
 export default async function Home() {
