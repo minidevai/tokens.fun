@@ -43,11 +43,21 @@ const CircularProgress = ({ value }: { value: number }) => {
   );
 };
 
-export default function CreateSection({ referralCode }: { referralCode?: string }) {
+export default function CreateSection({
+  referralCode,
+}: {
+  referralCode?: string;
+}) {
   const { authenticated, login, user, linkFarcaster, linkTwitter } = usePrivy();
   const { wallets } = useWallets();
-  const { deployToken, txHash: deployTxHash, error: deployError, clearError } = useTokenDeployment();
-  const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } = useEnsureBaseNetwork();
+  const {
+    deployToken,
+    txHash: deployTxHash,
+    error: deployError,
+    clearError,
+  } = useTokenDeployment();
+  const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } =
+    useEnsureBaseNetwork();
 
   // Navigation state (Sectioned layout)
   const [step, setStep] = useState<"create-token" | "success">("create-token");
@@ -122,16 +132,25 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
 
   const [creatorWallet, setCreatorWallet] = useState("");
   const [creatorEmail, setCreatorEmail] = useState("");
+  const [privyAppId, setPrivyAppId] = useState("");
 
   const [copiedURL, setCopiedURL] = useState(false);
 
   // Derive connected social accounts from Privy user
   const farcasterAccount = user?.linkedAccounts?.find(
-    (account: any) => account.type === "farcaster"
-  ) as { type: string; username?: string; displayName?: string; pfp?: string; fid?: number } | undefined;
+    (account: any) => account.type === "farcaster",
+  ) as
+    | {
+        type: string;
+        username?: string;
+        displayName?: string;
+        pfp?: string;
+        fid?: number;
+      }
+    | undefined;
 
   const twitterAccount = user?.linkedAccounts?.find(
-    (account: any) => account.type === "twitter_oauth"
+    (account: any) => account.type === "twitter_oauth",
   ) as { type: string; username?: string; name?: string } | undefined;
 
   // Referral state
@@ -280,7 +299,7 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
         setLaunchStatus("Uploading image...");
         try {
           // Convert base64 to File for upload
-          const blob = await fetch(appIconPreview).then(r => r.blob());
+          const blob = await fetch(appIconPreview).then((r) => r.blob());
           const file = new File([blob], "token-image.png", { type: blob.type });
           const formData = new FormData();
           formData.append("file", file);
@@ -302,7 +321,9 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
       }
 
       // Step 2: Deploy token on-chain (user signs tx, pays gas)
-      setLaunchStatus("Deploying token on Base... Please confirm in your wallet.");
+      setLaunchStatus(
+        "Deploying token on Base... Please confirm in your wallet.",
+      );
 
       const socialUrls: string[] = [];
       if (tokenWebsite) socialUrls.push(tokenWebsite);
@@ -311,16 +332,23 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
       if (tokenFarcaster) socialUrls.push(tokenFarcaster);
 
       // Parse Dune query IDs for import mode
-      const parsedDuneQueryIds = appType === "Import existing app" && duneQueryIds.trim()
-        ? duneQueryIds.split(",").map((id) => id.trim()).filter(Boolean)
-        : undefined;
+      const parsedDuneQueryIds =
+        appType === "Import existing app" && duneQueryIds.trim()
+          ? duneQueryIds
+              .split(",")
+              .map((id) => id.trim())
+              .filter(Boolean)
+          : undefined;
 
       // Determine effective referrer: block self-referral and exclude template tokens
       const isTemplateToken = appType === "Start from scratch" && !!template;
-      const isSelfReferral = referrerWallet && referrerWallet.toLowerCase() === creatorWallet.toLowerCase();
-      const effectiveReferrer = referrerWallet && !isTemplateToken && !isSelfReferral
-        ? referrerWallet
-        : undefined;
+      const isSelfReferral =
+        referrerWallet &&
+        referrerWallet.toLowerCase() === creatorWallet.toLowerCase();
+      const effectiveReferrer =
+        referrerWallet && !isTemplateToken && !isSelfReferral
+          ? referrerWallet
+          : undefined;
 
       const deployResult = await deployToken({
         name: appName,
@@ -333,9 +361,10 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
           interface: "Crystals",
           platform: "web",
         },
-        devBuy: showInitialBuy && parseFloat(devBuyAmount) > 0
-          ? { ethAmount: parseFloat(devBuyAmount) }
-          : undefined,
+        devBuy:
+          showInitialBuy && parseFloat(devBuyAmount) > 0
+            ? { ethAmount: parseFloat(devBuyAmount) }
+            : undefined,
         creatorVault: enableVault
           ? {
               vaultAmount: vaultPercentage,
@@ -346,16 +375,24 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
         referrerWallet: effectiveReferrer,
         referralCode: effectiveReferrer ? referralCode : undefined,
         creatorFarcasterFid: farcasterAccount?.fid || undefined,
-        creatorFarcasterUsername: farcasterAccount?.username || farcasterAccount?.displayName || undefined,
+        creatorFarcasterUsername:
+          farcasterAccount?.username ||
+          farcasterAccount?.displayName ||
+          undefined,
         creatorTwitterHandle: twitterAccount?.username || undefined,
         creatorTwitterUserId: (twitterAccount as any)?.userId || undefined,
         tokenSource: appType === "Import existing app" ? "external" : "minidev",
-        appUrl: appType === "Import existing app" && appUrl.trim() ? appUrl.trim() : undefined,
+        appUrl:
+          appType === "Import existing app" && appUrl.trim()
+            ? appUrl.trim()
+            : undefined,
         duneQueryIds: parsedDuneQueryIds,
       });
 
       if (!deployResult.success || !deployResult.tokenAddress) {
-        setLaunchError(deployResult.error || "Token deployment failed. Please try again.");
+        setLaunchError(
+          deployResult.error || "Token deployment failed. Please try again.",
+        );
         setLaunching(false);
         setLaunchStatus("");
         return;
@@ -398,7 +435,9 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
         if (!ideaRes.ok) {
           const errData = await ideaRes.json().catch(() => ({}));
           console.error("Failed to save idea:", errData);
-          setLaunchError(`Token deployed but failed to save app idea: ${errData.error || 'Unknown error'}. Your token is live at ${tokenAddress}.`);
+          setLaunchError(
+            `Token deployed but failed to save app idea: ${errData.error || "Unknown error"}. Your token is live at ${tokenAddress}.`,
+          );
           setStep("success");
           setLaunching(false);
           setLaunchStatus("");
@@ -438,7 +477,11 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
       setActiveSection("none");
     } catch (error) {
       console.error("Launch failed:", error);
-      setLaunchError(error instanceof Error ? error.message : "Launch failed. Please try again.");
+      setLaunchError(
+        error instanceof Error
+          ? error.message
+          : "Launch failed. Please try again.",
+      );
       setLaunchStatus("");
     } finally {
       setLaunching(false);
@@ -539,24 +582,35 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
                 ))}
 
                 {/* Referral Banner */}
-                {referralCode && referrerWallet &&
+                {referralCode &&
+                  referrerWallet &&
                   !(appType === "Start from scratch" && !!template) &&
-                  !(creatorWallet && referrerWallet.toLowerCase() === creatorWallet.toLowerCase()) && (
-                  <div className="flex items-center gap-3 p-3 bg-primary/5 border border-primary/20 rounded-2xl">
-                    <div className="w-2 h-2 bg-primary rounded-full shrink-0" />
-                    <p className="text-sm text-text">
-                      Referred by: <span className="font-medium text-primary">{referralCode}</span>
-                    </p>
-                  </div>
-                )}
+                  !(
+                    creatorWallet &&
+                    referrerWallet.toLowerCase() === creatorWallet.toLowerCase()
+                  ) && (
+                    <div className="flex items-center gap-3 p-3 bg-primary/5 border border-primary/20 rounded-2xl">
+                      <div className="w-2 h-2 bg-primary rounded-full shrink-0" />
+                      <p className="text-sm text-text">
+                        Referred by:{" "}
+                        <span className="font-medium text-primary">
+                          {referralCode}
+                        </span>
+                      </p>
+                    </div>
+                  )}
 
                 {/* Network Warning */}
                 {!isCorrectNetwork && (
                   <div className="flex items-center gap-3 p-4 bg-amber-50 border border-amber-200 rounded-2xl">
                     <IoIosWarning className="w-5 h-5 text-amber-500 shrink-0" />
                     <div className="flex-1">
-                      <p className="text-sm font-medium text-amber-800">Wrong network</p>
-                      <p className="text-xs text-amber-600">Please switch to Base to deploy your token.</p>
+                      <p className="text-sm font-medium text-amber-800">
+                        Wrong network
+                      </p>
+                      <p className="text-xs text-amber-600">
+                        Please switch to Base to deploy your token.
+                      </p>
                     </div>
                     <button
                       onClick={retrySwitchNetwork}
@@ -571,7 +625,9 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
                 {/* Error Display */}
                 {(launchError || deployError) && (
                   <div className="p-4 bg-red-50 border border-red-200 rounded-2xl">
-                    <p className="text-sm text-red-700">{launchError || deployError}</p>
+                    <p className="text-sm text-red-700">
+                      {launchError || deployError}
+                    </p>
                   </div>
                 )}
 
@@ -628,12 +684,20 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
                       !network ||
                       !creatorEmail ||
                       !isCorrectNetwork ||
-                      (appType === "Start from scratch" && (!appPrompt || !template || !audience)) ||
+                      (appType === "Start from scratch" &&
+                        (!appPrompt || !template || !audience)) ||
+                      (appType === "Start from scratch" &&
+                        template === "Launchpad" &&
+                        !privyAppId) ||
                       (appType === "Import existing app" && !appUrl)
                     }
                     className="w-full py-4 text-xl bg-primary text-white rounded-full font-bold shadow-lg transition-all hover:bg-primary-hover disabled:opacity-20 active:scale-[0.98]"
                   >
-                    {launching ? (deployTxHash ? "Confirming..." : "Deploying...") : "Launch"}
+                    {launching
+                      ? deployTxHash
+                        ? "Confirming..."
+                        : "Deploying..."
+                      : "Launch"}
                   </button>
                 </div>
               </div>
@@ -746,6 +810,31 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
                           />
                         </div>
 
+                        {template === "Launchpad" && (
+                          <div className="space-y-1.5">
+                            <FieldLabel label="Privy App ID" required />
+                            <input
+                              type="text"
+                              placeholder="e.g., clxxxxxxxxxxxxxxxxx"
+                              value={privyAppId}
+                              onChange={(e) => setPrivyAppId(e.target.value)}
+                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
+                            />
+                            <p className="text-xs text-text-muted/50 mt-1">
+                              Create a Privy app at{" "}
+                              <a
+                                href="https://dashboard.privy.io"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-primary hover:underline"
+                              >
+                                dashboard.privy.io
+                              </a>{" "}
+                              and paste the App ID here. This is used for
+                              authentication on your deployed launchpad.
+                            </p>
+                          </div>
+                        )}
                       </>
                     )}
                   </>
@@ -919,7 +1008,9 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
                       </div>
                     </div>
                     {farcasterAccount ? (
-                      <span className="px-4 py-2 text-primary text-xs font-bold">Connected</span>
+                      <span className="px-4 py-2 text-primary text-xs font-bold">
+                        Connected
+                      </span>
                     ) : (
                       <button
                         onClick={() => linkFarcaster()}
@@ -954,11 +1045,13 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
                       </div>
                     </div>
                     {twitterAccount ? (
-                      <span className="px-4 py-2 text-text text-xs font-bold">Connected</span>
+                      <span className="px-4 py-2 text-text text-xs font-bold">
+                        Connected
+                      </span>
                     ) : (
                       <button
                         onClick={() => linkTwitter()}
-                        className="px-4 py-2 text-text text-xs font-bold rounded-full hover:bg-text/10 transition-colors"
+                        className="px-4 py-2 text-text text-xs font-bold rounded-full hover:bg-black/10 transition-colors"
                       >
                         Connect
                       </button>
@@ -995,20 +1088,33 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
                       <FieldLabel label="Fee Structure" />
                       <div className="grid grid-cols-3 gap-4">
                         <div className="p-3 bg-bg-secondary/40 border border-border rounded-2xl text-center">
-                          <span className="text-xs text-text-muted block mb-1">Creator</span>
-                          <span className="text-sm font-bold text-text">40%</span>
+                          <span className="text-xs text-text-muted block mb-1">
+                            Creator
+                          </span>
+                          <span className="text-sm font-bold text-text">
+                            40%
+                          </span>
                         </div>
                         <div className="p-3 bg-bg-secondary/40 border border-border rounded-2xl text-center">
-                          <span className="text-xs text-text-muted block mb-1">Buyback</span>
-                          <span className="text-sm font-bold text-text">10%</span>
+                          <span className="text-xs text-text-muted block mb-1">
+                            Buyback
+                          </span>
+                          <span className="text-sm font-bold text-text">
+                            10%
+                          </span>
                         </div>
                         <div className="p-3 bg-bg-secondary/40 border border-border rounded-2xl text-center">
-                          <span className="text-xs text-text-muted block mb-1">Platform</span>
-                          <span className="text-sm font-bold text-text">50%</span>
+                          <span className="text-xs text-text-muted block mb-1">
+                            Platform
+                          </span>
+                          <span className="text-sm font-bold text-text">
+                            50%
+                          </span>
                         </div>
                       </div>
                       <p className="text-xs text-text-muted/50 mt-1">
-                        Fee splits are set by the contract and cannot be changed.
+                        Fee splits are set by the contract and cannot be
+                        changed.
                       </p>
                     </div>
                   </>
@@ -1023,7 +1129,8 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
                       className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
                     />
                     <p className="text-xs text-text-muted/50 mt-1">
-                      Paste your Dune query IDs to track app revenue (comma-separated).
+                      Paste your Dune query IDs to track app revenue
+                      (comma-separated).
                     </p>
                   </div>
                 )}
@@ -1213,7 +1320,8 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
                         className="px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm placeholder:text-text-muted"
                       />
                       <p className="text-xs text-text-muted/50 col-span-2">
-                        Vesting % of total supply &middot; Lockup in days (min 7)
+                        Vesting % of total supply &middot; Lockup in days (min
+                        7)
                       </p>
                     </div>
                   )}
@@ -1233,7 +1341,8 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
                         className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl text-xs font-mono"
                       />
                       <p className="text-xs text-text-muted/50">
-                        Wallet that receives your share of trading fees (paid in WETH).
+                        Wallet that receives your share of trading fees (paid in
+                        WETH).
                       </p>
                     </div>
                   )}
@@ -1250,7 +1359,8 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
                     className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
                   />
                   <p className="text-xs text-text-muted/50 mt-1">
-                    We&apos;ll send you updates about your app and token activity.
+                    We&apos;ll send you updates about your app and token
+                    activity.
                   </p>
                 </div>
 

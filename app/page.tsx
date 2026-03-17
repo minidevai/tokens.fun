@@ -258,11 +258,14 @@ export default async function Home() {
     ? [miniToken, ...agentTokens.filter(t => t.id?.toLowerCase() !== miniAddress)]
     : agentTokens;
 
-  // Build leaderboard data from the already-fetched tokens (no extra API calls)
+  // Build leaderboard data, sorted by relevant metric per tab
+  const sortByVolume = (a: Leaderboard, b: Leaderboard) => b.volume - a.volume;
+  const sortByMcap = (a: Leaderboard, b: Leaderboard) => b.marketCap - a.marketCap;
+
   const initialData = {
-    "tx-h24-agents": toLeaderboard(agentTokens),
-    "tx-h24": toLeaderboard(appTokens),
-    "market-cap": toLeaderboard(allTokens),
+    "tx-h24-agents": toLeaderboard(agentTokens).sort(sortByVolume),
+    "tx-h24": toLeaderboard(appTokens).sort(sortByVolume),
+    "market-cap": toLeaderboard(allTokens).sort(sortByMcap),
     "deployed-at": toLeaderboard(allTokens),
   };
 
