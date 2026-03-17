@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Menu, X } from "lucide-react"; // Using Lucide for clean, professional icons
+import { X } from "lucide-react";
+import { HiOutlineBars2 } from "react-icons/hi2";
 import CreateButton from "./CreateButton";
 import ConnectWalletButton from "./ConnectWallet";
 import Link from "next/link";
@@ -70,7 +71,7 @@ export default function Navbar() {
               className="p-1 text-foreground hover:bg-accent rounded-lg transition-colors"
               aria-label="Toggle menu"
             >
-              <Menu size={28} />
+              <HiOutlineBars2 size={28} />
             </button>
           </div>
         </div>
