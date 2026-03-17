@@ -15,7 +15,7 @@ export default function CreateButton() {
           onClick={() => router.push("/create")}
           className="flex items-center justify-center px-3 md:px-4 
           py-2 md:py-2.5 
-          min-h-[40px] md:min-h-[44px] border border-text bg-text text-bg rounded-full text-sm md:text-base hover:opacity-90 cursor-pointer select-none active:scale-95 transition-transform"
+          min-h-[40px] md:min-h-[44px] border border-text bg-text text-bg rounded-full text-sm md:text-base cursor-pointer select-none transition-transform"
         >
           <span className="">Launch</span>
         </div>

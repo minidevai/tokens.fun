@@ -84,7 +84,7 @@ export default function SearchBar() {
             <input
               type="text"
               placeholder="Search by token name or symbol"
-              className="w-full md:border md:border-border rounded-full py-2 md:py-2.5 pl-12 pr-10 truncate text-text outline-none focus:border-zinc-500 focus:ring-1 focus:ring-border transition-all bg-bg"
+              className="w-full lg:border lg:border-border rounded-full py-2 md:py-2.5 pl-12 pr-10 truncate text-text outline-none md:focus:border-zinc-500 lg:focus:ring-1 md:focus:ring-border transition-all bg-bg"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onFocus={() => query.length >= 2 && setIsOpen(true)}
