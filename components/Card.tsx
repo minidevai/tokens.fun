@@ -238,7 +238,7 @@ export default React.memo(function Card({
                       </div>
                     )}
                     {/* Social Badge */}
-                    <div className="absolute -top-1 -right-1 bg-white rounded-full p-0.5 shadow-sm border border-gray-100 z-10">
+                    <div className="absolute -top-1 -right-1 bg-white rounded-full shadow-sm border border-gray-100 z-10">
                       {hasFarcaster ? (
                         <SiFarcaster className="w-2.5 h-2.5 text-purple-700" />
                       ) : (
