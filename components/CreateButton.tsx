@@ -17,8 +17,7 @@ export default function CreateButton() {
           py-2 md:py-2.5 
           min-h-[40px] md:min-h-[44px] border border-text bg-text text-bg rounded-full text-sm md:text-base hover:opacity-90 cursor-pointer select-none active:scale-95 transition-transform"
         >
-          <span className="hidden md:block">+ Launch</span>
-          <span className="block md:hidden">Launch</span>
+          <span className="">Launch</span>
         </div>
       </div>
 

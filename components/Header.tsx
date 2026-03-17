@@ -10,7 +10,7 @@ export default function Header() {
         <div
           className="
             relative overflow-hidden backdrop-blur-lg
-            h-[45vh] flex justify-center items-center
+            h-[40vh] flex justify-center items-center
           "
         >
           {/* Background image with fading gradient for Desktop */}
@@ -39,17 +39,13 @@ export default function Header() {
               Launch your onchain startup
             </h1>
             <p className="my-5 md:my-8 px-1 text-sm md:text-lg text-text-muted">
-              Create an appcoin, generate your app for free, and let early
-              backers support you from day one.
+              Describe your idea. We build the app and launch the token.
             </p>
             <button
               onClick={() => router.push("/create")}
               className="
                 bg-primary text-bg font-semibold text-lg rounded-full 
                 py-3 md:py-4 px-8 md:px-10
-                transition-all duration-300 ease-out
-                hover:scale-105 hover:shadow-[0_0_20px_rgba(0,0,0,0.25)]
-                active:scale-95
               "
             >
               Launch
