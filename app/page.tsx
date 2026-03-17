@@ -123,13 +123,33 @@ async function getOurTokens(
           : 0;
         const revenue = liveRevenue || (row.token.duneRevenueCached ? parseFloat(row.token.duneRevenueCached) : 0);
 
-        const creatorAvatar = row.user?.avatarUrl || undefined;
+        // Fetch creator avatar from social profile
+        let creatorAvatar = row.user?.avatarUrl || undefined;
+        const farcasterUsername = row.token.creatorFarcasterUsername;
+        const twitterHandle = row.token.creatorTwitterHandle;
+
+        if (!creatorAvatar && (farcasterUsername || twitterHandle)) {
+          try {
+            const params = new URLSearchParams();
+            if (farcasterUsername) params.set("farcasterUsername", farcasterUsername);
+            if (twitterHandle) params.set("twitterHandle", twitterHandle);
+            const profileRes = await fetch(
+              `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/social-profile?${params.toString()}`,
+              { next: { revalidate: 3600 } },
+            );
+            if (profileRes.ok) {
+              const profileJson = await profileRes.json();
+              if (profileJson.success) {
+                creatorAvatar = profileJson.data?.avatarUrl || undefined;
+              }
+            }
+          } catch {
+            // Non-critical: skip avatar
+          }
+        }
 
         // Display handle: prefer Farcaster, then Twitter
-        const displayHandle =
-          row.token.creatorFarcasterUsername ||
-          row.token.creatorTwitterHandle ||
-          "";
+        const displayHandle = farcasterUsername || twitterHandle || "";
 
         return {
           id: row.token.tokenAddress,
@@ -230,11 +250,11 @@ export default async function Home() {
           showVerifiedTick={true}
         />
 
-        <Section
+        {/* <Section
           title={"Recent"}
           apps={allTokens}
           showVerifiedTick={false}
-        />
+        /> */}
         <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
           <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-bg shadow-sm overflow-hidden">
             <div className="p-4 sm:p-8">

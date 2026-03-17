@@ -16,7 +16,17 @@ export async function POST(request: NextRequest) {
       body: JSON.stringify(body),
     });
 
-    const data = await res.json();
+    const text = await res.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      console.error("Backend returned non-JSON:", text.slice(0, 200));
+      return NextResponse.json(
+        { error: text || "Backend returned invalid response" },
+        { status: res.status || 502 }
+      );
+    }
 
     if (!res.ok) {
       return NextResponse.json(data, { status: res.status });

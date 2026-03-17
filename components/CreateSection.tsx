@@ -1354,10 +1354,16 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
                     </button>
                   </div>
                   <a
+                    href={`/coin/${deployedTokenAddress}`}
+                    className="mt-2 text-xs text-primary hover:underline"
+                  >
+                    View on tokens.fun
+                  </a>
+                  <a
                     href={`https://basescan.org/token/${deployedTokenAddress}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-2 text-xs text-primary hover:underline"
+                    className="mt-1 text-xs text-text-muted hover:underline"
                   >
                     View on BaseScan
                   </a>
