@@ -101,7 +101,7 @@ export default React.memo(function Card({
   return (
     <article
       className={clsx(
-        "group w-full bg-bg border border-border p-6 rounded-[3rem] transition-all duration-300 hover:border-primary/50 hover:shadow-lg flex flex-col justify-between min-h-[280px] cursor-pointer",
+        "group w-full bg-bg border border-border p-6 rounded-[3rem] transition-all duration-300 hover:border-gray-400 flex flex-col justify-between min-h-[280px] cursor-pointer",
         className,
       )}
       onClick={navigate}
@@ -110,7 +110,7 @@ export default React.memo(function Card({
         {/* Top Section: Identity (Horizontal Layout) */}
         <div className="flex gap-4 mb-5">
           {/* Framed Image */}
-          <div className="relative w-[92px] h-[92px] shrink-0 border border-border rounded-3xl overflow-hidden bg-white shadow-sm group-hover:border-primary/20 transition-colors">
+          <div className="relative w-[92px] h-[92px] shrink-0 border border-border rounded-3xl overflow-hidden bg-white group-hover:border-primary/20 transition-colors">
             {tokenImage ? (
               <img
                 src={tokenImage}
@@ -223,7 +223,7 @@ export default React.memo(function Card({
               <div className="group/creator relative flex items-center justify-end w-full">
                 <div className="flex items-center gap-1.5 cursor-pointer min-h-[28px]">
                   {/* Avatar kept at h-7 w-7 */}
-                  <div className="relative h-7 w-7 shrink-0 rounded-full border border-border shadow-sm">
+                  <div className="relative h-7 w-7 shrink-0 rounded-full border border-border">
                     {displayAvatar ? (
                       <img
                         src={displayAvatar}
@@ -238,11 +238,11 @@ export default React.memo(function Card({
                       </div>
                     )}
                     {/* Social Badge */}
-                    <div className="absolute -top-1 -right-1 bg-white rounded-full shadow-sm border border-gray-100 z-10">
+                    <div className="absolute -top-1 -right-1 z-10">
                       {hasFarcaster ? (
-                        <SiFarcaster className="w-2.5 h-2.5 text-purple-700" />
+                        <SiFarcaster className="w-3.5 h-3.5 bg-white border-2 border-purple-700 text-purple-700 rounded-full" />
                       ) : (
-                        <FaXTwitter className="w-2.5 h-2.5 text-black" />
+                        <FaXTwitter className="w-3.5 h-3.5 bg-black border-2 border-black text-white rounded-full" />
                       )}
                     </div>
                   </div>
@@ -259,7 +259,7 @@ export default React.memo(function Card({
                 {/* Hover Card Content */}
                 <div className="invisible opacity-0 group-hover/creator:visible group-hover/creator:opacity-100 absolute -bottom-16 right-full pr-2 mb-2 z-10 transition-all duration-300">
                   {hasFarcaster ? (
-                    <div className="w-64 p-2 bg-bg border border-border rounded-[1.5rem]">
+                    <div className="w-64 p-2 bg-bg border-2 border-border rounded-[1.5rem]">
                       <div className="flex flex-col gap-2">
                         <div className="relative rounded-xl border border-border aspect-[4/3] w-full overflow-hidden bg-zinc-900">
                           <iframe
@@ -286,7 +286,7 @@ export default React.memo(function Card({
                       </div>
                     </div>
                   ) : (
-                    <div className="w-48 p-3 bg-bg border border-border rounded-xl shadow-2xl">
+                    <div className="w-48 p-4 bg-bg border-2 border-border rounded-xl">
                       <div className="flex flex-col items-center text-center gap-1.5">
                         <div className="h-10 w-10 overflow-hidden rounded-full border border-border">
                           <img
@@ -309,7 +309,7 @@ export default React.memo(function Card({
                       </div>
                     </div>
                   )}
-                  <div className="absolute bottom-16 right-1 w-2 h-2 bg-bg border-b border-r border-border rotate-45"></div>
+                  <div className="absolute bottom-16 right-1 w-2 h-2 bg-bg border-t-2 border-r-2 border-border rotate-45"></div>
                 </div>
               </div>
             )}
