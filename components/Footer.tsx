@@ -51,12 +51,12 @@ export default function Footer() {
           >
             Token Creator Agreement
           </Link>
-          <Link
+          {/* <Link
             href="/ai-agent-terms"
             className="hover:text-gray-900 transition-colors"
           >
             AI Agent Terms
-          </Link>
+          </Link> */}
         </div>
       </div>
       <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row items-center justify-center gap-6">

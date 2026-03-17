@@ -1,10 +1,13 @@
 "use client";
 
 import React from "react";
+import { useRouter } from "next/navigation";
 import { AiOutlineQuestionCircle } from "react-icons/ai";
 import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
 
 export function HowItWorksButton() {
+  const router = useRouter();
+
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -68,7 +71,10 @@ export function HowItWorksButton() {
           </div>
         </div>
         <div className="px-8 py-5 border-t border-border-light bg-bg/50 flex items-center">
-          <button className="px-8 py-3 w-full bg-primary text-white rounded-full font-bold transition-all shadow-lg hover:bg-primary-hover uppercase tracking-tight">
+          <button
+            onClick={() => router.push("/create")}
+            className="px-8 py-3 w-full bg-primary text-white rounded-full font-bold transition-all shadow-lg hover:bg-primary-hover uppercase tracking-tight"
+          >
             Launch
           </button>
         </div>

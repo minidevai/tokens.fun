@@ -371,16 +371,12 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
       if (appType === "Start from scratch") {
         setLaunchStatus("Saving your app idea...");
 
-        const minidevApiUrl = process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_URL || "https://api.minidev.fun";
-        const minidevApiKey = process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_KEY || "";
-
         const fullPrompt = getFullPrompt();
 
-        const ideaRes = await fetch(`${minidevApiUrl}/api/internal/idea`, {
+        const ideaRes = await fetch("/api/save-idea", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "x-internal-api-key": minidevApiKey,
           },
           body: JSON.stringify({
             tokenAddress,
@@ -1358,10 +1354,16 @@ export default function CreateSection({ referralCode }: { referralCode?: string 
                     </button>
                   </div>
                   <a
+                    href={`/coin/${deployedTokenAddress}`}
+                    className="mt-2 text-xs text-primary hover:underline"
+                  >
+                    View on tokens.fun
+                  </a>
+                  <a
                     href={`https://basescan.org/token/${deployedTokenAddress}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-2 text-xs text-primary hover:underline"
+                    className="mt-1 text-xs text-text-muted hover:underline"
                   >
                     View on BaseScan
                   </a>
