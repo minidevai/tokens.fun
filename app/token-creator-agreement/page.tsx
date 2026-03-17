@@ -3,9 +3,19 @@ import Footer from "@/components/Footer";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Token Creator Agreement",
+  title: "Token Creator Agreement | Tokens",
   description:
     "The legal framework for builders launching tokens on tokens.fun. Understand your obligations regarding tokenomics and security.",
+  openGraph: {
+    title: "Token Creator Agreement | Tokens",
+    description: `The legal framework for builders launching tokens on tokens.fun. Understand your obligations regarding tokenomics and security.`,
+    images: ["https://tokens.fun/og-image.png"],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Token Creator Agreement | Tokens",
+    images: ["https://tokens.fun/og-image.png"],
+  },
 };
 
 export default function TokenCreatorAgreementPage() {
