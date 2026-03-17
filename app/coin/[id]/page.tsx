@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { FiArrowUpRight } from "react-icons/fi";
 import TokenViewSection from "@/components/TokenViewSection";
 import { Metadata } from "next";
+import { getRevenueByWallet } from "@/lib/dune-revenue";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -137,6 +138,17 @@ async function fetchSocialProfile(
   }
 }
 
+async function fetchDuneRevenue(wallet: string): Promise<number | null> {
+  try {
+    const revenueMap = await getRevenueByWallet();
+    const revenue = revenueMap.get(wallet.toLowerCase());
+    return revenue && revenue > 0 ? revenue : null;
+  } catch (error) {
+    console.error("Failed to fetch Dune revenue:", error);
+    return null;
+  }
+}
+
 export default async function CoinPage({ params }: Props) {
   const { id } = await params;
 
@@ -146,13 +158,14 @@ export default async function CoinPage({ params }: Props) {
   // If token not found, return 404
   if (!token) notFound();
 
-  // Fetch market data and social profile in parallel
-  const [marketData, socialProfile] = await Promise.all([
+  // Fetch market data, social profile, and Dune revenue in parallel
+  const [marketData, socialProfile, duneRevenueFromApi] = await Promise.all([
     fetchMarketData(id),
     fetchSocialProfile(
       token.creatorFarcasterUsername,
       token.creatorTwitterHandle,
     ),
+    token.tokenAdmin ? fetchDuneRevenue(token.tokenAdmin) : Promise.resolve(null),
   ]);
 
   console.log("[CoinPage] Token data:", token);
@@ -182,8 +195,8 @@ export default async function CoinPage({ params }: Props) {
   const volume24h = marketData?.volume?.h24 || 0;
   const priceChange24h = marketData?.priceChange?.h24 || 0;
 
-  // Dune revenue data
-  const duneRevenue = token.duneRevenueCached ? parseFloat(token.duneRevenueCached) : null;
+  // Dune revenue data — prefer live API result, fall back to cached DB value
+  const duneRevenue = duneRevenueFromApi ?? (token.duneRevenueCached ? parseFloat(token.duneRevenueCached) : null);
 
   // Build stats array — only include Revenue if we have Dune data
   const stats = [

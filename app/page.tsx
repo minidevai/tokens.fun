@@ -9,6 +9,7 @@ import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { desc, eq, and, or, isNull } from "drizzle-orm";
 import WarningMsg from "@/components/WarningMsg";
+import { getRevenueByWallet } from "@/lib/dune-revenue";
 
 // Force dynamic rendering - no caching
 export const dynamic = "force-dynamic";
@@ -16,8 +17,8 @@ export const revalidate = 0;
 
 // Helper to format money
 const formatMoney = (n: number) => {
-  if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}m`;
-  if (n >= 1e3) return `$${(n / 1e3).toFixed(1)}k`;
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(2)}m`;
+  if (n >= 1e3) return `$${(n / 1e3).toFixed(2)}k`;
   if (n > 0) return `$${n.toFixed(2)}`;
   return "$0";
 };
@@ -79,6 +80,7 @@ async function getMarketDataForToken(tokenAddress: string) {
 async function getOurTokens(
   limit: number = 20,
   isAgentToken?: boolean,
+  revenueMap?: Map<string, number>,
 ): Promise<CardData[]> {
   try {
     // Build where conditions
@@ -116,6 +118,10 @@ async function getOurTokens(
         const mcap = market?.marketCap ?? 0;
         const vol = market?.volume?.h24 ?? 0;
         const change = market?.priceChange?.h24 ?? 0;
+        const liveRevenue = row.token.tokenAdmin
+          ? revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0
+          : 0;
+        const revenue = liveRevenue || (row.token.duneRevenueCached ? parseFloat(row.token.duneRevenueCached) : 0);
 
         const creatorAvatar = row.user?.avatarUrl || undefined;
 
@@ -144,7 +150,7 @@ async function getOurTokens(
               label: "24h△",
               value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
             },
-            { id: "revenue", label: "Revenue", value: formatMoney(mcap) },
+            { id: "revenue", label: "Revenue", value: revenue > 0 ? formatMoney(revenue) : "$0" },
           ],
           // Creator social fields
           creatorFarcasterUsername:
@@ -188,11 +194,19 @@ function toLeaderboard(cards: CardData[]): Leaderboard[] {
 }
 
 export default async function Home() {
+  // Fetch Dune revenue map once, shared across all token lists
+  let revenueMap: Map<string, number> | undefined;
+  try {
+    revenueMap = await getRevenueByWallet();
+  } catch (err) {
+    console.error("[Home] Failed to fetch Dune revenue map:", err);
+  }
+
   // Fetch app tokens and agent tokens directly from DB
   const [appTokens, agentTokens, allTokens] = await Promise.all([
-    getOurTokens(20, false), // App coins (isAgentToken = false)
-    getOurTokens(20, true), // Agent coins (isAgentToken = true)
-    getOurTokens(20), // All tokens (no filter)
+    getOurTokens(20, false, revenueMap), // App coins (isAgentToken = false)
+    getOurTokens(20, true, revenueMap), // Agent coins (isAgentToken = true)
+    getOurTokens(20, undefined, revenueMap), // All tokens (no filter)
   ]);
 
   // Build leaderboard data from the already-fetched tokens (no extra API calls)
