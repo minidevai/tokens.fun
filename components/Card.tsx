@@ -44,6 +44,7 @@ export default React.memo(function Card({
   // Determine if we have social handles
   const hasFarcaster = !!creatorFarcasterUsername;
   const hasTwitter = !!creatorTwitterHandle;
+
   // Use the appropriate avatar based on which social is displayed (Farcaster priority)
   const displayAvatar = hasFarcaster
     ? farcasterAvatarUrl || creatorAvatar || authorAvatar
@@ -184,41 +185,44 @@ export default React.memo(function Card({
 
         <hr className="border-border mb-5" />
 
-        {/* Stats and Builder Section in same line */}
-        <div className="flex items-start justify-between mb-7">
-          <div className="grid grid-cols-4 gap-3">
-            {stats.map((stat) => (
-              <div key={stat.id} className="flex flex-col min-w-0">
-                <div className="text-[10px] mb-2.5 font-bold uppercase text-gray-400 truncate">
-                  {stat.label}
-                </div>
-                <div
-                  className={clsx(
-                    "text-sm font-bold truncate",
-                    stat.id === "revenue" &&
-                      "bg-gradient-to-br from-green-400 via-green-500 to-green-700 bg-clip-text text-transparent font-bold",
-                    stat.id === "24h△" || stat.label.includes("%")
-                      ? getPriceChangeNum(stat.value) >= 0
-                        ? "text-emerald-500"
-                        : "text-red-500"
-                      : "text-gray-900",
-                  )}
-                >
-                  {stat.value || "--"}
-                </div>
+        {/* Stats and Builder Section */}
+        <div className="grid grid-cols-5 gap-2 mb-7">
+          {/* The 4 Stats Columns */}
+          {stats.map((stat) => (
+            <div key={stat.id} className="flex flex-col min-w-0">
+              {/* Label - Fixed height for alignment */}
+              <div className="text-[10px] font-bold uppercase text-gray-400 truncate mb-2">
+                {stat.label}
               </div>
-            ))}
-          </div>
+              {/* Value - Forced to h-7 (28px) to match avatar height */}
+              <div
+                className={clsx(
+                  "text-sm font-bold truncate flex items-center min-h-[28px]",
+                  stat.id === "revenue" &&
+                    "bg-gradient-to-br from-green-400 via-green-500 to-green-700 bg-clip-text text-transparent font-bold",
+                  stat.id === "24h△" || stat.label.includes("%")
+                    ? getPriceChangeNum(stat.value) >= 0
+                      ? "text-emerald-500"
+                      : "text-red-500"
+                    : "text-gray-900",
+                )}
+              >
+                {stat.value || "--"}
+              </div>
+            </div>
+          ))}
 
-          {/* Builder on the Right */}
-          <div className="flex flex-col items-end">
-            <span className="text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-2.5">
+          {/* The 5th Column: Builder */}
+          <div className="flex flex-col items-end min-w-0">
+            {/* Label aligned with stat labels */}
+            <div className="text-[10px] font-bold uppercase text-gray-400 truncate mb-2 pr-1">
               builder
-            </span>
+            </div>
 
             {(hasFarcaster || hasTwitter) && (
-              <div className="group/creator relative flex items-center gap-2">
-                <div className="flex items-center gap-2 cursor-pointer">
+              <div className="group/creator relative flex items-center justify-end w-full">
+                <div className="flex items-center gap-1.5 cursor-pointer min-h-[28px]">
+                  {/* Avatar kept at h-7 w-7 */}
                   <div className="relative h-7 w-7 shrink-0 rounded-full border border-border shadow-sm">
                     {displayAvatar ? (
                       <img
@@ -233,16 +237,18 @@ export default React.memo(function Card({
                         {authorFirstLetter}
                       </div>
                     )}
-                    {/* Social Badge - Z-index fixed to be on top */}
-                    <div className="absolute -top-1 -right-1 bg-white rounded-full border border-gray-100 shadow-sm z-10">
+                    {/* Social Badge */}
+                    <div className="absolute -top-1 -right-1 bg-white rounded-full p-0.5 shadow-sm border border-gray-100 z-10">
                       {hasFarcaster ? (
-                        <SiFarcaster className="w-2.5 h-2.5 rounded-full text-purple-700" />
+                        <SiFarcaster className="w-2.5 h-2.5 text-purple-700" />
                       ) : (
-                        <FaXTwitter className="w-2.5 h-2.5 rounded-full text-black" />
+                        <FaXTwitter className="w-2.5 h-2.5 text-black" />
                       )}
                     </div>
                   </div>
-                  <span className="text-xs font-bold text-text">
+
+                  {/* Username */}
+                  <span className="text-xs font-bold text-text truncate max-w-[60px]">
                     @
                     {hasFarcaster
                       ? creatorFarcasterUsername

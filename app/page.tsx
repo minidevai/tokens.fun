@@ -31,7 +31,7 @@ async function getMarketDataForToken(tokenAddress: string) {
     );
     if (!res.ok) return null;
 
-    const data = await res.json() as {
+    const data = (await res.json()) as {
       pairs?: {
         chainId: string;
         marketCap?: number;
@@ -81,45 +81,43 @@ async function getOurTokens(
   isAgentToken?: boolean,
 ): Promise<CardData[]> {
   try {
-    // Build where conditions
     let whereClause = undefined;
     if (isAgentToken !== undefined) {
-      if (isAgentToken) {
-        // Agent tokens: isAgentToken = true
-        whereClause = eq(deployedTokens.isAgentToken, true);
-      } else {
-        // App tokens: isAgentToken = false OR isAgentToken IS NULL (treat NULL as app token)
-        whereClause = or(
-          eq(deployedTokens.isAgentToken, false),
-          isNull(deployedTokens.isAgentToken),
-        );
-      }
+      whereClause = isAgentToken
+        ? eq(deployedTokens.isAgentToken, true)
+        : or(
+            eq(deployedTokens.isAgentToken, false),
+            isNull(deployedTokens.isAgentToken),
+          );
     }
 
-    // Fetch directly from database instead of API route
     const tokens = await db
-      .select({
-        token: deployedTokens,
-        user: users,
-      })
+      .select({ token: deployedTokens, user: users })
       .from(deployedTokens)
       .leftJoin(users, eq(deployedTokens.userId, users.id))
       .where(whereClause)
       .orderBy(desc(deployedTokens.createdAt))
       .limit(limit);
 
-    // Fetch market data for each token directly from DexScreener
     const tokensWithMarketData = await Promise.all(
       tokens.map(async (row) => {
-        const market = await getMarketDataForToken(row.token.tokenAddress);
+        // Fetch Market Data and Social Profile in parallel
+        const [market, social] = await Promise.all([
+          getMarketDataForToken(row.token.tokenAddress),
+          fetchSocialProfile(
+            row.token.creatorFarcasterUsername,
+            row.token.creatorTwitterHandle,
+          ),
+        ]);
 
         const mcap = market?.marketCap ?? 0;
         const vol = market?.volume?.h24 ?? 0;
         const change = market?.priceChange?.h24 ?? 0;
 
-        const creatorAvatar = row.user?.avatarUrl || undefined;
+        // Priority: Social API PFP -> Database User PFP -> undefined
+        const creatorAvatar =
+          social?.avatarUrl || row.user?.avatarUrl || undefined;
 
-        // Display handle: prefer Farcaster, then Twitter
         const displayHandle =
           row.token.creatorFarcasterUsername ||
           row.token.creatorTwitterHandle ||
@@ -137,21 +135,22 @@ async function getOurTokens(
           tokenImage: row.token.imageUrl || undefined,
           description: row.token.description || "Deployed with Minidev",
           stats: [
-            { id: "mktcap", label: "MCAP", value: formatMoney(mcap) },
-            { id: "24h", label: "24h Vol", value: formatMoney(vol) },
+            // Updated labels to match Card.tsx requirements
+            { id: "mktcap", label: "Market Cap", value: formatMoney(mcap) },
+            { id: "24h", label: "Volume", value: formatMoney(vol) },
             {
               id: "24h△",
-              label: "24h△",
+              label: "24h Change",
               value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
             },
             { id: "revenue", label: "Revenue", value: formatMoney(mcap) },
           ],
-          // Creator social fields
           creatorFarcasterUsername:
             row.token.creatorFarcasterUsername || undefined,
           creatorTwitterHandle: row.token.creatorTwitterHandle || undefined,
           creatorAvatar: creatorAvatar,
-          // Raw data for leaderboard conversion
+          farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
+          twitterAvatarUrl: social?.twitter?.avatarUrl || creatorAvatar,
           marketData: market,
           tokenAdmin: row.token.tokenAdmin,
         } as CardData;
@@ -187,6 +186,29 @@ function toLeaderboard(cards: CardData[]): Leaderboard[] {
   }));
 }
 
+async function fetchSocialProfile(
+  farcasterUsername?: string | null,
+  twitterHandle?: string | null,
+) {
+  if (!farcasterUsername && !twitterHandle) return null;
+  try {
+    const params = new URLSearchParams();
+    if (farcasterUsername) params.set("farcasterUsername", farcasterUsername);
+    if (twitterHandle) params.set("twitterHandle", twitterHandle);
+
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/social-profile?${params.toString()}`,
+      { next: { revalidate: 3600 } },
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json.success ? json.data : null;
+  } catch (error) {
+    console.error("Social fetch error:", error);
+    return null;
+  }
+}
+
 export default async function Home() {
   // Fetch app tokens and agent tokens directly from DB
   const [appTokens, agentTokens, allTokens] = await Promise.all([
@@ -216,11 +238,7 @@ export default async function Home() {
           showVerifiedTick={true}
         />
 
-        <Section
-          title={"Recent"}
-          apps={allTokens}
-          showVerifiedTick={false}
-        />
+        <Section title={"Recent"} apps={allTokens} showVerifiedTick={false} />
         <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
           <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-bg shadow-sm overflow-hidden">
             <div className="p-4 sm:p-8">
