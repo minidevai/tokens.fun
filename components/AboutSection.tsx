@@ -12,7 +12,7 @@ export default function AboutSection() {
           </span>
         </div>
 
-        <h1 className="text-5xl md:text-7xl font-light leading-[1.05] tracking-tight mb-12 font-instrument-serif">
+        <h1 className="text-5xl md:text-7xl leading-[1.05] tracking-tight mb-12 font-instrument-serif">
           The home for onchain builders
         </h1>
 
