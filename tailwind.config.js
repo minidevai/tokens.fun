@@ -59,6 +59,7 @@ module.exports = {
         title: "var(--font-funnel-display)",
         body: "var(--font-funnel-sans)",
         sans: "var(--font-awesome-serif)",
+        "instrument-serif": "var(--font-instrument-serif)",
       },
     },
   },
