@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
-import { Funnel_Display, Funnel_Sans } from "next/font/google";
+import {
+  Funnel_Display,
+  Funnel_Sans,
+  Instrument_Serif,
+} from "next/font/google";
 import "./globals.css";
 import { ReactNode } from "react";
 import { Providers } from "./providers/providers";
@@ -9,6 +13,12 @@ import localFont from "next/font/local";
 const funnelDisplay = Funnel_Display({
   variable: "--font-funnel-display",
   subsets: ["latin"],
+});
+
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-instrument-serif",
+  subsets: ["latin"],
+  weight: "400",
 });
 
 const funnelSans = Funnel_Sans({
@@ -107,7 +117,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <meta name="apple-mobile-web-app-title" content="Tokens.fun" />
       </head>
       <body
-        className={`${funnelDisplay.variable} ${funnelSans.variable} ${awesomeSerif.variable} font-title antialiased selection:text-bg selection:bg-text`}
+        className={`${funnelDisplay.variable} ${funnelSans.variable} ${awesomeSerif.variable} ${instrumentSerif.variable} font-title antialiased selection:text-bg selection:bg-text`}
       >
         <Providers>
           <ModalProvider>{children}</ModalProvider>
