@@ -97,7 +97,7 @@ export default function AdminPageClient({
   );
 
   const shortAddress = formatAddress(tokenAddress);
-  const { name, symbol, imageUrl, creatorHandle } = tokenData;
+  const { name, symbol, imageUrl, creatorHandle, creatorAvatar } = tokenData;
 
   // Toggle selection for reward recipient
   const toggleRecipientSelection = (index: number) => {
@@ -136,21 +136,25 @@ export default function AdminPageClient({
           {/* User Header */}
           <div className="flex justify-between items-center mb-2">
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-purple-200 overflow-hidden">
+              <div className="w-6 h-6 rounded-full bg-purple-200 overflow-hidden border border-gray-100">
                 <img
                   src={
                     tokenData.creatorAvatar ||
-                    `https://api.dicebear.com/9.x/avataaars/svg?seed=${creatorHandle || "anon"}`
+                    `https://api.dicebear.com/9.x/avataaars/svg?seed=${tokenData.creatorHandle || tokenAddress}`
                   }
                   alt="avatar"
+                  className="w-full h-full object-cover"
                 />
               </div>
               <div className="text-sm font-medium text-gray-700">
-                @{creatorHandle || "anon"}
+                {tokenData.creatorHandle
+                  ? `@${tokenData.creatorHandle}`
+                  : formatAddress(tokenData.deployerAddress || "")}
               </div>
             </div>
+            {/* Admin Badge */}
             {isConnected && (
-              <span className="text-xs font-medium px-3 py-1 bg-blue-50 text-blue-600 rounded-lg border border-blue-100">
+              <span className="text-xs font-medium px-3 py-1 bg-blue-50 text-blue-600 rounded-full border border-blue-100">
                 {isRewardAdmin(0) || isVaultAdmin() ? "Admin" : "Connected"}
               </span>
             )}
@@ -158,7 +162,7 @@ export default function AdminPageClient({
 
           {/* Token Branding */}
           <div className="flex items-start gap-4">
-            <div className="w-16 h-16 bg-slate-900 rounded-2xl flex items-center justify-center text-white font-bold text-2xl overflow-hidden shrink-0">
+            <div className="w-20 h-20 bg-slate-900 rounded-3xl border border-border flex items-center justify-center text-white font-bold text-2xl overflow-hidden shrink-0">
               {imageUrl ? (
                 <img
                   src={imageUrl}

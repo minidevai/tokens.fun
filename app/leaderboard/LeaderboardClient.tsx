@@ -227,7 +227,7 @@ export default function LeaderboardClient({
                       <div className="flex justify-center items-center relative">
                         {loadingTokenId === token.id && (
                           <div className="absolute inset-0 flex items-center justify-center z-10">
-                            <FiLoader className="w-5 h-5 animate-spin text-primary" />
+                            {/* <FiLoader className="w-5 h-5 animate-spin text-primary" /> */}
                           </div>
                         )}
                         {position === 1 ? (

@@ -37,6 +37,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 type ParamsPromise = Promise<{ id: string }>;
 type Props = { params: ParamsPromise };
 
+async function fetchSocialProfile(
+  farcasterUsername?: string | null,
+  twitterHandle?: string | null,
+) {
+  if (!farcasterUsername && !twitterHandle) return null;
+  const params = new URLSearchParams();
+  if (farcasterUsername) params.set("farcasterUsername", farcasterUsername);
+  if (twitterHandle) params.set("twitterHandle", twitterHandle);
+
+  const res = await fetch(
+    `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/social-profile?${params.toString()}`,
+    { next: { revalidate: 3600 } },
+  );
+  if (!res.ok) return null;
+  const json = await res.json();
+  return json.success ? json.data : null;
+}
+
 // Fetch token data from our database first (for ClankerV4 tokens)
 async function getOurTokenData(tokenAddress: string) {
   try {
@@ -52,9 +70,17 @@ async function getOurTokenData(tokenAddress: string) {
 
     const token = json.data;
 
+    const handle = token.creatorFarcasterUsername || token.creatorTwitterHandle;
+    const avatar = token.imageUrl;
+
     // Parse social media URLs if available
     let websiteUrl, twitterUrl, farcasterUrl, telegramUrl;
     // Social URLs might be stored in the description or as separate fields
+
+    const socialProfile = await fetchSocialProfile(
+      token.creatorFarcasterUsername,
+      token.creatorTwitterHandle,
+    );
 
     return {
       name: token.name || "Unknown Token",
@@ -69,6 +95,15 @@ async function getOurTokenData(tokenAddress: string) {
       locker: token.locker || undefined,
       feeType: token.feeType || undefined,
       txHash: token.txHash || undefined,
+      creatorHandle: handle || null,
+      farcasterUsername: token.creatorFarcasterUsername,
+      twitterHandle: token.creatorTwitterHandle,
+      creatorAvatar:
+        socialProfile?.avatarUrl ||
+        socialProfile?.farcaster?.avatarUrl ||
+        socialProfile?.twitter?.avatarUrl ||
+        token.imageUrl ||
+        undefined,
       isOurToken: true,
     };
   } catch (error) {
