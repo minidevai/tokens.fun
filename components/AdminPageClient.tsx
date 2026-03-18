@@ -190,7 +190,7 @@ export default function AdminPageClient({
               href={`https://basescan.org/token/${tokenAddress}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-10 h-10 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600"
+              className="w-10 h-10 flex items-center justify-center rounded-2xl border border-gray-200 hover:bg-gray-50 text-gray-600"
               title="View on BaseScan"
             >
               <FiGlobe size={20} />
@@ -201,7 +201,7 @@ export default function AdminPageClient({
                 href={tokenData.websiteUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600"
+                className="w-10 h-10 flex items-center justify-center rounded-2xl border border-gray-200 hover:bg-gray-50 text-gray-600"
                 title="Website"
               >
                 <LuExternalLink size={20} />
@@ -213,7 +213,7 @@ export default function AdminPageClient({
                 href={tokenData.twitterUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600"
+                className="w-10 h-10 flex items-center justify-center rounded-2xl border border-gray-200 hover:bg-gray-50 text-gray-600"
                 title="Twitter/X"
               >
                 <BsTwitterX size={20} />
@@ -225,7 +225,7 @@ export default function AdminPageClient({
                 href={tokenData.farcasterUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-10 h-10 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600"
+                className="w-10 h-10 flex items-center justify-center rounded-2xl border border-gray-200 hover:bg-gray-50 text-gray-600"
                 title="Farcaster"
               >
                 <SiFarcaster size={20} />

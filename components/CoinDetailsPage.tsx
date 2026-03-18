@@ -609,7 +609,7 @@ export default function CoinDetailsPage({
                                 @{data.creatorTwitterHandle}
                               </p>
                               <p className="text-[10px] text-text-muted font-semibold uppercase tracking-wider">
-                                Twitter Creator
+                                X Creator
                               </p>
                             </div>
                             <a
