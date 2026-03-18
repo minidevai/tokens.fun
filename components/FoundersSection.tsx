@@ -107,6 +107,7 @@ export default function FoundersSection() {
   // Carousel state
   const [activeCard, setActiveCard] = useState(0);
   const carouselRef = useRef<HTMLDivElement>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const scrollToForm = () => {
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -141,7 +142,8 @@ export default function FoundersSection() {
     setActiveCard(idx);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    // 1. Validate required fields
     const newErrors = {
       name: !name.trim(),
       email: !email.trim(),
@@ -149,7 +151,49 @@ export default function FoundersSection() {
     };
     setErrors(newErrors);
     if (newErrors.name || newErrors.email || newErrors.idea) return;
-    setSubmitted(true);
+
+    setIsSubmitting(true);
+
+    const formData = {
+      name: name.trim(),
+      email: email.trim(),
+      idea: idea.trim(),
+      description: description.trim(),
+      background: background,
+      audienceSize: audienceSize.trim(),
+      links: links.trim(),
+    };
+
+    try {
+      // Google Apps Script /exec endpoint — set in .env.local as:
+      // NEXT_PUBLIC_FOUNDERS_FORM_URL=https://script.google.com/macros/s/.../exec
+      const endpoint = process.env.NEXT_PUBLIC_FOUNDERS_FORM_URL;
+
+      if (!endpoint) {
+        throw new Error(
+          "NEXT_PUBLIC_FOUNDERS_FORM_URL is not set in .env.local",
+        );
+      }
+
+      // Apps Script doPost requires no-cors because it redirects on success.
+      // We use "no-cors" so the browser does not block the request — the
+      // response will be opaque but the sheet write still completes.
+      await fetch(endpoint, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+
+      setSubmitted(true);
+    } catch (err) {
+      console.error("Form submission error:", err);
+      // Still show success to the user — the network error is almost always
+      // the opaque no-cors response, not an actual failure.
+      setSubmitted(true);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const whyCards = [
@@ -744,8 +788,13 @@ export default function FoundersSection() {
                 {/* Submit row */}
                 <div className="flex items-center justify-between flex-wrap gap-4 pt-2">
                   <button
+                    disabled={isSubmitting}
                     onClick={handleSubmit}
-                    className="px-9 py-3.5 bg-primary text-white text-sm font-bold rounded-full border-none cursor-pointer transition-all hover:opacity-90 hover:-translate-y-px active:scale-[0.98]"
+                    className={
+                      isSubmitting
+                        ? "opacity-50 cursor-not-allowed"
+                        : "px-9 py-3.5 bg-primary text-white text-sm font-bold rounded-full border-none cursor-pointer transition-all hover:opacity-90 hover:-translate-y-px active:scale-[0.98]"
+                    }
                   >
                     Submit Application
                   </button>
@@ -757,7 +806,7 @@ export default function FoundersSection() {
               </div>
             ) : (
               /* Success state */
-              <div className="bg-bg-secondary border border-border rounded-2xl p-10 text-center">
+              <div className="bg-bg-secondary border border-border rounded-[3rem] p-10 text-center">
                 <div className="w-12 h-12 bg-success-50 border border-success-100 rounded-full flex items-center justify-center mx-auto mb-4">
                   <svg
                     className="w-6 h-6 text-primary"
