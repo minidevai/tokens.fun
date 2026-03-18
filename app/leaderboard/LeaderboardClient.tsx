@@ -8,9 +8,9 @@ import { IoChevronBack, IoChevronForward } from "react-icons/io5";
 import { FiLoader } from "react-icons/fi";
 
 const TABS: { id: TokenSortOption; label: string }[] = [
-  { id: "tx-h24", label: "Top apps 24h" },
+  { id: "tx-h24", label: "Tokens by Volume 24h" },
   { id: "market-cap", label: "Market Cap" },
-  { id: "deployed-at", label: "Newest Tokens" },
+  { id: "deployed-at", label: "Tokens by Revenue" },
 ];
 
 const ITEMS_PER_PAGE = 7;
@@ -201,7 +201,7 @@ export default function LeaderboardClient({
             <thead>
               <tr className="text-xs uppercase border-b border-border text-text-subtle font-semibold tracking-wider">
                 <th className="py-4 w-[6%] text-center">#</th>
-                <th className="py-4 w-[24%]">App</th>
+                <th className="py-4 w-[24%]">Startup</th>
                 <th className="py-4 w-[18%]">Builder</th>
                 <th className="py-4 w-[12%] text-right">Revenue</th>
                 <th className="py-4 w-[10%] text-right">24h</th>
