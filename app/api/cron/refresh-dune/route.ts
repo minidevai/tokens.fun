@@ -21,15 +21,35 @@ export async function GET(request: NextRequest) {
     const data = await res.json();
 
     if (!res.ok) {
-      console.error("Dune refresh cron failed:", data);
-      return NextResponse.json(
-        { error: "Dune refresh failed", details: data },
-        { status: 500 }
-      );
+      console.error("Dune per-token refresh cron failed:", data);
+    } else {
+      console.log("Dune per-token refresh completed:", data);
     }
 
-    console.log("Dune refresh cron completed:", data);
-    return NextResponse.json(data);
+    // Also refresh master query revenue for all tokens
+    let masterData = null;
+    try {
+      const masterRes = await fetch(`${baseUrl}/api/dune-revenue`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${cronSecret}`,
+        },
+      });
+      masterData = await masterRes.json();
+      if (!masterRes.ok) {
+        console.error("Dune master revenue refresh failed:", masterData);
+      } else {
+        console.log("Dune master revenue refresh completed:", masterData);
+      }
+    } catch (masterErr) {
+      console.error("Dune master revenue refresh error:", masterErr);
+    }
+
+    return NextResponse.json({
+      perToken: data,
+      masterRevenue: masterData,
+    });
   } catch (error) {
     console.error("Dune refresh cron error:", error);
     return NextResponse.json(

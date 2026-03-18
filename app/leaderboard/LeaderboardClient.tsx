@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Leaderboard } from "@/types/leaderboard";
 import { TokenSortOption } from "@/app/lib/api";
@@ -8,7 +8,6 @@ import { IoChevronBack, IoChevronForward } from "react-icons/io5";
 import { FiLoader } from "react-icons/fi";
 
 const TABS: { id: TokenSortOption; label: string }[] = [
-  { id: "tx-h24-agents", label: "Top agents 24h" },
   { id: "tx-h24", label: "Top apps 24h" },
   { id: "market-cap", label: "Market Cap" },
   { id: "deployed-at", label: "Newest Tokens" },
@@ -16,13 +15,97 @@ const TABS: { id: TokenSortOption; label: string }[] = [
 
 const ITEMS_PER_PAGE = 7;
 
+// Custom Dropdown Component
+function CustomSelect({
+  value,
+  onChange,
+  options,
+}: {
+  value: string;
+  onChange: (val: TokenSortOption) => void;
+  options: { id: TokenSortOption; label: string }[];
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const selectedOption = options.find((opt) => opt.id === value);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  return (
+    <div className="relative" ref={containerRef}>
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className={`flex items-center justify-between gap-3 px-5 py-2.5 rounded-full text-sm font-medium transition-all border outline-none
+          ${
+            isOpen
+              ? "border-primary bg-bg-secondary shadow-sm"
+              : "border-border bg-bg-secondary text-text-muted hover:text-text hover:border-border-hover"
+          }
+        `}
+      >
+        <span>{selectedOption?.label}</span>
+        <svg
+          className={`w-4 h-4 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2"
+            d="M19 9l-7 7-7-7"
+          />
+        </svg>
+      </button>
+
+      {isOpen && (
+        <div className="absolute right-0 z-50 w-48 mt-2 bg-bg-secondary border border-border rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-150">
+          <div>
+            {options.map((opt) => (
+              <button
+                key={opt.id}
+                onClick={() => {
+                  onChange(opt.id);
+                  setIsOpen(false);
+                }}
+                className={`w-full text-left px-4 py-3 text-sm transition-colors
+                  ${
+                    value === opt.id
+                      ? "bg-primary text-white"
+                      : "text-text-muted hover:bg-bg-secondary/80 hover:text-text"
+                  }
+                `}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function LeaderboardClient({
   initialData,
 }: {
   initialData: Record<string, Leaderboard[]>;
 }) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<TokenSortOption>("tx-h24-agents");
+  const [activeTab, setActiveTab] = useState<TokenSortOption>("tx-h24");
   const [currentPage, setCurrentPage] = useState(1);
   const [loadingTokenId, setLoadingTokenId] = useState<string | null>(null);
 
@@ -32,7 +115,7 @@ export default function LeaderboardClient({
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
   const paginatedTokens = allTokens.slice(
     startIndex,
-    startIndex + ITEMS_PER_PAGE
+    startIndex + ITEMS_PER_PAGE,
   );
 
   const formatPercent = (val: number) => (
@@ -41,6 +124,24 @@ export default function LeaderboardClient({
       {val.toFixed(1)}%
     </span>
   );
+
+  const formatRevenue = (n: number) => {
+    let formattedValue: string;
+
+    if (n >= 1e6) {
+      formattedValue = `$${(n / 1e6).toFixed(1)}m`;
+    } else if (n >= 1e3) {
+      formattedValue = `$${(n / 1e3).toFixed(1)}k`;
+    } else {
+      formattedValue = `$${n.toFixed(0)}`;
+    }
+
+    return (
+      <span className="bg-gradient-to-br from-green-400 via-green-500 to-green-700 bg-clip-text text-transparent font-bold">
+        {formattedValue}
+      </span>
+    );
+  };
 
   const formatMoney = (n: number) => {
     if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}m`;
@@ -74,7 +175,6 @@ export default function LeaderboardClient({
     return [...new Set(pages)];
   };
 
-  // Helper to get gradient class based on handle
   const getGradientClass = (handle: string) => {
     const firstChar = handle.charAt(0).toUpperCase();
     return firstChar.charCodeAt(0) % 2 === 0
@@ -84,23 +184,14 @@ export default function LeaderboardClient({
 
   return (
     <div className="w-full max-w-full overflow-hidden">
-      {/* Tabs */}
-      <div className="overflow-x-auto scrollbar-hide mb-6 border-b border-border">
-        <div className="flex flex-nowrap gap-6 min-w-max pb-1">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => handleTabChange(tab.id)}
-              className={`pb-4 text-sm font-medium transition-colors whitespace-nowrap ${
-                activeTab === tab.id
-                  ? "border-b-2 border-primary text-text"
-                  : "text-text-muted hover:text-text"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      {/* Header */}
+      <div className="flex items-center justify-between mb-8">
+        <h1 className="text-2xl font-bold text-text">Leaderboard</h1>
+        <CustomSelect
+          value={activeTab}
+          onChange={handleTabChange}
+          options={TABS}
+        />
       </div>
 
       {/* Table Container */}
@@ -108,12 +199,11 @@ export default function LeaderboardClient({
         <div className="min-w-[900px]">
           <table className="w-full text-left border-collapse table-fixed">
             <thead>
-              <tr className="text-xs uppercase border-b border-border text-text-subtle">
+              <tr className="text-xs uppercase border-b border-border text-text-subtle font-semibold tracking-wider">
                 <th className="py-4 w-[6%] text-center">#</th>
-                <th className="py-4 w-[24%]">Token</th>
-                <th className="py-4 w-[18%]">Creator</th>
-                <th className="py-4 w-[10%] text-right">1h</th>
-                <th className="py-4 w-[10%] text-right">6h</th>
+                <th className="py-4 w-[24%]">App</th>
+                <th className="py-4 w-[18%]">Builder</th>
+                <th className="py-4 w-[12%] text-right">Revenue</th>
                 <th className="py-4 w-[10%] text-right">24h</th>
                 <th className="py-4 w-[11%] text-right">Volume</th>
                 <th className="py-4 w-[11%] text-right">MCap</th>
@@ -131,12 +221,12 @@ export default function LeaderboardClient({
                   <tr
                     key={token.id}
                     onClick={() => handleTokenClick(token.id)}
-                    className="hover:bg-bg-secondary/30 transition-colors group cursor-pointer"
+                    className="hover:bg-bg-secondary/40 transition-colors group cursor-pointer relative"
                   >
                     <td className="py-4 text-center">
-                      <div className="flex justify-center items-center">
+                      <div className="flex justify-center items-center relative">
                         {loadingTokenId === token.id && (
-                          <div className="absolute inset-0 bg-white/50 flex items-center justify-center z-10">
+                          <div className="absolute inset-0 flex items-center justify-center z-10">
                             <FiLoader className="w-5 h-5 animate-spin text-primary" />
                           </div>
                         )}
@@ -208,11 +298,8 @@ export default function LeaderboardClient({
                         </span>
                       </div>
                     </td>
-                    <td className="py-4 text-right font-mono text-sm">
-                      {formatPercent(token.priceChange.h1)}
-                    </td>
-                    <td className="py-4 text-right font-mono text-sm">
-                      {formatPercent(token.priceChange.h6)}
+                    <td className="py-4 text-right font-mono text-sm font-semibold text-text">
+                      {formatRevenue(token.volume * 0.05)}
                     </td>
                     <td className="py-4 text-right font-mono text-sm">
                       {formatPercent(token.priceChange.h24)}
@@ -233,11 +320,11 @@ export default function LeaderboardClient({
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 mt-6">
+        <div className="flex items-center justify-center gap-2 mt-8">
           <button
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             disabled={currentPage === 1}
-            className="p-2 rounded-lg hover:bg-bg-secondary disabled:opacity-30 disabled:cursor-not-allowed"
+            className="p-2 rounded-lg hover:bg-bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
             <IoChevronBack className="w-4 h-4" />
           </button>
@@ -251,21 +338,21 @@ export default function LeaderboardClient({
               <button
                 key={page}
                 onClick={() => setCurrentPage(page as number)}
-                className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
+                className={`w-8 h-8 rounded-lg text-sm font-medium transition-all ${
                   currentPage === page
-                    ? "bg-primary text-white"
+                    ? "bg-primary text-white shadow-md shadow-primary/20"
                     : "hover:bg-bg-secondary text-text-muted"
                 }`}
               >
                 {page}
               </button>
-            )
+            ),
           )}
 
           <button
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             disabled={currentPage === totalPages}
-            className="p-2 rounded-lg hover:bg-bg-secondary disabled:opacity-30 disabled:cursor-not-allowed"
+            className="p-2 rounded-lg hover:bg-bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
             <IoChevronForward className="w-4 h-4" />
           </button>
