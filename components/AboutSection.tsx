@@ -160,7 +160,7 @@ export default function AboutSection() {
       <hr className="my-12 border-border" />
 
       {/* 4. Fee Model Section */}
-      <section className="mb-24">
+      {/* <section className="mb-24">
         <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
           Fee model
         </span>
@@ -196,9 +196,9 @@ export default function AboutSection() {
             </p>
           </div>
         </div>
-      </section>
+      </section> 
 
-      <hr className="my-12 border-border" />
+      <hr className="my-12 border-border" />*/}
 
       {/* 5. What Makes Us Different Section */}
       <section className="mb-24">

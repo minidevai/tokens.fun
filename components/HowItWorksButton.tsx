@@ -1,7 +1,5 @@
 "use client";
 
-import React from "react";
-import { useRouter } from "next/navigation";
 import { AiOutlineQuestionCircle } from "react-icons/ai";
 import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
 import { useRouter } from "next/navigation";

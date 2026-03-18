@@ -35,7 +35,7 @@ export default function Header() {
             <WarningMsg />
             <h1
               className="
-                  font-title font-bold 
+                  font-instrument-serif font-bold 
                   text-2xl sm:text-4xl md:text-5xl
                 "
             >
