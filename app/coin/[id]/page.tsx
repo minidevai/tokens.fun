@@ -8,6 +8,7 @@ import { FiArrowUpRight } from "react-icons/fi";
 import TokenViewSection from "@/components/TokenViewSection";
 import { Metadata } from "next";
 import { getRevenueByWallet } from "@/lib/dune-revenue";
+import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -276,11 +277,13 @@ export default async function CoinPage({ params }: Props) {
             <IoArrowBack /> Back
           </button>
         </Link>
-        <Link href={`/coin/${id}/admin`}>
-          <button className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400">
-            Admin <FiArrowUpRight />
-          </button>
-        </Link>
+        {id.toLowerCase() !== CLANKER_CONTRACTS.MINI.toLowerCase() && (
+          <Link href={`/coin/${id}/admin`}>
+            <button className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400">
+              Admin <FiArrowUpRight />
+            </button>
+          </Link>
+        )}
       </div>
 
       {/* Volume threshold progress bar for minidev tokens */}

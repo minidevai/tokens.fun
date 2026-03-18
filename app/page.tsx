@@ -10,6 +10,7 @@ import { deployedTokens, users } from "@/db/schema";
 import { desc, eq, and, or, isNull } from "drizzle-orm";
 import WarningMsg from "@/components/WarningMsg";
 import { getRevenueByWallet } from "@/lib/dune-revenue";
+import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
 
 // Force dynamic rendering - no caching
 export const dynamic = "force-dynamic";
@@ -250,6 +251,13 @@ export default async function Home() {
     getOurTokens(20, undefined, revenueMap), // All tokens (no filter)
   ]);
 
+  // Pin MINI token first in Featured, followed by agent tokens
+  const miniAddress = CLANKER_CONTRACTS.MINI.toLowerCase();
+  const miniToken = allTokens.find(t => t.id?.toLowerCase() === miniAddress);
+  const featuredTokens = miniToken
+    ? [miniToken, ...agentTokens.filter(t => t.id?.toLowerCase() !== miniAddress)]
+    : agentTokens;
+
   // Build leaderboard data from the already-fetched tokens (no extra API calls)
   const initialData = {
     "tx-h24-agents": toLeaderboard(agentTokens),
@@ -267,7 +275,7 @@ export default async function Home() {
 
         <Section
           title={"Featured"}
-          apps={agentTokens.slice(0, 8)}
+          apps={featuredTokens.slice(0, 8)}
           showVerifiedTick={true}
         />
 
