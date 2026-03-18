@@ -558,14 +558,12 @@ export default function CreateSection({
                     }}
                   />
                   <div className="relative z-10 mt-10 w-full text-center">
-                    <h1 className="font-title font-bold text-3xl sm:text-4xl md:text-[2.75rem]">
+                    <h1 className="font-instrument-serif text-4xl sm:text-5xl md:text-6xl">
                       Launch your onchain startup
                     </h1>
                     <p className="my-5 md:my-6 px-1 text-sm md:text-lg text-text-muted">
                       Set up your app, connect your socials, configure how you
                       earn, and create your token.{" "}
-                      <br className="hidden md:block" />
-                      Takes less than 5 minutes.
                     </p>
                   </div>
                 </div>
@@ -754,7 +752,7 @@ export default function CreateSection({
                       {
                         name: "Start from scratch",
                         description:
-                          "Launch with a pre-built template and generate your app for free.",
+                          "Launch with a pre-built template and generate your app for free. Takes ~5mins.",
                         icon: "/images/start_from_scratch_icon.png",
                       },
                       {

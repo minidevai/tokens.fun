@@ -11,7 +11,7 @@ export default function Header() {
         <div
           className="
             relative overflow-hidden backdrop-blur-lg
-            h-[45vh] flex justify-center items-center
+            h-[47vh] flex justify-center items-center
           "
         >
           {/* Background image with fading gradient for Desktop */}
@@ -31,12 +31,12 @@ export default function Header() {
 
           {/* Content */}
 
-          <div className="relative z-10 mt-10 w-full text-center">
+          <div className="relative z-10 mt-6 w-full text-center">
             <WarningMsg />
             <h1
               className="
-                  font-instrument-serif font-bold 
-                  text-2xl sm:text-4xl md:text-5xl
+                  font-instrument-serif 
+                  text-4xl sm:text-5xl md:text-6xl
                 "
             >
               Launch your onchain startup
