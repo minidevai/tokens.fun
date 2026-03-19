@@ -8,6 +8,7 @@ import { IoCheckmarkOutline } from "react-icons/io5";
 import { FiCopy } from "react-icons/fi";
 import { useTokenDeployment } from "@/hooks/useTokenDeployment";
 import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
+import { FiArrowUpRight } from "react-icons/fi";
 
 const SECTIONS = [
   {
@@ -1450,37 +1451,56 @@ export default function CreateSection({
               )}
 
               {deployedTokenAddress && (
-                <>
-                  <div className="flex items-center mt-5 gap-2 w-full max-w-md">
-                    <code className="flex-1 text-xs text-foreground px-4 py-3 rounded-2xl border border-border break-all font-mono text-left">
-                      {deployedTokenAddress}
+                <div className="flex flex-col gap-4 mt-6 w-full max-w-md">
+                  {/* URL Copy Card */}
+                  <div className="group relative flex items-center bg-bg-secondary border border-border rounded-2xl p-1.5 transition-all hover:border-gray-400">
+                    <code className="flex-1 text-[13px] text-text-muted px-3 py-2 break-all font-mono leading-relaxed">
+                      tokens.fun/coin/{deployedTokenAddress}
                     </code>
+
                     <button
-                      onClick={() => copyToClipboard(deployedTokenAddress)}
-                      className="p-3 border border-border rounded-xl hover:bg-gray-100 transition-colors shrink-0"
+                      onClick={() =>
+                        copyToClipboard(
+                          `tokens.fun/coin/${deployedTokenAddress}`,
+                        )
+                      }
+                      className="flex items-center gap-2 px-4 py-2 bg-white border border-border rounded-xl text-xs font-semibold shadow-sm hover:bg-gray-50 active:scale-95 transition-all shrink-0"
                     >
                       {copiedURL ? (
-                        <IoCheckmarkOutline className="w-4 h-4 text-primary" />
+                        <>
+                          <IoCheckmarkOutline className="w-4 h-4 text-green-500" />
+                          <span className="text-green-500">Copied</span>
+                        </>
                       ) : (
-                        <FiCopy className="w-4 h-4 text-foreground" />
+                        <>
+                          <FiCopy className="w-4 h-4 text-text" />
+                          <span>Copy</span>
+                        </>
                       )}
                     </button>
                   </div>
-                  <a
-                    href={`/coin/${deployedTokenAddress}`}
-                    className="mt-2 text-xs text-primary hover:underline"
-                  >
-                    View on tokens.fun
-                  </a>
-                  <a
-                    href={`https://basescan.org/token/${deployedTokenAddress}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-1 text-xs text-text-muted hover:underline"
-                  >
-                    View on BaseScan
-                  </a>
-                </>
+
+                  {/* External Action Links */}
+                  <div className="flex items-center justify-center gap-4 pt-2 px-1">
+                    <a
+                      href={`https://tokens.fun/coin/${deployedTokenAddress}`}
+                      className="flex items-center gap-1.5 text-xs font-medium text-primary hover:opacity-80 transition-opacity"
+                    >
+                      <span>View on tokens.fun</span>
+                      <FiArrowUpRight className="w-3 h-3" />
+                    </a>
+                    <div className="h-3 w-[1px] bg-border" /> {/* Separator */}
+                    <a
+                      href={`https://basescan.org/token/${deployedTokenAddress}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1.5 text-xs font-medium text-text-muted hover:text-text transition-colors"
+                    >
+                      <span>View on BaseScan</span>
+                      <FiArrowUpRight className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
               )}
 
               <button
