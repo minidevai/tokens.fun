@@ -281,8 +281,9 @@ export default async function CoinPage({ params }: Props) {
   console.log("[CoinPage] tokenDetails:", tokenDetails);
 
   return (
-    // overflow-hidden on the outer div prevents the whole page from scrolling
-    <div className="h-screen w-full flex flex-col overflow-hidden">
+    // On mobile, we allow the outer div to scroll (overflow-auto)
+    // On desktop, we lock it (md:overflow-hidden) to allow internal column scrolling
+    <div className="min-h-screen md:h-screen w-full flex flex-col overflow-auto md:overflow-hidden">
       <Navbar />
 
       <div className="flex justify-between px-5 pt-3 flex-shrink-0">
@@ -298,10 +299,19 @@ export default async function CoinPage({ params }: Props) {
         </Link>
       </div>
 
-      {/* Main Grid: Set height and hide overflow so children can scroll independently */}
-      <main className="grid grid-cols-1 md:grid-cols-[1fr_480px] gap-6 w-full p-5 pt-4 flex-1 overflow-hidden">
-        {/* LEFT COLUMN: Scrollable */}
-        <section className="h-full overflow-y-auto pr-2 scrollbar-hide">
+      {/* Main Grid */}
+      <main className="grid grid-cols-1 md:grid-cols-[1fr_480px] gap-6 w-full p-5 pt-4 flex-1 md:overflow-hidden">
+        {/* RIGHT COLUMN (Coin Details): 
+            order-1 on mobile to show first. 
+            md:order-2 to go back to the right on desktop. */}
+        <aside className="order-1 md:order-2 h-fit md:h-full md:overflow-y-auto pr-1 scrollbar-hide">
+          <CoinDetailsPage data={data} tokenDetails={tokenDetails as any} />
+        </aside>
+
+        {/* LEFT COLUMN (Token Section): 
+            order-2 on mobile to show second. 
+            md:order-1 to go back to the left on desktop. */}
+        <section className="order-2 md:order-1 h-fit md:h-full md:overflow-y-auto pr-2 scrollbar-hide">
           <TokenViewSection
             poolAddress={token.poolId || null}
             chainId={8453}
@@ -311,11 +321,6 @@ export default async function CoinPage({ params }: Props) {
             volume24h={volume24h}
           />
         </section>
-
-        {/* RIGHT COLUMN: Scrollable */}
-        <aside className="h-full overflow-y-auto pr-1 scrollbar-hide">
-          <CoinDetailsPage data={data} tokenDetails={tokenDetails as any} />
-        </aside>
       </main>
     </div>
   );
