@@ -9,6 +9,8 @@ interface TokenViewSectionProps {
   chainId: number;
   contractAddress: string;
   appUrl?: string;
+  tokenSource?: string | null;
+  volume24h: number;
 }
 
 export default function TokenViewSection({
@@ -16,54 +18,98 @@ export default function TokenViewSection({
   chainId,
   contractAddress,
   appUrl,
+  tokenSource,
+  volume24h,
 }: TokenViewSectionProps) {
   const [activeTab, setActiveTab] = useState<"gecko" | "preview">("gecko");
 
   return (
-    <section className="relative flex flex-col h-full pt-4">
-      {/* Toggle Buttons: Absolute positioned to the top-right border area */}
-      <div className="absolute top-[-10px] right-10 flex gap-2 z-20">
+    <section className="flex flex-col h-full">
+      {/* 1. Progress Bar Section */}
+      {tokenSource === "minidev" && volume24h < 1 && (
+        <div className="mb-6 p-6 bg-bg border border-border rounded-[2.25rem]">
+          <div className="flex items-center justify-between mb-3">
+            <span className="font-semibold text-text">
+              Idea{" "}
+              {/* 1.Idea, 2.Live App, 3.Earning *depends on current status */}{" "}
+            </span>
+            <span className="text-xs font-medium text-text-muted">
+              ${volume24h.toFixed(2)} / $1.00
+            </span>
+          </div>
+          <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden border border-gray-200/50">
+            <div
+              className="h-full bg-green-500 rounded-full transition-all duration-500 relative animate-dots"
+              style={{
+                width: `${Math.min(100, (volume24h / 1) * 100)}%`,
+                backgroundImage: `
+        radial-gradient(circle, rgba(255,255,255,0.4) 20%, transparent 20%)
+      `,
+                backgroundSize: "15px 100%",
+              }}
+            />
+          </div>
+          <p className="text-xs text-text-muted mt-3">
+            Hit the volume target and your app gets built.
+          </p>
+        </div>
+      )}
+
+      {/* 2. Tabs Container - Using negative margin to sit on the border */}
+      <div className="flex justify-end gap-2 pr-12 -mb-[21px] z-20">
         <button
           onClick={() => setActiveTab("gecko")}
-          className={`flex items-center gap-1.5 px-3 py-2.5 rounded-full 
-              min-h-[40px] border border-border text-sm font-medium transition-all
-              ${
-                activeTab === "gecko"
-                  ? `bg-bg pr-6 pl-6`
-                  : "bg-bg-secondary text-gray-500 hover:bg-gray-200 pr-6 pl-6"
-              }`}
+          className={`flex items-center px-6 py-2 rounded-full border text-sm font-medium transition-all shadow-sm ${
+            activeTab === "gecko"
+              ? "bg-bg border-border text-text"
+              : "bg-bg-tertiary border-border text-gray-400 hover:bg-gray-200"
+          }`}
         >
           GeckoTerminal
         </button>
         <button
           onClick={() => setActiveTab("preview")}
-          className={`flex items-center gap-1.5 px-3 py-2.5 rounded-full 
-              min-h-[40px] border border-border text-sm font-medium transition-all
-              ${
-                activeTab === "preview"
-                  ? `bg-bg pr-6 pl-6`
-                  : "bg-bg-secondary text-gray-500 hover:bg-gray-200 pr-6 pl-6"
-              }`}
+          className={`flex items-center px-6 py-2 rounded-full border text-sm font-medium transition-all shadow-sm ${
+            activeTab === "preview"
+              ? "bg-bg border-border text-text"
+              : "bg-bg-tertiary border-border text-gray-400 hover:bg-gray-200"
+          }`}
         >
           App Preview
         </button>
       </div>
 
-      {/* Main Content Area with Border */}
-      <div className="flex-1 overflow-hidden bg-bg z-10">
+      {/* 3. Content Area */}
+      <div className="z-10">
         {activeTab === "gecko" ? (
           poolAddress ? (
             <GeckoTerminal poolAddress={poolAddress} chainId={chainId} />
           ) : (
-            <div className="flex items-center justify-center h-full bg-gray-100 rounded-lg">
-              <p className="text-gray-500">
-                Chart not available - Pool data pending
-              </p>
+            <div className="h-[70vh] flex items-center justify-center bg-gray-50 rounded-[2.25rem] text-gray-400 italic">
+              Chart not available
             </div>
           )
         ) : (
-          <AppPreview url={appUrl || ""} />
+          <div className="rounded-[2.25rem] h-[70vh] overflow-hidden">
+            <AppPreview url={appUrl || ""} />
+          </div>
         )}
+      </div>
+
+      {/* Announcements Section */}
+      <div className="bg-bg rounded-[2.25rem] mt-6 border border-border/60 p-6">
+        <div className="flex items-center gap-2 mb-4">
+          <h3 className="font-semibold text-text">Announcements</h3>
+        </div>
+
+        <div className="min-h-[310px] flex flex-col items-center justify-center">
+          <p className="text-xs text-text-muted font-medium">
+            X feed placeholder
+          </p>
+          <span className="text-[10px] text-text-muted/50 mt-1">
+            Stay tuned for updates
+          </span>
+        </div>
       </div>
     </section>
   );
