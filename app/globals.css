@@ -141,3 +141,11 @@ body {
 .animate-pill-glow {
   animation: pill-glow 2s infinite ease-in-out;
 }
+
+@keyframes move-dots {
+    from { background-position: 0 0; }
+    to { background-position: 45px 0; } /* Speed of flow */
+  }
+  .animate-dots {
+    animation: move-dots 2s infinite linear;
+  }

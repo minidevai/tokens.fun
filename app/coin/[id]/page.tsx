@@ -281,10 +281,11 @@ export default async function CoinPage({ params }: Props) {
   console.log("[CoinPage] tokenDetails:", tokenDetails);
 
   return (
-    <div className="min-h-screen w-full">
+    // overflow-hidden on the outer div prevents the whole page from scrolling
+    <div className="h-screen w-full flex flex-col overflow-hidden">
       <Navbar />
 
-      <div className="flex justify-between px-5 pt-3">
+      <div className="flex justify-between px-5 pt-3 flex-shrink-0">
         <Link href="/">
           <button className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-gray-400">
             <IoArrowBack /> Back
@@ -297,45 +298,23 @@ export default async function CoinPage({ params }: Props) {
         </Link>
       </div>
 
-      {/* Volume threshold progress bar for minidev tokens */}
-      {token.tokenSource === "minidev" && volume24h < 1 && (
-        <div className="mx-5 mt-2 p-4 bg-bg border border-border rounded-2xl">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-text">
-              App Deploy Progress
-            </span>
-            <span className="text-xs text-text-muted">
-              ${volume24h.toFixed(2)} / $1.00
-            </span>
-          </div>
-          <div className="w-full h-2 bg-bg-secondary rounded-full overflow-hidden">
-            <div
-              className="h-full bg-primary rounded-full transition-all duration-500"
-              style={{ width: `${Math.min(100, (volume24h / 1) * 100)}%` }}
-            />
-          </div>
-          <p className="text-xs text-text-muted mt-2">
-            Your app will auto-deploy once 24h trading volume reaches the
-            threshold.
-          </p>
-        </div>
-      )}
+      {/* Main Grid: Set height and hide overflow so children can scroll independently */}
+      <main className="grid grid-cols-1 md:grid-cols-[1fr_480px] gap-6 w-full p-5 pt-4 flex-1 overflow-hidden">
+        {/* LEFT COLUMN: Scrollable */}
+        <section className="h-full overflow-y-auto pr-2 scrollbar-hide">
+          <TokenViewSection
+            poolAddress={token.poolId || null}
+            chainId={8453}
+            contractAddress={token.tokenAddress}
+            appUrl={token.appUrl || undefined}
+            tokenSource={token.tokenSource}
+            volume24h={volume24h}
+          />
+        </section>
 
-      {/* 2-column layout */}
-      <main className="grid grid-cols-1 md:grid-cols-[1fr_480px] gap-6 w-full p-5 pt-4 md:h-[78vh]">
-        {/* LEFT: Section with integrated toggles */}
-        <TokenViewSection
-          poolAddress={token.poolId || null}
-          chainId={8453}
-          contractAddress={token.tokenAddress}
-          appUrl={token.appUrl || undefined}
-        />
-
-        {/* RIGHT: Coin Details */}
-        <aside className="h-[80vh] lg:h-full overflow-hidden flex flex-col">
-          <div className="h-full overflow-y-auto pr-1 scrollbar-hide">
-            <CoinDetailsPage data={data} tokenDetails={tokenDetails as any} />
-          </div>
+        {/* RIGHT COLUMN: Scrollable */}
+        <aside className="h-full overflow-y-auto pr-1 scrollbar-hide">
+          <CoinDetailsPage data={data} tokenDetails={tokenDetails as any} />
         </aside>
       </main>
     </div>
