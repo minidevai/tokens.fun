@@ -598,11 +598,15 @@ export default function CoinDetailsPage({
                         <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-56 p-4 bg-bg border border-border rounded-2xl shadow-2xl transition-all duration-200 z-50">
                           <div className="flex flex-col items-center text-center gap-2">
                             <div className="h-16 w-16 overflow-hidden rounded-full border-2 border-white/20">
+                              {(twitterAvatar || creatorPfp) ? (
                               <img
                                 src={twitterAvatar || creatorPfp}
                                 className="h-full w-full object-cover"
                                 alt="pfp"
                               />
+                              ) : (
+                              <div className="h-full w-full bg-gradient-to-br from-gray-400 to-gray-600" />
+                              )}
                             </div>
                             <div>
                               <p className="text-sm font-bold text-text">

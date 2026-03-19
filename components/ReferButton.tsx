@@ -18,6 +18,18 @@ export function ReferButton() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [earnings, setEarnings] = useState<{
+    totalEarnings: number;
+    tokenCount: number;
+    tokens: Array<{
+      tokenAddress: string;
+      name: string;
+      symbol: string;
+      imageUrl: string | null;
+      duneRevenue: number;
+      referralEarning: number;
+    }>;
+  } | null>(null);
 
   // Fetch existing referral code on mount
   useEffect(() => {
@@ -38,6 +50,20 @@ export function ReferButton() {
         .finally(() => setLoading(false));
     }
   }, [authenticated, user?.id, user?.wallet?.address]);
+
+  // Fetch referral earnings when user has a wallet
+  useEffect(() => {
+    if (authenticated && user?.wallet?.address) {
+      fetch(`/api/referral/earnings?walletAddress=${user.wallet.address}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.success) {
+            setEarnings(data.data);
+          }
+        })
+        .catch(console.error);
+    }
+  }, [authenticated, user?.wallet?.address]);
 
   // Debounced availability check
   const checkAvailability = useDebouncedCallback(async (code: string) => {
@@ -212,6 +238,63 @@ export function ReferButton() {
                   {walletAddress}
                 </div>
               </div>
+
+              {/* Referral Earnings */}
+              {earnings && earnings.tokenCount > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-primary text-xs font-bold uppercase tracking-widest">
+                      Your Earnings
+                    </span>
+                    <span className="text-xs text-text-muted">
+                      {earnings.tokenCount} token{earnings.tokenCount !== 1 ? "s" : ""} referred
+                    </span>
+                  </div>
+
+                  <div className="p-4 bg-bg-secondary border border-border rounded-2xl">
+                    <div className="text-2xl font-bold bg-gradient-to-br from-green-400 via-green-500 to-green-700 bg-clip-text text-transparent">
+                      ${earnings.totalEarnings >= 1000
+                        ? `${(earnings.totalEarnings / 1000).toFixed(2)}k`
+                        : earnings.totalEarnings.toFixed(2)}
+                    </div>
+                    <p className="text-xs text-text-muted mt-1">
+                      Total referral revenue (10% of trading fees)
+                    </p>
+                  </div>
+
+                  {/* Per-token breakdown */}
+                  <div className="space-y-2 max-h-[200px] overflow-y-auto scrollbar-hide">
+                    {earnings.tokens
+                      .filter((t) => t.referralEarning > 0)
+                      .sort((a, b) => b.referralEarning - a.referralEarning)
+                      .map((token) => (
+                        <div
+                          key={token.tokenAddress}
+                          className="flex items-center justify-between py-2 px-3 bg-bg-secondary/50 rounded-xl"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            {token.imageUrl ? (
+                              <img
+                                src={token.imageUrl}
+                                alt={token.symbol}
+                                className="w-5 h-5 rounded-full"
+                              />
+                            ) : (
+                              <div className="w-5 h-5 rounded-full bg-bg-tertiary" />
+                            )}
+                            <span className="text-sm text-text truncate">
+                              {token.name}{" "}
+                              <span className="text-text-muted">({token.symbol})</span>
+                            </span>
+                          </div>
+                          <span className="text-sm font-medium text-green-500 shrink-0 ml-2">
+                            ${token.referralEarning.toFixed(2)}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
             </>
           ) : (
             /* Create new referral code */
