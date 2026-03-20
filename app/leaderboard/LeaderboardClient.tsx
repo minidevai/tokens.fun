@@ -47,7 +47,7 @@ function CustomSelect({
     <div className="relative" ref={containerRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center justify-between gap-3 px-5 py-2.5 rounded-full text-sm font-medium transition-all border outline-none
+        className={`flex items-center justify-between gap-3 px-3 py-2 md:px-5 md:py-2.5 rounded-full text-sm font-medium transition-all border outline-none
           ${
             isOpen
               ? "border-primary bg-bg-secondary shadow-sm"

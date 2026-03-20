@@ -187,6 +187,7 @@ async function getOurTokens(
           twitterAvatarUrl: social?.twitter?.avatarUrl || creatorAvatar,
           marketData: market,
           tokenAdmin: row.token.tokenAdmin,
+          revenue: revenue,
         } as CardData;
       }),
     );
@@ -199,7 +200,10 @@ async function getOurTokens(
 }
 
 // Convert CardData to Leaderboard format
-function toLeaderboard(cards: CardData[]): Leaderboard[] {
+function toLeaderboard(
+  cards: CardData[],
+  revenueMap?: Map<string, number>,
+): Leaderboard[] {
   return cards.map((t: any) => ({
     id: t.id,
     name: t.appName,
@@ -217,6 +221,10 @@ function toLeaderboard(cards: CardData[]): Leaderboard[] {
     },
     volume: t.marketData?.volume?.h24 || 0,
     marketCap: t.marketData?.marketCap || 0,
+    // ✅ Add revenue so leaderboard can sort by it
+    revenue: t.tokenAdmin
+      ? (revenueMap?.get(t.tokenAdmin.toLowerCase()) ?? 0)
+      : 0,
   }));
 }
 
@@ -259,12 +267,14 @@ export default async function Home() {
     getOurTokens(20, undefined, revenueMap), // All tokens (no filter)
   ]);
 
-  // Build leaderboard data from the already-fetched tokens (no extra API calls)
+  const baseLeaderboard = toLeaderboard(allTokens, revenueMap);
+
   const initialData = {
-    "tx-h24-agents": toLeaderboard(agentTokens),
-    "tx-h24": toLeaderboard(appTokens),
-    "market-cap": toLeaderboard(allTokens),
-    "deployed-at": toLeaderboard(allTokens),
+    "tx-h24": [...baseLeaderboard].sort((a, b) => b.volume - a.volume),
+    "market-cap": [...baseLeaderboard].sort(
+      (a, b) => b.marketCap - a.marketCap,
+    ),
+    revenue: [...baseLeaderboard].sort((a, b) => b.revenue - a.revenue),
   };
 
   return (

@@ -15,4 +15,5 @@ export interface Leaderboard {
   };
   volume: number;
   marketCap: number;
+  revenue: number;
 }
