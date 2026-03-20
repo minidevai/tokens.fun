@@ -183,181 +183,189 @@ export default function LeaderboardClient({
   };
 
   return (
-    <div className="w-full max-w-full overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="text-2xl font-bold text-text">Leaderboard</h1>
-        <CustomSelect
-          value={activeTab}
-          onChange={handleTabChange}
-          options={TABS}
-        />
-      </div>
+    <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-bg shadow-sm overflow-hidden">
+      <div className="p-4 sm:p-8">
+        <div className="w-full max-w-full overflow-hidden">
+          {/* Header */}
+          <div className="flex items-center justify-between mb-8">
+            <h1 className="text-2xl font-bold text-text">Leaderboard</h1>
+            <CustomSelect
+              value={activeTab}
+              onChange={handleTabChange}
+              options={TABS}
+            />
+          </div>
 
-      {/* Table Container */}
-      <div className="overflow-x-auto scrollbar-hide rounded-xl">
-        <div className="min-w-[900px]">
-          <table className="w-full text-left border-collapse table-fixed">
-            <thead>
-              <tr className="text-xs uppercase border-b border-border text-text-subtle font-semibold tracking-wider">
-                <th className="py-4 w-[6%] text-center">#</th>
-                <th className="py-4 w-[24%]">Startup</th>
-                <th className="py-4 w-[18%]">Builder</th>
-                <th className="py-4 w-[12%] text-right">Revenue</th>
-                <th className="py-4 w-[10%] text-right">24h</th>
-                <th className="py-4 w-[11%] text-right">Volume</th>
-                <th className="py-4 w-[11%] text-right">MCap</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {paginatedTokens.map((token, index) => {
-                const position = startIndex + index + 1;
-                const creatorFirstLetter = token.creator.handle
-                  .charAt(0)
-                  .toUpperCase();
-                const creatorGradient = getGradientClass(token.creator.handle);
-
-                return (
-                  <tr
-                    key={token.id}
-                    onClick={() => handleTokenClick(token.id)}
-                    className="hover:bg-bg-secondary/40 transition-colors group cursor-pointer relative"
-                  >
-                    <td className="py-4 text-center">
-                      <div className="flex justify-center items-center relative">
-                        {loadingTokenId === token.id && (
-                          <div className="absolute inset-0 flex items-center justify-center z-10">
-                            {/* <FiLoader className="w-5 h-5 animate-spin text-primary" /> */}
-                          </div>
-                        )}
-                        {position === 1 ? (
-                          <img
-                            src="/images/gold.png"
-                            alt="1"
-                            className="w-6 h-6 object-contain"
-                          />
-                        ) : position === 2 ? (
-                          <img
-                            src="/images/silver.png"
-                            alt="2"
-                            className="w-6 h-6 object-contain"
-                          />
-                        ) : position === 3 ? (
-                          <img
-                            src="/images/bronze.png"
-                            alt="3"
-                            className="w-6 h-6 object-contain"
-                          />
-                        ) : (
-                          <span className="font-mono text-sm text-text-muted">
-                            {position}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-4 truncate">
-                      <div className="flex items-center gap-3">
-                        {token.image ? (
-                          <img
-                            src={token.image}
-                            className="w-10 h-10 rounded-full bg-bg shrink-0 object-cover border border-border/50"
-                            alt=""
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full bg-bg-secondary shrink-0 flex items-center justify-center text-[10px]">
-                            {token.symbol.slice(0, 2)}
-                          </div>
-                        )}
-                        <div className="truncate">
-                          <div className="font-bold text-sm truncate">
-                            {token.name}
-                          </div>
-                          <div className="text-xs text-text-subtle uppercase truncate">
-                            {token.symbol}
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-4 truncate text-sm">
-                      <div className="flex items-center gap-2 truncate">
-                        {token.creator.avatar ? (
-                          <img
-                            src={token.creator.avatar}
-                            className="w-5 h-5 rounded-full shrink-0 object-cover"
-                            alt=""
-                          />
-                        ) : (
-                          <div
-                            className={`w-5 h-5 rounded-full ${creatorGradient} shrink-0 flex items-center justify-center text-white text-[10px] font-semibold`}
-                          >
-                            {creatorFirstLetter}
-                          </div>
-                        )}
-                        <span className="truncate text-text-muted group-hover:text-text transition-colors">
-                          @{token.creator.handle}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-4 text-right font-mono text-sm font-semibold text-text">
-                      {formatRevenue(token.volume * 0.05)}
-                    </td>
-                    <td className="py-4 text-right font-mono text-sm">
-                      {formatPercent(token.priceChange.h24)}
-                    </td>
-                    <td className="py-4 text-right font-mono text-sm text-text-muted">
-                      {formatMoney(token.volume)}
-                    </td>
-                    <td className="py-4 text-right font-mono text-sm font-semibold">
-                      {formatMoney(token.marketCap)}
-                    </td>
+          {/* Table Container */}
+          <div className="overflow-x-auto scrollbar-hide rounded-xl">
+            <div className="min-w-[900px]">
+              <table className="w-full text-left border-collapse table-fixed">
+                <thead>
+                  <tr className="text-xs uppercase border-b border-border text-text-subtle font-semibold tracking-wider">
+                    <th className="py-4 w-[6%] text-center">#</th>
+                    <th className="py-4 w-[24%]">Startup</th>
+                    <th className="py-4 w-[18%]">Builder</th>
+                    <th className="py-4 w-[12%] text-right">Revenue</th>
+                    <th className="py-4 w-[10%] text-right">24h</th>
+                    <th className="py-4 w-[11%] text-right">Volume</th>
+                    <th className="py-4 w-[11%] text-right">MCap</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {paginatedTokens.map((token, index) => {
+                    const position = startIndex + index + 1;
+                    const creatorFirstLetter = token.creator.handle
+                      .charAt(0)
+                      .toUpperCase();
+                    const creatorGradient = getGradientClass(
+                      token.creator.handle,
+                    );
+
+                    return (
+                      <tr
+                        key={token.id}
+                        onClick={() => handleTokenClick(token.id)}
+                        className="hover:bg-bg-secondary/40 transition-colors group cursor-pointer relative"
+                      >
+                        <td className="py-4 text-center">
+                          <div className="flex justify-center items-center relative">
+                            {loadingTokenId === token.id && (
+                              <div className="absolute inset-0 flex items-center justify-center z-10">
+                                {/* <FiLoader className="w-5 h-5 animate-spin text-primary" /> */}
+                              </div>
+                            )}
+                            {position === 1 ? (
+                              <img
+                                src="/images/gold.png"
+                                alt="1"
+                                className="w-6 h-6 object-contain"
+                              />
+                            ) : position === 2 ? (
+                              <img
+                                src="/images/silver.png"
+                                alt="2"
+                                className="w-6 h-6 object-contain"
+                              />
+                            ) : position === 3 ? (
+                              <img
+                                src="/images/bronze.png"
+                                alt="3"
+                                className="w-6 h-6 object-contain"
+                              />
+                            ) : (
+                              <span className="font-mono text-sm text-text-muted">
+                                {position}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-4 truncate">
+                          <div className="flex items-center gap-3">
+                            {token.image ? (
+                              <img
+                                src={token.image}
+                                className="w-10 h-10 rounded-full bg-bg shrink-0 object-cover border border-border/50"
+                                alt=""
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-full bg-bg-secondary shrink-0 flex items-center justify-center text-[10px]">
+                                {token.symbol.slice(0, 2)}
+                              </div>
+                            )}
+                            <div className="truncate">
+                              <div className="font-bold text-sm truncate">
+                                {token.name}
+                              </div>
+                              <div className="text-xs text-text-subtle uppercase truncate">
+                                {token.symbol}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-4 truncate text-sm">
+                          <div className="flex items-center gap-2 truncate">
+                            {token.creator.avatar ? (
+                              <img
+                                src={token.creator.avatar}
+                                className="w-5 h-5 rounded-full shrink-0 object-cover"
+                                alt=""
+                              />
+                            ) : (
+                              <div
+                                className={`w-5 h-5 rounded-full ${creatorGradient} shrink-0 flex items-center justify-center text-white text-[10px] font-semibold`}
+                              >
+                                {creatorFirstLetter}
+                              </div>
+                            )}
+                            <span className="truncate text-text-muted group-hover:text-text transition-colors">
+                              @{token.creator.handle}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-4 text-right font-mono text-sm font-semibold text-text">
+                          {formatRevenue(token.volume * 0.05)}
+                        </td>
+                        <td className="py-4 text-right font-mono text-sm">
+                          {formatPercent(token.priceChange.h24)}
+                        </td>
+                        <td className="py-4 text-right font-mono text-sm text-text-muted">
+                          {formatMoney(token.volume)}
+                        </td>
+                        <td className="py-4 text-right font-mono text-sm font-semibold">
+                          {formatMoney(token.marketCap)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center gap-2 mt-8">
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="p-2 rounded-lg hover:bg-bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              >
+                <IoChevronBack className="w-4 h-4" />
+              </button>
+
+              {getPageNumbers().map((page, i) =>
+                page === "..." ? (
+                  <span key={`ellipsis-${i}`} className="px-2 text-text-muted">
+                    ...
+                  </span>
+                ) : (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page as number)}
+                    className={`w-8 h-8 rounded-lg text-sm font-medium transition-all ${
+                      currentPage === page
+                        ? "bg-primary text-white shadow-md shadow-primary/20"
+                        : "hover:bg-bg-secondary text-text-muted"
+                    }`}
+                  >
+                    {page}
+                  </button>
+                ),
+              )}
+
+              <button
+                onClick={() =>
+                  setCurrentPage((p) => Math.min(totalPages, p + 1))
+                }
+                disabled={currentPage === totalPages}
+                className="p-2 rounded-lg hover:bg-bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              >
+                <IoChevronForward className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-2 mt-8">
-          <button
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            className="p-2 rounded-lg hover:bg-bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <IoChevronBack className="w-4 h-4" />
-          </button>
-
-          {getPageNumbers().map((page, i) =>
-            page === "..." ? (
-              <span key={`ellipsis-${i}`} className="px-2 text-text-muted">
-                ...
-              </span>
-            ) : (
-              <button
-                key={page}
-                onClick={() => setCurrentPage(page as number)}
-                className={`w-8 h-8 rounded-lg text-sm font-medium transition-all ${
-                  currentPage === page
-                    ? "bg-primary text-white shadow-md shadow-primary/20"
-                    : "hover:bg-bg-secondary text-text-muted"
-                }`}
-              >
-                {page}
-              </button>
-            ),
-          )}
-
-          <button
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-            disabled={currentPage === totalPages}
-            className="p-2 rounded-lg hover:bg-bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <IoChevronForward className="w-4 h-4" />
-          </button>
-        </div>
-      )}
     </div>
   );
 }

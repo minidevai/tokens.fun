@@ -10,6 +10,7 @@ import { deployedTokens, users } from "@/db/schema";
 import { desc, eq, and, or, isNull } from "drizzle-orm";
 import WarningMsg from "@/components/WarningMsg";
 import { getRevenueByWallet } from "@/lib/dune-revenue";
+import CountdownOverlay from "@/components/CountdownOverlay";
 
 // Force dynamic rendering - no caching
 export const dynamic = "force-dynamic";
@@ -294,11 +295,9 @@ export default async function Home() {
           showVerifiedTick={false}
         /> */}
         <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
-          <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-bg shadow-sm overflow-hidden">
-            <div className="p-4 sm:p-8">
-              <LeaderboardClient initialData={initialData} />
-            </div>
-          </div>
+          <CountdownOverlay>
+            <LeaderboardClient initialData={initialData} />
+          </CountdownOverlay>
         </div>
       </main>
       <Footer />
