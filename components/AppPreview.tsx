@@ -1,10 +1,11 @@
-import { Preview } from "./Preview";
+import AppPreviewLogs from "./AppPreviewLogs";
 
 interface AppPreviewProps {
   url: string;
+  volume24h: number;
 }
 
-export default function AppPreview({ url }: AppPreviewProps) {
+export default function AppPreview({ url, volume24h }: AppPreviewProps) {
   return (
     <div className="w-full h-full p-4 rounded-[2.25rem] border overflow-hidden">
       {url ? (
@@ -17,7 +18,7 @@ export default function AppPreview({ url }: AppPreviewProps) {
         />
       ) : (
         <div className="flex items-center justify-center h-full text-text-muted text-sm">
-          No app preview available
+          <AppPreviewLogs volume24h={volume24h} />
         </div>
       )}
     </div>

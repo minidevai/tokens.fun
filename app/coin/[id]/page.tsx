@@ -176,7 +176,9 @@ export default async function CoinPage({ params }: Props) {
       token.creatorFarcasterUsername,
       token.creatorTwitterHandle,
     ),
-    token.tokenAdmin ? fetchDuneRevenue(token.tokenAdmin) : Promise.resolve(null),
+    token.tokenAdmin
+      ? fetchDuneRevenue(token.tokenAdmin)
+      : Promise.resolve(null),
   ]);
 
   console.log("[CoinPage] Token data:", token);
@@ -207,7 +209,9 @@ export default async function CoinPage({ params }: Props) {
   const priceChange24h = marketData?.priceChange?.h24 || 0;
 
   // Dune revenue data — prefer live API result, fall back to cached DB value
-  const duneRevenue = duneRevenueFromApi ?? (token.duneRevenueCached ? parseFloat(token.duneRevenueCached) : null);
+  const duneRevenue =
+    duneRevenueFromApi ??
+    (token.duneRevenueCached ? parseFloat(token.duneRevenueCached) : null);
 
   // Build stats array — only include Revenue if we have Dune data
   const stats = [
