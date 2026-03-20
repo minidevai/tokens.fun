@@ -267,6 +267,13 @@ export default async function Home() {
     getOurTokens(20, undefined, revenueMap), // All tokens (no filter)
   ]);
 
+  // Pin MINI token first in Featured, followed by agent tokens
+  const miniAddress = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
+  const miniToken = allTokens.find(t => t.id?.toLowerCase() === miniAddress);
+  const featuredTokens = miniToken
+    ? [miniToken, ...agentTokens.filter(t => t.id?.toLowerCase() !== miniAddress)]
+    : agentTokens;
+
   const baseLeaderboard = toLeaderboard(allTokens, revenueMap);
 
   const initialData = {
@@ -284,7 +291,7 @@ export default async function Home() {
         <Header />
         <Section
           title={"Featured"}
-          apps={agentTokens.slice(0, 8)}
+          apps={featuredTokens.slice(0, 8)}
           showVerifiedTick={true}
         />
 
