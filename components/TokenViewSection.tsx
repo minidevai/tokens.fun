@@ -26,34 +26,33 @@ export default function TokenViewSection({
   return (
     <section className="flex flex-col h-full">
       {/* 1. Progress Bar Section */}
-      {tokenSource === "minidev" && volume24h < 1 && (
-        <div className="mb-6 p-6 bg-bg border border-border rounded-[2.25rem]">
-          <div className="flex items-center justify-between mb-3">
-            <span className="font-semibold text-text">
-              Idea{" "}
-              {/* 1.Idea, 2.Live App, 3.Earning *depends on current status */}{" "}
-            </span>
-            <span className="text-xs font-medium text-text-muted">
-              ${volume24h.toFixed(2)} / $1.00
-            </span>
-          </div>
-          <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden border border-gray-200/50">
-            <div
-              className="h-full bg-green-500 rounded-full transition-all duration-500 relative animate-dots"
-              style={{
-                width: `${Math.min(100, (volume24h / 1) * 100)}%`,
-                backgroundImage: `
+      {/* {tokenSource === "minidev" && volume24h < 1 && ( */}
+      {/* <div className="mb-6 p-6 bg-bg border border-border rounded-[2.25rem]">
+        <div className="flex items-center justify-between mb-3">
+          <span className="font-semibold text-text">
+            Idea{" "}
+          </span>
+          <span className="text-xs font-medium text-text-muted">
+            ${volume24h.toFixed(2)} / $1.00
+          </span>
+        </div>
+        <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden border border-gray-200/50">
+          <div
+            className="h-full bg-green-500 rounded-full transition-all duration-500 relative animate-dots"
+            style={{
+              width: `${Math.min(100, (volume24h / 1) * 100)}%`,
+              backgroundImage: `
         radial-gradient(circle, rgba(255,255,255,0.4) 20%, transparent 20%)
       `,
-                backgroundSize: "15px 100%",
-              }}
-            />
-          </div>
-          <p className="text-xs text-text-muted mt-3">
-            Hit the volume target and your app gets built.
-          </p>
+              backgroundSize: "15px 100%",
+            }}
+          />
         </div>
-      )}
+        <p className="text-xs text-text-muted mt-3">
+          Hit the volume target and your app gets built.
+        </p>
+      </div> */}
+      {/* )} */}
 
       {/* 2. Tabs Container - Using negative margin to sit on the border */}
       <div className="flex justify-end gap-2 pr-12 -mb-[21px] z-20">
@@ -91,7 +90,7 @@ export default function TokenViewSection({
           )
         ) : (
           <div className="rounded-[2.25rem] h-[70vh] overflow-hidden">
-            <AppPreview url={appUrl || ""} />
+            <AppPreview url={appUrl || ""} volume24h={volume24h} />
           </div>
         )}
       </div>

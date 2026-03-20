@@ -1,4 +1,5 @@
 import type { CardData } from "@/types/card";
+import type { Leaderboard } from "@/types/leaderboard";
 
 /* -------------------------------------------------------------------------- */
 /*                              Type Definitions                               */
@@ -6,25 +7,6 @@ import type { CardData } from "@/types/card";
 
 export type TokenSortOption = "tx-h24" | "tx-h24-agents" | "market-cap" | "deployed-at";
 export type SortOption = "asc" | "desc";
-
-export interface Leaderboard {
-  id: string;
-  name: string;
-  symbol: string;
-  image?: string;
-  creator: {
-    handle: string;
-    avatar?: string;
-    address: string;
-  };
-  priceChange: {
-    h1: number;
-    h6: number;
-    h24: number;
-  };
-  volume: number;
-  marketCap: number;
-}
 
 interface RawClankerToken {
   contract_address: string;
@@ -100,6 +82,7 @@ export function mapToLeaderboard(t: RawClankerToken): Leaderboard {
     },
     volume: market?.volume24h ?? market?.volume_h24 ?? market?.volume_24h ?? 0,
     marketCap: market?.marketCap ?? market?.market_cap ?? 0,
+    revenue: 0,
   };
 }
 
@@ -288,6 +271,7 @@ export async function getLeaderboardData(
     },
     volume: t.marketData?.volume?.h24 || 0,
     marketCap: t.marketData?.marketCap || 0,
+    revenue: t.revenue || 0,
   }));
 }
 
