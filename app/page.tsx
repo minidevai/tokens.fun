@@ -8,9 +8,8 @@ import { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { desc, eq, and, or, isNull } from "drizzle-orm";
-import WarningMsg from "@/components/WarningMsg";
 import { getRevenueByWallet } from "@/lib/dune-revenue";
-import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
+import CountdownOverlay from "@/components/CountdownOverlay";
 
 // Force dynamic rendering - no caching
 export const dynamic = "force-dynamic";
@@ -117,9 +116,13 @@ async function getOurTokens(
         const vol = market?.volume?.h24 ?? 0;
         const change = market?.priceChange?.h24 ?? 0;
         const liveRevenue = row.token.tokenAdmin
-          ? revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0
+          ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0)
           : 0;
-        const revenue = liveRevenue || (row.token.duneRevenueCached ? parseFloat(row.token.duneRevenueCached) : 0);
+        const revenue =
+          liveRevenue ||
+          (row.token.duneRevenueCached
+            ? parseFloat(row.token.duneRevenueCached)
+            : 0);
 
         // Fetch creator avatar from social profile
         let creatorAvatar = row.user?.avatarUrl || undefined;
@@ -129,7 +132,8 @@ async function getOurTokens(
         if (!creatorAvatar && (farcasterUsername || twitterHandle)) {
           try {
             const params = new URLSearchParams();
-            if (farcasterUsername) params.set("farcasterUsername", farcasterUsername);
+            if (farcasterUsername)
+              params.set("farcasterUsername", farcasterUsername);
             if (twitterHandle) params.set("twitterHandle", twitterHandle);
             const profileRes = await fetch(
               `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/social-profile?${params.toString()}`,
@@ -169,7 +173,11 @@ async function getOurTokens(
               label: "24h Change",
               value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
             },
-            { id: "revenue", label: "Revenue", value: revenue > 0 ? formatMoney(revenue) : "$0" },
+            {
+              id: "revenue",
+              label: "Revenue",
+              value: revenue > 0 ? formatMoney(revenue) : "$0",
+            },
           ],
           creatorFarcasterUsername:
             row.token.creatorFarcasterUsername || undefined,
@@ -179,6 +187,7 @@ async function getOurTokens(
           twitterAvatarUrl: social?.twitter?.avatarUrl || creatorAvatar,
           marketData: market,
           tokenAdmin: row.token.tokenAdmin,
+          revenue: revenue,
         } as CardData;
       }),
     );
@@ -191,7 +200,10 @@ async function getOurTokens(
 }
 
 // Convert CardData to Leaderboard format
-function toLeaderboard(cards: CardData[]): Leaderboard[] {
+function toLeaderboard(
+  cards: CardData[],
+  revenueMap?: Map<string, number>,
+): Leaderboard[] {
   return cards.map((t: any) => ({
     id: t.id,
     name: t.appName,
@@ -209,6 +221,10 @@ function toLeaderboard(cards: CardData[]): Leaderboard[] {
     },
     volume: t.marketData?.volume?.h24 || 0,
     marketCap: t.marketData?.marketCap || 0,
+    // ✅ Add revenue so leaderboard can sort by it
+    revenue: t.tokenAdmin
+      ? (revenueMap?.get(t.tokenAdmin.toLowerCase()) ?? 0)
+      : 0,
   }));
 }
 
@@ -251,22 +267,14 @@ export default async function Home() {
     getOurTokens(20, undefined, revenueMap), // All tokens (no filter)
   ]);
 
-  // Pin MINI token first in Featured, followed by agent tokens
-  const miniAddress = CLANKER_CONTRACTS.MINI.toLowerCase();
-  const miniToken = allTokens.find(t => t.id?.toLowerCase() === miniAddress);
-  const featuredTokens = miniToken
-    ? [miniToken, ...agentTokens.filter(t => t.id?.toLowerCase() !== miniAddress)]
-    : agentTokens;
-
-  // Build leaderboard data, sorted by relevant metric per tab
-  const sortByVolume = (a: Leaderboard, b: Leaderboard) => b.volume - a.volume;
-  const sortByMcap = (a: Leaderboard, b: Leaderboard) => b.marketCap - a.marketCap;
+  const baseLeaderboard = toLeaderboard(allTokens, revenueMap);
 
   const initialData = {
-    "tx-h24-agents": toLeaderboard(agentTokens).sort(sortByVolume),
-    "tx-h24": toLeaderboard(appTokens).sort(sortByVolume),
-    "market-cap": toLeaderboard(allTokens).sort(sortByMcap),
-    "deployed-at": toLeaderboard(allTokens),
+    "tx-h24": [...baseLeaderboard].sort((a, b) => b.volume - a.volume),
+    "market-cap": [...baseLeaderboard].sort(
+      (a, b) => b.marketCap - a.marketCap,
+    ),
+    revenue: [...baseLeaderboard].sort((a, b) => b.revenue - a.revenue),
   };
 
   return (
@@ -276,17 +284,19 @@ export default async function Home() {
         <Header />
         <Section
           title={"Featured"}
-          apps={featuredTokens.slice(0, 8)}
+          apps={agentTokens.slice(0, 8)}
           showVerifiedTick={true}
         />
 
-        {/* <Section title={"Recent"} apps={allTokens} showVerifiedTick={false} /> */}
+        {/* <Section
+          title={"Recent"}
+          apps={allTokens}
+          showVerifiedTick={false}
+        /> */}
         <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
-          <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-bg shadow-sm overflow-hidden">
-            <div className="p-4 sm:p-8">
-              <LeaderboardClient initialData={initialData} />
-            </div>
-          </div>
+          <CountdownOverlay>
+            <LeaderboardClient initialData={initialData} />
+          </CountdownOverlay>
         </div>
       </main>
       <Footer />
