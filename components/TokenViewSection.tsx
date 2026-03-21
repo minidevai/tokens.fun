@@ -9,6 +9,7 @@ interface TokenViewSectionProps {
   chainId: number;
   contractAddress: string;
   appUrl?: string;
+  minidevIdeaId?: string;
   tokenSource?: string | null;
   volume24h: number;
 }
@@ -18,6 +19,7 @@ export default function TokenViewSection({
   chainId,
   contractAddress,
   appUrl,
+  minidevIdeaId,
   tokenSource,
   volume24h,
 }: TokenViewSectionProps) {
@@ -90,7 +92,12 @@ export default function TokenViewSection({
           )
         ) : (
           <div className="rounded-[2.25rem] h-[70vh] overflow-hidden">
-            <AppPreview url={appUrl || ""} volume24h={volume24h} />
+            <AppPreview
+            url={appUrl || ""}
+            contractAddress={contractAddress}
+            minidevIdeaId={minidevIdeaId}
+            volume24h={volume24h}
+          />
           </div>
         )}
       </div>

@@ -146,6 +146,11 @@ export const deployedTokens = pgTable("deployed_tokens", {
   duneLastFetchedAt: timestamp("dune_last_fetched_at"),
 
   // ============================================================================
+  // Minidev Build Tracking
+  // ============================================================================
+  minidevIdeaId: text("minidev_idea_id"),
+
+  // ============================================================================
   // Referral Tracking
   // ============================================================================
   referralCode: varchar("referral_code", { length: 20 }),

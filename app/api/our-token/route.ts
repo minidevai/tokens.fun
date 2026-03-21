@@ -67,6 +67,8 @@ export async function GET(request: NextRequest) {
         creatorTwitterHandle: token.creatorTwitterHandle,
         // External app
         appUrl: token.appUrl,
+        // Minidev build tracking
+        minidevIdeaId: token.minidevIdeaId,
         // Token source & Dune revenue
         tokenSource: token.tokenSource,
         duneRevenueCached: token.duneRevenueCached,

@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/db";
+import { deployedTokens } from "@/db/schema";
+import { eq } from "drizzle-orm";
 
 const MINIDEV_API_URL = process.env.MINIDEV_INTERNAL_API_URL || process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_URL || "https://api.minidev.fun";
 const MINIDEV_API_KEY = process.env.MINIDEV_INTERNAL_API_KEY || process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_KEY || "";
@@ -30,6 +33,18 @@ export async function POST(request: NextRequest) {
 
     if (!res.ok) {
       return NextResponse.json(data, { status: res.status });
+    }
+
+    // Persist the ideaId so we can poll build status later
+    if (data.ideaId && body.tokenAddress) {
+      try {
+        await db.update(deployedTokens)
+          .set({ minidevIdeaId: data.ideaId })
+          .where(eq(deployedTokens.tokenAddress, body.tokenAddress));
+      } catch (dbErr) {
+        console.error("Failed to save minidevIdeaId to DB:", dbErr);
+        // Non-fatal — still return the minidev response
+      }
     }
 
     return NextResponse.json(data);

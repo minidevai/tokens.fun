@@ -67,6 +67,8 @@ interface OurTokenData {
   creatorTwitterHandle?: string | null;
   // External app
   appUrl?: string | null;
+  // Minidev build tracking
+  minidevIdeaId?: string | null;
   // Token source & Dune revenue
   tokenSource?: string | null;
   duneRevenueCached?: string | null;
@@ -320,6 +322,7 @@ export default async function CoinPage({ params }: Props) {
             chainId={8453}
             contractAddress={token.tokenAddress}
             appUrl={token.appUrl || undefined}
+            minidevIdeaId={token.minidevIdeaId || undefined}
             tokenSource={token.tokenSource}
             volume24h={volume24h}
           />
