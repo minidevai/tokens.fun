@@ -2,7 +2,21 @@
 
 import { FaCircleNotch, FaCheckCircle } from "react-icons/fa";
 
-const VOLUME_THRESHOLD = 1.0;
+const VOLUME_THRESHOLD = parseFloat(
+  process.env.NEXT_PUBLIC_VOLUME_THRESHOLD || "1"
+);
+
+// Fallback label list for stages we haven't seen real names for yet
+const STAGE_LABELS = [
+  "Analyzing your requirements",
+  "Setting up project structure",
+  "Installing dependencies",
+  "Writing application code",
+  "Creating UI components",
+  "Configuring build tools",
+  "Running tests & validation",
+  "Deploying to production",
+];
 
 interface BuildStatus {
   status: string;
@@ -14,47 +28,59 @@ interface BuildStatus {
 interface AppPreviewLogsProps {
   volume24h: number;
   buildStatus?: BuildStatus | null;
+  stageHistory?: Record<number, string>;
 }
 
-export default function AppPreviewLogs({ volume24h, buildStatus }: AppPreviewLogsProps) {
+export default function AppPreviewLogs({
+  volume24h,
+  buildStatus,
+  stageHistory = {},
+}: AppPreviewLogsProps) {
   const volumeMet = volume24h >= VOLUME_THRESHOLD;
+  const isCompleted = buildStatus?.status === "completed";
+  const totalStages = buildStatus?.totalStages ?? 0;
+  const currentStageIndex = buildStatus?.stageIndex ?? -1;
 
-  // Build the stage list: volume-gate step first, then real build stages
-  // Volume gate step is always shown
-  const volumeStage = { text: "Hit the volume target", icon: "📈" };
+  // Build the display list for build stages:
+  // - Completed steps: use accumulated stageHistory (real names) or fallback label
+  // - Active step: use real stageName from API
+  // - Future steps: use hardcoded STAGE_LABELS or "Step N"
+  const stages = Array.from({ length: totalStages }, (_, i) => {
+    if (!isCompleted && i === currentStageIndex) return buildStatus!.stageName;
+    return stageHistory[i] ?? STAGE_LABELS[i] ?? `Step ${i + 1}`;
+  });
 
-  // Real stages from minidev (only relevant once volume is met and polling started)
-  const buildStages: string[] = buildStatus
-    ? Array.from({ length: buildStatus.totalStages }, (_, i) => {
-        if (i === buildStatus.stageIndex) return buildStatus.stageName;
-        return `Stage ${i + 1}`;
-      })
-    : [];
-
-  // Progress bar values
   const progressPercent = !volumeMet
-    ? Math.min(5, (volume24h / VOLUME_THRESHOLD) * 100) // tiny hint while waiting
-    : buildStatus
-      ? ((buildStatus.stageIndex + 1) / buildStatus.totalStages) * 100
-      : 5; // volume met but build not started yet — keep a sliver
+    ? Math.min(5, (volume24h / VOLUME_THRESHOLD) * 100)
+    : isCompleted
+      ? 100
+      : buildStatus
+        ? Math.round(((currentStageIndex + 1) / totalStages) * 100)
+        : 5;
 
   const stepLabel = !volumeMet
     ? `$${volume24h.toFixed(2)} / $${VOLUME_THRESHOLD.toFixed(2)}`
-    : buildStatus
-      ? `${buildStatus.stageIndex + 1} / ${buildStatus.totalStages} Steps`
-      : "Starting...";
+    : isCompleted
+      ? "Complete"
+      : buildStatus
+        ? `${currentStageIndex + 1} / ${totalStages} Steps`
+        : "Starting...";
 
   const statusLabel = !volumeMet
     ? "Idea"
-    : buildStatus
-      ? "Building App..."
-      : "Queued";
+    : isCompleted
+      ? "App Ready!"
+      : buildStatus
+        ? "Building App..."
+        : "Queued";
 
   const currentDescription = !volumeMet
     ? "Hit the volume target and your app gets built."
-    : buildStatus
-      ? `Currently: ${buildStatus.stageName}`
-      : "Build is queued and will start shortly...";
+    : isCompleted
+      ? "Your app is live. Loading preview..."
+      : buildStatus
+        ? buildStatus.stageName
+        : "Build is queued and will start shortly...";
 
   return (
     <div className="w-full h-full flex flex-col overflow-hidden">
@@ -64,7 +90,7 @@ export default function AppPreviewLogs({ volume24h, buildStatus }: AppPreviewLog
           <div className="absolute left-[7px] top-2 bottom-2 w-[1px] bg-border z-0" />
 
           <div className="space-y-8">
-            {/* Volume gate step — always first */}
+            {/* Step 0: Volume gate — always first */}
             <div className="relative flex items-start gap-4 z-10">
               <div className="flex-shrink-0 mt-0.5 bg-bg ring-4 ring-bg">
                 {volumeMet ? (
@@ -84,17 +110,22 @@ export default function AppPreviewLogs({ volume24h, buildStatus }: AppPreviewLog
                       : "font-bold text-text"
                   }`}
                 >
-                  {volumeStage.text}
+                  Hit the volume target
                 </span>
+                {!volumeMet && (
+                  <span className="text-xs text-text-muted mt-0.5">
+                    ${volume24h.toFixed(2)} / ${VOLUME_THRESHOLD.toFixed(2)} 24h volume
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Build stages — only shown once volume is met */}
+            {/* Build stages — shown once volume is met */}
             {volumeMet &&
-              (buildStages.length > 0 ? (
-                buildStages.map((stageText, idx) => {
-                  const isFinished = idx < buildStatus!.stageIndex;
-                  const isActive = idx === buildStatus!.stageIndex;
+              (stages.length > 0 ? (
+                stages.map((stageText, idx) => {
+                  const isFinished = isCompleted || idx < currentStageIndex;
+                  const isActive = !isCompleted && idx === currentStageIndex;
 
                   return (
                     <div key={idx} className="relative flex items-start gap-4 z-10">
@@ -127,13 +158,19 @@ export default function AppPreviewLogs({ volume24h, buildStatus }: AppPreviewLog
                   );
                 })
               ) : (
-                // Volume met but no build status yet — show a single queued indicator
+                // Volume met but no stage data yet — queued
                 <div className="relative flex items-start gap-4 z-10">
                   <div className="flex-shrink-0 mt-0.5 bg-bg ring-4 ring-bg">
-                    <FaCircleNotch className="w-4 h-4 text-text-muted/40 animate-spin" />
+                    <div className="relative flex items-center justify-center">
+                      <div className="absolute w-4 h-4 bg-green-500/20 rounded-full animate-ping" />
+                      <FaCircleNotch className="w-4 h-4 text-green-500/60 animate-spin" />
+                    </div>
                   </div>
                   <div className="flex flex-col -mt-1 flex-1">
-                    <span className="text-sm text-text-muted/50">Waiting for build to start...</span>
+                    <span className="text-sm font-bold text-text">Queued for build</span>
+                    <span className="text-xs text-text-muted mt-0.5">
+                      Waiting for a builder to pick this up...
+                    </span>
                   </div>
                 </div>
               ))}
