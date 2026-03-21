@@ -17,6 +17,9 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
   // Navigation state - Now only two steps
   const [step, setStep] = useState<"create-token" | "success">("create-token");
 
+  // Whether the user chose the generated image explicitly (or hasn't uploaded)
+  const [useGeneratedImage, setUseGeneratedImage] = useState(true);
+
   const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   // Step 1: Idea state
@@ -74,16 +77,30 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
     setTokenTelegram("");
     setTokenFarcaster("");
     setCreatorWallet("");
+    setUseGeneratedImage(true);
     setAgreedToTerms(false);
+    // Reset file input
+    const fileInput = document.getElementById("app-icon-upload") as HTMLInputElement;
+    if (fileInput) fileInput.value = "";
     onClose();
   };
 
-  const handleLaunch = async () => {
-    // 1. Determine the final image URL
-    let finalImageUrl = appIconPreview;
+  // Build the generated image URL from the token name
+  const generatedImageUrl = useMemo(() => {
+    const name = tokenName.trim() || tokenSymbol.trim() || "TOKEN";
+    const params = new URLSearchParams({ name });
+    return `/api/token-image?${params.toString()}`;
+  }, [tokenName, tokenSymbol]);
 
-    if (!finalImageUrl) {
-      // If empty, generate the dynamic one using the name provided in the input
+  const handleLaunch = async () => {
+    // 1. Determine the final image URL based on user's selection
+    let finalImageUrl: string;
+
+    if (!useGeneratedImage && appIconPreview) {
+      // User chose their uploaded image
+      finalImageUrl = appIconPreview;
+    } else {
+      // Use the auto-generated image
       const params = new URLSearchParams({ name: tokenName || "TOKEN" });
       finalImageUrl = `${window.location.origin}/api/token-image?${params.toString()}`;
     }
@@ -100,8 +117,8 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
     if (file) {
       const reader = new FileReader();
       reader.onloadend = () => {
-        // Since steps are merged, we prioritize App Icon then Token Preview
         setAppIconPreview(reader.result as string);
+        setUseGeneratedImage(false);
       };
       reader.readAsDataURL(file);
     }
@@ -233,40 +250,102 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label className="text-xs font-bold text-text-muted uppercase tracking-widest">
-                        Image <span className="opacity-40">(optional)</span>
+                        Token Image
                       </label>
-                      <div className="flex items-center gap-4">
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleImageChange}
-                          className="hidden"
-                          id="app-icon-upload"
-                        />
-                        <label
-                          htmlFor="app-icon-upload"
-                          className="px-5 py-5 bg-bg-secondary border border-border rounded-2xl hover:bg-bg transition-colors cursor-pointer text-sm font-bold text-text"
+
+                      {/* Image preview & selection */}
+                      <div className="flex items-start gap-4">
+                        {/* Generated image option */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUseGeneratedImage(true);
+                          }}
+                          className={`relative flex flex-col items-center gap-1.5 group ${
+                            useGeneratedImage
+                              ? "ring-2 ring-primary rounded-2xl"
+                              : ""
+                          }`}
                         >
-                          Choose Image
-                        </label>
+                          <img
+                            src={generatedImageUrl}
+                            alt="Generated preview"
+                            className="w-16 h-16 rounded-xl object-cover border-2 border-border shadow-sm transition-transform group-hover:scale-105"
+                          />
+                          <span className="text-[10px] font-bold text-text-muted uppercase">
+                            Auto
+                          </span>
+                        </button>
+
+                        {/* Uploaded image option (if uploaded) */}
                         {appIconPreview && (
-                          <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => setUseGeneratedImage(false)}
+                            className={`relative flex flex-col items-center gap-1.5 group ${
+                              !useGeneratedImage
+                                ? "ring-2 ring-primary rounded-2xl"
+                                : ""
+                            }`}
+                          >
                             <img
                               src={appIconPreview}
-                              alt="Icon preview"
-                              className="w-12 h-12 rounded-xl object-cover border-2 border-border shadow-sm"
+                              alt="Uploaded preview"
+                              className="w-16 h-16 rounded-xl object-cover border-2 border-border shadow-sm transition-transform group-hover:scale-105"
                             />
-                            <button
-                              onClick={() => setAppIconPreview("")}
-                              className="text-red-500 hover:text-red-600 text-xs font-bold uppercase tracking-widest"
-                            >
-                              Remove
-                            </button>
-                          </div>
+                            <span className="text-[10px] font-bold text-text-muted uppercase">
+                              Yours
+                            </span>
+                          </button>
                         )}
+
+                        {/* Upload button */}
+                        <div className="flex flex-col items-center gap-1.5">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleImageChange}
+                            className="hidden"
+                            id="app-icon-upload"
+                          />
+                          <label
+                            htmlFor="app-icon-upload"
+                            className="w-16 h-16 flex items-center justify-center bg-bg-secondary border-2 border-dashed border-border rounded-xl hover:border-primary hover:bg-bg transition-colors cursor-pointer"
+                          >
+                            <svg
+                              className="w-5 h-5 text-text-muted"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M12 4v16m8-8H4"
+                              />
+                            </svg>
+                          </label>
+                          <span className="text-[10px] font-bold text-text-muted uppercase">
+                            Upload
+                          </span>
+                        </div>
                       </div>
+
+                      {/* Remove uploaded image */}
+                      {appIconPreview && (
+                        <button
+                          onClick={() => {
+                            setAppIconPreview("");
+                            setUseGeneratedImage(true);
+                          }}
+                          className="text-red-500 hover:text-red-600 text-[10px] font-bold uppercase tracking-widest"
+                        >
+                          Remove uploaded image
+                        </button>
+                      )}
                     </div>
 
                     <div className="space-y-2">

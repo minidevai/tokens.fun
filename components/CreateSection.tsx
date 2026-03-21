@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "./create/FieldBits";
@@ -82,6 +82,7 @@ export default function CreateSection({
   const [tokenSymbol, setTokenSymbol] = useState("");
   const [appIconPreview, setAppIconPreview] = useState("");
   const [appIconUrl, setAppIconUrl] = useState("");
+  const [useGeneratedImage, setUseGeneratedImage] = useState(true);
 
   // Revenue Section State (Import mode)
   const [duneQueryIds, setDuneQueryIds] = useState("");
@@ -188,10 +189,18 @@ export default function CreateSection({
       reader.onloadend = () => {
         setAppIconPreview(reader.result as string);
         setAppIconUrl(""); // Reset URL so it gets re-uploaded on launch
+        setUseGeneratedImage(false);
       };
       reader.readAsDataURL(file);
     }
   };
+
+  // Auto-generated image URL based on token name/symbol
+  const generatedImageUrl = useMemo(() => {
+    const name = appName.trim() || tokenSymbol.trim() || "TOKEN";
+    const params = new URLSearchParams({ name });
+    return `/api/token-image?${params.toString()}`;
+  }, [appName, tokenSymbol]);
 
   const getWordCount = (str: string) =>
     str.trim() === "" ? 0 : str.trim().split(/\s+/).length;
@@ -244,7 +253,32 @@ export default function CreateSection({
 
     try {
       let imageUrl = appIconUrl;
-      if (appIconPreview && !appIconUrl) {
+
+      if (useGeneratedImage) {
+        // Use the auto-generated image — fetch it as a blob and upload to Cloudinary
+        setLaunchStatus("Generating token image...");
+        try {
+          const genUrl = `${window.location.origin}/api/token-image?${new URLSearchParams({ name: appName || "TOKEN" }).toString()}`;
+          const blob = await fetch(genUrl).then((r) => r.blob());
+          const file = new File([blob], "token-image.png", { type: "image/png" });
+          const formData = new FormData();
+          formData.append("file", file);
+
+          const uploadRes = await fetch("/api/upload-image", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (uploadRes.ok) {
+            const uploadData = await uploadRes.json();
+            imageUrl = uploadData.url;
+            setAppIconUrl(imageUrl);
+          }
+        } catch (uploadErr) {
+          console.error("Generated image upload failed:", uploadErr);
+        }
+      } else if (appIconPreview && !appIconUrl) {
+        // User uploaded their own image
         setLaunchStatus("Uploading image...");
         try {
           const blob = await fetch(appIconPreview).then((r) => r.blob());
@@ -985,43 +1019,97 @@ export default function CreateSection({
                     </div>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <FieldLabel label="Image" optional />
-                    <div className="flex items-center gap-4 p-4 bg-bg-secondary/40 border border-border border-dashed rounded-2xl">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleImageChange}
-                        className="hidden"
-                        id="section-upload"
-                      />
-                      <label
-                        htmlFor="section-upload"
-                        className={`${appIconPreview ? "px-2" : "px-4"} ${appIconPreview ? "py-2" : "py-12"} bg-bg border border-border rounded-xl text-xs font-bold cursor-pointer hover:bg-bg-tertiary transition-colors`}
+                  <div className="space-y-2">
+                    <FieldLabel label="Token Image" />
+                    <div className="flex items-start gap-4 p-4 bg-bg-secondary/40 border border-border border-dashed rounded-2xl">
+                      {/* Generated image option */}
+                      <button
+                        type="button"
+                        onClick={() => setUseGeneratedImage(true)}
+                        className={`relative flex flex-col items-center gap-1.5 group ${
+                          useGeneratedImage
+                            ? "ring-2 ring-primary rounded-2xl p-1"
+                            : "p-1"
+                        }`}
                       >
-                        {!appIconPreview && <>Upload Image</>}
-                        {appIconPreview && (
+                        <img
+                          src={generatedImageUrl}
+                          alt="Generated preview"
+                          className="w-20 h-20 rounded-xl object-cover border border-border shadow-sm transition-transform group-hover:scale-105"
+                        />
+                        <span className="text-[10px] font-bold text-text-muted uppercase">
+                          Auto
+                        </span>
+                      </button>
+
+                      {/* Uploaded image option */}
+                      {appIconPreview && (
+                        <button
+                          type="button"
+                          onClick={() => setUseGeneratedImage(false)}
+                          className={`relative flex flex-col items-center gap-1.5 group ${
+                            !useGeneratedImage
+                              ? "ring-2 ring-primary rounded-2xl p-1"
+                              : "p-1"
+                          }`}
+                        >
                           <img
                             src={appIconPreview}
-                            className="w-24 h-24 rounded-lg object-cover"
-                            alt="preview"
+                            alt="Uploaded preview"
+                            className="w-20 h-20 rounded-xl object-cover border border-border shadow-sm transition-transform group-hover:scale-105"
                           />
-                        )}
-                      </label>
-                      {appIconPreview && (
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => {
-                              setAppIconPreview("");
-                              setAppIconUrl("");
-                            }}
-                            className="text-negative text-xs font-bold uppercase"
-                          >
-                            Remove
-                          </button>
-                        </div>
+                          <span className="text-[10px] font-bold text-text-muted uppercase">
+                            Yours
+                          </span>
+                        </button>
                       )}
+
+                      {/* Upload button */}
+                      <div className="flex flex-col items-center gap-1.5">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageChange}
+                          className="hidden"
+                          id="section-upload"
+                        />
+                        <label
+                          htmlFor="section-upload"
+                          className="w-20 h-20 flex items-center justify-center bg-bg border-2 border-dashed border-border rounded-xl hover:border-primary hover:bg-bg-tertiary transition-colors cursor-pointer"
+                        >
+                          <svg
+                            className="w-5 h-5 text-text-muted"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M12 4v16m8-8H4"
+                            />
+                          </svg>
+                        </label>
+                        <span className="text-[10px] font-bold text-text-muted uppercase">
+                          Upload
+                        </span>
+                      </div>
                     </div>
+
+                    {/* Remove uploaded image */}
+                    {appIconPreview && (
+                      <button
+                        onClick={() => {
+                          setAppIconPreview("");
+                          setAppIconUrl("");
+                          setUseGeneratedImage(true);
+                        }}
+                        className="text-negative text-[10px] font-bold uppercase tracking-widest"
+                      >
+                        Remove uploaded image
+                      </button>
+                    )}
                   </div>
 
                   <div className="space-y-3">
