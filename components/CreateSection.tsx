@@ -109,8 +109,6 @@ export default function CreateSection({
   const [creatorWallet, setCreatorWallet] = useState("");
   const [creatorEmail, setCreatorEmail] = useState("");
 
-  // Privy App ID for launchpad deployments
-  const [privyAppId, setPrivyAppId] = useState("");
 
   // Derive connected social accounts from Privy user
   const farcasterAccount = user?.linkedAccounts?.find(
@@ -204,7 +202,6 @@ export default function CreateSection({
       if (!appName || !appIdea || !audience) return false;
       if (appType === "Start from scratch") {
         if (!template || !appPrompt) return false;
-        if (template === "Launchpad" && !privyAppId) return false;
       } else {
         if (!category || !appUrl) return false;
       }
@@ -369,7 +366,6 @@ export default function CreateSection({
             rewardRecipientWallet: rewardAddress || creatorWallet,
             creatorEmail: creatorEmail || undefined,
             imageUrl: imageUrl || undefined,
-            privyAppId: privyAppId || undefined,
             website: tokenWebsite || undefined,
             twitter: tokenTwitter || undefined,
             telegram: tokenTelegram || undefined,
@@ -402,7 +398,6 @@ export default function CreateSection({
       setCategory("");
       setDuneQueryIds("");
       setAppType("Start from scratch");
-      setPrivyAppId("");
       setActiveSection("none");
 
       // Redirect after showing the toast briefly
@@ -627,31 +622,6 @@ export default function CreateSection({
                             />
                           </div>
 
-                          {template === "Launchpad" && (
-                            <div className="space-y-1.5">
-                              <FieldLabel label="Privy App ID" required />
-                              <input
-                                type="text"
-                                placeholder="e.g., clxxxxxxxxxxxxxxxxx"
-                                value={privyAppId}
-                                onChange={(e) => setPrivyAppId(e.target.value)}
-                                className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
-                              />
-                              <p className="text-xs text-text-muted/50 mt-1">
-                                Create a Privy app at{" "}
-                                <a
-                                  href="https://dashboard.privy.io"
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-primary hover:underline"
-                                >
-                                  dashboard.privy.io
-                                </a>{" "}
-                                and paste the App ID here. This is used for
-                                authentication on your deployed launchpad.
-                              </p>
-                            </div>
-                          )}
                         </>
                       )}
                     </>
@@ -1300,9 +1270,6 @@ export default function CreateSection({
                         !isCorrectNetwork ||
                         (appType === "Start from scratch" &&
                           (!appPrompt || !template || !audience)) ||
-                        (appType === "Start from scratch" &&
-                          template === "Launchpad" &&
-                          !privyAppId) ||
                         (appType === "Import existing app" && !appUrl)
                       }
                       className="w-full mt-4 py-4 text-xl bg-primary text-white rounded-full font-bold shadow-lg transition-all hover:bg-primary-hover disabled:opacity-20 active:scale-[0.98]"
