@@ -2,15 +2,19 @@ import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
 
+// Load font at build time so it works on Vercel edge
+const fontPromise = fetch(
+  new URL("../../../public/fonts/FunnelDisplay-Bold.ttf", import.meta.url)
+).then((res) => res.arrayBuffer());
+
 export async function GET(request: Request) {
-  const { origin, searchParams } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
 
-  const ticker = (searchParams.get("ticker") || searchParams.get("name") || "TOKEN").toUpperCase();
+  const ticker = (
+    searchParams.get("ticker") || searchParams.get("name") || "TOKEN"
+  ).toUpperCase();
 
-  // Load the Funnel Display Bold font from your public/fonts folder
-  const boldFont = await fetch(`${origin}/fonts/FunnelDisplay-Bold.ttf`).then(
-    (res) => res.arrayBuffer(),
-  );
+  const boldFont = await fontPromise;
 
   // Scaling logic to ensure text stays inside the circle graphic
   const nameLength = ticker.length;
@@ -20,6 +24,9 @@ export async function GET(request: Request) {
   else if (nameLength > 10) fontSize = 40;
   else if (nameLength > 8) fontSize = 52;
   else if (nameLength > 5) fontSize = 64;
+
+  // Build absolute URL for background image
+  const origin = new URL(request.url).origin;
 
   return new ImageResponse(
     <div
@@ -33,7 +40,7 @@ export async function GET(request: Request) {
         fontFamily: "FunnelDisplay",
       }}
     >
-      {/* Background Token Image from your public/images folder */}
+      {/* Background Token Image */}
       <img
         src={`${origin}/images/token-bg.png`}
         width="512"
