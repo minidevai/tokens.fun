@@ -48,6 +48,8 @@ export async function GET(request: NextRequest) {
 
     const data = await res.json();
 
+    console.log("[build-status] minidev response:", JSON.stringify(data));
+
     // Persist appUrl to DB when build completes so future page loads skip polling
     if (data.status === "completed" && data.appUrl) {
       try {

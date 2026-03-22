@@ -7,14 +7,6 @@ const VOLUME_THRESHOLD = parseFloat(
   process.env.NEXT_PUBLIC_VOLUME_THRESHOLD || "1"
 );
 
-interface BuildStatus {
-  status: string;
-  stageIndex: number;
-  totalStages: number;
-  stageName: string;
-  appUrl?: string;
-}
-
 interface AppPreviewProps {
   url: string;
   contractAddress: string;
@@ -23,67 +15,87 @@ interface AppPreviewProps {
 }
 
 export default function AppPreview({ url, contractAddress, volume24h }: AppPreviewProps) {
-  const [liveUrl, setLiveUrl] = useState(url || "");
-  const [buildStatus, setBuildStatus] = useState<BuildStatus | null>(null);
+  const [finalUrl, setFinalUrl] = useState(url || "");
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [isCompleted, setIsCompleted] = useState(!!url);
   const [stageHistory, setStageHistory] = useState<Record<number, string>>({});
 
   const volumeMet = volume24h >= VOLUME_THRESHOLD;
+  const activeUrl = finalUrl || previewUrl;
+  const isPreviewOnly = !!previewUrl && !finalUrl;
 
   useEffect(() => {
-    // Poll whenever volume is met and no live URL yet
-    if (liveUrl || !volumeMet) return;
+    if (finalUrl || !volumeMet) return;
 
     const poll = async () => {
       try {
-        const res = await fetch(
-          `/api/build-status?contractAddress=${contractAddress}`
-        );
+        const res = await fetch(`/api/build-status?contractAddress=${contractAddress}`);
         const data = await res.json();
 
-        // Update build status if we have valid stage data
-        if (data.stageIndex !== undefined && data.totalStages) {
-          setBuildStatus(data);
-          // Accumulate stage names so completed steps keep their real names
-          if (data.stageName) {
-            setStageHistory((prev) =>
-              prev[data.stageIndex] === data.stageName
-                ? prev
-                : { ...prev, [data.stageIndex]: data.stageName }
-            );
-          }
+        // Accumulate real stage names when API provides them
+        if (data.stageIndex !== undefined && data.stageName) {
+          setStageHistory((prev) =>
+            prev[data.stageIndex] === data.stageName
+              ? prev
+              : { ...prev, [data.stageIndex]: data.stageName }
+          );
         }
 
-        // Preview ready — show iframe
+        // Preview deployment ready — show iframe with preview badge
+        if (data.previewUrl && !previewUrl) {
+          setPreviewUrl(data.previewUrl);
+        }
+
+        // Final deployment done — switch to final URL
         if (data.status === "completed" && data.appUrl) {
-          // Mark all stages as complete in the UI, then switch to iframe
-          setBuildStatus(data);
-          setLiveUrl(data.appUrl);
+          setIsCompleted(true);
+          setTimeout(() => {
+            setFinalUrl(data.appUrl);
+            setPreviewUrl("");
+          }, 1500);
         }
       } catch (err) {
         console.error("Failed to poll build status:", err);
       }
     };
 
-    poll(); // Run immediately on mount
+    poll();
     const interval = setInterval(poll, 5000);
     return () => clearInterval(interval);
-  }, [contractAddress, liveUrl, volumeMet]);
+  }, [contractAddress, finalUrl, previewUrl, volumeMet]);
 
   return (
     <div className="w-full h-full p-4 rounded-[2.25rem] border overflow-hidden">
-      {liveUrl ? (
-        <iframe
-          id="app-preview"
-          title="App Preview"
-          src={liveUrl}
-          className="w-full h-[65vh] lg:h-full rounded-2xl"
-          sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-        />
+      {activeUrl ? (
+        <div className="relative w-full h-full">
+          <iframe
+            id="app-preview"
+            title="App Preview"
+            src={activeUrl}
+            className="w-full h-[65vh] lg:h-full rounded-2xl"
+            sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+          />
+          {/* Preview badge — shown while final deployment is still in progress */}
+          {isPreviewOnly && (
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-black/70 text-white text-xs font-medium px-3 py-1.5 rounded-full backdrop-blur-sm">
+              <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse" />
+              Preview Live — Final deployment in progress
+            </div>
+          )}
+          {/* Final live badge */}
+          {!isPreviewOnly && isCompleted && (
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-black/70 text-white text-xs font-medium px-3 py-1.5 rounded-full backdrop-blur-sm">
+              <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
+              Live
+            </div>
+          )}
+        </div>
       ) : (
         <div className="flex items-center justify-center h-full">
           <AppPreviewLogs
             volume24h={volume24h}
-            buildStatus={volumeMet ? buildStatus : null}
+            isCompleted={isCompleted}
+            hasPreview={!!previewUrl}
             stageHistory={stageHistory}
           />
         </div>

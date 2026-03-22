@@ -10,6 +10,8 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
+    console.log("[save-idea] sending to minidev:", MINIDEV_API_URL, "tokenAddress:", body.tokenAddress);
+
     const res = await fetch(`${MINIDEV_API_URL}/api/internal/idea`, {
       method: "POST",
       headers: {
@@ -20,11 +22,13 @@ export async function POST(request: NextRequest) {
     });
 
     const text = await res.text();
+    console.log("[save-idea] minidev response status:", res.status, "body:", text.slice(0, 500));
+
     let data;
     try {
       data = JSON.parse(text);
     } catch {
-      console.error("Backend returned non-JSON:", text.slice(0, 200));
+      console.error("[save-idea] backend returned non-JSON:", text.slice(0, 200));
       return NextResponse.json(
         { error: text || "Backend returned invalid response" },
         { status: res.status || 502 }
@@ -32,19 +36,23 @@ export async function POST(request: NextRequest) {
     }
 
     if (!res.ok) {
+      console.error("[save-idea] minidev rejected idea:", data);
       return NextResponse.json(data, { status: res.status });
     }
 
     // Persist the ideaId so we can poll build status later
     if (data.ideaId && body.tokenAddress) {
+      console.log("[save-idea] saving ideaId to DB:", data.ideaId, "for token:", body.tokenAddress);
       try {
         await db.update(deployedTokens)
           .set({ minidevIdeaId: data.ideaId })
           .where(eq(deployedTokens.tokenAddress, body.tokenAddress));
+        console.log("[save-idea] ideaId saved successfully");
       } catch (dbErr) {
-        console.error("Failed to save minidevIdeaId to DB:", dbErr);
-        // Non-fatal — still return the minidev response
+        console.error("[save-idea] failed to save minidevIdeaId to DB:", dbErr);
       }
+    } else {
+      console.warn("[save-idea] no ideaId in response — minidev did not return ideaId:", data);
     }
 
     return NextResponse.json(data);

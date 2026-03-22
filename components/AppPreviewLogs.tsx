@@ -1,86 +1,107 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { FaCircleNotch, FaCheckCircle } from "react-icons/fa";
 
 const VOLUME_THRESHOLD = parseFloat(
   process.env.NEXT_PUBLIC_VOLUME_THRESHOLD || "1"
 );
 
-// Fallback label list for stages we haven't seen real names for yet
-const STAGE_LABELS = [
-  "Analyzing your requirements",
-  "Setting up project structure",
-  "Installing dependencies",
-  "Writing application code",
-  "Creating UI components",
-  "Configuring build tools",
-  "Running tests & validation",
-  "Deploying to production",
+const STAGES = [
+  { text: "Hit the volume target" },
+  { text: "Analyzing your requirements" },
+  { text: "Setting up project structure" },
+  { text: "Installing dependencies" },
+  { text: "Writing application code" },
+  { text: "Creating UI components" },
+  { text: "Configuring build tools" },
+  { text: "Running tests & validation" },
+  { text: "Deploying preview" },   // idx 8 — previewUrl available after this
+  { text: "Final deployment" },    // idx 9 — appUrl available after this
 ];
 
-interface BuildStatus {
-  status: string;
-  stageIndex: number;
-  totalStages: number;
-  stageName: string;
-}
+const PREVIEW_STAGE_IDX = 8;
+const FINAL_STAGE_IDX = 9;
+
+const STAGE_DURATION = 5000;
 
 interface AppPreviewLogsProps {
   volume24h: number;
-  buildStatus?: BuildStatus | null;
+  isCompleted?: boolean;
+  hasPreview?: boolean;
   stageHistory?: Record<number, string>;
 }
 
 export default function AppPreviewLogs({
   volume24h,
-  buildStatus,
+  isCompleted = false,
+  hasPreview = false,
   stageHistory = {},
 }: AppPreviewLogsProps) {
+  const [currentStep, setCurrentStep] = useState(0);
   const volumeMet = volume24h >= VOLUME_THRESHOLD;
-  const isCompleted = buildStatus?.status === "completed";
-  const totalStages = buildStatus?.totalStages ?? 0;
-  const currentStageIndex = buildStatus?.stageIndex ?? -1;
 
-  // Build the display list for build stages:
-  // - Completed steps: use accumulated stageHistory (real names) or fallback label
-  // - Active step: use real stageName from API
-  // - Future steps: use hardcoded STAGE_LABELS or "Step N"
-  const stages = Array.from({ length: totalStages }, (_, i) => {
-    if (!isCompleted && i === currentStageIndex) return buildStatus!.stageName;
-    return stageHistory[i] ?? STAGE_LABELS[i] ?? `Step ${i + 1}`;
-  });
+  useEffect(() => {
+    if (!volumeMet) {
+      setCurrentStep(0);
+      return;
+    }
+
+    if (isCompleted) {
+      setCurrentStep(STAGES.length - 1);
+      return;
+    }
+
+    if (currentStep === 0) setCurrentStep(1);
+
+    const interval = setInterval(() => {
+      setCurrentStep((prev) => {
+        // If preview is ready, advance at least to the "Deploying preview" step
+        const minStep = hasPreview ? STAGES.length - 2 : prev;
+        const next = Math.max(minStep, prev + 1);
+        // Hold on last stage until fully completed
+        return Math.min(next, STAGES.length - 1);
+      });
+    }, STAGE_DURATION);
+
+    return () => clearInterval(interval);
+  }, [volumeMet, isCompleted, hasPreview]);
+
+  // When preview becomes available, jump to at least the preview step
+  useEffect(() => {
+    if (hasPreview && !isCompleted) {
+      setCurrentStep((prev) => Math.max(prev, STAGES.length - 2));
+    }
+  }, [hasPreview, isCompleted]);
+
+  // When completed, jump to last step
+  useEffect(() => {
+    if (isCompleted) {
+      setCurrentStep(STAGES.length - 1);
+    }
+  }, [isCompleted]);
 
   const progressPercent = !volumeMet
     ? Math.min(5, (volume24h / VOLUME_THRESHOLD) * 100)
     : isCompleted
       ? 100
-      : buildStatus
-        ? Math.round(((currentStageIndex + 1) / totalStages) * 100)
-        : 5;
-
-  const stepLabel = !volumeMet
-    ? `$${volume24h.toFixed(2)} / $${VOLUME_THRESHOLD.toFixed(2)}`
-    : isCompleted
-      ? "Complete"
-      : buildStatus
-        ? `${currentStageIndex + 1} / ${totalStages} Steps`
-        : "Starting...";
+      : Math.round(((currentStep + 1) / STAGES.length) * 100);
 
   const statusLabel = !volumeMet
     ? "Idea"
     : isCompleted
       ? "App Ready!"
-      : buildStatus
-        ? "Building App..."
-        : "Queued";
+      : hasPreview
+        ? "Preview Live..."
+        : "Building App...";
 
-  const currentDescription = !volumeMet
-    ? "Hit the volume target and your app gets built."
+  const stepLabel = !volumeMet
+    ? `$${volume24h.toFixed(2)} / $${VOLUME_THRESHOLD.toFixed(2)}`
     : isCompleted
-      ? "Your app is live. Loading preview..."
-      : buildStatus
-        ? buildStatus.stageName
-        : "Build is queued and will start shortly...";
+      ? "Complete"
+      : `${currentStep + 1} / ${STAGES.length} Steps`;
+
+  const currentStageText = stageHistory[currentStep] ?? STAGES[currentStep]?.text ?? "";
 
   return (
     <div className="w-full h-full flex flex-col overflow-hidden">
@@ -90,90 +111,62 @@ export default function AppPreviewLogs({
           <div className="absolute left-[7px] top-2 bottom-2 w-[1px] bg-border z-0" />
 
           <div className="space-y-8">
-            {/* Step 0: Volume gate — always first */}
-            <div className="relative flex items-start gap-4 z-10">
-              <div className="flex-shrink-0 mt-0.5 bg-bg ring-4 ring-bg">
-                {volumeMet ? (
-                  <FaCheckCircle className="w-4 h-4 text-green-500" />
-                ) : (
-                  <div className="relative flex items-center justify-center">
-                    <div className="absolute w-4 h-4 bg-green-500/20 rounded-full animate-ping" />
-                    <FaCircleNotch className="w-4 h-4 text-green-500 animate-spin" />
-                  </div>
-                )}
-              </div>
-              <div className="flex flex-col -mt-1 flex-1">
-                <span
-                  className={`text-sm transition-all duration-300 ${
-                    volumeMet
-                      ? "text-text-muted line-through decoration-border"
-                      : "font-bold text-text"
-                  }`}
-                >
-                  Hit the volume target
-                </span>
-                {!volumeMet && (
-                  <span className="text-xs text-text-muted mt-0.5">
-                    ${volume24h.toFixed(2)} / ${VOLUME_THRESHOLD.toFixed(2)} 24h volume
-                  </span>
-                )}
-              </div>
-            </div>
+            {STAGES.map((stage, idx) => {
+              const isFinished =
+                isCompleted || idx < currentStep || (idx === 0 && volumeMet);
+              const isActive = !isCompleted && idx === currentStep;
+              const stageText = stageHistory[idx] ?? stage.text;
 
-            {/* Build stages — shown once volume is met */}
-            {volumeMet &&
-              (stages.length > 0 ? (
-                stages.map((stageText, idx) => {
-                  const isFinished = isCompleted || idx < currentStageIndex;
-                  const isActive = !isCompleted && idx === currentStageIndex;
+              return (
+                <div key={idx}>
+                  <div className="relative flex items-start gap-4 z-10">
+                    <div className="flex-shrink-0 mt-0.5 bg-bg ring-4 ring-bg">
+                      {isFinished ? (
+                        <FaCheckCircle className="w-4 h-4 text-green-500" />
+                      ) : isActive ? (
+                        <div className="relative flex items-center justify-center">
+                          <div className="absolute w-4 h-4 bg-green-500/20 rounded-full animate-ping" />
+                          <FaCircleNotch className="w-4 h-4 text-green-500 animate-spin" />
+                        </div>
+                      ) : (
+                        <div className="w-3.5 h-3.5 rounded-full border-2 border-border ml-[1px]" />
+                      )}
+                    </div>
 
-                  return (
-                    <div key={idx} className="relative flex items-start gap-4 z-10">
-                      <div className="flex-shrink-0 mt-0.5 bg-bg ring-4 ring-bg">
-                        {isFinished ? (
-                          <FaCheckCircle className="w-4 h-4 text-green-500" />
-                        ) : isActive ? (
-                          <div className="relative flex items-center justify-center">
-                            <div className="absolute w-4 h-4 bg-green-500/20 rounded-full animate-ping" />
-                            <FaCircleNotch className="w-4 h-4 text-green-500 animate-spin" />
-                          </div>
-                        ) : (
-                          <div className="w-3.5 h-3.5 rounded-full border-2 border-border ml-[1px]" />
-                        )}
-                      </div>
-                      <div className="flex flex-col -mt-1 flex-1">
-                        <span
-                          className={`text-sm transition-all duration-300 ${
-                            isActive
-                              ? "font-bold text-text"
-                              : isFinished
-                                ? "text-text-muted line-through decoration-border"
-                                : "text-text-muted/50"
-                          }`}
-                        >
-                          {stageText}
+                    <div className="flex flex-col -mt-1 flex-1">
+                      <span
+                        className={`text-sm transition-all duration-300 ${
+                          isActive
+                            ? "font-bold text-text"
+                            : isFinished
+                              ? "text-text-muted line-through decoration-border"
+                              : "text-text-muted/50"
+                        }`}
+                      >
+                        {stageText}
+                      </span>
+                      {idx === 0 && !volumeMet && (
+                        <span className="text-xs text-text-muted mt-0.5">
+                          ${volume24h.toFixed(2)} / ${VOLUME_THRESHOLD.toFixed(2)} 24h volume
                         </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Preview Live marker — shown between preview and final stage */}
+                  {idx === PREVIEW_STAGE_IDX && hasPreview && (
+                    <div className="relative flex items-center gap-3 z-10 mt-4">
+                      <div className="flex-shrink-0 w-4 flex justify-center">
+                        <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
                       </div>
+                      <span className="text-xs font-semibold text-yellow-500">
+                        Preview Live — finalizing...
+                      </span>
                     </div>
-                  );
-                })
-              ) : (
-                // Volume met but no stage data yet — queued
-                <div className="relative flex items-start gap-4 z-10">
-                  <div className="flex-shrink-0 mt-0.5 bg-bg ring-4 ring-bg">
-                    <div className="relative flex items-center justify-center">
-                      <div className="absolute w-4 h-4 bg-green-500/20 rounded-full animate-ping" />
-                      <FaCircleNotch className="w-4 h-4 text-green-500/60 animate-spin" />
-                    </div>
-                  </div>
-                  <div className="flex flex-col -mt-1 flex-1">
-                    <span className="text-sm font-bold text-text">Queued for build</span>
-                    <span className="text-xs text-text-muted mt-0.5">
-                      Waiting for a builder to pick this up...
-                    </span>
-                  </div>
+                  )}
                 </div>
-              ))}
+              );
+            })}
           </div>
         </div>
       </div>
@@ -196,7 +189,13 @@ export default function AppPreviewLogs({
           />
         </div>
 
-        <p className="text-xs text-text-muted mt-3">{currentDescription}</p>
+        <p className="text-xs text-text-muted mt-3">
+          {!volumeMet
+            ? "Hit the volume target and your app gets built."
+            : isCompleted
+              ? "Your app is live. Loading preview..."
+              : `Currently: ${currentStageText}`}
+        </p>
       </div>
     </div>
   );
