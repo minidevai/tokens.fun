@@ -34,6 +34,8 @@ export async function GET(request: NextRequest) {
 
     const { buildStatus, previewUrl, appUrl, setupUrl } = tokens[0];
 
+    console.log(`[app-status] ${contractAddress} → status=${buildStatus}, previewUrl=${previewUrl ? 'yes' : 'no'}, appUrl=${appUrl ? 'yes' : 'no'}, setupUrl=${setupUrl ? 'yes' : 'no'}`);
+
     return NextResponse.json({
       status: buildStatus ?? "pending",
       previewUrl: previewUrl ?? null,

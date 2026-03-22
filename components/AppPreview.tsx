@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import AppPreviewLogs from "./AppPreviewLogs";
 
 const VOLUME_THRESHOLD = parseFloat(
@@ -19,29 +19,57 @@ export default function AppPreview({ url, contractAddress, volume24h }: AppPrevi
   const [previewUrl, setPreviewUrl] = useState("");
   const [isCompleted, setIsCompleted] = useState(!!url);
   const [setupUrl, setSetupUrl] = useState("");
+  const [buildStatus, setBuildStatus] = useState<string>("pending");
 
   const volumeMet = volume24h >= VOLUME_THRESHOLD;
   const activeUrl = finalUrl || previewUrl;
   const isPreviewOnly = !!previewUrl && !finalUrl;
 
+  // Track whether we've ever seen volume met or a non-pending status
+  // so we keep polling even if volume24h fluctuates
+  const shouldPollRef = useRef(false);
+  if (volumeMet || buildStatus !== "pending") {
+    shouldPollRef.current = true;
+  }
+
   useEffect(() => {
-    // Once we have the final URL, stop polling
-    if (finalUrl || !volumeMet) return;
+    // Already have the final URL — nothing to poll for
+    if (finalUrl) {
+      console.log("[AppPreview] finalUrl already set, skipping poll:", finalUrl);
+      return;
+    }
+
+    // Volume not met and no build activity yet — don't poll
+    if (!shouldPollRef.current) {
+      console.log("[AppPreview] volume not met and no build activity, skipping poll. volume24h:", volume24h, "threshold:", VOLUME_THRESHOLD);
+      return;
+    }
+
+    console.log("[AppPreview] Starting poll for contractAddress:", contractAddress);
 
     const poll = async () => {
       try {
         const res = await fetch(`/api/app-status?contractAddress=${contractAddress}`);
         const data = await res.json();
 
+        console.log("[AppPreview] poll response:", JSON.stringify(data));
+
+        if (data.status && data.status !== buildStatus) {
+          setBuildStatus(data.status);
+        }
+
         if (data.previewUrl && !previewUrl) {
+          console.log("[AppPreview] setting previewUrl:", data.previewUrl);
           setPreviewUrl(data.previewUrl);
         }
 
         if (data.setupUrl && !setupUrl) {
+          console.log("[AppPreview] setting setupUrl:", data.setupUrl);
           setSetupUrl(data.setupUrl);
         }
 
         if (data.status === "completed" && data.appUrl) {
+          console.log("[AppPreview] build completed, appUrl:", data.appUrl);
           setIsCompleted(true);
           setTimeout(() => {
             setFinalUrl(data.appUrl);
@@ -56,7 +84,7 @@ export default function AppPreview({ url, contractAddress, volume24h }: AppPrevi
     poll();
     const interval = setInterval(poll, 8000);
     return () => clearInterval(interval);
-  }, [contractAddress, finalUrl, previewUrl, volumeMet]);
+  }, [contractAddress, finalUrl]);
 
   return (
     <div className="w-full h-full p-4 rounded-[2.25rem] border overflow-hidden">
