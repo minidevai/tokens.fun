@@ -85,12 +85,12 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
     onClose();
   };
 
-  // Build the generated image URL from the token name
+  // Build the generated image URL from the ticker
   const generatedImageUrl = useMemo(() => {
-    const name = tokenName.trim() || tokenSymbol.trim() || "TOKEN";
-    const params = new URLSearchParams({ name });
+    const ticker = tokenSymbol.trim() || "TOKEN";
+    const params = new URLSearchParams({ ticker });
     return `/api/token-image?${params.toString()}`;
-  }, [tokenName, tokenSymbol]);
+  }, [tokenSymbol]);
 
   const handleLaunch = async () => {
     // 1. Determine the final image URL based on user's selection
@@ -101,7 +101,7 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
       finalImageUrl = appIconPreview;
     } else {
       // Use the auto-generated image
-      const params = new URLSearchParams({ name: tokenName || "TOKEN" });
+      const params = new URLSearchParams({ ticker: tokenSymbol || "TOKEN" });
       finalImageUrl = `${window.location.origin}/api/token-image?${params.toString()}`;
     }
 

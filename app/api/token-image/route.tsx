@@ -5,7 +5,7 @@ export const runtime = "edge";
 export async function GET(request: Request) {
   const { origin, searchParams } = new URL(request.url);
 
-  const name = (searchParams.get("name") || "TOKEN").toUpperCase();
+  const ticker = (searchParams.get("ticker") || searchParams.get("name") || "TOKEN").toUpperCase();
 
   // Load the Funnel Display Bold font from your public/fonts folder
   const boldFont = await fetch(`${origin}/fonts/FunnelDisplay-Bold.ttf`).then(
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   );
 
   // Scaling logic to ensure text stays inside the circle graphic
-  const nameLength = name.length;
+  const nameLength = ticker.length;
   let fontSize = 80;
 
   if (nameLength > 12) fontSize = 32;
@@ -44,20 +44,20 @@ export async function GET(request: Request) {
         }}
       />
 
-      {/* Token Name Overlay */}
+      {/* Token Ticker Overlay */}
       <div
         style={{
           fontSize: `${fontSize}px`,
           fontWeight: 700,
           color: "white",
           textAlign: "center",
-          padding: "0 60px", // Increased padding slightly to protect the inner ring
+          padding: "0 60px",
           textTransform: "uppercase",
           display: "flex",
           lineHeight: 1,
         }}
       >
-        {name}
+        ${ticker}
       </div>
     </div>,
     {

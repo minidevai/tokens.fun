@@ -195,12 +195,12 @@ export default function CreateSection({
     }
   };
 
-  // Auto-generated image URL based on token name/symbol
+  // Auto-generated image URL based on ticker
   const generatedImageUrl = useMemo(() => {
-    const name = appName.trim() || tokenSymbol.trim() || "TOKEN";
-    const params = new URLSearchParams({ name });
+    const ticker = tokenSymbol.trim() || "TOKEN";
+    const params = new URLSearchParams({ ticker });
     return `/api/token-image?${params.toString()}`;
-  }, [appName, tokenSymbol]);
+  }, [tokenSymbol]);
 
   const getWordCount = (str: string) =>
     str.trim() === "" ? 0 : str.trim().split(/\s+/).length;
@@ -258,7 +258,7 @@ export default function CreateSection({
         // Use the auto-generated image — fetch it as a blob and upload to Cloudinary
         setLaunchStatus("Generating token image...");
         try {
-          const genUrl = `${window.location.origin}/api/token-image?${new URLSearchParams({ name: appName || "TOKEN" }).toString()}`;
+          const genUrl = `${window.location.origin}/api/token-image?${new URLSearchParams({ ticker: tokenSymbol || "TOKEN" }).toString()}`;
           const blob = await fetch(genUrl).then((r) => r.blob());
           const file = new File([blob], "token-image.png", { type: "image/png" });
           const formData = new FormData();
