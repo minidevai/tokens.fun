@@ -2,10 +2,18 @@ import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
 
-// Load font at build time so it works on Vercel edge
+// Load font and background image at build time so they work on Vercel edge
 const fontPromise = fetch(
   new URL("../../../public/fonts/FunnelDisplay-Bold.ttf", import.meta.url)
 ).then((res) => res.arrayBuffer());
+
+const bgImagePromise = fetch(
+  new URL("../../../public/images/token-bg.png", import.meta.url)
+).then((res) => res.arrayBuffer())
+ .then((buf) => {
+   const base64 = Buffer.from(buf).toString("base64");
+   return `data:image/png;base64,${base64}`;
+ });
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -14,7 +22,7 @@ export async function GET(request: Request) {
     searchParams.get("ticker") || searchParams.get("name") || "TOKEN"
   ).toUpperCase();
 
-  const boldFont = await fontPromise;
+  const [boldFont, bgDataUrl] = await Promise.all([fontPromise, bgImagePromise]);
 
   // Scaling logic to ensure text stays inside the circle graphic
   const nameLength = ticker.length;
@@ -24,9 +32,6 @@ export async function GET(request: Request) {
   else if (nameLength > 10) fontSize = 40;
   else if (nameLength > 8) fontSize = 52;
   else if (nameLength > 5) fontSize = 64;
-
-  // Build absolute URL for background image
-  const origin = new URL(request.url).origin;
 
   return new ImageResponse(
     <div
@@ -42,7 +47,7 @@ export async function GET(request: Request) {
     >
       {/* Background Token Image */}
       <img
-        src={`${origin}/images/token-bg.png`}
+        src={bgDataUrl}
         width="512"
         height="512"
         style={{
