@@ -57,7 +57,7 @@ export async function GET(request: Request) {
           lineHeight: 1,
         }}
       >
-        ${ticker}
+        {"$"}{ticker}
       </div>
     </div>,
     {
