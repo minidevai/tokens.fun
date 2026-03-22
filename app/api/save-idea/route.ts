@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 
 const MINIDEV_API_URL = process.env.MINIDEV_INTERNAL_API_URL || process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_URL || "https://api.minidev.fun";
 const MINIDEV_API_KEY = process.env.MINIDEV_INTERNAL_API_KEY || process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_KEY || "";
+const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://tokens.fun";
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,13 +13,19 @@ export async function POST(request: NextRequest) {
 
     console.log("[save-idea] sending to minidev:", MINIDEV_API_URL, "tokenAddress:", body.tokenAddress);
 
+    const webhookUrl = `${BASE_URL}/api/webhook/build-complete`;
+
     const res = await fetch(`${MINIDEV_API_URL}/api/internal/idea`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-internal-api-key": MINIDEV_API_KEY,
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        ...body,
+        webhookUrl,
+        webhookSecret: MINIDEV_API_KEY,
+      }),
     });
 
     const text = await res.text();
@@ -40,19 +47,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(data, { status: res.status });
     }
 
-    // Persist the ideaId so we can poll build status later
-    if (data.ideaId && body.tokenAddress) {
-      console.log("[save-idea] saving ideaId to DB:", data.ideaId, "for token:", body.tokenAddress);
+    // Persist the ideaId so we can poll build status later (minidev returns ideaId OR projectId)
+    const resolvedIdeaId = data.ideaId || data.projectId;
+    if (resolvedIdeaId && body.tokenAddress) {
+      console.log("[save-idea] saving ideaId to DB:", resolvedIdeaId, "for token:", body.tokenAddress);
       try {
         await db.update(deployedTokens)
-          .set({ minidevIdeaId: data.ideaId })
+          .set({ minidevIdeaId: resolvedIdeaId })
           .where(eq(deployedTokens.tokenAddress, body.tokenAddress));
         console.log("[save-idea] ideaId saved successfully");
       } catch (dbErr) {
         console.error("[save-idea] failed to save minidevIdeaId to DB:", dbErr);
       }
     } else {
-      console.warn("[save-idea] no ideaId in response — minidev did not return ideaId:", data);
+      console.warn("[save-idea] no ideaId/projectId in response:", data);
     }
 
     return NextResponse.json(data);
