@@ -10,6 +10,7 @@ interface AppPreviewLogsProps {
   volume24h: number;
   isCompleted?: boolean;
   hasPreview?: boolean;
+  setupUrl?: string;
 }
 
 type StageStatus = "done" | "active" | "pending";
@@ -18,14 +19,20 @@ interface Stage {
   text: string;
   status: StageStatus;
   note?: string;
+  actionUrl?: string;
+  actionLabel?: string;
 }
 
 export default function AppPreviewLogs({
   volume24h,
   isCompleted = false,
   hasPreview = false,
+  setupUrl,
 }: AppPreviewLogsProps) {
   const volumeMet = volume24h >= VOLUME_THRESHOLD;
+
+  // Show configure step when setupUrl is available and not yet completed
+  const needsConfigure = !!setupUrl && !isCompleted;
 
   const stages: Stage[] = [
     {
@@ -44,8 +51,14 @@ export default function AppPreviewLogs({
       status: !volumeMet ? "pending" : isCompleted ? "done" : hasPreview ? "done" : "pending",
     },
     {
+      text: "Configure your app",
+      status: !volumeMet ? "pending" : isCompleted ? "done" : needsConfigure ? "active" : "pending",
+      actionUrl: needsConfigure ? setupUrl : undefined,
+      actionLabel: "Configure",
+    },
+    {
       text: "Final deployment",
-      status: !volumeMet ? "pending" : isCompleted ? "done" : hasPreview ? "active" : "pending",
+      status: !volumeMet ? "pending" : isCompleted ? "done" : "pending",
     },
   ];
 
@@ -100,17 +113,29 @@ export default function AppPreviewLogs({
                 </div>
 
                 <div className="flex flex-col -mt-1 flex-1">
-                  <span
-                    className={`text-sm transition-all duration-300 ${
-                      stage.status === "active"
-                        ? "font-bold text-text"
-                        : stage.status === "done"
-                          ? "text-text-muted line-through decoration-border"
-                          : "text-text-muted/50"
-                    }`}
-                  >
-                    {stage.text}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-sm transition-all duration-300 ${
+                        stage.status === "active"
+                          ? "font-bold text-text"
+                          : stage.status === "done"
+                            ? "text-text-muted line-through decoration-border"
+                            : "text-text-muted/50"
+                      }`}
+                    >
+                      {stage.text}
+                    </span>
+                    {stage.actionUrl && stage.status === "active" && (
+                      <a
+                        href={stage.actionUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-primary text-white rounded-full hover:bg-primary/90 transition-colors whitespace-nowrap"
+                      >
+                        {stage.actionLabel || "Action"}
+                      </a>
+                    )}
+                  </div>
                   {stage.note && (
                     <span className="text-xs text-text-muted mt-0.5">{stage.note}</span>
                   )}

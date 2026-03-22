@@ -29,6 +29,7 @@ export async function POST(request: NextRequest) {
     status: string;
     previewUrl?: string;
     appUrl?: string;
+    setupUrl?: string;
   };
 
   try {
@@ -37,13 +38,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const { ideaId, status, previewUrl, appUrl } = body;
+  const { ideaId, status, previewUrl, appUrl, setupUrl } = body;
 
   if (!ideaId || !status) {
     return NextResponse.json({ error: "ideaId and status are required" }, { status: 400 });
   }
 
-  console.log("[webhook/build-complete] received:", { ideaId, status, previewUrl, appUrl });
+  console.log("[webhook/build-complete] received:", { ideaId, status, previewUrl, appUrl, setupUrl });
 
   try {
     const updateFields: Record<string, string> = {
@@ -52,6 +53,7 @@ export async function POST(request: NextRequest) {
 
     if (previewUrl) updateFields.minidevPreviewUrl = previewUrl;
     if (appUrl) updateFields.appUrl = appUrl;
+    if (setupUrl) updateFields.minidevSetupUrl = setupUrl;
 
     const result = await db
       .update(deployedTokens)

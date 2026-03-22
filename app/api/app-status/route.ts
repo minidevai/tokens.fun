@@ -22,6 +22,7 @@ export async function GET(request: NextRequest) {
         buildStatus: deployedTokens.minidevBuildStatus,
         previewUrl: deployedTokens.minidevPreviewUrl,
         appUrl: deployedTokens.appUrl,
+        setupUrl: deployedTokens.minidevSetupUrl,
       })
       .from(deployedTokens)
       .where(eq(deployedTokens.tokenAddress, contractAddress))
@@ -31,12 +32,13 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ status: "not_found" });
     }
 
-    const { buildStatus, previewUrl, appUrl } = tokens[0];
+    const { buildStatus, previewUrl, appUrl, setupUrl } = tokens[0];
 
     return NextResponse.json({
       status: buildStatus ?? "pending",
       previewUrl: previewUrl ?? null,
       appUrl: appUrl ?? null,
+      setupUrl: setupUrl ?? null,
     });
   } catch (error) {
     console.error("[app-status] DB error:", error);

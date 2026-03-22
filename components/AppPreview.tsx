@@ -18,6 +18,7 @@ export default function AppPreview({ url, contractAddress, volume24h }: AppPrevi
   const [finalUrl, setFinalUrl] = useState(url || "");
   const [previewUrl, setPreviewUrl] = useState("");
   const [isCompleted, setIsCompleted] = useState(!!url);
+  const [setupUrl, setSetupUrl] = useState("");
 
   const volumeMet = volume24h >= VOLUME_THRESHOLD;
   const activeUrl = finalUrl || previewUrl;
@@ -34,6 +35,10 @@ export default function AppPreview({ url, contractAddress, volume24h }: AppPrevi
 
         if (data.previewUrl && !previewUrl) {
           setPreviewUrl(data.previewUrl);
+        }
+
+        if (data.setupUrl && !setupUrl) {
+          setSetupUrl(data.setupUrl);
         }
 
         if (data.status === "completed" && data.appUrl) {
@@ -83,6 +88,7 @@ export default function AppPreview({ url, contractAddress, volume24h }: AppPrevi
             volume24h={volume24h}
             isCompleted={isCompleted}
             hasPreview={!!previewUrl}
+            setupUrl={setupUrl}
           />
         </div>
       )}
