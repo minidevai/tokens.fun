@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import GeckoTerminal from "@/components/GeckoTerminal";
 import AppPreview from "@/components/AppPreview";
+
+const VOLUME_REFRESH_MS = 2 * 60 * 1000; // 2 minutes
 
 interface TokenViewSectionProps {
   poolAddress: string | null;
@@ -21,9 +23,28 @@ export default function TokenViewSection({
   appUrl,
   minidevIdeaId,
   tokenSource,
-  volume24h,
+  volume24h: initialVolume24h,
 }: TokenViewSectionProps) {
   const [activeTab, setActiveTab] = useState<"gecko" | "preview">("gecko");
+  const [volume24h, setVolume24h] = useState(initialVolume24h);
+
+  useEffect(() => {
+    const fetchVolume = async () => {
+      try {
+        const res = await fetch(`/api/market-data?tokenAddress=${contractAddress}&live=true`);
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json.success && json.data?.volume?.h24 !== undefined) {
+          setVolume24h(json.data.volume.h24);
+        }
+      } catch {
+        // silent — keep existing value
+      }
+    };
+
+    const interval = setInterval(fetchVolume, VOLUME_REFRESH_MS);
+    return () => clearInterval(interval);
+  }, [contractAddress]);
 
   return (
     <section className="flex flex-col h-full">
