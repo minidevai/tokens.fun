@@ -5,3 +5,9 @@ builder = "NIXPACKS"
 startCommand = "npm run start"
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 10
+
+# ─── Dune Revenue Cron ────────────────────────────────────────────────────────
+# In Railway: add a second service (Cron type) pointing to this repo.
+# Command : npm run cron:refresh-dune
+# Schedule: 0 */6 * * *   (every 6 hours)
+# Env vars required: DATABASE_URL, DUNE_API_KEY, DUNE_MASTER_QUERY_ID
