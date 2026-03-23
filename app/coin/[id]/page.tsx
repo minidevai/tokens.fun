@@ -154,9 +154,13 @@ async function fetchSocialProfile(
 }
 
 async function fetchTokenDuneRevenue(queryId: string, revenueColumn: string): Promise<number | null> {
+  // Validate inputs
+  if (!/^\d+$/.test(queryId.trim())) return null;
+  if (!revenueColumn.trim()) return null;
+
   try {
     const res = await fetch(
-      `https://api.dune.com/api/v1/query/${queryId}/results`,
+      `https://api.dune.com/api/v1/query/${queryId.trim()}/results`,
       {
         headers: { "X-Dune-API-Key": process.env.DUNE_API_KEY! },
         next: { revalidate: 1800 }, // 30 min cache
@@ -164,10 +168,15 @@ async function fetchTokenDuneRevenue(queryId: string, revenueColumn: string): Pr
     );
     if (!res.ok) return null;
     const data = await res.json();
-    const rows: any[] = data?.result?.rows || [];
+    const rows: unknown[] = data?.result?.rows;
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+
     let total = 0;
     for (const row of rows) {
-      total += Number(row[revenueColumn]) || 0;
+      if (typeof row !== "object" || row === null) continue;
+      const raw = (row as Record<string, unknown>)[revenueColumn.trim()];
+      const val = Number(raw);
+      if (Number.isFinite(val) && val >= 0) total += val;
     }
     return total > 0 ? total : null;
   } catch (error) {
@@ -208,7 +217,7 @@ export default async function CoinPage({ params }: Props) {
     ),
     queryId && revenueColumn
       ? fetchTokenDuneRevenue(queryId, revenueColumn)
-      : token.tokenAdmin
+      : !queryId && token.tokenAdmin
         ? fetchDuneRevenue(token.tokenAdmin)
         : Promise.resolve(null),
   ]);

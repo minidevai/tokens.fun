@@ -297,7 +297,12 @@ export default function CreateSection({
         if (!category || !appUrl) return false;
       }
     }
-    // Socials and Revenue don't have hard blocks
+    if (activeSection === "revenue") {
+      // If a Dune query ID is provided, the column name is required
+      if (appType === "Import existing app" && duneQueryIds.trim() && !duneRevenueColumn.trim()) {
+        return false;
+      }
+    }
     return true;
   };
 
@@ -1045,17 +1050,30 @@ export default function CreateSection({
                       </div>
 
                       <div className="space-y-1.5">
-                        <FieldLabel label="Revenue Column Name" optional />
+                        <FieldLabel
+                          label="Revenue Column Name"
+                          optional={!duneQueryIds.trim()}
+                        />
                         <input
                           type="text"
                           placeholder="e.g., revenue_usd"
                           value={duneRevenueColumn}
                           onChange={(e) => setDuneRevenueColumn(e.target.value)}
-                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
+                          className={`w-full px-4 py-3 bg-bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all ${
+                            duneQueryIds.trim() && !duneRevenueColumn.trim()
+                              ? "border-red-400"
+                              : "border-border"
+                          }`}
                         />
-                        <p className="text-xs text-text-muted/50 mt-1">
-                          The exact column name in your query results that contains the revenue value. Open your Dune query, check the results table, and copy the column header exactly (e.g. <code>revenue_usd</code>, <code>total_fees</code>).
-                        </p>
+                        {duneQueryIds.trim() && !duneRevenueColumn.trim() ? (
+                          <p className="text-xs text-red-400 mt-1">
+                            Required when a Dune Query ID is provided.
+                          </p>
+                        ) : (
+                          <p className="text-xs text-text-muted/50 mt-1">
+                            The exact column name in your query results that holds the revenue value. Open your Dune query, check the results table, and copy the column header exactly (e.g. <code>revenue_usd</code>, <code>total_fees</code>).
+                          </p>
+                        )}
                       </div>
                     </div>
                   )}
