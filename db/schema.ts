@@ -142,6 +142,7 @@ export const deployedTokens = pgTable("deployed_tokens", {
   tokenSource: varchar("token_source", { length: 20 }).default("minidev"), // 'minidev' or 'external'
   appUrl: text("app_url"), // External app URL for preview iframe
   duneQueryIds: jsonb("dune_query_ids").$type<string[]>(),
+  duneRevenueColumn: text("dune_revenue_column"), // column name in Dune query result that holds revenue (e.g. "revenue_usd")
   duneRevenueCached: text("dune_revenue_cached"), // stored as string for precision (USD)
   duneLastFetchedAt: timestamp("dune_last_fetched_at"),
 

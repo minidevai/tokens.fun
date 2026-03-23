@@ -68,6 +68,7 @@ interface DeploymentConfig {
   tokenSource?: "minidev" | "external";
   appUrl?: string;
   duneQueryIds?: string[];
+  duneRevenueColumn?: string;
   // Referral
   referrerWallet?: string;
   referralCode?: string;
@@ -450,6 +451,7 @@ export function useTokenDeployment() {
               tokenSource: config.tokenSource || "minidev",
               appUrl: config.appUrl || undefined,
               duneQueryIds: config.duneQueryIds?.length ? config.duneQueryIds : undefined,
+              duneRevenueColumn: config.duneRevenueColumn || undefined,
               referrerWallet: config.referrerWallet || null,
               referralCode: config.referralCode || null,
               // Creator social accounts

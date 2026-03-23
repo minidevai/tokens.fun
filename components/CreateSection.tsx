@@ -86,6 +86,7 @@ export default function CreateSection({
 
   // Revenue Section State (Import mode)
   const [duneQueryIds, setDuneQueryIds] = useState("");
+  const [duneRevenueColumn, setDuneRevenueColumn] = useState("");
 
   // Vault/Config State
   const [enableVault, setEnableVault] = useState(false);
@@ -132,6 +133,7 @@ export default function CreateSection({
       if (draft.tokenSymbol) setTokenSymbol(draft.tokenSymbol);
       if (draft.devBuyAmount) setDevBuyAmount(draft.devBuyAmount);
       if (draft.duneQueryIds) setDuneQueryIds(draft.duneQueryIds);
+      if (draft.duneRevenueColumn) setDuneRevenueColumn(draft.duneRevenueColumn);
       if (draft.tokenWebsite) setTokenWebsite(draft.tokenWebsite);
       if (draft.tokenTwitter) setTokenTwitter(draft.tokenTwitter);
       if (draft.tokenTelegram) setTokenTelegram(draft.tokenTelegram);
@@ -150,13 +152,13 @@ export default function CreateSection({
   useEffect(() => {
     const draft = {
       appType, appName, appIdea, audience, template, appPrompt, selectedTheme,
-      category, appUrl, tokenSymbol, devBuyAmount, duneQueryIds,
+      category, appUrl, tokenSymbol, devBuyAmount, duneQueryIds, duneRevenueColumn,
       tokenWebsite, tokenTwitter, tokenTelegram, tokenFarcaster, creatorEmail,
     };
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* quota */ }
   }, [
     appType, appName, appIdea, audience, template, appPrompt, selectedTheme,
-    category, appUrl, tokenSymbol, devBuyAmount, duneQueryIds,
+    category, appUrl, tokenSymbol, devBuyAmount, duneQueryIds, duneRevenueColumn,
     tokenWebsite, tokenTwitter, tokenTelegram, tokenFarcaster, creatorEmail,
   ]);
 
@@ -393,10 +395,7 @@ export default function CreateSection({
 
       const parsedDuneQueryIds =
         appType === "Import existing app" && duneQueryIds.trim()
-          ? duneQueryIds
-              .split(",")
-              .map((id) => id.trim())
-              .filter(Boolean)
+          ? [duneQueryIds.trim()]
           : undefined;
 
       const isTemplateToken = appType === "Start from scratch" && !!template;
@@ -445,6 +444,10 @@ export default function CreateSection({
             ? appUrl.trim()
             : undefined,
         duneQueryIds: parsedDuneQueryIds,
+        duneRevenueColumn:
+          appType === "Import existing app" && duneRevenueColumn.trim()
+            ? duneRevenueColumn.trim()
+            : undefined,
       });
 
       if (!deployResult.success || !deployResult.tokenAddress) {
@@ -1026,19 +1029,34 @@ export default function CreateSection({
                       </div>
                     </>
                   ) : (
-                    <div className="space-y-1.5">
-                      <FieldLabel label="Revenue Tracking" optional />
-                      <input
-                        type="text"
-                        placeholder="e.g., 12345, 67890"
-                        value={duneQueryIds}
-                        onChange={(e) => setDuneQueryIds(e.target.value)}
-                        className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
-                      />
-                      <p className="text-xs text-text-muted/50 mt-1">
-                        Paste your Dune query IDs to track app revenue
-                        (comma-separated).
-                      </p>
+                    <div className="space-y-4">
+                      <div className="space-y-1.5">
+                        <FieldLabel label="Dune Query ID" optional />
+                        <input
+                          type="text"
+                          placeholder="e.g., 1234567"
+                          value={duneQueryIds}
+                          onChange={(e) => setDuneQueryIds(e.target.value)}
+                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
+                        />
+                        <p className="text-xs text-text-muted/50 mt-1">
+                          The numeric ID from your Dune query URL (e.g. dune.com/queries/<strong>1234567</strong>). <strong>The query must be set to public.</strong>
+                        </p>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <FieldLabel label="Revenue Column Name" optional />
+                        <input
+                          type="text"
+                          placeholder="e.g., revenue_usd"
+                          value={duneRevenueColumn}
+                          onChange={(e) => setDuneRevenueColumn(e.target.value)}
+                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
+                        />
+                        <p className="text-xs text-text-muted/50 mt-1">
+                          The exact column name in your query results that contains the revenue value. Open your Dune query, check the results table, and copy the column header exactly (e.g. <code>revenue_usd</code>, <code>total_fees</code>).
+                        </p>
+                      </div>
                     </div>
                   )}
                 </div>

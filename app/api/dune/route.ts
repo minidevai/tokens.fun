@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
         duneRevenueCached: deployedTokens.duneRevenueCached,
         duneLastFetchedAt: deployedTokens.duneLastFetchedAt,
         duneQueryIds: deployedTokens.duneQueryIds,
+        duneRevenueColumn: deployedTokens.duneRevenueColumn,
       })
       .from(deployedTokens)
       .where(eq(deployedTokens.tokenAddress, tokenAddress))
@@ -83,6 +84,7 @@ export async function POST(request: NextRequest) {
         id: deployedTokens.id,
         tokenAddress: deployedTokens.tokenAddress,
         duneQueryIds: deployedTokens.duneQueryIds,
+        duneRevenueColumn: deployedTokens.duneRevenueColumn,
       })
       .from(deployedTokens)
       .where(isNotNull(deployedTokens.duneQueryIds));
@@ -112,10 +114,9 @@ export async function POST(request: NextRequest) {
           const duneData = await duneRes.json();
           const rows = duneData?.result?.rows;
           if (rows && rows.length > 0) {
-            // Sum revenue from all rows — look for common column names
+            const col = token.duneRevenueColumn;
             for (const row of rows) {
-              const val =
-                row.revenue ?? row.total_revenue ?? row.amount ?? row.usd_amount ?? 0;
+              const val = col ? row[col] : 0;
               totalRevenue += Number(val) || 0;
             }
           }

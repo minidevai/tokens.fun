@@ -79,6 +79,7 @@ interface SaveDeploymentRequest {
   tokenSource?: "minidev" | "external";
   appUrl?: string;
   duneQueryIds?: string[];
+  duneRevenueColumn?: string;
 
   // Referral tracking
   referralCode?: string | null;
@@ -285,6 +286,7 @@ export async function POST(request: NextRequest) {
       tokenSource: body.tokenSource || "minidev",
       appUrl: body.appUrl || null,
       duneQueryIds: body.duneQueryIds?.length ? body.duneQueryIds : null,
+      duneRevenueColumn: body.duneRevenueColumn || null,
 
       // Referral tracking
       referralCode: body.referralCode || null,
