@@ -299,7 +299,7 @@ export default async function Home() {
       miniToken = {
         id: miniRow.token.tokenAddress,
         position: 0,
-        appName: miniRow.token.name || "MINI",
+        appName: miniRow.token.name || "minidev",
         symbol: miniRow.token.symbol || "MINI",
         tokenAddress: miniRow.token.tokenAddress,
         poolAddress: miniRow.token.poolId || undefined,
