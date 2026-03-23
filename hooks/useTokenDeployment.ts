@@ -6,6 +6,39 @@ import { createWalletClient, createPublicClient, http, custom, type Hex } from "
 import { base } from "viem/chains";
 import { ClankerV4 } from "@/sdk";
 
+/**
+ * Parse raw viem/wallet errors into user-friendly messages
+ */
+function parseDeployError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  const lower = msg.toLowerCase();
+
+  if (lower.includes("exceeds the balance") || lower.includes("insufficient funds") || lower.includes("not enough funds")) {
+    return "Insufficient funds — your wallet doesn't have enough ETH on Base to cover the transaction gas fees and any initial buy amount.";
+  }
+  if (lower.includes("user rejected") || lower.includes("user denied") || lower.includes("rejected the request")) {
+    return "Transaction rejected — you declined the transaction in your wallet.";
+  }
+  if (lower.includes("nonce") && lower.includes("too low")) {
+    return "Transaction conflict — please wait a moment and try again.";
+  }
+  if (lower.includes("timeout") || lower.includes("timed out")) {
+    return "Transaction timed out — the network may be congested. Please try again.";
+  }
+  if (lower.includes("switch") && lower.includes("network")) {
+    return "Please switch your wallet to the Base network and try again.";
+  }
+  if (lower.includes("execution reverted")) {
+    return "Transaction reverted on-chain — the contract rejected this deployment. Please check your configuration and try again.";
+  }
+
+  // Truncate long messages
+  if (msg.length > 200) {
+    return msg.slice(0, 150) + "... (see console for full error)";
+  }
+  return msg;
+}
+
 interface DeploymentConfig {
   name: string;
   symbol: string;
@@ -345,7 +378,7 @@ export function useTokenDeployment() {
             stack: deployErr instanceof Error ? deployErr.stack : undefined,
             cause: deployErr instanceof Error ? deployErr.cause : undefined,
           });
-          const errorMessage = deployErr instanceof Error ? deployErr.message : "Deployment failed";
+          const errorMessage = parseDeployError(deployErr);
           setError(errorMessage);
           return {
             success: false,
@@ -357,11 +390,11 @@ export function useTokenDeployment() {
 
         if (deployError) {
           console.error("Deployment error from result:", deployError);
-          console.error("Full error object:", deployError);
-          setError(String(deployError));
+          const errorMessage = parseDeployError(deployError);
+          setError(errorMessage);
           return {
             success: false,
-            error: String(deployError),
+            error: errorMessage,
           };
         }
 
@@ -437,8 +470,8 @@ export function useTokenDeployment() {
           txHash: deployTxHash as string,
         };
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : "Deployment failed";
         console.error("Token deployment error:", err);
+        const errorMessage = parseDeployError(err);
         setError(errorMessage);
         return {
           success: false,
