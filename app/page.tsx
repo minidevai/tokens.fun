@@ -268,8 +268,8 @@ export default async function Home() {
   ]);
 
   // Pin MINI token first in Featured, followed by agent tokens
-  const miniAddress = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
-  let miniToken = allTokens.find(t => t.id?.toLowerCase() === miniAddress);
+  const miniAddress = "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07";
+  let miniToken = allTokens.find(t => t.id?.toLowerCase() === miniAddress.toLowerCase());
 
   // MINI may not be in the top 20 recent — fetch it directly if missing
   if (!miniToken) {
@@ -323,7 +323,7 @@ export default async function Home() {
   }
 
   const featuredTokens = miniToken
-    ? [miniToken, ...agentTokens.filter(t => t.id?.toLowerCase() !== miniAddress)]
+    ? [miniToken, ...agentTokens.filter(t => t.id?.toLowerCase() !== miniAddress.toLowerCase())]
     : agentTokens;
 
   const baseLeaderboard = toLeaderboard(allTokens, revenueMap);
