@@ -72,6 +72,7 @@ export async function GET(request: NextRequest) {
         // Token source & Dune revenue
         tokenSource: token.tokenSource,
         duneQueryIds: token.duneQueryIds,
+        duneRevenueColumn: token.duneRevenueColumn,
         duneRevenueCached: token.duneRevenueCached,
       },
     });

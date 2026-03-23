@@ -72,6 +72,7 @@ interface OurTokenData {
   // Token source & Dune revenue
   tokenSource?: string | null;
   duneQueryIds?: string[] | null;
+  duneRevenueColumn?: string | null;
   duneRevenueCached?: string | null;
 }
 
@@ -152,6 +153,29 @@ async function fetchSocialProfile(
   }
 }
 
+async function fetchTokenDuneRevenue(queryId: string, revenueColumn: string): Promise<number | null> {
+  try {
+    const res = await fetch(
+      `https://api.dune.com/api/v1/query/${queryId}/results`,
+      {
+        headers: { "X-Dune-API-Key": process.env.DUNE_API_KEY! },
+        next: { revalidate: 1800 }, // 30 min cache
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const rows: any[] = data?.result?.rows || [];
+    let total = 0;
+    for (const row of rows) {
+      total += Number(row[revenueColumn]) || 0;
+    }
+    return total > 0 ? total : null;
+  } catch (error) {
+    console.error("Failed to fetch per-token Dune revenue:", error);
+    return null;
+  }
+}
+
 async function fetchDuneRevenue(wallet: string): Promise<number | null> {
   try {
     const revenueMap = await getRevenueByWallet();
@@ -173,17 +197,20 @@ export default async function CoinPage({ params }: Props) {
   if (!token) notFound();
 
   // Fetch market data, social profile, and Dune revenue in parallel
-  // Skip master Dune query revenue if token has its own per-app Dune query
-  const hasOwnDuneQuery = !!token.duneQueryIds?.length;
+  // If token has its own Dune query, fetch that directly; otherwise use master query by wallet
+  const queryId = token.duneQueryIds?.[0];
+  const revenueColumn = token.duneRevenueColumn;
   const [marketData, socialProfile, duneRevenueFromApi] = await Promise.all([
     fetchMarketData(id),
     fetchSocialProfile(
       token.creatorFarcasterUsername,
       token.creatorTwitterHandle,
     ),
-    !hasOwnDuneQuery && token.tokenAdmin
-      ? fetchDuneRevenue(token.tokenAdmin)
-      : Promise.resolve(null),
+    queryId && revenueColumn
+      ? fetchTokenDuneRevenue(queryId, revenueColumn)
+      : token.tokenAdmin
+        ? fetchDuneRevenue(token.tokenAdmin)
+        : Promise.resolve(null),
   ]);
 
   console.log("[CoinPage] Token data:", token);
