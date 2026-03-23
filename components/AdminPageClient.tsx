@@ -162,7 +162,7 @@ export default function AdminPageClient({
 
           {/* Token Branding */}
           <div className="flex items-start gap-4">
-            <div className="w-20 h-20 bg-slate-900 rounded-3xl border border-border flex items-center justify-center text-white font-bold text-2xl overflow-hidden shrink-0">
+            <div className="w-20 h-20 bg-bg rounded-3xl flex items-center justify-center text-white font-bold text-2xl overflow-hidden shrink-0">
               {imageUrl ? (
                 <img
                   src={imageUrl}
