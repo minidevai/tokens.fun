@@ -6,7 +6,6 @@ const nextConfig: NextConfig = {
   experimental: {
     // If the fix below doesn't work, you might try disabling Turbopack explicitly:
     // turbopack: false,
-    instrumentationHook: true,
   },
 
   webpack: (config, { isServer }) => {

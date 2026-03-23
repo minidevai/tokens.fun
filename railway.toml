@@ -1,6 +1,9 @@
 [build]
 builder = "NIXPACKS"
 
+[build]
+buildCommand = "rm -rf .next && npm run build"
+
 [deploy]
 startCommand = "npm run start"
 restartPolicyType = "ON_FAILURE"
