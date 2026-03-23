@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { refreshPerTokenQueries, refreshMasterQuery } from "@/lib/dune-refresh";
 
 /**
  * GET /api/cron/refresh-dune
- * Triggered daily at 12AM by Vercel Cron.
- * Delegates to POST /api/dune to refresh all cached Dune revenue data.
+ * Manual trigger — refreshes both per-token and master Dune revenue.
+ * Protected by CRON_SECRET.
  */
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -13,53 +14,22 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
-    const cronSecret = process.env.CRON_SECRET || "";
+    const start = Date.now();
+    const [pt, m] = await Promise.allSettled([
+      refreshPerTokenQueries(),
+      refreshMasterQuery(),
+    ]);
 
-    const res = await fetch(`${baseUrl}/api/dune`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${cronSecret}`,
-      },
-    });
+    const perToken = pt.status === "fulfilled" ? pt.value : { error: (pt.reason as Error).message };
+    const master   = m.status  === "fulfilled" ? m.value  : { error: (m.reason  as Error).message };
+    const ms = Date.now() - start;
 
-    const data = await res.json();
+    console.log(`[dune] manual refresh done in ${ms}ms | per-token: ${JSON.stringify(perToken)} | master: ${JSON.stringify(master)}`);
 
-    if (!res.ok) {
-      console.error("Dune per-token refresh cron failed:", data);
-    } else {
-      console.log("Dune per-token refresh completed:", data);
-    }
-
-    // Also refresh master query revenue for all tokens
-    let masterData = null;
-    try {
-      const masterRes = await fetch(`${baseUrl}/api/dune-revenue`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${cronSecret}`,
-        },
-      });
-      masterData = await masterRes.json();
-      if (!masterRes.ok) {
-        console.error("Dune master revenue refresh failed:", masterData);
-      } else {
-        console.log("Dune master revenue refresh completed:", masterData);
-      }
-    } catch (masterErr) {
-      console.error("Dune master revenue refresh error:", masterErr);
-    }
-
-    return NextResponse.json({
-      perToken: data,
-      masterRevenue: masterData,
-    });
+    return NextResponse.json({ success: true, ms, perToken, master });
   } catch (error) {
-    console.error("Dune refresh cron error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Cron failed" },
+      { error: error instanceof Error ? error.message : "Refresh failed" },
       { status: 500 }
     );
   }

@@ -5,7 +5,8 @@ const nextConfig: NextConfig = {
   // Ensure you remove or update any deprecated keys in your 'experimental' object.
   experimental: {
     // If the fix below doesn't work, you might try disabling Turbopack explicitly:
-    // turbopack: false, 
+    // turbopack: false,
+    instrumentationHook: true,
   },
 
   webpack: (config, { isServer }) => {

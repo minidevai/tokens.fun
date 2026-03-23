@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { fetchDuneResults, getRevenueByWallet } from "@/lib/dune-revenue";
+import { refreshMasterQuery } from "@/lib/dune-refresh";
 
 /**
  * GET /api/dune-revenue?wallet=0x...
@@ -63,56 +64,16 @@ export async function GET(request: NextRequest) {
  * Protected by CRON_SECRET.
  */
 export async function POST(request: NextRequest) {
+  const authHeader = request.headers.get("authorization");
+  const cronSecret = process.env.CRON_SECRET;
+  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
-    const authHeader = request.headers.get("authorization");
-    const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const revenueByWallet = await getRevenueByWallet();
-
-    // Get all tokens from DB
-    const allTokens = await db
-      .select({
-        id: deployedTokens.id,
-        tokenAdmin: deployedTokens.tokenAdmin,
-      })
-      .from(deployedTokens);
-
-    let updated = 0;
-    let skipped = 0;
-
-    for (const token of allTokens) {
-      if (!token.tokenAdmin) {
-        skipped++;
-        continue;
-      }
-
-      const revenue = revenueByWallet.get(token.tokenAdmin.toLowerCase());
-      if (revenue !== undefined && revenue > 0) {
-        await db
-          .update(deployedTokens)
-          .set({
-            duneRevenueCached: String(revenue),
-            duneLastFetchedAt: new Date(),
-          })
-          .where(eq(deployedTokens.id, token.id));
-        updated++;
-      } else {
-        skipped++;
-      }
-    }
-
-    return NextResponse.json({
-      success: true,
-      updated,
-      skipped,
-      totalRows: (await fetchDuneResults()).length,
-      uniqueWallets: revenueByWallet.size,
-    });
+    const result = await refreshMasterQuery();
+    return NextResponse.json({ success: true, ...result });
   } catch (error) {
-    console.error("Dune revenue batch refresh failed:", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Batch refresh failed" },
       { status: 500 }
