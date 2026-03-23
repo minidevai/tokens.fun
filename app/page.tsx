@@ -269,7 +269,47 @@ export default async function Home() {
 
   // Pin MINI token first in Featured, followed by agent tokens
   const miniAddress = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
-  const miniToken = allTokens.find(t => t.id?.toLowerCase() === miniAddress);
+  let miniToken = allTokens.find(t => t.id?.toLowerCase() === miniAddress);
+
+  // MINI may not be in the top 20 recent — fetch it directly if missing
+  if (!miniToken) {
+    const [miniRow] = await db
+      .select({ token: deployedTokens, user: users })
+      .from(deployedTokens)
+      .leftJoin(users, eq(deployedTokens.userId, users.id))
+      .where(eq(deployedTokens.tokenAddress, miniAddress))
+      .limit(1);
+
+    if (miniRow) {
+      const [market, social] = await Promise.all([
+        getMarketDataForToken(miniRow.token.tokenAddress),
+        fetchSocialProfile(miniRow.token.creatorFarcasterUsername, miniRow.token.creatorTwitterHandle),
+      ]);
+      const mcap = market?.marketCap ?? 0;
+      const vol = market?.volume?.h24 ?? 0;
+      const change = market?.priceChange?.h24 ?? 0;
+      const liveRevenue = miniRow.token.tokenAdmin
+        ? (revenueMap?.get(miniRow.token.tokenAdmin.toLowerCase()) ?? 0)
+        : 0;
+      const revenue = liveRevenue || (miniRow.token.duneRevenueCached ? parseFloat(miniRow.token.duneRevenueCached) : 0);
+
+      miniToken = {
+        id: miniRow.token.tokenAddress,
+        name: miniRow.token.name,
+        symbol: miniRow.token.symbol,
+        image: miniRow.token.imageUrl || "",
+        marketCap: mcap,
+        volume24h: vol,
+        change24h: change,
+        revenue,
+        creatorName: social?.displayName || miniRow.token.creatorFarcasterUsername || miniRow.token.creatorTwitterHandle || "",
+        creatorAvatar: social?.avatarUrl || miniRow.user?.avatarUrl || undefined,
+        appUrl: miniRow.token.appUrl || undefined,
+        tokenSource: miniRow.token.tokenSource || undefined,
+      };
+    }
+  }
+
   const featuredTokens = miniToken
     ? [miniToken, ...agentTokens.filter(t => t.id?.toLowerCase() !== miniAddress)]
     : agentTokens;
