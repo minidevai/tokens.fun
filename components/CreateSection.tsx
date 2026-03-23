@@ -1297,6 +1297,14 @@ export default function CreateSection({
                       </div>
                     )}
 
+                    {!farcasterAccount && !twitterAccount && (
+                      <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-2xl">
+                        <p className="text-sm text-yellow-700">
+                          Connect at least one social account (Farcaster or Twitter) to launch your token.
+                        </p>
+                      </div>
+                    )}
+
                     {(launchError || deployError) && (
                       <div className="p-4 bg-red-50 border border-red-200 rounded-2xl">
                         <p className="text-sm text-red-700">
@@ -1356,6 +1364,7 @@ export default function CreateSection({
                         !network ||
                         !creatorEmail ||
                         !isCorrectNetwork ||
+                        (!farcasterAccount && !twitterAccount) ||
                         (appType === "Start from scratch" &&
                           (!appPrompt || !template || !audience)) ||
                         (appType === "Import existing app" && !appUrl)
