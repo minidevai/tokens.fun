@@ -1,6 +1,6 @@
 [build]
 builder = "NIXPACKS"
-buildCommand = "rm -rf .next && npm run build"
+buildCommand = "rm -rf .next/dev && npm run build"
 
 [deploy]
 startCommand = "npm run start"
