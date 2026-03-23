@@ -137,6 +137,11 @@ export default function CreateSection({
       if (draft.tokenTelegram) setTokenTelegram(draft.tokenTelegram);
       if (draft.tokenFarcaster) setTokenFarcaster(draft.tokenFarcaster);
       if (draft.creatorEmail) setCreatorEmail(draft.creatorEmail);
+      if (draft.appIconUrl) {
+        setAppIconUrl(draft.appIconUrl);
+        setAppIconPreview(draft.appIconUrl); // Use Cloudinary URL as preview too
+        setUseGeneratedImage(false);
+      }
     } catch { /* ignore corrupt data */ }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -230,16 +235,43 @@ export default function CreateSection({
     }
   }, [authenticated, user, creatorWallet, creatorEmail, rewardAddress]);
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [imageUploading, setImageUploading] = useState(false);
+
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setAppIconPreview(reader.result as string);
-        setAppIconUrl(""); // Reset URL so it gets re-uploaded on launch
-        setUseGeneratedImage(false);
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    // Show local preview immediately
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setAppIconPreview(reader.result as string);
+      setUseGeneratedImage(false);
+    };
+    reader.readAsDataURL(file);
+
+    // Upload to Cloudinary immediately so URL persists across page reloads
+    setImageUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/upload-image", { method: "POST", body: formData });
+      if (res.ok) {
+        const data = await res.json();
+        setAppIconUrl(data.url);
+        // Persist Cloudinary URL in draft
+        try {
+          const saved = localStorage.getItem(DRAFT_KEY);
+          const draft = saved ? JSON.parse(saved) : {};
+          draft.appIconUrl = data.url;
+          localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        } catch { /* ignore */ }
+      } else if (res.status === 429) {
+        setLaunchError("Too many image uploads. Please wait a bit and try again.");
+      }
+    } catch (err) {
+      console.error("Image upload failed:", err);
+    } finally {
+      setImageUploading(false);
     }
   };
 
@@ -469,6 +501,7 @@ export default function CreateSection({
 
       // Reset form data and flush draft
       clearDraft();
+      setAppIconUrl("");
       setAppName("");
       setAppIdea("");
       setTokenSymbol("");
@@ -1146,13 +1179,25 @@ export default function CreateSection({
                       </div>
                     </div>
 
-                    {/* Remove uploaded image */}
+                    {/* Upload status + remove */}
+                    {imageUploading && (
+                      <span className="text-[10px] text-text-muted animate-pulse">Uploading...</span>
+                    )}
                     {appIconPreview && (
                       <button
                         onClick={() => {
                           setAppIconPreview("");
                           setAppIconUrl("");
                           setUseGeneratedImage(true);
+                          // Clear from draft too
+                          try {
+                            const saved = localStorage.getItem(DRAFT_KEY);
+                            if (saved) {
+                              const draft = JSON.parse(saved);
+                              delete draft.appIconUrl;
+                              localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+                            }
+                          } catch { /* ignore */ }
                         }}
                         className="text-negative text-[10px] font-bold uppercase tracking-widest"
                       >
