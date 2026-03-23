@@ -153,6 +153,9 @@ interface PublicDeployRequest {
   // Dune revenue query ID (for external apps tracking revenue)
   duneQueryId?: string;
 
+  // App URL for external apps (shown as preview iframe on token page)
+  appUrl?: string;
+
   // Optional agent token flag (true if this is a user's agent token vs app token)
   isAgentToken?: boolean;
   
@@ -643,8 +646,9 @@ export async function POST(request: NextRequest) {
         creatorTwitterHandle: body.creatorTwitterHandle || null,
         creatorTwitterUserId: body.creatorTwitterUserId || null,
 
-        // Token source & Dune revenue tracking
+        // Token source, app URL & Dune revenue tracking
         tokenSource: body.tokenSource || "minidev",
+        appUrl: body.appUrl || null,
         duneQueryIds: body.duneQueryId ? [body.duneQueryId] : null,
 
         deployedAt: new Date(),
@@ -711,6 +715,7 @@ export async function GET() {
         sourceUserId: "User ID from source application (string)",
         tokenSource: "'minidev' or 'external' — indicates if token is for a MiniDev-built app or an existing app (default: 'minidev')",
         duneQueryId: "Dune Analytics revenue query ID for tracking app revenue (string)",
+        appUrl: "URL of the existing app — shown as interactive preview on the token page (string)",
       },
       response: {
         success: "boolean",
