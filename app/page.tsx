@@ -293,19 +293,31 @@ export default async function Home() {
         : 0;
       const revenue = liveRevenue || (miniRow.token.duneRevenueCached ? parseFloat(miniRow.token.duneRevenueCached) : 0);
 
+      const displayHandle = miniRow.token.creatorFarcasterUsername || miniRow.token.creatorTwitterHandle || "";
+      const creatorAvatar = social?.farcaster?.avatarUrl || social?.twitter?.avatarUrl || miniRow.user?.avatarUrl || undefined;
+
       miniToken = {
         id: miniRow.token.tokenAddress,
-        name: miniRow.token.name,
-        symbol: miniRow.token.symbol,
-        image: miniRow.token.imageUrl || "",
-        marketCap: mcap,
-        volume24h: vol,
-        change24h: change,
-        revenue,
-        creatorName: social?.displayName || miniRow.token.creatorFarcasterUsername || miniRow.token.creatorTwitterHandle || "",
-        creatorAvatar: social?.avatarUrl || miniRow.user?.avatarUrl || undefined,
-        appUrl: miniRow.token.appUrl || undefined,
-        tokenSource: miniRow.token.tokenSource || undefined,
+        position: 0,
+        appName: miniRow.token.name || "MINI",
+        symbol: miniRow.token.symbol || "MINI",
+        tokenAddress: miniRow.token.tokenAddress,
+        poolAddress: miniRow.token.poolId || undefined,
+        authorHandle: displayHandle,
+        authorAvatar: creatorAvatar,
+        tokenImage: miniRow.token.imageUrl || undefined,
+        description: miniRow.token.description || "Deployed with Minidev",
+        stats: [
+          { id: "mktcap", label: "Market Cap", value: formatMoney(mcap) },
+          { id: "24h", label: "Volume", value: formatMoney(vol) },
+          { id: "24h△", label: "24h Change", value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%` },
+          { id: "revenue", label: "Revenue", value: revenue > 0 ? formatMoney(revenue) : "$0" },
+        ],
+        creatorFarcasterUsername: miniRow.token.creatorFarcasterUsername || undefined,
+        creatorTwitterHandle: miniRow.token.creatorTwitterHandle || undefined,
+        creatorAvatar,
+        farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
+        twitterAvatarUrl: social?.twitter?.avatarUrl || creatorAvatar,
       };
     }
   }
