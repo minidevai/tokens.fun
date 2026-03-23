@@ -71,6 +71,7 @@ export async function GET(request: NextRequest) {
         minidevIdeaId: token.minidevIdeaId,
         // Token source & Dune revenue
         tokenSource: token.tokenSource,
+        duneQueryIds: token.duneQueryIds,
         duneRevenueCached: token.duneRevenueCached,
       },
     });

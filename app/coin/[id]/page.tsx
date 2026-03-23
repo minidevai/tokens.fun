@@ -71,6 +71,7 @@ interface OurTokenData {
   minidevIdeaId?: string | null;
   // Token source & Dune revenue
   tokenSource?: string | null;
+  duneQueryIds?: string[] | null;
   duneRevenueCached?: string | null;
 }
 
@@ -172,13 +173,15 @@ export default async function CoinPage({ params }: Props) {
   if (!token) notFound();
 
   // Fetch market data, social profile, and Dune revenue in parallel
+  // Skip master Dune query revenue if token has its own per-app Dune query
+  const hasOwnDuneQuery = !!token.duneQueryIds?.length;
   const [marketData, socialProfile, duneRevenueFromApi] = await Promise.all([
     fetchMarketData(id),
     fetchSocialProfile(
       token.creatorFarcasterUsername,
       token.creatorTwitterHandle,
     ),
-    token.tokenAdmin
+    !hasOwnDuneQuery && token.tokenAdmin
       ? fetchDuneRevenue(token.tokenAdmin)
       : Promise.resolve(null),
   ]);
