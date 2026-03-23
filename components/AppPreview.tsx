@@ -58,6 +58,16 @@ export default function AppPreview({ url, contractAddress, volume24h }: AppPrevi
           setBuildStatus(data.status);
         }
 
+        // If already completed, go straight to final — no intermediate states
+        if (data.status === "completed" && data.appUrl) {
+          console.log("[AppPreview] build completed, appUrl:", data.appUrl);
+          setIsCompleted(true);
+          setFinalUrl(data.appUrl);
+          setPreviewUrl("");
+          return;
+        }
+
+        // Only show preview if not yet completed
         if (data.previewUrl && !previewUrl) {
           console.log("[AppPreview] setting previewUrl:", data.previewUrl);
           setPreviewUrl(data.previewUrl);
@@ -66,15 +76,6 @@ export default function AppPreview({ url, contractAddress, volume24h }: AppPrevi
         if (data.setupUrl && !setupUrl) {
           console.log("[AppPreview] setting setupUrl:", data.setupUrl);
           setSetupUrl(data.setupUrl);
-        }
-
-        if (data.status === "completed" && data.appUrl) {
-          console.log("[AppPreview] build completed, appUrl:", data.appUrl);
-          setIsCompleted(true);
-          setTimeout(() => {
-            setFinalUrl(data.appUrl);
-            setPreviewUrl("");
-          }, 1500);
         }
       } catch (err) {
         console.error("[AppPreview] poll error:", err);
