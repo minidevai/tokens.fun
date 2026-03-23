@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "./create/FieldBits";
@@ -110,6 +110,54 @@ export default function CreateSection({
   const [creatorWallet, setCreatorWallet] = useState("");
   const [creatorEmail, setCreatorEmail] = useState("");
 
+
+  // ---- localStorage persistence for form draft ----
+  const DRAFT_KEY = "crystals_create_draft";
+
+  // Restore draft on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (!saved) return;
+      const draft = JSON.parse(saved);
+      if (draft.appType) setAppType(draft.appType);
+      if (draft.appName) setAppName(draft.appName);
+      if (draft.appIdea) setAppIdea(draft.appIdea);
+      if (draft.audience) setAudience(draft.audience);
+      if (draft.template) setTemplate(draft.template);
+      if (draft.appPrompt) setAppPrompt(draft.appPrompt);
+      if (draft.selectedTheme) setSelectedTheme(draft.selectedTheme);
+      if (draft.category) setCategory(draft.category);
+      if (draft.appUrl) setAppUrl(draft.appUrl);
+      if (draft.tokenSymbol) setTokenSymbol(draft.tokenSymbol);
+      if (draft.devBuyAmount) setDevBuyAmount(draft.devBuyAmount);
+      if (draft.duneQueryIds) setDuneQueryIds(draft.duneQueryIds);
+      if (draft.tokenWebsite) setTokenWebsite(draft.tokenWebsite);
+      if (draft.tokenTwitter) setTokenTwitter(draft.tokenTwitter);
+      if (draft.tokenTelegram) setTokenTelegram(draft.tokenTelegram);
+      if (draft.tokenFarcaster) setTokenFarcaster(draft.tokenFarcaster);
+      if (draft.creatorEmail) setCreatorEmail(draft.creatorEmail);
+    } catch { /* ignore corrupt data */ }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Save draft on every change (debounced via effect)
+  useEffect(() => {
+    const draft = {
+      appType, appName, appIdea, audience, template, appPrompt, selectedTheme,
+      category, appUrl, tokenSymbol, devBuyAmount, duneQueryIds,
+      tokenWebsite, tokenTwitter, tokenTelegram, tokenFarcaster, creatorEmail,
+    };
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* quota */ }
+  }, [
+    appType, appName, appIdea, audience, template, appPrompt, selectedTheme,
+    category, appUrl, tokenSymbol, devBuyAmount, duneQueryIds,
+    tokenWebsite, tokenTwitter, tokenTelegram, tokenFarcaster, creatorEmail,
+  ]);
+
+  const clearDraft = useCallback(() => {
+    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+  }, []);
 
   // Derive connected social accounts from Privy user
   const farcasterAccount = user?.linkedAccounts?.find(
@@ -419,7 +467,8 @@ export default function CreateSection({
       setLaunchStatus("");
       setShowToast(true);
 
-      // Reset form data
+      // Reset form data and flush draft
+      clearDraft();
       setAppName("");
       setAppIdea("");
       setTokenSymbol("");
