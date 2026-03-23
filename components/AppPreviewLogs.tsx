@@ -155,7 +155,7 @@ export default function AppPreviewLogs({
 
         <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden border border-gray-200/50">
           <div
-            className="h-full bg-green-500 rounded-full transition-all duration-700 ease-in-out"
+            className="h-full bg-green-500 rounded-full transition-all duration-700 ease-in-out animate-dots"
             style={{
               width: `${progressPercent}%`,
               backgroundImage: `radial-gradient(circle, rgba(255,255,255,0.4) 20%, transparent 20%)`,
