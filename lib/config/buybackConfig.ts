@@ -36,8 +36,10 @@ export const BUYBACK_CONFIG = {
   // Base chain ID
   chainId: 8453,
 
-  // RPC URL for Base
-  rpcUrl: process.env.BASE_RPC_URL || "https://base.publicnode.com",
+  // RPC URL for Base (prefer Alchemy, fall back to public node)
+  rpcUrl: process.env.BASE_RPC_URL
+    || (process.env.ALCHEMY_API_KEY ? `https://base-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}` : null)
+    || "https://base.publicnode.com",
 } as const;
 
 // Validate required configuration
