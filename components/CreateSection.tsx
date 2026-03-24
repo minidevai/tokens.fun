@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "./create/FieldBits";
-import { IoCheckmarkOutline } from "react-icons/io5";
+import { IoCheckmarkOutline, IoInformationCircle } from "react-icons/io5";
 import { useTokenDeployment } from "@/hooks/useTokenDeployment";
 import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 import { ToastContainer } from "./ToastContainer";
@@ -31,6 +31,59 @@ const SECTIONS = [
     subtitle: "Your token is created alongside your app.",
   },
 ];
+
+const THEME_DETAILS: Record<string, { colors: any; font: string }> = {
+  "minidev-sunset": {
+    colors: {
+      bg: "oklch(1 0 0)",
+      fg: "oklch(0.21 0.006 285.885)",
+      primary: "oklch(0.7024 0.1972 44.56)",
+      secondary: "oklch(0.442 0.017 285.786)",
+      border: "oklch(0 0 0 / 10%)",
+    },
+    font: "Funnel Display",
+  },
+  "cyberpunk-neon": {
+    colors: {
+      bg: "oklch(0.1 0.04 160)",
+      fg: "oklch(0.98 0.02 160)",
+      primary: "oklch(0.85 0.28 145)",
+      secondary: "oklch(0.6 0.08 150)",
+      border: "oklch(0.4 0.15 150)",
+    },
+    font: "JetBrains Mono",
+  },
+  "minimalist-modern": {
+    colors: {
+      bg: "oklch(0.96 0.003 80)",
+      fg: "oklch(0.32 0.005 80)",
+      primary: "oklch(0.28 0.005 80)",
+      secondary: "oklch(0.58 0.005 80)",
+      border: "oklch(0.89 0.003 80)",
+    },
+    font: "Inter",
+  },
+  "trusted-blue": {
+    colors: {
+      bg: "oklch(1 0 0)",
+      fg: "oklch(0.18 0.01 0)",
+      primary: "oklch(0.55 0.25 260)",
+      secondary: "oklch(0.52 0.01 0)",
+      border: "oklch(0.93 0 0)",
+    },
+    font: "Inter",
+  },
+  "neo-brutalism": {
+    colors: {
+      bg: "#ffffff",
+      fg: "#000000",
+      primary: "#a370f7",
+      secondary: "#555555",
+      border: "#000000",
+    },
+    font: "Space Grotesk",
+  },
+};
 
 export default function CreateSection({
   referralCode,
@@ -70,7 +123,7 @@ export default function CreateSection({
   // App Section: Scratch
   const [template, setTemplate] = useState("");
   const [appPrompt, setAppPrompt] = useState("");
-  const [selectedTheme, setSelectedTheme] = useState("neo-brutalism");
+  const [selectedTheme, setSelectedTheme] = useState("minidev-sunset");
 
   // App Section: Import
   const [category, setCategory] = useState("");
@@ -109,7 +162,6 @@ export default function CreateSection({
   const [rewardAddress, setRewardAddress] = useState("");
   const [creatorWallet, setCreatorWallet] = useState("");
   const [creatorEmail, setCreatorEmail] = useState("");
-
 
   // Derive connected social accounts from Privy user
   const farcasterAccount = user?.linkedAccounts?.find(
@@ -219,8 +271,42 @@ export default function CreateSection({
     return true;
   };
 
+  const focusFirstEmptyField = () => {
+    const checkAndFocus = (id: string, condition: boolean) => {
+      if (condition) {
+        const el = document.getElementById(id);
+        if (el) {
+          el.focus();
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          return true;
+        }
+      }
+      return false;
+    };
+
+    if (activeSection === "app") {
+      if (checkAndFocus("field-appName", !appName)) return;
+      if (appType === "Start from scratch") {
+        if (checkAndFocus("field-template", !template)) return;
+        if (checkAndFocus("field-appPrompt", !!template && !appPrompt)) return;
+      } else {
+        if (checkAndFocus("field-category", !category)) return;
+        if (checkAndFocus("field-appUrl", !appUrl)) return;
+      }
+      if (checkAndFocus("field-appIdea", !appIdea)) return;
+      if (checkAndFocus("field-audience", !audience)) return;
+    } else if (activeSection === "token") {
+      if (checkAndFocus("field-tokenSymbol", !tokenSymbol)) return;
+      if (checkAndFocus("field-creatorEmail", !creatorEmail)) return;
+      if (checkAndFocus("field-agreedToTerms", !agreedToTerms)) return;
+    }
+  };
+
   const handleNext = () => {
-    if (!canProceed()) return;
+    if (!canProceed()) {
+      focusFirstEmptyField();
+      return;
+    }
     const currentIndex = SECTIONS.findIndex((s) => s.id === activeSection);
     if (currentIndex < SECTIONS.length - 1) {
       setActiveSection(SECTIONS[currentIndex + 1].id as any);
@@ -242,6 +328,21 @@ export default function CreateSection({
       return;
     }
 
+    if (
+      !appName ||
+      !tokenSymbol ||
+      !appIdea ||
+      !agreedToTerms ||
+      !network ||
+      !creatorEmail ||
+      (appType === "Start from scratch" &&
+        (!appPrompt || !template || !audience)) ||
+      (appType === "Import existing app" && !appUrl)
+    ) {
+      focusFirstEmptyField();
+      return;
+    }
+
     if (!isCorrectNetwork) {
       setLaunchError("Please switch to Base network to deploy your token.");
       return;
@@ -260,7 +361,9 @@ export default function CreateSection({
         try {
           const genUrl = `${window.location.origin}/api/token-image?${new URLSearchParams({ ticker: tokenSymbol || "TOKEN" }).toString()}`;
           const blob = await fetch(genUrl).then((r) => r.blob());
-          const file = new File([blob], "token-image.png", { type: "image/png" });
+          const file = new File([blob], "token-image.png", {
+            type: "image/png",
+          });
           const formData = new FormData();
           formData.append("file", file);
 
@@ -612,6 +715,7 @@ export default function CreateSection({
                   <div className="space-y-1.5">
                     <FieldLabel label="App Name" required />
                     <input
+                      id="field-appName"
                       type="text"
                       placeholder="e.g., My App"
                       value={appName}
@@ -622,7 +726,15 @@ export default function CreateSection({
 
                   {appType === "Start from scratch" && (
                     <>
-                      <div className="space-y-1.5">
+                      <div
+                        className={`space-y-1.5 outline-none rounded-xl p-1 -m-1 transition-all ${
+                          !template
+                            ? "focus:ring-1 focus:p-3 focus:ring-red-500"
+                            : ""
+                        }`}
+                        id="field-template"
+                        tabIndex={-1}
+                      >
                         <FieldLabel label="Template" required />
                         <div className="flex flex-wrap gap-2">
                           {[
@@ -648,6 +760,7 @@ export default function CreateSection({
                           <div className="space-y-1.5">
                             <FieldLabel label="App Prompt" required />
                             <textarea
+                              id="field-appPrompt"
                               placeholder={`Describe your ${template} in detail`}
                               value={appPrompt}
                               onChange={(e) => setAppPrompt(e.target.value)}
@@ -655,7 +768,6 @@ export default function CreateSection({
                               className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none"
                             />
                           </div>
-
                         </>
                       )}
                     </>
@@ -663,7 +775,11 @@ export default function CreateSection({
 
                   {appType === "Import existing app" && (
                     <>
-                      <div className="space-y-1.5 relative">
+                      <div
+                        className="space-y-1.5 relative"
+                        id="field-category"
+                        tabIndex={-1}
+                      >
                         <FieldLabel label="Category" required />
                         <div
                           onClick={() => setIsCategoryOpen(!isCategoryOpen)}
@@ -718,6 +834,7 @@ export default function CreateSection({
                       <div className="space-y-1.5">
                         <FieldLabel label="App URL" required />
                         <input
+                          id="field-appUrl"
                           type="url"
                           placeholder="https://yourapp.com"
                           value={appUrl}
@@ -738,6 +855,7 @@ export default function CreateSection({
                       </span>
                     </div>
                     <input
+                      id="field-appIdea"
                       type="text"
                       placeholder="Describe your app"
                       value={appIdea}
@@ -746,7 +864,15 @@ export default function CreateSection({
                     />
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div
+                    className={`space-y-1.5 outline-none rounded-xl p-1 -m-1 transition-all ${
+                      !audience
+                        ? "focus:ring-1 focus:p-3 focus:ring-red-500"
+                        : ""
+                    }`}
+                    id="field-audience"
+                    tabIndex={-1}
+                  >
                     <FieldLabel label="Audience" required />
                     <div className="flex flex-wrap gap-2">
                       {["Agents & Humans", "Agents Only"].map((aud) => (
@@ -766,32 +892,137 @@ export default function CreateSection({
                   </div>
 
                   {appType === "Start from scratch" && (
-                    <div className="space-y-1.5">
-                      <FieldLabel label="Theme" required />
-                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                        {[
-                          { id: "neo-brutalism", label: "Neo Brutalism" },
-                          {
-                            id: "minimalist-modern",
-                            label: "Minimalist Modern",
-                          },
-                          { id: "trusted-blue", label: "Trusted Blue" },
-                          { id: "minidev-sunset", label: "Minidev Sunset" },
-                          { id: "cyberpunk-neon", label: "Cyberpunk Neon" },
-                          { id: "emerald-abyss", label: "Emerald Abyss" },
-                        ].map((theme) => (
-                          <button
-                            key={theme.id}
-                            onClick={() => setSelectedTheme(theme.id)}
-                            className={`px-4 py-3 text-sm font-medium rounded-full border transition-all ${
-                              selectedTheme === theme.id
-                                ? "bg-[#34C759]/10 border-primary text-primary"
-                                : "bg-bg-secondary border-border text-text-muted"
-                            }`}
-                          >
-                            {theme.label}
-                          </button>
-                        ))}
+                    <div className="space-y-6">
+                      <div className="space-y-1.5">
+                        <FieldLabel label="Theme" required />
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                          {[
+                            { id: "minidev-sunset", label: "Sunset" },
+                            { id: "cyberpunk-neon", label: "Degen" },
+                            {
+                              id: "minimalist-modern",
+                              label: "Minimalist",
+                            },
+                            { id: "trusted-blue", label: "Trusted" },
+                            { id: "neo-brutalism", label: "Bold & Raw" },
+                            // { id: "emerald-abyss", label: "Emerald Abyss" },
+                          ].map((theme) => (
+                            <button
+                              key={theme.id}
+                              onClick={() => setSelectedTheme(theme.id)}
+                              className={`px-4 py-3.5 text-sm font-medium rounded-full border transition-all ${
+                                selectedTheme === theme.id
+                                  ? "bg-[#34C759]/10 border-primary text-primary"
+                                  : "bg-bg-secondary border-border text-text-muted"
+                              }`}
+                            >
+                              {theme.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {selectedTheme && THEME_DETAILS[selectedTheme] && (
+                        <div className="flex flex-col sm:flex-row gap-6 p-5 bg-bg-secondary border border-border rounded-2xl items-start sm:items-center">
+                          <div className="flex-1 w-full">
+                            <span className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3 block">
+                              Color Palette
+                            </span>
+                            <div className="flex w-full h-12 rounded-xl overflow-hidden border border-border shadow-sm">
+                              <div
+                                className="flex-1 relative group"
+                                style={{
+                                  backgroundColor:
+                                    THEME_DETAILS[selectedTheme].colors.bg,
+                                }}
+                              >
+                                <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
+                                  BG
+                                </div>
+                              </div>
+                              <div
+                                className="flex-1 relative group"
+                                style={{
+                                  backgroundColor:
+                                    THEME_DETAILS[selectedTheme].colors.fg,
+                                }}
+                              >
+                                <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
+                                  FG
+                                </div>
+                              </div>
+                              <div
+                                className="flex-1 relative group"
+                                style={{
+                                  backgroundColor:
+                                    THEME_DETAILS[selectedTheme].colors.primary,
+                                }}
+                              >
+                                <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
+                                  PRI
+                                </div>
+                              </div>
+                              <div
+                                className="flex-1 relative group"
+                                style={{
+                                  backgroundColor:
+                                    THEME_DETAILS[selectedTheme].colors
+                                      .secondary,
+                                }}
+                              >
+                                <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
+                                  SEC
+                                </div>
+                              </div>
+                              <div
+                                className="flex-1 relative group"
+                                style={{
+                                  backgroundColor:
+                                    THEME_DETAILS[selectedTheme].colors.border,
+                                }}
+                              >
+                                <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
+                                  BRD
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="w-full sm:w-1/3 border-t sm:border-t-0 sm:border-l border-border pt-4 sm:pt-0 sm:pl-6">
+                            <span className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3 block">
+                              Font Family
+                            </span>
+                            <div className="h-12 flex items-center px-4 bg-bg border border-border rounded-xl shadow-sm overflow-hidden">
+                              <span
+                                className="text-sm font-medium text-text truncate"
+                                style={{
+                                  fontFamily:
+                                    THEME_DETAILS[selectedTheme].font.split(
+                                      " / ",
+                                    )[0],
+                                }}
+                              >
+                                {THEME_DETAILS[selectedTheme].font}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="p-5 bg-info-50 border border-info-100 rounded-2xl flex items-start gap-4 text-info-700">
+                        <IoInformationCircle className="w-6 h-6 mt-0.5 shrink-0 text-info-500" />
+                        <div className="text-xs leading-relaxed font-medium">
+                          <p className="mb-2">
+                            Once your token hits $10K in trading volume, we'll
+                            build and launch your app for you, automatically and
+                            for free. Our AI is designed to build onchain apps
+                            with monetisation built in.
+                          </p>
+                          <p>
+                            Once your app preview is live, you'll connect Privy
+                            (for login) and Supabase (for storage) to go fully
+                            live.
+                          </p>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -857,9 +1088,7 @@ export default function CreateSection({
                           </svg>
                         </div>
                         <div>
-                          <p className="text-sm font-medium text-text">
-                            Twitter / X
-                          </p>
+                          <p className="text-sm font-medium text-text">X</p>
                           <p className="text-xs text-text-muted/60">
                             {twitterAccount
                               ? `@${twitterAccount.username}`
@@ -910,7 +1139,7 @@ export default function CreateSection({
                       </div>
 
                       <div className="space-y-1.5">
-                        <FieldLabel label="Fee Structure" />
+                        <FieldLabel label="Token Revenue" />
                         <div className="grid grid-cols-3 gap-4">
                           <div className="p-3 bg-bg-secondary/40 border border-border rounded-2xl text-center">
                             <span className="text-xs text-text-muted block mb-1">
@@ -922,7 +1151,7 @@ export default function CreateSection({
                           </div>
                           <div className="p-3 bg-bg-secondary/40 border border-border rounded-2xl text-center">
                             <span className="text-xs text-text-muted block mb-1">
-                              Buyback
+                              MINI Buyback
                             </span>
                             <span className="text-sm font-bold text-text">
                               10%
@@ -934,6 +1163,32 @@ export default function CreateSection({
                             </span>
                             <span className="text-sm font-bold text-text">
                               50%
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-xs text-text-muted/50 mt-1">
+                          Fee splits are set by the contract and cannot be
+                          changed.
+                        </p>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <FieldLabel label="App Revenue" />
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="p-3 bg-bg-secondary/40 border border-border rounded-2xl text-center">
+                            <span className="text-xs text-text-muted block mb-1">
+                              Creator
+                            </span>
+                            <span className="text-sm font-bold text-text">
+                              90%
+                            </span>
+                          </div>
+                          <div className="p-3 bg-bg-secondary/40 border border-border rounded-2xl text-center">
+                            <span className="text-xs text-text-muted block mb-1">
+                              {tokenSymbol || "Token"} Buyback
+                            </span>
+                            <span className="text-sm font-bold text-text">
+                              10%
                             </span>
                           </div>
                         </div>
@@ -1008,6 +1263,7 @@ export default function CreateSection({
                     <div className="space-y-1.5">
                       <FieldLabel label="Ticker" required />
                       <input
+                        id="field-tokenSymbol"
                         type="text"
                         placeholder="e.g., MTK"
                         value={tokenSymbol}
@@ -1231,6 +1487,7 @@ export default function CreateSection({
                   <div className="space-y-1.5">
                     <FieldLabel label="Email" required />
                     <input
+                      id="field-creatorEmail"
                       type="email"
                       placeholder="you@example.com"
                       value={creatorEmail}
@@ -1256,7 +1513,7 @@ export default function CreateSection({
                     </p>
                   </div>
 
-                  <div className="space-y-4 pt-8">
+                  <div className="space-y-4 pt-2">
                     {referralCode &&
                       referrerWallet &&
                       !(appType === "Start from scratch" && !!template) &&
@@ -1277,20 +1534,20 @@ export default function CreateSection({
                       )}
 
                     {!isCorrectNetwork && (
-                      <div className="flex items-center gap-3 p-4 bg-amber-50 border border-amber-200 rounded-2xl">
-                        <IoIosWarning className="w-5 h-5 text-amber-500 shrink-0" />
+                      <div className="flex items-center gap-3 p-4 bg-warning-50 border border-warning-100 rounded-2xl">
+                        <IoIosWarning className="w-5 h-5 text-warning-500 shrink-0" />
                         <div className="flex-1">
-                          <p className="text-sm font-medium text-amber-800">
+                          <p className="text-sm font-medium text-warning-700">
                             Wrong network
                           </p>
-                          <p className="text-xs text-amber-600">
+                          <p className="text-xs text-warning-600">
                             Please switch to Base to deploy your token.
                           </p>
                         </div>
                         <button
                           onClick={retrySwitchNetwork}
                           disabled={isSwitching}
-                          className="px-4 py-2 text-xs font-bold text-amber-700 bg-amber-100 rounded-full hover:bg-amber-200 transition-colors"
+                          className="px-4 py-2 text-xs font-bold text-warning-700 bg-warning-100 rounded-full hover:bg-warning-500 hover:text-white transition-colors"
                         >
                           {isSwitching ? "Switching..." : "Switch"}
                         </button>
@@ -1298,30 +1555,30 @@ export default function CreateSection({
                     )}
 
                     {(launchError || deployError) && (
-                      <div className="p-4 bg-red-50 border border-red-200 rounded-2xl">
-                        <p className="text-sm text-red-700">
+                      <div className="p-4 bg-error-50 border truncate border-error-100 rounded-2xl">
+                        <p className="text-sm text-error-700">
                           {launchError || deployError}
                         </p>
                       </div>
                     )}
 
                     {launching && launchStatus && (
-                      <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-2xl">
-                        <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin shrink-0" />
-                        <p className="text-sm text-blue-700">{launchStatus}</p>
+                      <div className="flex items-center gap-3 p-4 bg-green-50 border border-primary rounded-2xl">
+                        <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin shrink-0" />
+                        <p className="text-sm text-text">{launchStatus}</p>
                       </div>
                     )}
 
                     <div className="flex items-start gap-3 text-left w-full mt-4">
                       <input
+                        id="field-agreedToTerms"
                         type="checkbox"
-                        id="terms-checkbox"
                         checked={agreedToTerms}
                         onChange={(e) => setAgreedToTerms(e.target.checked)}
                         className="mt-1 h-4 w-4 accent-primary cursor-pointer shrink-0"
                       />
                       <label
-                        htmlFor="terms-checkbox"
+                        htmlFor="field-agreedToTerms"
                         className="text-xs text-text-muted leading-relaxed cursor-pointer"
                       >
                         I have read and agree to the{" "}
@@ -1347,8 +1604,8 @@ export default function CreateSection({
 
                     <button
                       onClick={handleLaunch}
-                      disabled={
-                        launching ||
+                      disabled={launching}
+                      className={`w-full mt-4 py-4 text-xl bg-primary text-white rounded-full font-bold shadow-lg transition-all hover:bg-primary-hover active:scale-[0.98] ${
                         !appName ||
                         !tokenSymbol ||
                         !appIdea ||
@@ -1359,8 +1616,9 @@ export default function CreateSection({
                         (appType === "Start from scratch" &&
                           (!appPrompt || !template || !audience)) ||
                         (appType === "Import existing app" && !appUrl)
-                      }
-                      className="w-full mt-4 py-4 text-xl bg-primary text-white rounded-full font-bold shadow-lg transition-all hover:bg-primary-hover disabled:opacity-20 active:scale-[0.98]"
+                          ? "opacity-50"
+                          : ""
+                      }`}
                     >
                       {launching
                         ? deployTxHash
@@ -1397,8 +1655,11 @@ export default function CreateSection({
                 {activeSection !== "token" && (
                   <button
                     onClick={handleNext}
-                    disabled={!canProceed()}
-                    className="flex items-center gap-2 text-text hover:text-primary transition-colors text-sm font-medium px-4 py-2 -mr-4 disabled:opacity-30 disabled:hover:text-text cursor-pointer disabled:cursor-not-allowed"
+                    className={`flex items-center gap-2 transition-colors text-sm font-medium px-4 py-2 -mr-4 cursor-pointer ${
+                      !canProceed()
+                        ? "opacity-50 text-text hover:text-text"
+                        : "text-text hover:text-primary"
+                    }`}
                   >
                     Next
                     <svg
