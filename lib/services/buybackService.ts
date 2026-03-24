@@ -392,7 +392,11 @@ export async function checkAndExecuteBuyback(): Promise<BuybackResult> {
 
   try {
     // Setup provider and signer
-    const provider = new ethers.providers.JsonRpcProvider(BUYBACK_CONFIG.rpcUrl);
+    const rpcUrl = BUYBACK_CONFIG.rpcUrl;
+    console.log("[Buyback] RPC URL:", rpcUrl ? `${rpcUrl.substring(0, 40)}...` : "NOT SET");
+    console.log("[Buyback] ALCHEMY_API_KEY present:", !!process.env.ALCHEMY_API_KEY);
+    console.log("[Buyback] BASE_RPC_URL present:", !!process.env.BASE_RPC_URL);
+    const provider = new ethers.providers.JsonRpcProvider(rpcUrl);
     const signer = new ethers.Wallet(BUYBACK_CONFIG.buybackPrivateKey!, provider);
 
     // Get WETH balance
