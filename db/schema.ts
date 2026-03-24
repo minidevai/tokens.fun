@@ -149,6 +149,7 @@ export const deployedTokens = pgTable("deployed_tokens", {
   // ============================================================================
   // Minidev Build Tracking
   // ============================================================================
+  customSlug: text("custom_slug").unique(),
   minidevIdeaId: text("minidev_idea_id"),
   minidevPreviewUrl: text("minidev_preview_url"),
   minidevBuildStatus: varchar("minidev_build_status", { length: 20 }).default("pending"), // pending | building | preview_ready | completed | failed

@@ -84,6 +84,11 @@ export default function CreateSection({
   const [appIconUrl, setAppIconUrl] = useState("");
   const [useGeneratedImage, setUseGeneratedImage] = useState(true);
 
+  // Custom slug (Start from scratch only)
+  const [customSlug, setCustomSlug] = useState("");
+  const [slugAvailable, setSlugAvailable] = useState<boolean | null>(null);
+  const [slugChecking, setSlugChecking] = useState(false);
+
   // Revenue Section State (Import mode)
   const [duneQueryIds, setDuneQueryIds] = useState("");
   const [duneRevenueColumn, setDuneRevenueColumn] = useState("");
@@ -132,6 +137,7 @@ export default function CreateSection({
       if (draft.appUrl) setAppUrl(draft.appUrl);
       if (draft.tokenSymbol) setTokenSymbol(draft.tokenSymbol);
       if (draft.devBuyAmount) setDevBuyAmount(draft.devBuyAmount);
+      if (draft.customSlug) setCustomSlug(draft.customSlug);
       if (draft.duneQueryIds) setDuneQueryIds(draft.duneQueryIds);
       if (draft.duneRevenueColumn) setDuneRevenueColumn(draft.duneRevenueColumn);
       if (draft.tokenWebsite) setTokenWebsite(draft.tokenWebsite);
@@ -153,18 +159,35 @@ export default function CreateSection({
     const draft = {
       appType, appName, appIdea, audience, template, appPrompt, selectedTheme,
       category, appUrl, tokenSymbol, devBuyAmount, duneQueryIds, duneRevenueColumn,
-      tokenWebsite, tokenTwitter, tokenTelegram, tokenFarcaster, creatorEmail,
+      tokenWebsite, tokenTwitter, tokenTelegram, tokenFarcaster, creatorEmail, customSlug,
     };
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* quota */ }
   }, [
     appType, appName, appIdea, audience, template, appPrompt, selectedTheme,
     category, appUrl, tokenSymbol, devBuyAmount, duneQueryIds, duneRevenueColumn,
-    tokenWebsite, tokenTwitter, tokenTelegram, tokenFarcaster, creatorEmail,
+    tokenWebsite, tokenTwitter, tokenTelegram, tokenFarcaster, creatorEmail, customSlug,
   ]);
 
   const clearDraft = useCallback(() => {
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
   }, []);
+
+  // Debounced slug availability check
+  useEffect(() => {
+    const slug = customSlug.trim().toLowerCase();
+    if (!slug) { setSlugAvailable(null); return; }
+    if (!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(slug)) { setSlugAvailable(false); return; }
+    setSlugChecking(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/check-slug?slug=${encodeURIComponent(slug)}`);
+        const data = await res.json();
+        setSlugAvailable(data.available);
+      } catch { setSlugAvailable(null); }
+      finally { setSlugChecking(false); }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [customSlug]);
 
   // Derive connected social accounts from Privy user
   const farcasterAccount = user?.linkedAccounts?.find(
@@ -182,6 +205,12 @@ export default function CreateSection({
   const twitterAccount = user?.linkedAccounts?.find(
     (account: any) => account.type === "twitter_oauth",
   ) as { type: string; username?: string; name?: string; subject?: string } | undefined;
+
+  // Derived username for minidev.fun subdomain (email only)
+  const derivedUsername = useMemo(() => {
+    const raw = creatorEmail?.split("@")[0] || "";
+    return raw.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
+  }, [creatorEmail]);
 
   // Referral state
   const [referrerWallet, setReferrerWallet] = useState<string | null>(null);
@@ -295,6 +324,11 @@ export default function CreateSection({
         if (!template || !appPrompt) return false;
       } else {
         if (!category || !appUrl) return false;
+      }
+    }
+    if (activeSection === "app") {
+      if (appType === "Start from scratch" && customSlug.trim() && slugAvailable === false) {
+        return false;
       }
     }
     if (activeSection === "revenue") {
@@ -453,6 +487,10 @@ export default function CreateSection({
           appType === "Import existing app" && duneRevenueColumn.trim()
             ? duneRevenueColumn.trim()
             : undefined,
+        customSlug:
+          appType === "Start from scratch" && customSlug.trim()
+            ? customSlug.trim()
+            : undefined,
       });
 
       if (!deployResult.success || !deployResult.tokenAddress) {
@@ -493,6 +531,8 @@ export default function CreateSection({
             telegram: tokenTelegram || undefined,
             farcaster: tokenFarcaster || undefined,
             theme: selectedTheme || undefined,
+            customSlug: customSlug.trim() || undefined,
+            username: derivedUsername || undefined,
           }),
         });
 
@@ -521,6 +561,8 @@ export default function CreateSection({
       setAppUrl("");
       setCategory("");
       setDuneQueryIds("");
+      setCustomSlug("");
+      setSlugAvailable(null);
       setAppType("Start from scratch");
       setActiveSection("none");
 
@@ -710,8 +752,68 @@ export default function CreateSection({
                     />
                   </div>
 
+                  <div className="space-y-1.5">
+                    <FieldLabel label="Email" required />
+                    <input
+                      type="email"
+                      placeholder="you@example.com"
+                      value={creatorEmail}
+                      onChange={(e) => setCreatorEmail(e.target.value)}
+                      className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
+                    />
+                    <p className="text-xs text-text-muted/50 mt-1">
+                      We&apos;ll send you updates about your app and token activity.
+                    </p>
+                  </div>
+
                   {appType === "Start from scratch" && (
                     <>
+                      <div className="space-y-1.5">
+                        <FieldLabel label="Custom Slug" optional />
+                        <div className="relative">
+                          <input
+                            type="text"
+                            placeholder="my-app"
+                            value={customSlug}
+                            onChange={(e) => {
+                              setSlugAvailable(null);
+                              setCustomSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""));
+                            }}
+                            maxLength={30}
+                            className={`w-full px-4 py-3 bg-bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all pr-10 ${
+                              customSlug.trim() && slugAvailable === false
+                                ? "border-red-400"
+                                : customSlug.trim() && slugAvailable === true
+                                  ? "border-green-400"
+                                  : "border-border"
+                            }`}
+                          />
+                          {slugChecking && (
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted text-xs">…</span>
+                          )}
+                          {!slugChecking && customSlug.trim() && slugAvailable === true && (
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-green-400 text-xs">✓</span>
+                          )}
+                        </div>
+                        {customSlug.trim() && slugAvailable === false && (
+                          <p className="text-xs text-red-400 mt-1">
+                            {!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(customSlug.trim())
+                              ? "Only lowercase letters, numbers, and hyphens. Min 3 chars."
+                              : "This slug is already taken."}
+                          </p>
+                        )}
+                        {customSlug.trim() && derivedUsername && slugAvailable !== false && (
+                          <p className="text-xs text-text-muted/70 mt-1">
+                            Your app URL: <span className="text-text font-medium">{customSlug.trim()}.{derivedUsername}.minidev.fun</span>
+                          </p>
+                        )}
+                        {!customSlug.trim() && (
+                          <p className="text-xs text-text-muted/50 mt-1">
+                            Leave blank to use the default URL. Must be unique if set.
+                          </p>
+                        )}
+                      </div>
+
                       <div className="space-y-1.5">
                         <FieldLabel label="Template" required />
                         <div className="flex flex-wrap gap-2">
@@ -1362,21 +1464,6 @@ export default function CreateSection({
                         </p>
                       </div>
                     )}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <FieldLabel label="Email" required />
-                    <input
-                      type="email"
-                      placeholder="you@example.com"
-                      value={creatorEmail}
-                      onChange={(e) => setCreatorEmail(e.target.value)}
-                      className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
-                    />
-                    <p className="text-xs text-text-muted/50 mt-1">
-                      We&apos;ll send you updates about your app and token
-                      activity.
-                    </p>
                   </div>
 
                   <div className="pt-6 border-t border-border-light">

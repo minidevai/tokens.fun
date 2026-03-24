@@ -252,25 +252,24 @@ async function fetchSocialProfile(
 }
 
 export default async function Home() {
-  // Fetch Dune revenue map + total platform revenue in parallel
+  // Fetch revenue map first (needed by getOurTokens for per-token revenue)
   let revenueMap: Map<string, number> | undefined;
-  let totalPlatformRevenue = 0;
   try {
-    [revenueMap, totalPlatformRevenue] = await Promise.all([
-      getRevenueByWallet(),
-      getTotalPlatformRevenue(),
-    ]);
+    revenueMap = await getRevenueByWallet();
   } catch (err) {
-    console.error("[Home] Failed to fetch Dune revenue:", err);
-    if (!revenueMap) revenueMap = undefined;
+    console.error("[Home] Failed to fetch Dune revenue map:", err);
   }
 
-  // Fetch app tokens and agent tokens directly from DB
-  const [appTokens, agentTokens, allTokens] = await Promise.all([
-    getOurTokens(20, false, revenueMap), // App coins (isAgentToken = false)
-    getOurTokens(20, true, revenueMap), // Agent coins (isAgentToken = true)
-    getOurTokens(20, undefined, revenueMap), // All tokens (no filter)
-  ]);
+  // Fetch tokens (DexScreener) + total platform revenue concurrently
+  // getTotalPlatformRevenue is only needed for the MINI override, so it
+  // must not block the market-data fetches (avoids Vercel timeout issues).
+  const [appTokens, agentTokens, allTokens, totalPlatformRevenue] =
+    await Promise.all([
+      getOurTokens(20, false, revenueMap), // App coins (isAgentToken = false)
+      getOurTokens(20, true, revenueMap),  // Agent coins (isAgentToken = true)
+      getOurTokens(20, undefined, revenueMap), // All tokens (no filter)
+      getTotalPlatformRevenue(),
+    ]);
 
   // Pin MINI token first in Featured, followed by agent tokens
   const miniAddress = "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07";

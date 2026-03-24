@@ -67,6 +67,7 @@ interface DeploymentConfig {
   // External app & Dune revenue tracking
   tokenSource?: "minidev" | "external";
   appUrl?: string;
+  customSlug?: string;
   duneQueryIds?: string[];
   duneRevenueColumn?: string;
   // Referral
@@ -450,6 +451,7 @@ export function useTokenDeployment() {
               } : undefined,
               tokenSource: config.tokenSource || "minidev",
               appUrl: config.appUrl || undefined,
+              customSlug: config.customSlug || undefined,
               duneQueryIds: config.duneQueryIds?.length ? config.duneQueryIds : undefined,
               duneRevenueColumn: config.duneRevenueColumn || undefined,
               referrerWallet: config.referrerWallet || null,
