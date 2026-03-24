@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
     // turbopack: false,
   },
 
+  // Ensure ethers uses Node.js native HTTP, not Next.js patched fetch
+  serverExternalPackages: ['ethers'],
+
   webpack: (config, { isServer }) => {
     
     // --- STRATEGY 1: Ignore Non-JS Files in node_modules ---

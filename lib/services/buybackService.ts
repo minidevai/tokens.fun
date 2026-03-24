@@ -402,12 +402,35 @@ export async function checkAndExecuteBuyback(): Promise<BuybackResult> {
     });
     const signer = new ethers.Wallet(BUYBACK_CONFIG.buybackPrivateKey!, provider);
 
+    // Check for leftover MINI from a previous run where swap succeeded but burn failed
+    const miniContract = new ethers.Contract(BUYBACK_CONFIG.miniToken, ERC20_ABI, provider);
+    const walletAddress = await signer.getAddress();
+    const leftoverMini = await miniContract.balanceOf(walletAddress);
+    if (leftoverMini.gt(0)) {
+      console.log("[Buyback] Found leftover MINI from previous run:", ethers.utils.formatEther(leftoverMini));
+      const burnResult = await burnMiniTokens(signer);
+      if (burnResult.success) {
+        console.log("[Buyback] Leftover MINI burned successfully");
+      } else {
+        console.error("[Buyback] Failed to burn leftover MINI:", burnResult.error);
+      }
+    }
+
     // Get WETH balance
     const wethBalance = await getWethBalance(provider);
     const wethBalanceFormatted = ethers.utils.formatEther(wethBalance);
     console.log("[Buyback] WETH balance:", wethBalanceFormatted);
 
     if (wethBalance.eq(0)) {
+      // If we burned leftover MINI above, report that
+      if (leftoverMini.gt(0)) {
+        return {
+          success: true,
+          miniBurned: ethers.utils.formatEther(leftoverMini),
+          wethBalance: wethBalanceFormatted,
+          wethValueUsd: 0,
+        };
+      }
       return {
         success: true,
         skipped: true,
