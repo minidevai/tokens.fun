@@ -394,9 +394,11 @@ export async function checkAndExecuteBuyback(): Promise<BuybackResult> {
     // Setup provider and signer
     const rpcUrl = BUYBACK_CONFIG.rpcUrl;
     console.log("[Buyback] RPC URL:", rpcUrl ? `${rpcUrl.substring(0, 40)}...` : "NOT SET");
-    console.log("[Buyback] ALCHEMY_API_KEY present:", !!process.env.ALCHEMY_API_KEY);
-    console.log("[Buyback] BASE_RPC_URL present:", !!process.env.BASE_RPC_URL);
-    const provider = new ethers.providers.JsonRpcProvider(rpcUrl);
+    // Pass network explicitly to avoid ethers v5 auto-detect timeout in serverless
+    const provider = new ethers.providers.JsonRpcProvider(rpcUrl, {
+      name: "base",
+      chainId: BUYBACK_CONFIG.chainId,
+    });
     const signer = new ethers.Wallet(BUYBACK_CONFIG.buybackPrivateKey!, provider);
 
     // Get WETH balance
