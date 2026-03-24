@@ -16,7 +16,7 @@ export default function CountdownOverlay({
   const [isLocked, setIsLocked] = useState(true);
 
   useEffect(() => {
-    const targetDate = new Date("2026-03-25T00:00:00").getTime();
+    const targetDate = new Date("2026-03-25T21:30:00").getTime();
 
     const timer = setInterval(() => {
       const now = new Date().getTime();
