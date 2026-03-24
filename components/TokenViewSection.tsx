@@ -3,8 +3,9 @@
 import { useState, useEffect } from "react";
 import GeckoTerminal from "@/components/GeckoTerminal";
 import AppPreview from "@/components/AppPreview";
+import { ChevronDown } from "lucide-react";
 
-const VOLUME_REFRESH_MS = 2 * 60 * 1000; // 2 minutes
+const VOLUME_REFRESH_MS = 2 * 60 * 1000;
 
 interface TokenViewSectionProps {
   poolAddress: string | null;
@@ -22,23 +23,25 @@ export default function TokenViewSection({
   contractAddress,
   appUrl,
   minidevIdeaId,
-  tokenSource,
   volume24h: initialVolume24h,
 }: TokenViewSectionProps) {
   const [activeTab, setActiveTab] = useState<"gecko" | "preview">("gecko");
   const [volume24h, setVolume24h] = useState(initialVolume24h);
+  const [isSelectOpen, setIsSelectOpen] = useState(false);
 
   useEffect(() => {
     const fetchVolume = async () => {
       try {
-        const res = await fetch(`/api/market-data?tokenAddress=${contractAddress}&live=true`);
+        const res = await fetch(
+          `/api/market-data?tokenAddress=${contractAddress}&live=true`,
+        );
         if (!res.ok) return;
         const json = await res.json();
         if (json.success && json.data?.volume?.h24 !== undefined) {
           setVolume24h(json.data.volume.h24);
         }
       } catch {
-        // silent — keep existing value
+        /* silent */
       }
     };
 
@@ -46,59 +49,65 @@ export default function TokenViewSection({
     return () => clearInterval(interval);
   }, [contractAddress]);
 
+  const tabs = [
+    { id: "gecko", label: "GeckoTerminal" },
+    { id: "preview", label: "App Preview" },
+  ] as const;
+
   return (
     <section className="flex flex-col h-full">
-      {/* 1. Progress Bar Section */}
-      {/* {tokenSource === "minidev" && volume24h < 1 && ( */}
-      {/* <div className="mb-6 p-6 bg-bg border border-border rounded-[2.25rem]">
-        <div className="flex items-center justify-between mb-3">
-          <span className="font-semibold text-text">
-            Idea{" "}
-          </span>
-          <span className="text-xs font-medium text-text-muted">
-            ${volume24h.toFixed(2)} / $1.00
-          </span>
-        </div>
-        <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden border border-gray-200/50">
-          <div
-            className="h-full bg-green-500 rounded-full transition-all duration-500 relative animate-dots"
-            style={{
-              width: `${Math.min(100, (volume24h / 1) * 100)}%`,
-              backgroundImage: `
-        radial-gradient(circle, rgba(255,255,255,0.4) 20%, transparent 20%)
-      `,
-              backgroundSize: "15px 100%",
-            }}
-          />
-        </div>
-        <p className="text-xs text-text-muted mt-3">
-          Hit the volume target and your app gets built.
-        </p>
-      </div> */}
-      {/* )} */}
+      {/* 2. Tabs / Select Container */}
+      <div className="flex justify-end pr-4 md:pr-12 -mb-[21px] z-20">
+        {/* MOBILE: Custom Select (Visible below 'md') */}
+        <div className="relative md:hidden w-48">
+          <button
+            onClick={() => setIsSelectOpen(!isSelectOpen)}
+            className="flex items-center justify-between w-full px-5 py-2.5 bg-bg border border-border rounded-full text-sm font-medium shadow-sm text-text"
+          >
+            {tabs.find((t) => t.id === activeTab)?.label}
+            <ChevronDown
+              className={`w-4 h-4 transition-transform ${isSelectOpen ? "rotate-180" : ""}`}
+            />
+          </button>
 
-      {/* 2. Tabs Container - Using negative margin to sit on the border */}
-      <div className="flex justify-end gap-2 pr-12 -mb-[21px] z-20">
-        <button
-          onClick={() => setActiveTab("gecko")}
-          className={`flex items-center px-6 py-2 rounded-full border text-sm font-medium transition-all shadow-sm ${
-            activeTab === "gecko"
-              ? "bg-bg border-border text-text"
-              : "bg-bg-tertiary border-border text-gray-400 hover:bg-gray-200"
-          }`}
-        >
-          GeckoTerminal
-        </button>
-        <button
-          onClick={() => setActiveTab("preview")}
-          className={`flex items-center px-6 py-2 rounded-full border text-sm font-medium transition-all shadow-sm ${
-            activeTab === "preview"
-              ? "bg-bg border-border text-text"
-              : "bg-bg-tertiary border-border text-gray-400 hover:bg-gray-200"
-          }`}
-        >
-          App Preview
-        </button>
+          {isSelectOpen && (
+            <div className="absolute top-full mt-2 w-full bg-bg border border-border rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in duration-200">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  className={`w-full text-left px-5 py-3 text-sm transition-colors hover:bg-bg-tertiary ${
+                    activeTab === tab.id
+                      ? "text-text font-bold"
+                      : "text-gray-400"
+                  }`}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setIsSelectOpen(false);
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* DESKTOP: Original Tabs (Visible 'md' and up) */}
+        <div className="hidden md:flex gap-2">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center px-6 py-2 rounded-full border text-sm font-medium transition-all shadow-sm ${
+                activeTab === tab.id
+                  ? "bg-bg border-border text-text"
+                  : "bg-bg-tertiary border-border text-gray-400 hover:bg-gray-200"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* 3. Content Area */}
@@ -107,28 +116,25 @@ export default function TokenViewSection({
           poolAddress ? (
             <GeckoTerminal poolAddress={poolAddress} chainId={chainId} />
           ) : (
-            <div className="h-[70vh] flex items-center justify-center bg-gray-50 rounded-[2.25rem] text-gray-400 italic">
+            <div className="h-[70vh] flex items-center justify-center bg-gray-50 rounded-[2.25rem] text-gray-400 italic border border-border">
               Chart not available
             </div>
           )
         ) : (
-          <div className="rounded-[2.25rem] h-[70vh] overflow-hidden">
+          <div className="rounded-[2.25rem] h-[70vh] overflow-hidden border border-border bg-bg">
             <AppPreview
-            url={appUrl || ""}
-            contractAddress={contractAddress}
-            minidevIdeaId={minidevIdeaId}
-            volume24h={volume24h}
-          />
+              url={appUrl || ""}
+              contractAddress={contractAddress}
+              minidevIdeaId={minidevIdeaId}
+              volume24h={volume24h}
+            />
           </div>
         )}
       </div>
 
-      {/* Announcements Section */}
+      {/* Announcements... */}
       <div className="bg-bg rounded-[2.25rem] mt-6 border border-border/60 p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <h3 className="font-semibold text-text">Announcements</h3>
-        </div>
-
+        <h3 className="font-semibold text-text mb-4">Announcements</h3>
         <div className="min-h-[310px] flex flex-col items-center justify-center">
           <p className="text-xs text-text-muted font-medium">
             X feed placeholder

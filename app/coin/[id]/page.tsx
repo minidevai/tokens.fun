@@ -285,19 +285,19 @@ export default async function CoinPage({ params }: Props) {
 
   return (
     // On mobile, we allow the outer div to scroll (overflow-auto)
-    // On desktop, we lock it (md:overflow-hidden) to allow internal column scrolling
-    <div className="min-h-screen md:h-screen w-full flex flex-col overflow-auto md:overflow-hidden">
+    // On desktop, we lock it (lg:overflow-hidden) to allow internal column scrolling
+    <div className="min-h-screen lg:h-screen w-full flex flex-col overflow-auto lg:overflow-hidden">
       <Navbar />
 
-      <div className="flex justify-between px-5 pt-3 flex-shrink-0">
+      <div className="flex justify-between px-2.5 md:px-5 pt-3 flex-shrink-0">
         <Link href="/">
-          <button className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-gray-400">
+          <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-gray-400">
             <IoArrowBack /> Back
           </button>
         </Link>
         {id.toLowerCase() !== CLANKER_CONTRACTS.MINI.toLowerCase() && (
           <Link href={`/coin/${id}/admin`}>
-            <button className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400">
+            <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400">
               Admin <FiArrowUpRight />
             </button>
           </Link>
@@ -305,18 +305,18 @@ export default async function CoinPage({ params }: Props) {
       </div>
 
       {/* Main Grid */}
-      <main className="grid grid-cols-1 md:grid-cols-[1fr_480px] gap-6 w-full p-5 pt-4 flex-1 md:overflow-hidden">
+      <main className="grid grid-cols-1 lg:grid-cols-[1fr_480px] gap-6 w-full p-2.5 md:p-5 pt-4 flex-1 lg:overflow-hidden">
         {/* RIGHT COLUMN (Coin Details): 
             order-1 on mobile to show first. 
-            md:order-2 to go back to the right on desktop. */}
-        <aside className="order-1 md:order-2 h-fit md:h-full md:overflow-y-auto pr-1 scrollbar-hide">
+            lg:order-2 to go back to the right on desktop. */}
+        <aside className="order-1 lg:order-2 h-fit lg:h-full lg:overflow-y-auto pr-1 scrollbar-hide">
           <CoinDetailsPage data={data} tokenDetails={tokenDetails as any} />
         </aside>
 
         {/* LEFT COLUMN (Token Section): 
             order-2 on mobile to show second. 
-            md:order-1 to go back to the left on desktop. */}
-        <section className="order-2 md:order-1 h-fit md:h-full md:overflow-y-auto pr-2 scrollbar-hide">
+            lg:order-1 to go back to the left on desktop. */}
+        <section className="order-2 lg:order-1 h-fit lg:h-full lg:overflow-y-auto pr-2 scrollbar-hide">
           <TokenViewSection
             poolAddress={token.poolId || null}
             chainId={8453}
