@@ -394,8 +394,9 @@ export async function checkAndExecuteBuyback(): Promise<BuybackResult> {
     // Setup provider and signer
     const rpcUrl = BUYBACK_CONFIG.rpcUrl;
     console.log("[Buyback] RPC URL:", rpcUrl ? `${rpcUrl.substring(0, 40)}...` : "NOT SET");
-    // Pass network explicitly to avoid ethers v5 auto-detect timeout in serverless
-    const provider = new ethers.providers.JsonRpcProvider(rpcUrl, {
+    // Use StaticJsonRpcProvider to completely skip network auto-detection
+    // JsonRpcProvider's eth_chainId call times out in Vercel serverless
+    const provider = new ethers.providers.StaticJsonRpcProvider(rpcUrl, {
       name: "base",
       chainId: BUYBACK_CONFIG.chainId,
     });
