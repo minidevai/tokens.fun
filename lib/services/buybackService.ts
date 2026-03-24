@@ -19,12 +19,17 @@ const PERMIT2_ABI = [
 // Uniswap V4 contracts on Base
 const UNIVERSAL_ROUTER = "0x6ff5693b99212da76ad316178a184ab56d299b43";
 const PERMIT2_ADDRESS = "0x000000000022D473030F116dDEE9F6B43aC78BA3";
+const STATE_VIEW = "0xa3c0c9b65bad0b08107aa264b0f3db444b867a71";
 
 // MINI/WETH pool configuration (discovered and verified)
 // Pool ID: 0xfed529a05983c16caaa2337cd9304997f76fba3e525a4af38c77deb30ac9574d
 const MINI_POOL_HOOK = "0xd60D6B218116cFd801E28F78d011a203D2b068Cc"; // ClankerHookDynamicFeeV2
 const MINI_POOL_TICK_SPACING = 200;
 const DYNAMIC_FEE_FLAG = 0x800000;
+
+const STATE_VIEW_ABI = [
+  "function getSlot0(bytes32 poolId) external view returns (uint160 sqrtPriceX96, int24 tick, uint24 protocolFee, uint24 lpFee)",
+];
 
 const UNIVERSAL_ROUTER_ABI = [
   {
@@ -145,6 +150,47 @@ function getMiniPoolKey(): {
 }
 
 /**
+ * Estimate expected MINI output from pool price for slippage calculation.
+ * Uses sqrtPriceX96 from the pool's slot0 to derive an approximate output.
+ */
+async function estimateSwapOutput(
+  provider: ethers.providers.Provider,
+  poolId: string,
+  wethAmount: ethers.BigNumber,
+  zeroForOne: boolean
+): Promise<ethers.BigNumber> {
+  try {
+    const stateView = new ethers.Contract(STATE_VIEW, STATE_VIEW_ABI, provider);
+    const slot0 = await stateView.getSlot0(poolId);
+    const sqrtPriceX96 = ethers.BigNumber.from(slot0.sqrtPriceX96);
+
+    if (sqrtPriceX96.eq(0)) {
+      console.warn("[Buyback] Pool sqrtPriceX96 is 0, cannot estimate output");
+      return ethers.BigNumber.from(0);
+    }
+
+    // sqrtPriceX96 represents sqrt(token1/token0) * 2^96
+    // price = (sqrtPriceX96 / 2^96)^2 = sqrtPriceX96^2 / 2^192
+    // If zeroForOne (selling currency0 for currency1): output ≈ input * price
+    // If oneForZero (selling currency1 for currency0): output ≈ input / price
+    const Q96 = ethers.BigNumber.from(2).pow(96);
+
+    if (zeroForOne) {
+      // Selling currency0 (WETH) for currency1 (MINI)
+      // output ≈ input * sqrtPrice^2 / 2^192
+      return wethAmount.mul(sqrtPriceX96).div(Q96).mul(sqrtPriceX96).div(Q96);
+    } else {
+      // Selling currency1 (WETH) for currency0 (MINI)
+      // output ≈ input * 2^192 / sqrtPrice^2
+      return wethAmount.mul(Q96).div(sqrtPriceX96).mul(Q96).div(sqrtPriceX96);
+    }
+  } catch (error) {
+    console.error("[Buyback] Failed to estimate swap output:", error);
+    return ethers.BigNumber.from(0);
+  }
+}
+
+/**
  * Swap WETH for MINI tokens
  */
 export async function swapWethForMini(
@@ -202,9 +248,20 @@ export async function swapWethForMini(
     const v4Planner = new V4Planner();
     const routePlanner = new RoutePlanner();
 
-    // Calculate minimum output with slippage
-    const slippageMultiplier = 10000 - BUYBACK_CONFIG.slippageBps;
-    const minAmountOut = ethers.BigNumber.from(0); // Accept any output for buyback
+    // Estimate expected output and apply slippage tolerance
+    const estimatedOutput = await estimateSwapOutput(provider, poolId, wethAmount, zeroForOne);
+    let minAmountOut = ethers.BigNumber.from(0);
+
+    if (estimatedOutput.gt(0)) {
+      // Apply slippage: minOut = estimated * (10000 - slippageBps) / 10000
+      minAmountOut = estimatedOutput
+        .mul(10000 - BUYBACK_CONFIG.slippageBps)
+        .div(10000);
+      console.log("[Buyback] Estimated MINI output:", ethers.utils.formatEther(estimatedOutput));
+      console.log("[Buyback] Min output after", BUYBACK_CONFIG.slippageBps / 100, "% slippage:", ethers.utils.formatEther(minAmountOut));
+    } else {
+      console.warn("[Buyback] Could not estimate output, proceeding without slippage protection");
+    }
 
     // Prepare hook data for Clanker hooks
     const hookData = ethers.utils.defaultAbiCoder.encode(
@@ -231,9 +288,6 @@ export async function swapWethForMini(
     const inputCurrency = zeroForOne ? poolKey.currency0 : poolKey.currency1;
     const outputCurrency = zeroForOne ? poolKey.currency1 : poolKey.currency0;
 
-    const ADDRESS_THIS = "0x0000000000000000000000000000000000000002";
-    const MSG_SENDER = "0x0000000000000000000000000000000000000001";
-
     v4Planner.addAction(Actions.SETTLE, [inputCurrency, wethAmount.toString(), true]);
     v4Planner.addAction(Actions.TAKE_ALL, [outputCurrency, minAmountOut.toString()]);
 
@@ -242,6 +296,10 @@ export async function swapWethForMini(
 
     const router = new ethers.Contract(UNIVERSAL_ROUTER, UNIVERSAL_ROUTER_ABI, signer);
     const deadline = Math.floor(Date.now() / 1000) + 3600;
+
+    // Snapshot MINI balance before swap to calculate actual delta
+    const miniContract = new ethers.Contract(BUYBACK_CONFIG.miniToken, ERC20_ABI, provider);
+    const miniBalanceBefore = await miniContract.balanceOf(walletAddress);
 
     console.log("[Buyback] Executing swap...");
     const tx = await router.execute(
@@ -258,16 +316,16 @@ export async function swapWethForMini(
       return { success: false, error: "Swap transaction reverted" };
     }
 
-    // Get MINI balance after swap
-    const miniContract = new ethers.Contract(BUYBACK_CONFIG.miniToken, ERC20_ABI, provider);
-    const miniBalance = await miniContract.balanceOf(walletAddress);
+    // Calculate actual MINI received (delta, not total balance)
+    const miniBalanceAfter = await miniContract.balanceOf(walletAddress);
+    const miniReceived = miniBalanceAfter.sub(miniBalanceBefore);
 
-    console.log("[Buyback] Swap successful, MINI received:", ethers.utils.formatEther(miniBalance));
+    console.log("[Buyback] Swap successful, MINI received:", ethers.utils.formatEther(miniReceived));
 
     return {
       success: true,
       txHash: tx.hash,
-      miniReceived: ethers.utils.formatEther(miniBalance),
+      miniReceived: ethers.utils.formatEther(miniReceived),
     };
   } catch (error: any) {
     console.error("[Buyback] Swap error:", error);

@@ -22,27 +22,15 @@ import { checkAndExecuteBuyback } from "@/lib/services/buybackService";
 export async function GET(request: NextRequest) {
   console.log("[Buyback API] Received buyback request");
 
-  // Verify cron authentication
-  // Vercel Cron sends CRON_SECRET in Authorization header
+  // Verify cron authentication via CRON_SECRET in Authorization header.
+  // Vercel Cron automatically sends this when CRON_SECRET env var is set.
   const authHeader = request.headers.get("authorization");
   const cronSecret = authHeader?.replace("Bearer ", "");
 
-  // Also check for x-vercel-cron-signature header (Vercel's built-in cron auth)
-  const vercelCronHeader = request.headers.get("x-vercel-cron-signature");
-
-  if (!cronSecret && !vercelCronHeader) {
-    console.log("[Buyback API] Missing authentication");
+  if (!cronSecret || cronSecret !== BUYBACK_CONFIG.cronSecret) {
+    console.log("[Buyback API] Unauthorized: invalid or missing CRON_SECRET");
     return NextResponse.json(
-      { error: "Unauthorized", message: "Missing authentication" },
-      { status: 401 }
-    );
-  }
-
-  // Validate CRON_SECRET if provided
-  if (cronSecret && cronSecret !== BUYBACK_CONFIG.cronSecret) {
-    console.log("[Buyback API] Invalid CRON_SECRET");
-    return NextResponse.json(
-      { error: "Unauthorized", message: "Invalid CRON_SECRET" },
+      { error: "Unauthorized", message: "Invalid or missing CRON_SECRET" },
       { status: 401 }
     );
   }
