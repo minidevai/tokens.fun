@@ -8,6 +8,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
 
   useEffect(() => {
+    // After Privy OAuth redirects back to the app (usually to the root "/"),
+    // restore the page the user was on before the OAuth flow started.
+    const returnPath = localStorage.getItem("privy_oauth_return");
+    if (returnPath && window.location.pathname !== returnPath) {
+      localStorage.removeItem("privy_oauth_return");
+      window.location.replace(returnPath);
+    }
+  }, []);
+
+  useEffect(() => {
     console.log("Privy App ID:", process.env.NEXT_PUBLIC_PRIVY_APP_ID);
     console.log("Privy App ID exists:", !!process.env.NEXT_PUBLIC_PRIVY_APP_ID);
     const origConsoleError = console.error;

@@ -4,12 +4,10 @@ const nextConfig: NextConfig = {
   // NOTE: You mentioned an error about 'serverExternalPackages'.
   // Ensure you remove or update any deprecated keys in your 'experimental' object.
   experimental: {
-    // If the fix below doesn't work, you might try disabling Turbopack explicitly:
-    // turbopack: false,
   },
 
   // Ensure ethers uses Node.js native HTTP, not Next.js patched fetch
-  serverExternalPackages: ['ethers'],
+  serverExternalPackages: ['ethers', 'node-cron'],
 
   webpack: (config, { isServer }) => {
     

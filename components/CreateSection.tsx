@@ -55,6 +55,14 @@ export default function CreateSection({
   const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   useEffect(() => {
+    const section = localStorage.getItem("privy_oauth_return_section");
+    if (section) {
+      localStorage.removeItem("privy_oauth_return_section");
+      setActiveSection(section as "none" | "app" | "socials" | "revenue" | "token");
+    }
+  }, []);
+
+  useEffect(() => {
     window.scrollTo({
       top: 0,
       behavior: "instant",
@@ -206,11 +214,12 @@ export default function CreateSection({
     (account: any) => account.type === "twitter_oauth",
   ) as { type: string; username?: string; name?: string; subject?: string } | undefined;
 
-  // Derived username for minidev.fun subdomain (email only)
-  const derivedUsername = useMemo(() => {
-    const raw = creatorEmail?.split("@")[0] || "";
-    return raw.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
-  }, [creatorEmail]);
+  // Username derivation disabled — using slug.minidev.fun format (not slug.username.minidev.fun)
+  // const derivedUsername = useMemo(() => {
+  //   const raw = creatorEmail?.split("@")[0] || "";
+  //   return raw.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
+  // }, [creatorEmail]);
+  const derivedUsername = "";
 
   // Referral state
   const [referrerWallet, setReferrerWallet] = useState<string | null>(null);
@@ -532,7 +541,7 @@ export default function CreateSection({
             farcaster: tokenFarcaster || undefined,
             theme: selectedTheme || undefined,
             slug: customSlug.trim() || undefined,
-            username: derivedUsername || undefined,
+            // username: derivedUsername || undefined, // Disabled — using slug.minidev.fun format
           }),
         });
 
@@ -802,9 +811,9 @@ export default function CreateSection({
                               : "This slug is already taken."}
                           </p>
                         )}
-                        {customSlug.trim() && derivedUsername && slugAvailable !== false && (
+                        {customSlug.trim() && slugAvailable !== false && (
                           <p className="text-xs text-text-muted/70 mt-1">
-                            Your app URL: <span className="text-text font-medium">{customSlug.trim()}.{derivedUsername}.minidev.fun</span>
+                            Your app URL: <span className="text-text font-medium">{customSlug.trim()}.minidev.fun</span>
                           </p>
                         )}
                         {!customSlug.trim() && (
@@ -1071,7 +1080,11 @@ export default function CreateSection({
                         </button>
                       ) : (
                         <button
-                          onClick={() => linkTwitter()}
+                          onClick={() => {
+                            localStorage.setItem("privy_oauth_return", "/create");
+                            localStorage.setItem("privy_oauth_return_section", activeSection);
+                            linkTwitter();
+                          }}
                           className="px-4 py-2 text-text text-xs font-bold rounded-full hover:bg-black/10 transition-colors"
                         >
                           Connect
