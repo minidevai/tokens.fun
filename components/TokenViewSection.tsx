@@ -25,6 +25,8 @@ export default function TokenViewSection({
   tokenSource,
   volume24h: initialVolume24h,
 }: TokenViewSectionProps) {
+  // External tokens with no app URL and no minidev idea have no app to preview
+  const hasAppPreview = !!(appUrl || minidevIdeaId || tokenSource === "minidev");
   const [activeTab, setActiveTab] = useState<"gecko" | "preview">("gecko");
   const [volume24h, setVolume24h] = useState(initialVolume24h);
 
@@ -89,21 +91,23 @@ export default function TokenViewSection({
         >
           GeckoTerminal
         </button>
-        <button
-          onClick={() => setActiveTab("preview")}
-          className={`flex items-center px-6 py-2 rounded-full border text-sm font-medium transition-all shadow-sm ${
-            activeTab === "preview"
-              ? "bg-bg border-border text-text"
-              : "bg-bg-tertiary border-border text-gray-400 hover:bg-gray-200"
-          }`}
-        >
-          App Preview
-        </button>
+        {hasAppPreview && (
+          <button
+            onClick={() => setActiveTab("preview")}
+            className={`flex items-center px-6 py-2 rounded-full border text-sm font-medium transition-all shadow-sm ${
+              activeTab === "preview"
+                ? "bg-bg border-border text-text"
+                : "bg-bg-tertiary border-border text-gray-400 hover:bg-gray-200"
+            }`}
+          >
+            App Preview
+          </button>
+        )}
       </div>
 
       {/* 3. Content Area */}
       <div className="z-10">
-        {activeTab === "gecko" ? (
+        {activeTab === "gecko" || !hasAppPreview ? (
           poolAddress ? (
             <GeckoTerminal poolAddress={poolAddress} chainId={chainId} />
           ) : (
