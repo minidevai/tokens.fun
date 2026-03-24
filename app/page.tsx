@@ -8,7 +8,7 @@ import { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { desc, eq, and, or, isNull } from "drizzle-orm";
-import { getRevenueByWallet } from "@/lib/dune-revenue";
+import { getRevenueByWallet, getTotalPlatformRevenue } from "@/lib/dune-revenue";
 import CountdownOverlay from "@/components/CountdownOverlay";
 
 // Force dynamic rendering - no caching
@@ -252,12 +252,17 @@ async function fetchSocialProfile(
 }
 
 export default async function Home() {
-  // Fetch Dune revenue map once, shared across all token lists
+  // Fetch Dune revenue map + total platform revenue in parallel
   let revenueMap: Map<string, number> | undefined;
+  let totalPlatformRevenue = 0;
   try {
-    revenueMap = await getRevenueByWallet();
+    [revenueMap, totalPlatformRevenue] = await Promise.all([
+      getRevenueByWallet(),
+      getTotalPlatformRevenue(),
+    ]);
   } catch (err) {
-    console.error("[Home] Failed to fetch Dune revenue map:", err);
+    console.error("[Home] Failed to fetch Dune revenue:", err);
+    if (!revenueMap) revenueMap = undefined;
   }
 
   // Fetch app tokens and agent tokens directly from DB
@@ -270,6 +275,16 @@ export default async function Home() {
   // Pin MINI token first in Featured, followed by agent tokens
   const miniAddress = "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07";
   let miniToken = allTokens.find(t => t.id?.toLowerCase() === miniAddress.toLowerCase());
+
+  // Override MINI revenue with total platform revenue from Dune query 6834571 (revenue_usd column)
+  if (miniToken && totalPlatformRevenue > 0) {
+    miniToken = {
+      ...miniToken,
+      stats: miniToken.stats?.map(s =>
+        s.id === "revenue" ? { ...s, value: formatMoney(totalPlatformRevenue) } : s
+      ),
+    };
+  }
 
   // MINI may not be in the top 20 recent — fetch it directly if missing
   if (!miniToken) {
@@ -288,10 +303,7 @@ export default async function Home() {
       const mcap = market?.marketCap ?? 0;
       const vol = market?.volume?.h24 ?? 0;
       const change = market?.priceChange?.h24 ?? 0;
-      const liveRevenue = miniRow.token.tokenAdmin
-        ? (revenueMap?.get(miniRow.token.tokenAdmin.toLowerCase()) ?? 0)
-        : 0;
-      const revenue = liveRevenue || (miniRow.token.duneRevenueCached ? parseFloat(miniRow.token.duneRevenueCached) : 0);
+      const revenue = totalPlatformRevenue || (miniRow.token.duneRevenueCached ? parseFloat(miniRow.token.duneRevenueCached) : 0);
 
       const displayHandle = miniRow.token.creatorFarcasterUsername || miniRow.token.creatorTwitterHandle || "";
       const creatorAvatar = social?.farcaster?.avatarUrl || social?.twitter?.avatarUrl || miniRow.user?.avatarUrl || undefined;

@@ -35,6 +35,26 @@ export async function fetchDuneResults(): Promise<any[]> {
 }
 
 /**
+ * Returns total platform revenue from Dune query 6817924 (revenue_usd column).
+ * This query already aggregates to a total — used for the MINI token homepage display.
+ */
+export async function getTotalPlatformRevenue(): Promise<number> {
+  if (!DUNE_API_KEY) return 0;
+  try {
+    const res = await fetch(
+      "https://api.dune.com/api/v1/query/6817924/results",
+      { headers: { "X-Dune-API-Key": DUNE_API_KEY } }
+    );
+    if (!res.ok) return 0;
+    const data = await res.json();
+    const row = data?.result?.rows?.[0];
+    return Number(row?.revenue_usd) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
  * Returns a map of lowercased wallet address -> total revenue USD.
  * Fetches from Dune API with 30-min in-memory cache.
  */
