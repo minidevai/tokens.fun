@@ -37,7 +37,7 @@ export default function CreateSection({
 }: {
   referralCode?: string;
 }) {
-  const { authenticated, login, user, linkFarcaster, linkTwitter } = usePrivy();
+  const { authenticated, login, user, linkFarcaster, linkTwitter, unlinkFarcaster, unlinkTwitter } = usePrivy();
   const { wallets } = useWallets();
   const {
     deployToken,
@@ -181,7 +181,7 @@ export default function CreateSection({
 
   const twitterAccount = user?.linkedAccounts?.find(
     (account: any) => account.type === "twitter_oauth",
-  ) as { type: string; username?: string; name?: string } | undefined;
+  ) as { type: string; username?: string; name?: string; subject?: string } | undefined;
 
   // Referral state
   const [referrerWallet, setReferrerWallet] = useState<string | null>(null);
@@ -922,9 +922,12 @@ export default function CreateSection({
                         </div>
                       </div>
                       {farcasterAccount ? (
-                        <span className="px-4 py-2 text-primary text-xs font-bold">
-                          Connected
-                        </span>
+                        <button
+                          onClick={() => unlinkFarcaster(farcasterAccount.fid!)}
+                          className="px-4 py-2 text-red-400 text-xs font-bold rounded-full hover:bg-red-400/10 transition-colors"
+                        >
+                          Disconnect
+                        </button>
                       ) : (
                         <button
                           onClick={() => linkFarcaster()}
@@ -958,9 +961,12 @@ export default function CreateSection({
                         </div>
                       </div>
                       {twitterAccount ? (
-                        <span className="px-4 py-2 text-text text-xs font-bold">
-                          Connected
-                        </span>
+                        <button
+                          onClick={() => twitterAccount.subject && unlinkTwitter(twitterAccount.subject)}
+                          className="px-4 py-2 text-red-400 text-xs font-bold rounded-full hover:bg-red-400/10 transition-colors"
+                        >
+                          Disconnect
+                        </button>
                       ) : (
                         <button
                           onClick={() => linkTwitter()}
