@@ -531,7 +531,7 @@ export default function CreateSection({
             telegram: tokenTelegram || undefined,
             farcaster: tokenFarcaster || undefined,
             theme: selectedTheme || undefined,
-            customSlug: customSlug.trim() || undefined,
+            slug: customSlug.trim() || undefined,
             username: derivedUsername || undefined,
           }),
         });
