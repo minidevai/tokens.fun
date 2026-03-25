@@ -192,62 +192,47 @@ export default async function Home() {
   // Fetch tokens (DexScreener) + total platform revenue concurrently
   // getTotalPlatformRevenue is only needed for the MINI override, so it
   // must not block the market-data fetches (avoids Vercel timeout issues).
-  const [appTokens, agentTokens, allTokens, totalPlatformRevenue] =
+  const [allTokens, totalPlatformRevenue] =
     await Promise.all([
-      getOurTokens(20, false, revenueMap, "volume"),  // App coins sorted by volume
-      getOurTokens(20, true, revenueMap, "volume"),   // Agent coins sorted by volume
       getOurTokens(100, undefined, revenueMap, "volume"), // All tokens for leaderboard
       getTotalPlatformRevenue(),
     ]);
 
-  // Pin MINI token first in Featured, followed by agent tokens
+  // Fetch featured tokens (is_featured = true) from DB
+  const featuredRows = await db
+    .select({ token: deployedTokens, user: users })
+    .from(deployedTokens)
+    .leftJoin(users, eq(deployedTokens.userId, users.id))
+    .where(eq(deployedTokens.isFeatured, true));
+
+  // Build featured CardData list from DB rows
   const miniAddress = "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07";
-  let miniToken = allTokens.find(
-    (t) => t.id?.toLowerCase() === miniAddress.toLowerCase(),
-  );
+  const featuredCards: CardData[] = [];
 
-  // Override MINI revenue with total platform revenue from Dune query 6834571 (revenue_usd column)
-  if (miniToken && totalPlatformRevenue > 0) {
-    miniToken = {
-      ...miniToken,
-      stats: miniToken.stats?.map((s) =>
-        s.id === "revenue"
-          ? { ...s, value: formatMoney(totalPlatformRevenue) }
-          : s,
-      ),
-    };
-  }
+  for (const row of featuredRows) {
+    let card = allTokens.find(t => t.id?.toLowerCase() === row.token.tokenAddress.toLowerCase());
 
-  // MINI may not be in the top 20 recent — fetch it directly if missing
-  if (!miniToken) {
-    const [miniRow] = await db
-      .select({ token: deployedTokens, user: users })
-      .from(deployedTokens)
-      .leftJoin(users, eq(deployedTokens.userId, users.id))
-      .where(eq(deployedTokens.tokenAddress, miniAddress))
-      .limit(1);
+    if (!card) {
+      const social = await fetchSocialProfile(row.token.creatorFarcasterUsername, row.token.creatorTwitterHandle);
+      const mcap = parseFloat(row.token.cachedMarketCap || "0");
+      const vol = parseFloat(row.token.cachedVolume24h || "0");
+      const change = parseFloat(row.token.cachedPriceChange24h || "0");
+      const liveRevenue = row.token.tokenAdmin ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0) : 0;
+      const revenue = liveRevenue || (row.token.duneRevenueCached ? parseFloat(row.token.duneRevenueCached) : 0);
+      const creatorAvatar = social?.farcaster?.avatarUrl || social?.twitter?.avatarUrl || row.user?.avatarUrl || undefined;
+      const displayHandle = row.token.creatorFarcasterUsername || row.token.creatorTwitterHandle || "";
 
-    if (miniRow) {
-      const social = await fetchSocialProfile(miniRow.token.creatorFarcasterUsername, miniRow.token.creatorTwitterHandle);
-      const mcap = parseFloat(miniRow.token.cachedMarketCap || "0");
-      const vol = parseFloat(miniRow.token.cachedVolume24h || "0");
-      const change = parseFloat(miniRow.token.cachedPriceChange24h || "0");
-      const revenue = totalPlatformRevenue || (miniRow.token.duneRevenueCached ? parseFloat(miniRow.token.duneRevenueCached) : 0);
-
-      const displayHandle = miniRow.token.creatorFarcasterUsername || miniRow.token.creatorTwitterHandle || "";
-      const creatorAvatar = social?.farcaster?.avatarUrl || social?.twitter?.avatarUrl || miniRow.user?.avatarUrl || undefined;
-
-      miniToken = {
-        id: miniRow.token.tokenAddress,
+      card = {
+        id: row.token.tokenAddress,
         position: 0,
-        appName: miniRow.token.name || "minidev",
-        symbol: miniRow.token.symbol || "MINI",
-        tokenAddress: miniRow.token.tokenAddress,
-        poolAddress: miniRow.token.poolId || undefined,
+        appName: row.token.name || "Unknown Token",
+        symbol: row.token.symbol || "TOKEN",
+        tokenAddress: row.token.tokenAddress,
+        poolAddress: row.token.poolId || undefined,
         authorHandle: displayHandle,
         authorAvatar: creatorAvatar,
-        tokenImage: miniRow.token.imageUrl || undefined,
-        description: miniRow.token.description || "Deployed with Minidev",
+        tokenImage: row.token.imageUrl || undefined,
+        description: row.token.description || "Deployed with Minidev",
         stats: [
           { id: "mktcap", label: "Market Cap", value: formatMoney(mcap) },
           { id: "24h", label: "Volume", value: formatMoney(vol) },
@@ -262,24 +247,35 @@ export default async function Home() {
             value: revenue > 0 ? formatMoney(revenue) : "$0",
           },
         ],
-        creatorFarcasterUsername:
-          miniRow.token.creatorFarcasterUsername || undefined,
-        creatorTwitterHandle: miniRow.token.creatorTwitterHandle || undefined,
+        creatorFarcasterUsername: row.token.creatorFarcasterUsername || undefined,
+        creatorTwitterHandle: row.token.creatorTwitterHandle || undefined,
         creatorAvatar,
         farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
         twitterAvatarUrl: social?.twitter?.avatarUrl || creatorAvatar,
+        marketData: { marketCap: mcap, volume: { h24: vol }, priceChange: { h24: change } },
+        tokenAdmin: row.token.tokenAdmin,
+        revenue,
+      } as CardData;
+    }
+
+    // Override MINI revenue with total platform revenue
+    if (row.token.tokenAddress.toLowerCase() === miniAddress.toLowerCase() && totalPlatformRevenue > 0) {
+      card = {
+        ...card,
+        stats: card.stats?.map(s =>
+          s.id === "revenue" ? { ...s, value: formatMoney(totalPlatformRevenue) } : s
+        ),
       };
     }
+
+    featuredCards.push(card);
   }
 
+  // Pin MINI first, then the rest of featured
+  const miniToken = featuredCards.find(t => t.id?.toLowerCase() === miniAddress.toLowerCase());
   const featuredTokens = miniToken
-    ? [
-        miniToken,
-        ...agentTokens.filter(
-          (t) => t.id?.toLowerCase() !== miniAddress.toLowerCase(),
-        ),
-      ]
-    : agentTokens;
+    ? [miniToken, ...featuredCards.filter(t => t.id?.toLowerCase() !== miniAddress.toLowerCase())]
+    : featuredCards;
 
   const baseLeaderboard = toLeaderboard(allTokens, revenueMap);
 

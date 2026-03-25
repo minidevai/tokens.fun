@@ -126,7 +126,8 @@ export const deployedTokens = pgTable("deployed_tokens", {
   // ============================================================================
   isVerified: boolean("is_verified").default(false),
   isActive: boolean("is_active").default(true),
-  isAgentToken: boolean("is_agent_token").default(false), // True if this is a user's agent token (vs app token)
+  isAgentToken: boolean("is_agent_token").default(false),
+  isFeatured: boolean("is_featured").default(false), // True if this is a user's agent token (vs app token)
   
   // ============================================================================
   // Creator Social Accounts (verified via Privy OAuth)
