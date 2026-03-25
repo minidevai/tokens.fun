@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FaDiscord } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
 import { SiFarcaster } from "react-icons/si";
 
@@ -15,6 +16,16 @@ export default function Footer() {
             className="text-gray-600 text-xl hover:text-gray-900 transition-colors"
           >
             <FaXTwitter />
+          </a>
+
+          <a
+            href="https://community.tokens.fun"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Discord community"
+            className="text-gray-600 text-xl hover:text-gray-900 transition-colors"
+          >
+            <FaDiscord />
           </a>
 
           <a
