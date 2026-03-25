@@ -271,7 +271,11 @@ export default async function Home() {
     ? [miniToken, ...featuredCards.filter(t => t.id?.toLowerCase() !== miniAddress.toLowerCase())]
     : featuredCards;
 
-  const baseLeaderboard = toLeaderboard(allTokens);
+  const baseLeaderboard = toLeaderboard(allTokens).map(token =>
+    token.id.toLowerCase() === miniAddress.toLowerCase() && totalPlatformRevenue > 0
+      ? { ...token, revenue: totalPlatformRevenue }
+      : token
+  );
 
   const initialData = {
     "tx-h24": [...baseLeaderboard].sort((a, b) => b.volume - a.volume),
