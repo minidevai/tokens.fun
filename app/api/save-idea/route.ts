@@ -9,7 +9,7 @@ const MINIDEV_API_KEY = process.env.MINIDEV_INTERNAL_API_KEY || process.env.NEXT
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://tokens.fun";
 
 export async function POST(request: NextRequest) {
-  let body: Record<string, unknown> | null = null;
+  let body!: Record<string, unknown>;
 
   try {
     body = await request.json();
