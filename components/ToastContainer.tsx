@@ -92,14 +92,14 @@ export function ToastContainer({
       aria-live="polite"
     >
       <div
-        className={`${bg} ${border} border-2 shadow-md rounded-full px-8 py-4 pr-12 animate-slide-in-right backdrop-blur-sm pointer-events-auto max-w-sm relative`}
+        className={`${bg} ${border} border-2 shadow-md rounded-[1.5rem] px-8 py-4 pr-12 animate-slide-in-right backdrop-blur-sm pointer-events-auto max-w-sm relative`}
       >
         {/* Close button */}
         <button
           type="button"
           aria-label="Close notification"
           onClick={() => onClose?.()}
-          className={`${border} border-[2px] absolute right-0 text-xs bg-white px-1 top-0 text-black font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gray-400 rounded-full`}
+          className={`${border} absolute right-4 text-xs top-2 text-black font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gray-400`}
         >
           ✕
         </button>

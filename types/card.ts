@@ -15,6 +15,7 @@ export type CardData = {
   authorHandle: string;
   authorAvatar?: string;
   tokenImage?: string; // Token logo/image URL
+  category?: string; // e.g. 'Crypto X AI', 'DeFi', 'Launchpad'
   description: string;
   stats: Stat[];
   totalEthRaised?: string;

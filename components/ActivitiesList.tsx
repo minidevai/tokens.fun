@@ -7,14 +7,6 @@ import { IoChevronBack, IoChevronForward } from "react-icons/io5";
 
 const ITEMS_PER_PAGE = 5;
 
-function Avatar({ user }: { user: string }) {
-  return (
-    <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-sm font-medium text-gray-700">
-      {user.charAt(0).toUpperCase()}
-    </div>
-  );
-}
-
 function ActivityRow({ item }: { item: Activity }) {
   return (
     <div>
@@ -26,7 +18,6 @@ function ActivityRow({ item }: { item: Activity }) {
       >
         {/* Username */}
         <div className="flex items-center gap-3 min-w-0">
-          <Avatar user={item.user} />
           <div className="block text-sm font-medium text-text truncate">
             {item.user}
           </div>

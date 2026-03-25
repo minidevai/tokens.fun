@@ -38,10 +38,10 @@ export default function AboutSection() {
         <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
           Why we exist
         </span>
-        <h2 className="text-3xl font-instrument-serif text-text mb-8">
+        <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] mb-5">
           Tokens lack durability.
         </h2>
-        <div className="space-y-6 text-text-muted leading-relaxed">
+        <div className="space-y-6 text-text-muted">
           <p>
             Crypto gave the world a remarkable tool for capital formation — the
             token. Anyone, anywhere, can launch a token and raise funding from a
@@ -54,10 +54,10 @@ export default function AboutSection() {
           </p>
 
           <div className="border-l-2 border-primary pl-6 py-4 my-8">
-            <p className="text-xl font-title leading-relaxed text-text">
-              "Tokens launch, trade, and die. Not because the ideas were bad.
+            <p className="text-xl font-title text-text">
+              Tokens launch, trade, and die. Not because the ideas were bad.
               Because there was no mechanism to turn the idea into something
-              real."
+              real.
             </p>
           </div>
 
@@ -81,7 +81,7 @@ export default function AboutSection() {
         <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
           How it works
         </span>
-        <h2 className="text-3xl font-instrument-serif text-text mb-8">
+        <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] mb-5">
           From idea to an onchain startup
         </h2>
         <p className="text-text-muted mb-8">
@@ -91,12 +91,12 @@ export default function AboutSection() {
 
         <div className="space-y-0">
           <div className="grid grid-cols-[40px_1fr] gap-4 py-8 border-b border-border">
-            <span className="text-xs font-bold text-text-subtle pt-1">01</span>
+            <span className="font-bold text-text-subtle pt-1">01</span>
             <div>
               <h3 className="font-bold text-text mb-2 text-lg">
                 Create your app
               </h3>
-              <p className="text-text-muted text-sm leading-relaxed">
+              <p className="text-text-muted ">
                 Choose from pre-built templates — Launchpad, Prediction Market,
                 and more — or apply to{" "}
                 <a
@@ -112,12 +112,12 @@ export default function AboutSection() {
           </div>
 
           <div className="grid grid-cols-[40px_1fr] gap-4 py-8 border-b border-border">
-            <span className="text-xs font-bold text-text-subtle pt-1">02</span>
+            <span className="font-bold text-text-subtle pt-1">02</span>
             <div>
               <h3 className="font-bold text-text mb-2 text-lg">
                 Launch your token
               </h3>
-              <p className="text-text-muted text-sm leading-relaxed">
+              <p className="text-text-muted ">
                 A token is created alongside your app. Your community can back
                 you from the moment you go live — buying the token as a signal
                 that they believe in the idea. This is how demand gets validated
@@ -127,12 +127,12 @@ export default function AboutSection() {
           </div>
 
           <div className="grid grid-cols-[40px_1fr] gap-4 py-8 border-b border-border">
-            <span className="text-xs font-bold text-text-subtle pt-1">03</span>
+            <span className="font-bold text-text-subtle pt-1">03</span>
             <div>
               <h3 className="font-bold text-text mb-2 text-lg">
                 Earn from day one
               </h3>
-              <p className="text-text-muted text-sm leading-relaxed">
+              <p className="text-text-muted ">
                 Two revenue streams are built into every launch: token trading
                 fees every time your token changes hands, and app-level
                 monetisation inside the product itself. Both start earning
@@ -142,14 +142,14 @@ export default function AboutSection() {
           </div>
 
           <div className="grid grid-cols-[40px_1fr] gap-4 py-8 border-b border-border last:border-none">
-            <span className="text-xs font-bold text-text-subtle pt-1">04</span>
+            <span className="font-bold text-text-subtle pt-1">04</span>
             <div>
               <h3 className="font-bold text-text mb-2 text-lg">The buyback</h3>
-              <p className="text-text-muted text-sm leading-relaxed">
+              <p className="text-text-muted ">
                 A percentage of every app's revenue is automatically used to buy
                 back its token on the open market.
               </p>
-              <p className="text-[13px] font-medium text-primary mt-3">
+              <p className=" font-medium text-primary mt-3">
                 This is what gives the token durability. Not hype — revenue.
               </p>
             </div>
@@ -159,53 +159,12 @@ export default function AboutSection() {
 
       <hr className="my-12 border-border" />
 
-      {/* 4. Fee Model Section */}
-      {/* <section className="mb-24">
-        <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
-          Fee model
-        </span>
-        <h2 className="text-3xl font-instrument-serif text-text mb-6">
-          How Tokens makes money
-        </h2>
-        <p className="text-text-muted mb-8">
-          There are no listing fees, no upfront costs, and no charges for
-          generating an app. Tokens earns a share of what it helps create — so
-          our incentives are aligned with yours from day one.
-        </p>
-
-        <div className="grid md:grid-cols-2 gap-4">
-          <div className="bg-bg-secondary border border-border rounded-2xl p-6">
-            <span className="text-[10px] font-bold text-text-subtle uppercase mb-3 block">
-              Fee stream 1
-            </span>
-            <h4 className="font-bold text-text mb-2">Token trading fees</h4>
-            <p className="text-sm text-text-muted leading-relaxed">
-              A percentage of every token trade on the platform flows to Tokens.
-              As more apps launch and more tokens trade, this compounds.
-            </p>
-          </div>
-          <div className="bg-bg-secondary border border-border rounded-2xl p-6">
-            <span className="text-[10px] font-bold text-text-subtle uppercase mb-3 block">
-              Fee stream 2
-            </span>
-            <h4 className="font-bold text-text mb-2">App revenue share</h4>
-            <p className="text-sm text-text-muted leading-relaxed">
-              A portion of each app's in-product revenue is shared with the
-              platform. The better your app performs, the more Tokens earns
-              alongside you.
-            </p>
-          </div>
-        </div>
-      </section> 
-
-      <hr className="my-12 border-border" />*/}
-
       {/* 5. What Makes Us Different Section */}
       <section className="mb-24">
         <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
           What makes us different
         </span>
-        <h2 className="text-3xl font-instrument-serif text-text mb-8">
+        <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] mb-5">
           Not a launchpad. A startup platform.
         </h2>
         <p className="text-text-muted mb-8">
@@ -243,7 +202,7 @@ export default function AboutSection() {
               className="flex gap-4 items-start py-4 border-b border-border last:border-none"
             >
               <div className="w-1.5 h-1.5 rounded-full bg-primary mt-2 flex-shrink-0"></div>
-              <p className="text-text-muted text-sm leading-relaxed">
+              <p className="text-text-muted ">
                 <strong className="text-text font-semibold">
                   {item.title}.
                 </strong>{" "}
@@ -261,7 +220,7 @@ export default function AboutSection() {
         <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
           Vision
         </span>
-        <h2 className="text-3xl font-instrument-serif text-text mb-8">
+        <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] mb-5">
           Building for the age of abundance
         </h2>
         <p className="text-text-muted mb-8">
@@ -274,8 +233,8 @@ export default function AboutSection() {
 
         <div className="space-y-6">
           <div className="flex gap-6 items-start">
-            <span className="font-bold text-primary text-sm">1</span>
-            <p className="text-text-muted text-sm leading-relaxed">
+            <span className="font-bold text-text">1</span>
+            <p className="text-text-muted ">
               <strong className="text-text">
                 Most startups will be built by a small team with a big mission
               </strong>{" "}
@@ -283,8 +242,8 @@ export default function AboutSection() {
             </p>
           </div>
           <div className="flex gap-6 items-start">
-            <span className="font-bold text-primary text-sm">2</span>
-            <p className="text-text-muted text-sm leading-relaxed">
+            <span className="font-bold text-text">2</span>
+            <p className="text-text-muted ">
               <strong className="text-text">
                 They will be global from day one
               </strong>{" "}
@@ -292,8 +251,8 @@ export default function AboutSection() {
             </p>
           </div>
           <div className="flex gap-6 items-start">
-            <span className="font-bold text-primary text-sm">3</span>
-            <p className="text-text-muted text-sm leading-relaxed">
+            <span className="font-bold text-text">3</span>
+            <p className="text-text-muted ">
               <strong className="text-text">
                 A growing number will be built by creators
               </strong>{" "}
@@ -303,7 +262,7 @@ export default function AboutSection() {
           </div>
         </div>
 
-        <p className="text-text-muted text-sm leading-relaxed mt-12">
+        <p className="text-text-muted  mt-12">
           We see a future where launching on Tokens is as meaningful as
           launching on Product Hunt was for a generation of web2 founders. Where
           builders from across the world can ship in minutes and have their idea
@@ -311,7 +270,7 @@ export default function AboutSection() {
           revenue-backed tokens become the standard, not the exception.
         </p>
 
-        <p className="text-text-muted text-sm leading-relaxed mt-4">
+        <p className="text-text-muted  mt-4">
           <strong className="text-text">
             We are building the infrastructure for that future. One template,
             one builder, one validated idea at a time.
@@ -326,7 +285,7 @@ export default function AboutSection() {
         <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
           Team
         </span>
-        <h2 className="text-3xl font-instrument-serif text-text mb-4">
+        <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] mb-5">
           The people building it
         </h2>
         <p className="text-text-muted mb-10">
@@ -399,10 +358,10 @@ export default function AboutSection() {
         <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
           Our investors
         </span>
-        <h2 className="text-3xl font-instrument-serif text-text mb-8">
+        <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] mb-5">
           The people who believed first
         </h2>
-        <p className="text-text-muted mb-8 text-sm leading-relaxed">
+        <p className="text-text-muted mb-8 ">
           Tokens is backed by investors who believed in this vision from its
           earliest days — many of whom have been on this journey since{" "}
           <a
@@ -445,7 +404,7 @@ export default function AboutSection() {
         </div>
 
         <div className="mt-8 bg-bg-secondary p-6 rounded-2xl border border-border/50">
-          <p className="text-sm text-text-muted leading-relaxed">
+          <p className="text-text-muted ">
             And to the angels and supporters who backed us along the way.
             Building in public means building in front of the people who took a
             chance on you. Everything we do at Tokens is a culmination of our

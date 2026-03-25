@@ -66,6 +66,7 @@ interface DeploymentConfig {
   };
   // External app & Dune revenue tracking
   tokenSource?: "minidev" | "external";
+  category?: string;
   appUrl?: string;
   customSlug?: string;
   duneQueryIds?: string[];
@@ -450,6 +451,7 @@ export function useTokenDeployment() {
                 privyDid: user.id,
               } : undefined,
               tokenSource: config.tokenSource || "minidev",
+              category: config.category || undefined,
               appUrl: config.appUrl || undefined,
               customSlug: config.customSlug || undefined,
               duneQueryIds: config.duneQueryIds?.length ? config.duneQueryIds : undefined,

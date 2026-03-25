@@ -78,6 +78,7 @@ interface SaveDeploymentRequest {
   // External app & Dune revenue tracking
   tokenSource?: "minidev" | "external";
   appUrl?: string;
+  category?: string;
   customSlug?: string;
   duneQueryIds?: string[];
   duneRevenueColumn?: string;
@@ -285,6 +286,7 @@ export async function POST(request: NextRequest) {
 
       // External app & Dune revenue tracking
       tokenSource: body.tokenSource || "minidev",
+      category: body.category || null,
       appUrl: body.appUrl || null,
       customSlug: body.customSlug || null,
       duneQueryIds: body.duneQueryIds?.length ? body.duneQueryIds : null,

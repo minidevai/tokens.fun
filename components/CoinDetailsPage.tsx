@@ -298,7 +298,7 @@ function buildTokenomicsFromToken(
 
 function AppCategoryPill({ label }: { label: string }) {
   return (
-    <div className="relative flex items-center justify-center px-3 py-1 mb-1.5 rounded-full border animate-pill-glow overflow-hidden">
+    <div className="relative flex items-center justify-center px-3 py-1 mb-1.5 rounded-full md:border animate-pill-glow overflow-hidden">
       {/* 1. Green Gradient Background Layer */}
       <div className="absolute inset-0 bg-gradient-to-r from-green-500 via-emerald-400 to-green-500" />
 
@@ -307,7 +307,7 @@ function AppCategoryPill({ label }: { label: string }) {
 
       {/* 3. Content Layer */}
       <div className="relative flex items-center">
-        <span className="text-xs p-0.5 font-black text-green-400 uppercase tracking-tighter">
+        <span className="text-[10px] sm:text-xs p-0.5 font-black text-green-400 uppercase tracking-tighter">
           {label}
         </span>
       </div>
@@ -494,7 +494,7 @@ export default function CoinDetailsPage({
                     {hasFarcaster && (
                       <div className="group relative flex items-center gap-2 min-w-0">
                         <div className="relative flex-shrink-0 cursor-pointer">
-                          <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm">
+                          <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300">
                             {farcasterAvatar ? (
                               <img
                                 src={farcasterAvatar}
@@ -515,7 +515,7 @@ export default function CoinDetailsPage({
                             <SiFarcaster className="w-3.5 h-3.5 rounded-full text-purple-700" />
                           </div>
                         </div>
-                        <span className="text-sm font-medium text-text-muted truncate max-w-[120px]">
+                        <span className="hidden md:block text-sm font-medium text-text-muted truncate max-w-[120px]">
                           @{data.creatorFarcasterUsername}
                         </span>
 
@@ -569,7 +569,7 @@ export default function CoinDetailsPage({
                     {hasTwitter && (
                       <div className="group relative flex items-center gap-2 min-w-0">
                         <div className="relative flex-shrink-0 cursor-pointer">
-                          <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300 shadow-sm">
+                          <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300">
                             {twitterAvatar ? (
                               <img
                                 src={twitterAvatar}
@@ -590,7 +590,7 @@ export default function CoinDetailsPage({
                             <FaXTwitter className="w-2.5 h-2.5 rounded-full text-white" />
                           </div>
                         </div>
-                        <span className="text-sm font-bold text-text-muted truncate max-w-[120px]">
+                        <span className="hidden md:block text-sm font-bold text-text-muted truncate max-w-[120px]">
                           @{data.creatorTwitterHandle}
                         </span>
 
@@ -598,14 +598,14 @@ export default function CoinDetailsPage({
                         <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-56 p-4 bg-bg border border-border rounded-2xl shadow-2xl transition-all duration-200 z-50">
                           <div className="flex flex-col items-center text-center gap-2">
                             <div className="h-16 w-16 overflow-hidden rounded-full border-2 border-white/20">
-                              {(twitterAvatar || creatorPfp) ? (
-                              <img
-                                src={twitterAvatar || creatorPfp}
-                                className="h-full w-full object-cover"
-                                alt="pfp"
-                              />
+                              {twitterAvatar || creatorPfp ? (
+                                <img
+                                  src={twitterAvatar || creatorPfp}
+                                  className="h-full w-full object-cover"
+                                  alt="pfp"
+                                />
                               ) : (
-                              <div className="h-full w-full bg-gradient-to-br from-gray-400 to-gray-600" />
+                                <div className="h-full w-full bg-gradient-to-br from-gray-400 to-gray-600" />
                               )}
                             </div>
                             <div>
@@ -634,7 +634,7 @@ export default function CoinDetailsPage({
                   </div>
                 )}
               </div>
-              <AppCategoryPill label="crypto X AI" />
+              {data.category && <AppCategoryPill label={data.category} />}
             </div>
 
             <h1 className="text-3xl font-title leading-tight break-words">
@@ -721,7 +721,7 @@ export default function CoinDetailsPage({
           />
 
           {/* Stats */}
-          <div className="grid grid-cols-4 gap-3 mb-4 lg:mb-10">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3 mb-4 lg:mb-10">
             {data.stats
               .filter((stat) => stat.id !== "eth")
               .map((stat) => (

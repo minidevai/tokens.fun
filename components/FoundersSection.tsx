@@ -354,14 +354,14 @@ export default function FoundersSection() {
           <span className="text-xs font-bold tracking-[0.18em] uppercase text-primary mb-5 block">
             Token Founders
           </span>
-          <h1 className="font-instrument-serif font-bold text-[clamp(50px,8.5vw,86px)] leading-[0.91] tracking-[-1.5px] uppercase mb-8">
+          <h1 className="font-instrument-serif text-[clamp(50px,8.5vw,86px)] leading-[0.91] tracking-[-1.5px] uppercase mb-8">
             Your idea.
             <br />
             <span className="text-text-subtle font-instrument-serif font-normal">
               We build it.
             </span>
           </h1>
-          <p className="text-lg md:text-xl leading-relaxed text-text-muted max-w-xl mb-10">
+          <p className="text-lg leading-relaxed text-text-muted max-w-xl mb-10">
             A program for select founders who have an idea to build. You bring
             the concept.{" "}
             <strong className="text-text font-semibold">
@@ -388,7 +388,7 @@ export default function FoundersSection() {
           <span className="text-xs font-bold uppercase tracking-[0.12em] text-text-subtle block mb-4">
             What is Token Founders
           </span>
-          <h2 className="font-instrument-serif font-bold text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-5">
+          <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-5">
             Be curious. Build on tokens.
           </h2>
           <div className="space-y-4 text-text-muted leading-relaxed max-w-2xl">
@@ -444,7 +444,7 @@ export default function FoundersSection() {
           <span className="text-xs font-bold uppercase tracking-[0.12em] text-text-subtle block mb-4">
             Why apply
           </span>
-          <h2 className="font-instrument-serif font-bold text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-4">
+          <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-4">
             Everything stacked in your favour
           </h2>
           <p className="text-text-muted leading-relaxed max-w-xl mb-8">
@@ -519,7 +519,7 @@ export default function FoundersSection() {
           <span className="text-xs font-bold uppercase tracking-[0.12em] text-text-subtle block mb-4">
             How it works
           </span>
-          <h2 className="font-instrument-serif font-bold text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-8">
+          <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-8">
             From idea to live
           </h2>
 
@@ -530,7 +530,7 @@ export default function FoundersSection() {
                 className={`grid grid-cols-[48px_1fr] gap-5 items-start py-8 ${step.last ? "" : "border-b border-border"}`}
               >
                 <span
-                  className="font-bold text-[32px] leading-none"
+                  className="font-bold text-[28px] leading-none"
                   style={{
                     color: "transparent",
                     WebkitTextStroke: "1.5px var(--color-text-muted)",
@@ -539,12 +539,10 @@ export default function FoundersSection() {
                   {step.num}
                 </span>
                 <div>
-                  <h3 className="font-bold text-[18px] mb-2 text-text">
+                  <h3 className="font-bold text-xl mb-2 text-text">
                     {step.title}
                   </h3>
-                  <p className="text-sm text-text-muted leading-relaxed">
-                    {step.body}
-                  </p>
+                  <p className="text-text-muted leading-relaxed">{step.body}</p>
                   <span className="inline-block mt-2.5 text-xs font-medium bg-bg-secondary text-text-muted px-3 py-1 rounded-full">
                     {step.tag}
                   </span>
@@ -559,7 +557,12 @@ export default function FoundersSection() {
             style={{ gap: "1px", background: "var(--color-border)" }}
           >
             {[
-              { week: "Week 0", title: "Apply", sub: "Submit your idea" },
+              {
+                week: "Week 0",
+                title: "Apply",
+                sub: "Submit your idea",
+                green: "true",
+              },
               {
                 week: "Week 1",
                 title: "Selected",
@@ -574,7 +577,6 @@ export default function FoundersSection() {
                 week: "Week 4",
                 title: "Demo Day",
                 sub: "Live cohort launch",
-                green: true,
               },
             ].map((col, i) => (
               <div key={i} className="bg-bg p-5 pb-6">
@@ -603,7 +605,7 @@ export default function FoundersSection() {
           <span className="text-xs font-bold uppercase tracking-[0.12em] text-text-subtle block mb-4">
             Who should apply
           </span>
-          <h2 className="font-instrument-serif font-bold text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-4">
+          <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-4">
             Where will your curiosity lead you?
           </h2>
           <p className="text-text-muted leading-relaxed max-w-xl mb-8">
@@ -640,7 +642,7 @@ export default function FoundersSection() {
             <span className="text-xs font-bold uppercase tracking-[0.12em] text-text-subtle block mb-4">
               Apply to Cohort 01
             </span>
-            <h2 className="font-instrument-serif font-bold text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-2">
+            <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-2">
               Let&apos;s build it together.
             </h2>
             <p className="text-sm text-text-muted mb-10">
