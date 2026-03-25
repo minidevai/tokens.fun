@@ -99,9 +99,19 @@ export default function AppPreview({ url, contractAddress, volume24h }: AppPrevi
             sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
           />
           {isPreviewOnly && (
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-black/70 text-white text-xs font-medium px-3 py-1.5 rounded-full backdrop-blur-sm">
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/70 text-white text-xs font-medium px-3 py-1.5 rounded-full backdrop-blur-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse" />
               Preview Live — Final deployment in progress
+              {setupUrl && (
+                <a
+                  href={setupUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-white/20 text-white border border-white/30 rounded-full hover:bg-white/30 transition-colors whitespace-nowrap"
+                >
+                  Configure
+                </a>
+              )}
             </div>
           )}
           {!isPreviewOnly && isCompleted && (
