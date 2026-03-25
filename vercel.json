@@ -7,6 +7,10 @@
     {
       "path": "/api/buyback",
       "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/refresh-market-data",
+      "schedule": "*/10 * * * *"
     }
   ]
 }

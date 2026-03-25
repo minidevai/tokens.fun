@@ -148,6 +148,16 @@ export const deployedTokens = pgTable("deployed_tokens", {
   duneLastFetchedAt: timestamp("dune_last_fetched_at"),
 
   // ============================================================================
+  // Cached Market Data (refreshed by cron from DexScreener)
+  // ============================================================================
+  cachedPriceUsd: text("cached_price_usd"),
+  cachedMarketCap: text("cached_market_cap"),
+  cachedVolume24h: text("cached_volume_24h"),
+  cachedPriceChange24h: text("cached_price_change_24h"),
+  cachedLiquidityUsd: text("cached_liquidity_usd"),
+  marketDataUpdatedAt: timestamp("market_data_updated_at"),
+
+  // ============================================================================
   // Minidev Build Tracking
   // ============================================================================
   customSlug: text("custom_slug").unique(),

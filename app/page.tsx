@@ -7,7 +7,7 @@ import { CardData } from "@/types/card";
 import { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
-import { desc, eq, and, or, isNull } from "drizzle-orm";
+import { desc, eq, and, or, isNull, sql } from "drizzle-orm";
 import { getRevenueByWallet, getTotalPlatformRevenue } from "@/lib/dune-revenue";
 import CountdownOverlay from "@/components/CountdownOverlay";
 
@@ -23,64 +23,12 @@ const formatMoney = (n: number) => {
   return "$0";
 };
 
-// Fetch market data directly from DexScreener (no self-fetch)
-async function getMarketDataForToken(tokenAddress: string) {
-  try {
-    const res = await fetch(
-      `https://api.dexscreener.com/latest/dex/tokens/${tokenAddress}`,
-      { cache: "no-store" },
-    );
-    if (!res.ok) return null;
-
-    const data = (await res.json()) as {
-      pairs?: {
-        chainId: string;
-        marketCap?: number;
-        fdv?: number;
-        volume?: { h1?: number; h6?: number; h24?: number };
-        priceChange?: { h1?: number; h6?: number; h24?: number };
-        liquidity?: { usd?: number };
-        priceUsd?: string;
-        pairAddress?: string;
-        url?: string;
-      }[];
-    };
-
-    // Find best Base pair by liquidity
-    const basePairs = data.pairs?.filter((p) => p.chainId === "base") || [];
-    const best = basePairs.sort(
-      (a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0),
-    )[0];
-
-    if (!best) return null;
-
-    return {
-      found: true,
-      marketCap: best.marketCap || 0,
-      fdv: best.fdv || 0,
-      priceUsd: best.priceUsd || "0",
-      volume: {
-        h1: best.volume?.h1 || 0,
-        h6: best.volume?.h6 || 0,
-        h24: best.volume?.h24 || 0,
-      },
-      priceChange: {
-        h1: best.priceChange?.h1 || 0,
-        h6: best.priceChange?.h6 || 0,
-        h24: best.priceChange?.h24 || 0,
-      },
-    };
-  } catch (error) {
-    console.error(`[Home] DexScreener error for ${tokenAddress}:`, error);
-    return null;
-  }
-}
-
-// Fetch tokens deployed by us from our database
+// Fetch tokens deployed by us from our database — uses cached market data (no DexScreener calls)
 async function getOurTokens(
   limit: number = 20,
   isAgentToken?: boolean,
   revenueMap?: Map<string, number>,
+  sortBy: "volume" | "marketCap" | "recent" = "volume",
 ): Promise<CardData[]> {
   try {
     let whereClause = undefined;
@@ -93,28 +41,33 @@ async function getOurTokens(
           );
     }
 
+    // Sort by cached market data columns instead of createdAt
+    const orderByClause =
+      sortBy === "volume"
+        ? desc(sql`COALESCE(${deployedTokens.cachedVolume24h}::numeric, 0)`)
+        : sortBy === "marketCap"
+          ? desc(sql`COALESCE(${deployedTokens.cachedMarketCap}::numeric, 0)`)
+          : desc(deployedTokens.createdAt);
+
     const tokens = await db
       .select({ token: deployedTokens, user: users })
       .from(deployedTokens)
       .leftJoin(users, eq(deployedTokens.userId, users.id))
       .where(whereClause)
-      .orderBy(desc(deployedTokens.createdAt))
+      .orderBy(orderByClause)
       .limit(limit);
 
-    const tokensWithMarketData = await Promise.all(
+    // Use cached market data — no per-token DexScreener calls
+    const tokensWithSocial = await Promise.all(
       tokens.map(async (row) => {
-        // Fetch Market Data and Social Profile in parallel
-        const [market, social] = await Promise.all([
-          getMarketDataForToken(row.token.tokenAddress),
-          fetchSocialProfile(
-            row.token.creatorFarcasterUsername,
-            row.token.creatorTwitterHandle,
-          ),
-        ]);
+        const social = await fetchSocialProfile(
+          row.token.creatorFarcasterUsername,
+          row.token.creatorTwitterHandle,
+        );
 
-        const mcap = market?.marketCap ?? 0;
-        const vol = market?.volume?.h24 ?? 0;
-        const change = market?.priceChange?.h24 ?? 0;
+        const mcap = parseFloat(row.token.cachedMarketCap || "0");
+        const vol = parseFloat(row.token.cachedVolume24h || "0");
+        const change = parseFloat(row.token.cachedPriceChange24h || "0");
         const liveRevenue = row.token.tokenAdmin
           ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0)
           : 0;
@@ -124,34 +77,8 @@ async function getOurTokens(
             ? parseFloat(row.token.duneRevenueCached)
             : 0);
 
-        // Fetch creator avatar from social profile
-        let creatorAvatar = row.user?.avatarUrl || undefined;
-        const farcasterUsername = row.token.creatorFarcasterUsername;
-        const twitterHandle = row.token.creatorTwitterHandle;
-
-        if (!creatorAvatar && (farcasterUsername || twitterHandle)) {
-          try {
-            const params = new URLSearchParams();
-            if (farcasterUsername)
-              params.set("farcasterUsername", farcasterUsername);
-            if (twitterHandle) params.set("twitterHandle", twitterHandle);
-            const profileRes = await fetch(
-              `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/social-profile?${params.toString()}`,
-              { next: { revalidate: 3600 } },
-            );
-            if (profileRes.ok) {
-              const profileJson = await profileRes.json();
-              if (profileJson.success) {
-                creatorAvatar = profileJson.data?.avatarUrl || undefined;
-              }
-            }
-          } catch {
-            // Non-critical: skip avatar
-          }
-        }
-
-        // Display handle: prefer Farcaster, then Twitter
-        const displayHandle = farcasterUsername || twitterHandle || "";
+        const creatorAvatar = social?.farcaster?.avatarUrl || social?.twitter?.avatarUrl || row.user?.avatarUrl || undefined;
+        const displayHandle = row.token.creatorFarcasterUsername || row.token.creatorTwitterHandle || "";
 
         return {
           id: row.token.tokenAddress,
@@ -165,7 +92,6 @@ async function getOurTokens(
           tokenImage: row.token.imageUrl || undefined,
           description: row.token.description || "Deployed with Minidev",
           stats: [
-            // Updated labels to match Card.tsx requirements
             { id: "mktcap", label: "Market Cap", value: formatMoney(mcap) },
             { id: "24h", label: "Volume", value: formatMoney(vol) },
             {
@@ -179,20 +105,23 @@ async function getOurTokens(
               value: revenue > 0 ? formatMoney(revenue) : "$0",
             },
           ],
-          creatorFarcasterUsername:
-            row.token.creatorFarcasterUsername || undefined,
+          creatorFarcasterUsername: row.token.creatorFarcasterUsername || undefined,
           creatorTwitterHandle: row.token.creatorTwitterHandle || undefined,
           creatorAvatar: creatorAvatar,
           farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
           twitterAvatarUrl: social?.twitter?.avatarUrl || creatorAvatar,
-          marketData: market,
+          marketData: {
+            marketCap: mcap,
+            volume: { h24: vol },
+            priceChange: { h24: change },
+          },
           tokenAdmin: row.token.tokenAdmin,
           revenue: revenue,
         } as CardData;
       }),
     );
 
-    return tokensWithMarketData;
+    return tokensWithSocial;
   } catch (error) {
     console.error("Error fetching our tokens:", error);
     return [];
@@ -265,9 +194,9 @@ export default async function Home() {
   // must not block the market-data fetches (avoids Vercel timeout issues).
   const [appTokens, agentTokens, allTokens, totalPlatformRevenue] =
     await Promise.all([
-      getOurTokens(20, false, revenueMap), // App coins (isAgentToken = false)
-      getOurTokens(20, true, revenueMap),  // Agent coins (isAgentToken = true)
-      getOurTokens(20, undefined, revenueMap), // All tokens (no filter)
+      getOurTokens(20, false, revenueMap, "volume"),  // App coins sorted by volume
+      getOurTokens(20, true, revenueMap, "volume"),   // Agent coins sorted by volume
+      getOurTokens(100, undefined, revenueMap, "volume"), // All tokens for leaderboard
       getTotalPlatformRevenue(),
     ]);
 
@@ -295,13 +224,10 @@ export default async function Home() {
       .limit(1);
 
     if (miniRow) {
-      const [market, social] = await Promise.all([
-        getMarketDataForToken(miniRow.token.tokenAddress),
-        fetchSocialProfile(miniRow.token.creatorFarcasterUsername, miniRow.token.creatorTwitterHandle),
-      ]);
-      const mcap = market?.marketCap ?? 0;
-      const vol = market?.volume?.h24 ?? 0;
-      const change = market?.priceChange?.h24 ?? 0;
+      const social = await fetchSocialProfile(miniRow.token.creatorFarcasterUsername, miniRow.token.creatorTwitterHandle);
+      const mcap = parseFloat(miniRow.token.cachedMarketCap || "0");
+      const vol = parseFloat(miniRow.token.cachedVolume24h || "0");
+      const change = parseFloat(miniRow.token.cachedPriceChange24h || "0");
       const revenue = totalPlatformRevenue || (miniRow.token.duneRevenueCached ? parseFloat(miniRow.token.duneRevenueCached) : 0);
 
       const displayHandle = miniRow.token.creatorFarcasterUsername || miniRow.token.creatorTwitterHandle || "";
@@ -341,9 +267,7 @@ export default async function Home() {
 
   const initialData = {
     "tx-h24": [...baseLeaderboard].sort((a, b) => b.volume - a.volume),
-    "market-cap": [...baseLeaderboard].sort(
-      (a, b) => b.marketCap - a.marketCap,
-    ),
+    "market-cap": [...baseLeaderboard].sort((a, b) => b.marketCap - a.marketCap),
     revenue: [...baseLeaderboard].sort((a, b) => b.revenue - a.revenue),
   };
 
