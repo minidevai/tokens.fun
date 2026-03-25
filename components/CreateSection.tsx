@@ -96,6 +96,7 @@ export default function CreateSection({
     authenticated,
     login,
     user,
+    getAccessToken,
     linkFarcaster,
     linkTwitter,
     unlinkFarcaster,
@@ -342,6 +343,79 @@ export default function CreateSection({
 
   // Referral state
   const [referrerWallet, setReferrerWallet] = useState<string | null>(null);
+
+  // minidev.fun wallet connection
+  const [minidevConnected, setMinidevConnected] = useState(false);
+  const [minidevConnecting, setMinidevConnecting] = useState(false);
+  const [minidevWallet, setMinidevWallet] = useState<string | null>(null);
+
+  useEffect(() => {
+    const stored = localStorage.getItem("minidev_connected_wallet");
+    if (stored) {
+      setMinidevConnected(true);
+      setMinidevWallet(stored);
+    }
+  }, []);
+
+  const connectToMinidev = async () => {
+    if (!authenticated || !user) return;
+    setMinidevConnecting(true);
+    try {
+      const accessToken = await getAccessToken();
+      const farcasterAcc = user.linkedAccounts?.find((a: any) => a.type === "farcaster") as any;
+      const twitterAcc = user.linkedAccounts?.find((a: any) => a.type === "twitter_oauth") as any;
+      const externalWallet = wallets.find((w) => w.walletClientType !== "privy");
+      const walletAddr = externalWallet?.address || creatorWallet;
+
+      const res = await fetch(
+        "https://app.minidev.fun/api/auth/privy",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            privyUserId: user.id,
+            email: user.email?.address,
+            displayName:
+              farcasterAcc?.displayName ||
+              farcasterAcc?.username ||
+              user.email?.address ||
+              "User",
+            pfpUrl: farcasterAcc?.pfp,
+            walletAddress: walletAddr,
+            creatorFarcasterFid: farcasterAcc?.fid,
+            creatorFarcasterUsername: farcasterAcc?.username,
+            creatorTwitterHandle: twitterAcc?.username,
+            creatorTwitterUserId: twitterAcc?.subject,
+          }),
+        }
+      );
+
+      if (res.ok) {
+        const data = await res.json();
+        const connectedWallet = data.user?.walletAddress || walletAddr || "";
+        localStorage.setItem("minidev_connected_wallet", connectedWallet);
+        localStorage.setItem("minidev_session_token", data.sessionToken || "");
+        setMinidevConnected(true);
+        setMinidevWallet(connectedWallet || null);
+      } else {
+        console.error("minidev.fun connect failed:", await res.text());
+      }
+    } catch (err) {
+      console.error("Failed to connect to minidev.fun:", err);
+    } finally {
+      setMinidevConnecting(false);
+    }
+  };
+
+  const disconnectFromMinidev = () => {
+    localStorage.removeItem("minidev_connected_wallet");
+    localStorage.removeItem("minidev_session_token");
+    setMinidevConnected(false);
+    setMinidevWallet(null);
+  };
 
   // Launch state
   const [launching, setLaunching] = useState(false);
@@ -1902,6 +1976,56 @@ export default function CreateSection({
                     <p className="text-xs text-text-muted/50 mt-1">
                       You will receive 40% of trading fees from this token.
                     </p>
+                  </div>
+
+                  {/* minidev.fun wallet connection */}
+                  <div className="pt-2">
+                    <FieldLabel label="minidev.fun" />
+                    <div className="flex items-center justify-between p-3 mt-1.5 bg-bg-secondary/40 rounded-xl border border-border-light">
+                      <div className="flex items-center gap-3">
+                        <img src="/images/minidev.png" alt="minidev.fun" className="w-8 h-8 rounded-full" />
+                        <div>
+                          <p className="text-sm font-medium text-text">minidev.fun</p>
+                          <p className="text-xs text-text-muted/60 font-mono">
+                            {minidevConnected && minidevWallet
+                              ? `${minidevWallet.slice(0, 6)}...${minidevWallet.slice(-4)}`
+                              : "Not connected"}
+                          </p>
+                        </div>
+                      </div>
+                      {minidevConnected ? (
+                        <button
+                          onClick={disconnectFromMinidev}
+                          className="px-4 py-2 text-red-400 text-xs font-bold rounded-full hover:bg-red-400/10 transition-colors"
+                        >
+                          Disconnect
+                        </button>
+                      ) : (
+                        <button
+                          onClick={connectToMinidev}
+                          disabled={minidevConnecting || !authenticated}
+                          className="px-4 py-2 text-primary text-xs font-bold rounded-full hover:bg-primary/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {minidevConnecting ? "Connecting..." : "Connect"}
+                        </button>
+                      )}
+                    </div>
+                    <div className="mt-2 space-y-1">
+                      <div className="flex items-center gap-2 text-xs text-text-muted/60">
+                        <span className="font-medium">tokens.fun:</span>
+                        <span className="font-mono">
+                          {creatorWallet ? `${creatorWallet.slice(0, 6)}...${creatorWallet.slice(-4)}` : "—"}
+                        </span>
+                        {minidevConnected && minidevWallet && creatorWallet && (
+                          minidevWallet.toLowerCase() === creatorWallet.toLowerCase()
+                            ? <span className="text-green-500 font-medium">✓ Match</span>
+                            : <span className="text-red-400 font-medium">⚠ Mismatch</span>
+                        )}
+                      </div>
+                      <p className="text-xs text-text-muted/50 italic">
+                        Please make sure your wallet connected in tokens.fun and minidev.fun are the same.
+                      </p>
+                    </div>
                   </div>
 
                   <div className="space-y-4 pt-2">
