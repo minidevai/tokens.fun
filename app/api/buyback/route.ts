@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { BUYBACK_CONFIG, validateBuybackConfig } from "@/lib/config/buybackConfig";
 import { checkAndExecuteBuyback } from "@/lib/services/buybackService";
 
@@ -96,6 +97,7 @@ export async function GET(request: NextRequest) {
       );
     }
   } catch (error) {
+    Sentry.captureException(error, { tags: { route: "buyback" } });
     console.error("[Buyback API] Unexpected error:", error);
     return NextResponse.json(
       {

@@ -1,4 +1,5 @@
 import { NextConfig } from 'next';
+import { withSentryConfig } from '@sentry/nextjs';
 
 const nextConfig: NextConfig = {
   // NOTE: You mentioned an error about 'serverExternalPackages'.
@@ -51,4 +52,20 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  // Upload source maps for readable stack traces in production
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+
+  // Only upload source maps in CI/production builds
+  silent: !process.env.CI,
+
+  // Automatically tree-shake Sentry logger statements for smaller bundles
+  disableLogger: true,
+
+  // Route handler & middleware are auto-instrumented
+  autoInstrumentServerFunctions: true,
+  autoInstrumentMiddleware: true,
+  autoInstrumentAppDirectory: true,
+});

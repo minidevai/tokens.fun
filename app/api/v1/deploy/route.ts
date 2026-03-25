@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { ClankerV4 } from "@/sdk";
 import {
   createWalletClient,
@@ -671,6 +672,7 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
+    Sentry.captureException(error, { tags: { route: "v1-deploy" } });
     console.error("[API v1] Token deployment error:", error);
     return NextResponse.json(
       {

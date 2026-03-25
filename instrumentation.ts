@@ -1,5 +1,10 @@
+import * as Sentry from "@sentry/nextjs";
+
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // Initialize Sentry for server-side error tracking
+    await import("./sentry.server.config");
+
     const cron = await import("node-cron");
     const { refreshPerTokenQueries, refreshMasterQuery } = await import("./lib/dune-refresh");
 
@@ -12,8 +17,23 @@ export async function register() {
       const ptResult = pt.status === "fulfilled" ? pt.value : { error: (pt.reason as Error).message };
       const mResult  = m.status  === "fulfilled" ? m.value  : { error: (m.reason  as Error).message };
       console.log(`[dune] refresh done in ${Date.now() - start}ms | per-token: ${JSON.stringify(ptResult)} | master: ${JSON.stringify(mResult)}`);
+
+      // Report cron failures to Sentry
+      if (pt.status === "rejected") {
+        Sentry.captureException(pt.reason, { tags: { source: "dune-cron", job: "per-token" } });
+      }
+      if (m.status === "rejected") {
+        Sentry.captureException(m.reason, { tags: { source: "dune-cron", job: "master" } });
+      }
     });
 
     console.log("[dune] cron scheduled: every 12 hours (00:00 & 12:00 UTC)");
   }
+
+  if (process.env.NEXT_RUNTIME === "edge") {
+    await import("./sentry.edge.config");
+  }
 }
+
+// Sentry error handler for caught errors in Server Components
+export const onRequestError = Sentry.captureRequestError;

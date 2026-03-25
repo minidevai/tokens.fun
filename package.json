@@ -21,6 +21,7 @@
     "@earnkit/earn": "^0.1.4",
     "@neondatabase/serverless": "^1.0.2",
     "@privy-io/react-auth": "^3.8.1",
+    "@sentry/nextjs": "^10.45.0",
     "@solana-program/system": "^0.10.0",
     "@solana-program/token": "^0.9.0",
     "@solana/kit": "^5.0.0",

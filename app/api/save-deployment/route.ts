@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { nanoid } from "nanoid";
@@ -105,8 +106,28 @@ export async function POST(request: NextRequest) {
   try {
     const body: SaveDeploymentRequest = await request.json();
 
+    // Set Sentry context so every error in this request includes token info
+    Sentry.setContext("deployment", {
+      tokenAddress: body.tokenAddress,
+      symbol: body.symbol,
+      name: body.name,
+      wallet: body.userWalletAddress,
+      txHash: body.txHash,
+      tokenSource: body.tokenSource,
+      customSlug: body.customSlug,
+    });
     // Validate required fields
     if (!body.tokenAddress || !body.txHash || !body.name || !body.symbol || !body.userWalletAddress) {
+      Sentry.captureMessage("save-deployment: missing required fields", {
+        level: "warning",
+        extra: {
+          hasTokenAddress: !!body.tokenAddress,
+          hasTxHash: !!body.txHash,
+          hasName: !!body.name,
+          hasSymbol: !!body.symbol,
+          hasWallet: !!body.userWalletAddress,
+        },
+      });
       return NextResponse.json(
         { error: "Missing required fields" },
         { status: 400 }
@@ -127,7 +148,7 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
-    
+
     // Validate txHash format
     const txHashRegex = /^0x[a-fA-F0-9]{64}$/;
     if (!txHashRegex.test(body.txHash)) {
@@ -140,168 +161,192 @@ export async function POST(request: NextRequest) {
     // Get or create user
     let userId: string;
 
-    if (body.privyUser?.id) {
-      // Check if user exists by Privy ID
-      const existingUser = await db
-        .select()
-        .from(users)
-        .where(eq(users.id, body.privyUser.id))
-        .limit(1);
+    try {
+      if (body.privyUser?.id) {
+        // Check if user exists by Privy ID
+        const existingUser = await db
+          .select()
+          .from(users)
+          .where(eq(users.id, body.privyUser.id))
+          .limit(1);
 
-      if (existingUser.length > 0) {
-        userId = existingUser[0].id;
-        // Update last login
-        await db
-          .update(users)
-          .set({ lastLoginAt: new Date() })
-          .where(eq(users.id, userId));
+        if (existingUser.length > 0) {
+          userId = existingUser[0].id;
+          // Update last login
+          await db
+            .update(users)
+            .set({ lastLoginAt: new Date() })
+            .where(eq(users.id, userId));
+        } else {
+          // Check if wallet address already exists (user might have deployed anonymously before)
+          const existingByWallet = await db
+            .select()
+            .from(users)
+            .where(eq(users.walletAddress, body.privyUser.walletAddress || body.userWalletAddress))
+            .limit(1);
+
+          if (existingByWallet.length > 0) {
+            // Update existing user with Privy info
+            userId = existingByWallet[0].id;
+            await db
+              .update(users)
+              .set({
+                privyDid: body.privyUser.privyDid || body.privyUser.id,
+                email: body.privyUser.email || existingByWallet[0].email,
+                lastLoginAt: new Date(),
+              })
+              .where(eq(users.id, userId));
+            console.log("Updated existing user with Privy info:", userId);
+          } else {
+            // Create new user
+            const newUser = await db
+              .insert(users)
+              .values({
+                id: body.privyUser.id,
+                walletAddress: body.privyUser.walletAddress || body.userWalletAddress,
+                email: body.privyUser.email || null,
+                privyDid: body.privyUser.privyDid || body.privyUser.id,
+                lastLoginAt: new Date(),
+              })
+              .returning();
+            userId = newUser[0].id;
+            console.log("New user created:", userId);
+          }
+        }
       } else {
-        // Check if wallet address already exists (user might have deployed anonymously before)
+        // Fallback: check if wallet already exists, otherwise create anonymous user
         const existingByWallet = await db
           .select()
           .from(users)
-          .where(eq(users.walletAddress, body.privyUser.walletAddress || body.userWalletAddress))
+          .where(eq(users.walletAddress, body.userWalletAddress))
           .limit(1);
 
         if (existingByWallet.length > 0) {
-          // Update existing user with Privy info
           userId = existingByWallet[0].id;
           await db
             .update(users)
-            .set({
-              privyDid: body.privyUser.privyDid || body.privyUser.id,
-              email: body.privyUser.email || existingByWallet[0].email,
-              lastLoginAt: new Date(),
-            })
+            .set({ lastLoginAt: new Date() })
             .where(eq(users.id, userId));
-          console.log("Updated existing user with Privy info:", userId);
+          console.log("Using existing user:", userId);
         } else {
-          // Create new user
+          const anonymousId = `anon_${nanoid()}`;
           const newUser = await db
             .insert(users)
             .values({
-              id: body.privyUser.id,
-              walletAddress: body.privyUser.walletAddress || body.userWalletAddress,
-              email: body.privyUser.email || null,
-              privyDid: body.privyUser.privyDid || body.privyUser.id,
+              id: anonymousId,
+              walletAddress: body.userWalletAddress,
               lastLoginAt: new Date(),
             })
             .returning();
           userId = newUser[0].id;
-          console.log("New user created:", userId);
+          console.log("Anonymous user created:", userId);
         }
       }
-    } else {
-      // Fallback: check if wallet already exists, otherwise create anonymous user
-      const existingByWallet = await db
-        .select()
-        .from(users)
-        .where(eq(users.walletAddress, body.userWalletAddress))
-        .limit(1);
-
-      if (existingByWallet.length > 0) {
-        userId = existingByWallet[0].id;
-        await db
-          .update(users)
-          .set({ lastLoginAt: new Date() })
-          .where(eq(users.id, userId));
-        console.log("Using existing user:", userId);
-      } else {
-        const anonymousId = `anon_${nanoid()}`;
-        const newUser = await db
-          .insert(users)
-          .values({
-            id: anonymousId,
-            walletAddress: body.userWalletAddress,
-            lastLoginAt: new Date(),
-          })
-          .returning();
-        userId = newUser[0].id;
-        console.log("Anonymous user created:", userId);
-      }
+    } catch (userError) {
+      Sentry.captureException(userError, {
+        tags: { route: "save-deployment", phase: "user-upsert" },
+        extra: {
+          hasPrivyUser: !!body.privyUser,
+          wallet: body.userWalletAddress,
+        },
+      });
+      throw userError;
     }
 
     // Save deployed token with comprehensive ClankerV4 data
-    await db.insert(deployedTokens).values({
-      id: nanoid(),
-      userId,
-      
-      // Core token info
-      tokenAddress: body.tokenAddress,
-      name: body.name,
-      symbol: body.symbol,
-      decimals: 18,
-      totalSupply: "100000000000000000000000000000", // 100B with 18 decimals
-      blockNumber: body.blockNumber ? BigInt(body.blockNumber) : null,
-      
-      // Deployment info
-      txHash: body.txHash,
-      deployerAddress: body.deployerAddress,
-      tokenAdmin: body.userWalletAddress,
-      originalAdmin: body.userWalletAddress,
-      
-      // Metadata
-      imageUrl: body.imageUrl || null,
-      description: body.description || null,
-      socialMediaUrls: body.socialMediaUrls || null,
-      
-      // Pool & contract info
-      pairedToken: body.pairedToken || CLANKER_CONTRACTS.WETH,
-      poolId: body.poolId || null,
-      poolHook: body.poolHook || CLANKER_CONTRACTS.HookDynamicFeeV2,
-      locker: body.locker || CLANKER_CONTRACTS.FeeLocker,
-      
-      // Fee configuration
-      feeType: body.feeType || "dynamic",
-      feeConfig: body.feeConfig || null,
-      rewardRecipients: body.rewardRecipients || null,
-      
-      // MEV protection
-      mevModule: body.mevModule || null,
-      mevProtectionType: body.mevProtectionType || "timeDelay",
-      
-      // Extensions
-      extensions: body.extensions || null,
-      extensionsSupply: body.extensionsSupply || null,
-      
-      // Vault
-      vaultAddress: body.vaultAddress || null,
-      vaultPercentage: body.vaultPercentage || null,
-      vaultLockupSeconds: body.vaultLockupDays ? body.vaultLockupDays * 24 * 60 * 60 : null,
-      vaultVestingSeconds: body.vaultVestingDays ? body.vaultVestingDays * 24 * 60 * 60 : null,
-      
-      // Dev buy
-      devBuyEthAmount: body.devBuyEthAmount || null,
-      devBuyRecipient: body.devBuyRecipient || null,
-      
-      // Context & tracking
-      contextInterface: body.contextInterface || "tokens.fun",
-      contextPlatform: body.contextPlatform || "web",
-      contextId: body.contextId || null,
-      
-      // Status
-      isVerified: false,
-      isActive: true,
-      deployedAt: new Date(),
+    try {
+      await db.insert(deployedTokens).values({
+        id: nanoid(),
+        userId,
 
-      // External app & Dune revenue tracking
-      tokenSource: body.tokenSource || "minidev",
-      category: body.category || null,
-      appUrl: body.appUrl || null,
-      customSlug: body.customSlug || null,
-      duneQueryIds: body.duneQueryIds?.length ? body.duneQueryIds : null,
-      duneRevenueColumn: body.duneRevenueColumn || null,
+        // Core token info
+        tokenAddress: body.tokenAddress,
+        name: body.name,
+        symbol: body.symbol,
+        decimals: 18,
+        totalSupply: "100000000000000000000000000000", // 100B with 18 decimals
+        blockNumber: body.blockNumber ? BigInt(body.blockNumber) : null,
 
-      // Referral tracking
-      referralCode: body.referralCode || null,
-      referrerWallet: body.referrerWallet || null,
+        // Deployment info
+        txHash: body.txHash,
+        deployerAddress: body.deployerAddress,
+        tokenAdmin: body.userWalletAddress,
+        originalAdmin: body.userWalletAddress,
 
-      // Creator social accounts
-      creatorFarcasterFid: body.creatorFarcasterFid || null,
-      creatorFarcasterUsername: body.creatorFarcasterUsername || null,
-      creatorTwitterHandle: body.creatorTwitterHandle || null,
-      creatorTwitterUserId: body.creatorTwitterUserId || null,
-    });
+        // Metadata
+        imageUrl: body.imageUrl || null,
+        description: body.description || null,
+        socialMediaUrls: body.socialMediaUrls || null,
+
+        // Pool & contract info
+        pairedToken: body.pairedToken || CLANKER_CONTRACTS.WETH,
+        poolId: body.poolId || null,
+        poolHook: body.poolHook || CLANKER_CONTRACTS.HookDynamicFeeV2,
+        locker: body.locker || CLANKER_CONTRACTS.FeeLocker,
+
+        // Fee configuration
+        feeType: body.feeType || "dynamic",
+        feeConfig: body.feeConfig || null,
+        rewardRecipients: body.rewardRecipients || null,
+
+        // MEV protection
+        mevModule: body.mevModule || null,
+        mevProtectionType: body.mevProtectionType || "timeDelay",
+
+        // Extensions
+        extensions: body.extensions || null,
+        extensionsSupply: body.extensionsSupply || null,
+
+        // Vault
+        vaultAddress: body.vaultAddress || null,
+        vaultPercentage: body.vaultPercentage || null,
+        vaultLockupSeconds: body.vaultLockupDays ? body.vaultLockupDays * 24 * 60 * 60 : null,
+        vaultVestingSeconds: body.vaultVestingDays ? body.vaultVestingDays * 24 * 60 * 60 : null,
+
+        // Dev buy
+        devBuyEthAmount: body.devBuyEthAmount || null,
+        devBuyRecipient: body.devBuyRecipient || null,
+
+        // Context & tracking
+        contextInterface: body.contextInterface || "tokens.fun",
+        contextPlatform: body.contextPlatform || "web",
+        contextId: body.contextId || null,
+
+        // Status
+        isVerified: false,
+        isActive: true,
+        deployedAt: new Date(),
+
+        // External app & Dune revenue tracking
+        tokenSource: body.tokenSource || "minidev",
+        category: body.category || null,
+        appUrl: body.appUrl || null,
+        customSlug: body.customSlug || null,
+        duneQueryIds: body.duneQueryIds?.length ? body.duneQueryIds : null,
+        duneRevenueColumn: body.duneRevenueColumn || null,
+
+        // Referral tracking
+        referralCode: body.referralCode || null,
+        referrerWallet: body.referrerWallet || null,
+
+        // Creator social accounts
+        creatorFarcasterFid: body.creatorFarcasterFid || null,
+        creatorFarcasterUsername: body.creatorFarcasterUsername || null,
+        creatorTwitterHandle: body.creatorTwitterHandle || null,
+        creatorTwitterUserId: body.creatorTwitterUserId || null,
+      });
+    } catch (dbError) {
+      Sentry.captureException(dbError, {
+        tags: { route: "save-deployment", phase: "token-insert" },
+        extra: {
+          tokenAddress: body.tokenAddress,
+          symbol: body.symbol,
+          userId,
+          customSlug: body.customSlug,
+        },
+      });
+      throw dbError;
+    }
 
     console.log("Token saved to database:", body.tokenAddress);
 
@@ -310,6 +355,9 @@ export async function POST(request: NextRequest) {
       message: "Deployment saved successfully",
     });
   } catch (error) {
+    Sentry.captureException(error, {
+      tags: { route: "save-deployment", phase: "unhandled" },
+    });
     console.error("Failed to save deployment:", error);
     return NextResponse.json(
       {
