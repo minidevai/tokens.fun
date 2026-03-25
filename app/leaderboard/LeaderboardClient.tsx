@@ -47,17 +47,20 @@ function CustomSelect({
     <div className="relative" ref={containerRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center justify-between gap-3 px-3 py-2 md:px-5 md:py-2.5 rounded-full text-sm font-medium transition-all border outline-none
-          ${
-            isOpen
-              ? "border-primary bg-bg-secondary shadow-sm"
-              : "border-border bg-bg-secondary text-text-muted hover:text-text hover:border-border-hover"
-          }
-        `}
+        className={`flex items-center w-full gap-2 px-4 py-2 md:px-5 md:py-2.5 rounded-full text-xs md:text-sm font-medium transition-all border outline-none
+    ${
+      isOpen
+        ? "border-primary bg-bg-secondary shadow-sm"
+        : "border-border bg-bg-secondary text-text-muted hover:text-text hover:border-border-hover"
+    }
+  `}
       >
-        <span>{selectedOption?.label}</span>
+        <span className="truncate whitespace-nowrap leading-none text-left flex-1 min-w-0">
+          {selectedOption?.label}
+        </span>
+
         <svg
-          className={`w-4 h-4 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+          className={`w-4 h-4 flex-shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -187,13 +190,17 @@ export default function LeaderboardClient({
     //   <div className="p-4 sm:p-8">
     <div className="w-full max-w-full overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <h1 className="text-2xl font-bold text-text">Leaderboard</h1>
-        <CustomSelect
-          value={activeTab}
-          onChange={handleTabChange}
-          options={TABS}
-        />
+      <div className="flex items-center justify-between gap-2 mb-8 w-full">
+        <h1 className="text-lg min-[420px]:text-xl md:text-2xl font-bold text-text min-w-0 flex-1">
+          Leaderboard
+        </h1>
+        <div className="flex-shrink-0 w-[120px] min-[370px]:w-[170px] min-[420px]:w-[200px] md:w-auto transition-all">
+          <CustomSelect
+            value={activeTab}
+            onChange={handleTabChange}
+            options={TABS}
+          />
+        </div>
       </div>
 
       {/* Table Container */}
