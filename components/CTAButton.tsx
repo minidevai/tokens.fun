@@ -23,7 +23,7 @@ export default function CTAButton({
         e.stopPropagation();
         openSwap(tokenInfo);
       }}
-      className={`inline-flex items-center justify-center px-8 py-3 md:py-3.5 rounded-full font-semibold shadow-sm bg-primary text-white hover:bg-[#28a84d] ${className}`}
+      className={`inline-flex items-center justify-center px-8 py-3 md:py-3.5 rounded-full font-semibold font-title bg-primary text-white hover:bg-[#28a84d] ${className}`}
     >
       {children}
     </button>

@@ -27,7 +27,11 @@ export default function TokenViewSection({
   volume24h: initialVolume24h,
 }: TokenViewSectionProps) {
   // External tokens with no app URL and no minidev idea have no app to preview
-  const hasAppPreview = !!(appUrl || minidevIdeaId || tokenSource === "minidev");
+  const hasAppPreview = !!(
+    appUrl ||
+    minidevIdeaId ||
+    tokenSource === "minidev"
+  );
   const [activeTab, setActiveTab] = useState<"gecko" | "preview">("gecko");
   const [volume24h, setVolume24h] = useState(initialVolume24h);
   const [isSelectOpen, setIsSelectOpen] = useState(false);
@@ -75,41 +79,45 @@ export default function TokenViewSection({
 
           {isSelectOpen && (
             <div className="absolute top-full mt-2 w-full bg-bg border border-border rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in duration-200">
-              {tabs.filter((tab) => tab.id === "gecko" || hasAppPreview).map((tab) => (
-                <button
-                  key={tab.id}
-                  className={`w-full text-left px-5 py-3 text-sm transition-colors hover:bg-bg-tertiary ${
-                    activeTab === tab.id
-                      ? "text-text font-bold"
-                      : "text-gray-400"
-                  }`}
-                  onClick={() => {
-                    setActiveTab(tab.id);
-                    setIsSelectOpen(false);
-                  }}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              {tabs
+                .filter((tab) => tab.id === "gecko" || hasAppPreview)
+                .map((tab) => (
+                  <button
+                    key={tab.id}
+                    className={`w-full text-left px-5 py-3 text-sm transition-colors hover:bg-bg-tertiary ${
+                      activeTab === tab.id
+                        ? "text-text font-bold"
+                        : "text-gray-400"
+                    }`}
+                    onClick={() => {
+                      setActiveTab(tab.id);
+                      setIsSelectOpen(false);
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
             </div>
           )}
         </div>
 
         {/* DESKTOP: Original Tabs (Visible 'md' and up) */}
         <div className="hidden md:flex gap-2">
-          {tabs.filter((tab) => tab.id === "gecko" || hasAppPreview).map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center px-6 py-2 rounded-full border text-sm font-medium transition-all shadow-sm ${
-                activeTab === tab.id
-                  ? "bg-bg border-border text-text"
-                  : "bg-bg-tertiary border-border text-gray-400 hover:bg-gray-200"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          {tabs
+            .filter((tab) => tab.id === "gecko" || hasAppPreview)
+            .map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center px-6 py-2 rounded-full border text-sm font-medium transition-all shadow-sm ${
+                  activeTab === tab.id
+                    ? "bg-bg border-border text-text"
+                    : "bg-bg-tertiary border-border text-gray-400 hover:bg-gray-200"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
         </div>
       </div>
 
@@ -124,7 +132,7 @@ export default function TokenViewSection({
             </div>
           )
         ) : (
-          <div className="rounded-[2.25rem] h-[70vh] overflow-hidden border border-border bg-bg">
+          <div className="rounded-[2.25rem] h-[70vh] overflow-hidden bg-bg">
             <AppPreview
               url={appUrl || ""}
               contractAddress={contractAddress}

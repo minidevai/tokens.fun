@@ -36,12 +36,12 @@ export default function Header() {
             <h1
               className="
                   font-instrument-serif 
-                  text-4xl sm:text-5xl md:text-6xl
+                  text-3xl min-[420px]:text-4xl sm:text-5xl lg:text-6xl
                 "
             >
               Launch your onchain startup
             </h1>
-            <p className="my-5 md:my-6 px-1 text-sm md:text-lg text-text-muted">
+            <p className="my-4 lg:my-5 px-1 text-sm md:text-lg text-text-muted">
               Describe your idea. We build the app and launch the token.
             </p>
             <button

@@ -8,6 +8,8 @@ import { IoCheckmarkOutline, IoInformationCircle } from "react-icons/io5";
 import { useTokenDeployment } from "@/hooks/useTokenDeployment";
 import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 import { ToastContainer } from "./ToastContainer";
+import { TiArrowRightThick } from "react-icons/ti";
+import { FaDiscord } from "react-icons/fa";
 
 const SECTIONS = [
   {
@@ -90,7 +92,15 @@ export default function CreateSection({
 }: {
   referralCode?: string;
 }) {
-  const { authenticated, login, user, linkFarcaster, linkTwitter, unlinkFarcaster, unlinkTwitter } = usePrivy();
+  const {
+    authenticated,
+    login,
+    user,
+    linkFarcaster,
+    linkTwitter,
+    unlinkFarcaster,
+    unlinkTwitter,
+  } = usePrivy();
   const { wallets } = useWallets();
   const {
     deployToken,
@@ -111,7 +121,9 @@ export default function CreateSection({
     const section = localStorage.getItem("privy_oauth_return_section");
     if (section) {
       localStorage.removeItem("privy_oauth_return_section");
-      setActiveSection(section as "none" | "app" | "socials" | "revenue" | "token");
+      setActiveSection(
+        section as "none" | "app" | "socials" | "revenue" | "token",
+      );
     }
   }, []);
 
@@ -177,7 +189,6 @@ export default function CreateSection({
   const [creatorWallet, setCreatorWallet] = useState("");
   const [creatorEmail, setCreatorEmail] = useState("");
 
-
   // ---- localStorage persistence for form draft ----
   const DRAFT_KEY = "crystals_create_draft";
 
@@ -200,7 +211,8 @@ export default function CreateSection({
       if (draft.devBuyAmount) setDevBuyAmount(draft.devBuyAmount);
       if (draft.customSlug) setCustomSlug(draft.customSlug);
       if (draft.duneQueryIds) setDuneQueryIds(draft.duneQueryIds);
-      if (draft.duneRevenueColumn) setDuneRevenueColumn(draft.duneRevenueColumn);
+      if (draft.duneRevenueColumn)
+        setDuneRevenueColumn(draft.duneRevenueColumn);
       if (draft.tokenWebsite) setTokenWebsite(draft.tokenWebsite);
       if (draft.tokenTwitter) setTokenTwitter(draft.tokenTwitter);
       if (draft.tokenTelegram) setTokenTelegram(draft.tokenTelegram);
@@ -211,41 +223,94 @@ export default function CreateSection({
         setAppIconPreview(draft.appIconUrl);
         setUseGeneratedImage(false);
       }
-    } catch { /* ignore corrupt data */ }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    } catch {
+      /* ignore corrupt data */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Save draft on every change
   useEffect(() => {
     const draft = {
-      appType, appName, appIdea, audience, template, appPrompt, selectedTheme,
-      category, appUrl, tokenSymbol, devBuyAmount, duneQueryIds, duneRevenueColumn,
-      tokenWebsite, tokenTwitter, tokenTelegram, tokenFarcaster, creatorEmail, customSlug,
+      appType,
+      appName,
+      appIdea,
+      audience,
+      template,
+      appPrompt,
+      selectedTheme,
+      category,
+      appUrl,
+      tokenSymbol,
+      devBuyAmount,
+      duneQueryIds,
+      duneRevenueColumn,
+      tokenWebsite,
+      tokenTwitter,
+      tokenTelegram,
+      tokenFarcaster,
+      creatorEmail,
+      customSlug,
     };
-    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch { /* quota */ }
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+      /* quota */
+    }
   }, [
-    appType, appName, appIdea, audience, template, appPrompt, selectedTheme,
-    category, appUrl, tokenSymbol, devBuyAmount, duneQueryIds, duneRevenueColumn,
-    tokenWebsite, tokenTwitter, tokenTelegram, tokenFarcaster, creatorEmail, customSlug,
+    appType,
+    appName,
+    appIdea,
+    audience,
+    template,
+    appPrompt,
+    selectedTheme,
+    category,
+    appUrl,
+    tokenSymbol,
+    devBuyAmount,
+    duneQueryIds,
+    duneRevenueColumn,
+    tokenWebsite,
+    tokenTwitter,
+    tokenTelegram,
+    tokenFarcaster,
+    creatorEmail,
+    customSlug,
   ]);
 
   const clearDraft = useCallback(() => {
-    try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* ignore */
+    }
   }, []);
 
   // Debounced slug availability check
   useEffect(() => {
     const slug = customSlug.trim().toLowerCase();
-    if (!slug) { setSlugAvailable(null); return; }
-    if (!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(slug)) { setSlugAvailable(false); return; }
+    if (!slug) {
+      setSlugAvailable(null);
+      return;
+    }
+    if (!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(slug)) {
+      setSlugAvailable(false);
+      return;
+    }
     setSlugChecking(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/check-slug?slug=${encodeURIComponent(slug)}`);
+        const res = await fetch(
+          `/api/check-slug?slug=${encodeURIComponent(slug)}`,
+        );
         const data = await res.json();
         setSlugAvailable(data.available);
-      } catch { setSlugAvailable(null); }
-      finally { setSlugChecking(false); }
+      } catch {
+        setSlugAvailable(null);
+      } finally {
+        setSlugChecking(false);
+      }
     }, 500);
     return () => clearTimeout(timer);
   }, [customSlug]);
@@ -264,7 +329,9 @@ export default function CreateSection({
 
   const twitterAccount = user?.linkedAccounts?.find(
     (account: any) => account.type === "twitter_oauth",
-  ) as { type: string; username?: string; name?: string; subject?: string } | undefined;
+  ) as
+    | { type: string; username?: string; name?: string; subject?: string }
+    | undefined;
 
   // Username derivation disabled — using slug.minidev.fun format (not slug.username.minidev.fun)
   // const derivedUsername = useMemo(() => {
@@ -346,7 +413,10 @@ export default function CreateSection({
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const res = await fetch("/api/upload-image", { method: "POST", body: formData });
+      const res = await fetch("/api/upload-image", {
+        method: "POST",
+        body: formData,
+      });
       if (res.ok) {
         const data = await res.json();
         setAppIconUrl(data.url);
@@ -356,9 +426,13 @@ export default function CreateSection({
           const draft = saved ? JSON.parse(saved) : {};
           draft.appIconUrl = data.url;
           localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       } else if (res.status === 429) {
-        setLaunchError("Too many image uploads. Please wait a bit and try again.");
+        setLaunchError(
+          "Too many image uploads. Please wait a bit and try again.",
+        );
       }
     } catch (err) {
       console.error("Image upload failed:", err);
@@ -388,13 +462,21 @@ export default function CreateSection({
       }
     }
     if (activeSection === "app") {
-      if (appType === "Start from scratch" && customSlug.trim() && slugAvailable === false) {
+      if (
+        appType === "Start from scratch" &&
+        customSlug.trim() &&
+        slugAvailable === false
+      ) {
         return false;
       }
     }
     if (activeSection === "revenue") {
       // If a Dune query ID is provided, the column name is required
-      if (appType === "Import existing app" && duneQueryIds.trim() && !duneRevenueColumn.trim()) {
+      if (
+        appType === "Import existing app" &&
+        duneQueryIds.trim() &&
+        !duneRevenueColumn.trim()
+      ) {
         return false;
       }
     }
@@ -416,6 +498,7 @@ export default function CreateSection({
 
     if (activeSection === "app") {
       if (checkAndFocus("field-appName", !appName)) return;
+      if (checkAndFocus("field-creatorEmail", !creatorEmail)) return;
       if (appType === "Start from scratch") {
         if (checkAndFocus("field-template", !template)) return;
         if (checkAndFocus("field-appPrompt", !!template && !appPrompt)) return;
@@ -427,7 +510,6 @@ export default function CreateSection({
       if (checkAndFocus("field-audience", !audience)) return;
     } else if (activeSection === "token") {
       if (checkAndFocus("field-tokenSymbol", !tokenSymbol)) return;
-      if (checkAndFocus("field-creatorEmail", !creatorEmail)) return;
       if (checkAndFocus("field-agreedToTerms", !agreedToTerms)) return;
     }
   };
@@ -744,7 +826,7 @@ export default function CreateSection({
               </div>
             </div>
 
-            <div className="w-full max-w-4xl mx-auto px-4 md:px-8 mt-4 relative z-20">
+            <div className="w-full max-w-4xl mx-auto px-4 md:px-8 mt-4 relative md:z-20">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <button
                   onClick={() => {
@@ -843,7 +925,7 @@ export default function CreateSection({
             </aside>
 
             {/* Main Form Content */}
-            <main className="flex-1 max-w-3xl bg-bg md:bg-bg-secondary/20 md:border md:border-border rounded-[4rem] md:p-10 w-full shadow-sm">
+            <main className="flex-1 max-w-3xl bg-bg md:bg-bg-secondary/20 md:border md:border-border rounded-[4rem] md:p-10 w-full md:shadow-sm">
               {activeSection === "app" && (
                 <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                   <div className="mb-8">
@@ -864,19 +946,25 @@ export default function CreateSection({
                       onChange={(e) => setAppName(e.target.value)}
                       className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
                     />
+                    <p className="text-xs text-text-muted/50 mt-1">
+                      Your app&apos;s public name, this will also be the name of
+                      your token.
+                    </p>
                   </div>
 
                   <div className="space-y-1.5">
                     <FieldLabel label="Email" required />
                     <input
                       type="email"
+                      id="field-creatorEmail"
                       placeholder="you@example.com"
                       value={creatorEmail}
                       onChange={(e) => setCreatorEmail(e.target.value)}
                       className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
                     />
                     <p className="text-xs text-text-muted/50 mt-1">
-                      We&apos;ll send you updates about your app and token activity.
+                      We&apos;ll send you updates about your app and token
+                      activity.
                     </p>
                   </div>
 
@@ -891,7 +979,11 @@ export default function CreateSection({
                             value={customSlug}
                             onChange={(e) => {
                               setSlugAvailable(null);
-                              setCustomSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""));
+                              setCustomSlug(
+                                e.target.value
+                                  .toLowerCase()
+                                  .replace(/[^a-z0-9-]/g, ""),
+                              );
                             }}
                             maxLength={30}
                             className={`w-full px-4 py-3 bg-bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all pr-10 ${
@@ -903,27 +995,39 @@ export default function CreateSection({
                             }`}
                           />
                           {slugChecking && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted text-xs">…</span>
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted text-xs">
+                              …
+                            </span>
                           )}
-                          {!slugChecking && customSlug.trim() && slugAvailable === true && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-green-400 text-xs">✓</span>
-                          )}
+                          {!slugChecking &&
+                            customSlug.trim() &&
+                            slugAvailable === true && (
+                              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-green-400 text-xs">
+                                ✓
+                              </span>
+                            )}
                         </div>
                         {customSlug.trim() && slugAvailable === false && (
                           <p className="text-xs text-red-400 mt-1">
-                            {!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(customSlug.trim())
+                            {!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(
+                              customSlug.trim(),
+                            )
                               ? "Only lowercase letters, numbers, and hyphens. Min 3 chars."
                               : "This slug is already taken."}
                           </p>
                         )}
                         {customSlug.trim() && slugAvailable !== false && (
                           <p className="text-xs text-text-muted/70 mt-1">
-                            Your app URL: <span className="text-text font-medium">{customSlug.trim()}.minidev.fun</span>
+                            Your app URL:{" "}
+                            <span className="text-text font-medium">
+                              {customSlug.trim()}.minidev.fun
+                            </span>
                           </p>
                         )}
                         {!customSlug.trim() && (
                           <p className="text-xs text-text-muted/50 mt-1">
-                            Leave blank to use the default URL. Must be unique if set.
+                            Leave blank to use the default URL. Must be unique
+                            if set.
                           </p>
                         )}
                       </div>
@@ -955,12 +1059,25 @@ export default function CreateSection({
                               {temp.name}
                             </button>
                           ))}
+                          <p className="text-xs text-text-muted/50 mt-1">
+                            Choose a pre-built app as your starting point, then
+                            customize it for your specific niche or audience.{" "}
+                            <br />
+                            Want to go beyond templates? Apply to{" "}
+                            <a
+                              className="underline"
+                              href="https://tokens.fun/founders"
+                            >
+                              Token Founders
+                            </a>
+                            .
+                          </p>
                         </div>
                       </div>
                       {template && (
                         <>
                           <div className="space-y-1.5">
-                            <FieldLabel label="App Prompt" required />
+                            <FieldLabel label="YOUR NICHE" required />
                             <textarea
                               id="field-appPrompt"
                               placeholder={`Describe your ${template} in detail`}
@@ -969,6 +1086,10 @@ export default function CreateSection({
                               rows={4}
                               className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none"
                             />
+                            <p className="text-xs text-text-muted/50 mt-1">
+                              Describe the specific audience, niche or industry
+                              this app is for.
+                            </p>
                           </div>
                         </>
                       )}
@@ -1064,6 +1185,10 @@ export default function CreateSection({
                       onChange={(e) => setAppIdea(e.target.value)}
                       className="w-full px-4 py-3 bg-bg-secondary border border-border focus:ring-1 focus:ring-primary rounded-2xl text-sm outline-none"
                     />
+                    <p className="text-xs text-text-muted/50 mt-1">
+                      A one-liner that tells visitors exactly what your app does
+                      and who it's for.
+                    </p>
                   </div>
 
                   <div
@@ -1090,13 +1215,17 @@ export default function CreateSection({
                           {aud}
                         </button>
                       ))}
+                      <p className="text-xs text-text-muted/50 mt-1">
+                        Who — or what — will be using your app? This shapes how
+                        the experience is built.
+                      </p>
                     </div>
                   </div>
 
                   {appType === "Start from scratch" && (
                     <div className="space-y-6">
                       <div className="space-y-1.5">
-                        <FieldLabel label="Theme" required />
+                        <FieldLabel label="VIBE" required />
                         <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                           {[
                             { id: "minidev-sunset", label: "Sunset" },
@@ -1122,6 +1251,10 @@ export default function CreateSection({
                             </button>
                           ))}
                         </div>
+                        <p className="text-xs text-text-muted/50 mt-1">
+                          Set the visual tone. This is how your app will feel
+                          when people land on it.
+                        </p>
                       </div>
 
                       {selectedTheme && THEME_DETAILS[selectedTheme] && (
@@ -1303,7 +1436,10 @@ export default function CreateSection({
                       </div>
                       {twitterAccount ? (
                         <button
-                          onClick={() => twitterAccount.subject && unlinkTwitter(twitterAccount.subject)}
+                          onClick={() =>
+                            twitterAccount.subject &&
+                            unlinkTwitter(twitterAccount.subject)
+                          }
                           className="px-4 py-2 text-red-400 text-xs font-bold rounded-full hover:bg-red-400/10 transition-colors"
                         >
                           Disconnect
@@ -1311,8 +1447,14 @@ export default function CreateSection({
                       ) : (
                         <button
                           onClick={() => {
-                            localStorage.setItem("privy_oauth_return", "/create");
-                            localStorage.setItem("privy_oauth_return_section", activeSection);
+                            localStorage.setItem(
+                              "privy_oauth_return",
+                              "/create",
+                            );
+                            localStorage.setItem(
+                              "privy_oauth_return_section",
+                              activeSection,
+                            );
                             linkTwitter();
                           }}
                           className="px-4 py-2 text-text text-xs font-bold rounded-full hover:bg-black/10 transition-colors"
@@ -1422,7 +1564,9 @@ export default function CreateSection({
                           className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
                         />
                         <p className="text-xs text-text-muted/50 mt-1">
-                          The numeric ID from your Dune query URL (e.g. dune.com/queries/<strong>1234567</strong>). <strong>The query must be set to public.</strong>
+                          The numeric ID from your Dune query URL (e.g.
+                          dune.com/queries/<strong>1234567</strong>).{" "}
+                          <strong>The query must be set to public.</strong>
                         </p>
                       </div>
 
@@ -1448,7 +1592,11 @@ export default function CreateSection({
                           </p>
                         ) : (
                           <p className="text-xs text-text-muted/50 mt-1">
-                            The exact column name in your query results that holds the revenue value. Open your Dune query, check the results table, and copy the column header exactly (e.g. <code>revenue_usd</code>, <code>total_fees</code>).
+                            The exact column name in your query results that
+                            holds the revenue value. Open your Dune query, check
+                            the results table, and copy the column header
+                            exactly (e.g. <code>revenue_usd</code>,{" "}
+                            <code>total_fees</code>).
                           </p>
                         )}
                       </div>
@@ -1595,7 +1743,9 @@ export default function CreateSection({
 
                     {/* Upload status + remove */}
                     {imageUploading && (
-                      <span className="text-[10px] text-text-muted animate-pulse">Uploading...</span>
+                      <span className="text-[10px] text-text-muted animate-pulse">
+                        Uploading...
+                      </span>
                     )}
                     {appIconPreview && (
                       <button
@@ -1609,9 +1759,14 @@ export default function CreateSection({
                             if (saved) {
                               const draft = JSON.parse(saved);
                               delete draft.appIconUrl;
-                              localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+                              localStorage.setItem(
+                                DRAFT_KEY,
+                                JSON.stringify(draft),
+                              );
                             }
-                          } catch { /* ignore */ }
+                          } catch {
+                            /* ignore */
+                          }
                         }}
                         className="text-negative text-[10px] font-bold uppercase tracking-widest"
                       >
@@ -1736,22 +1891,6 @@ export default function CreateSection({
                     )}
                   </div>
 
-                  <div className="space-y-1.5">
-                    <FieldLabel label="Email" required />
-                    <input
-                      id="field-creatorEmail"
-                      type="email"
-                      placeholder="you@example.com"
-                      value={creatorEmail}
-                      onChange={(e) => setCreatorEmail(e.target.value)}
-                      className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
-                    />
-                    <p className="text-xs text-text-muted/50 mt-1">
-                      We&apos;ll send you updates about your app and token
-                      activity.
-                    </p>
-                  </div>
-
                   <div className="pt-6 border-t border-border-light">
                     <FieldLabel label="Creator Wallet" />
                     <input
@@ -1807,9 +1946,11 @@ export default function CreateSection({
                     )}
 
                     {!farcasterAccount && !twitterAccount && (
-                      <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-2xl">
-                        <p className="text-sm text-yellow-700">
-                          Connect at least one social account (Farcaster or Twitter) to launch your token.
+                      <div className="flex items-center gap-2 p-3 bg-warning-50 border border-warning-100 rounded-2xl">
+                        <IoInformationCircle className="w-6 h-6 mt-0.5 shrink-0 text-warning-700" />
+                        <p className="text-sm text-warning-700">
+                          Connect at least one social account (Farcaster or X)
+                          to launch your token.
                         </p>
                       </div>
                     )}
@@ -1828,6 +1969,27 @@ export default function CreateSection({
                         <p className="text-sm text-text">{launchStatus}</p>
                       </div>
                     )}
+
+                    <div className="p-6 rounded-[2rem] border border-[#34C759] space-y-4">
+                      <p className="text-sm text-text leading-relaxed">
+                        <span className="font-bold">
+                          <FaDiscord className="inline-block align-middle mb-0.5 mr-1" />{" "}
+                          Have any questions or need help?
+                        </span>{" "}
+                        Join our builder community on Discord — get support,
+                        share feedback, and connect with other token creators.{" "}
+                        <a
+                          href="https://community.tokens.fun"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="Discord community"
+                          className="inline-flex items-center font-bold underline underline-offset-2 decoration-1"
+                        >
+                          Join the community
+                          <TiArrowRightThick className="inline-block ml-1" />
+                        </a>
+                      </p>
+                    </div>
 
                     <div className="flex items-start gap-3 text-left w-full mt-4">
                       <input

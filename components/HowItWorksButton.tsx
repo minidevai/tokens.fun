@@ -84,14 +84,14 @@ export function HowItWorksButton() {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <button className="hidden lg:flex items-center px-3 md:px-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full hover:border-gray-400 transition-colors duration-200">
+        <div className="hidden lg:flex items-center px-3 md:px-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full hover:border-gray-400 transition-colors duration-200">
           <AiOutlineQuestionCircle className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
-        </button>
+        </div>
       </DialogTrigger>
       <DialogTrigger asChild>
-        <button className="flex text-xl lg:hidden hover:text-text-muted">
+        <div className="flex text-xl lg:hidden hover:text-text-muted">
           How it works
-        </button>
+        </div>
       </DialogTrigger>
 
       <DialogContent className="max-w-2xl bg-bg p-0 overflow-hidden border border-border rounded-[3rem] shadow-2xl flex flex-col max-h-[90vh]">

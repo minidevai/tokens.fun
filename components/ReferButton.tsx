@@ -164,12 +164,12 @@ export function ReferButton() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-gray-400 transition-all duration-200 text-sm font-medium items-center gap-2">
+        <div className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-gray-400 transition-all duration-200 text-sm font-medium items-center gap-2">
           <span>Refer</span>
-        </button>
-        <button className="flex text-xl lg:hidden hover:text-text-muted">
+        </div>
+        <div className="flex text-xl lg:hidden hover:text-text-muted">
           Refer
-        </button>
+        </div>
       </DialogTrigger>
 
       <DialogContent className="max-w-2xl bg-bg p-0 overflow-hidden border border-border rounded-[3rem] shadow-2xl flex flex-col max-h-[90vh]">
@@ -254,13 +254,15 @@ export function ReferButton() {
                       Your Earnings
                     </span>
                     <span className="text-xs text-text-muted">
-                      {earnings.tokenCount} token{earnings.tokenCount !== 1 ? "s" : ""} referred
+                      {earnings.tokenCount} token
+                      {earnings.tokenCount !== 1 ? "s" : ""} referred
                     </span>
                   </div>
 
                   <div className="p-4 bg-bg-secondary border border-border rounded-2xl">
                     <div className="text-2xl font-bold bg-gradient-to-br from-green-400 via-green-500 to-green-700 bg-clip-text text-transparent">
-                      ${earnings.totalEarnings >= 1000
+                      $
+                      {earnings.totalEarnings >= 1000
                         ? `${(earnings.totalEarnings / 1000).toFixed(2)}k`
                         : earnings.totalEarnings.toFixed(2)}
                     </div>
@@ -291,7 +293,9 @@ export function ReferButton() {
                             )}
                             <span className="text-sm text-text truncate">
                               {token.name}{" "}
-                              <span className="text-text-muted">({token.symbol})</span>
+                              <span className="text-text-muted">
+                                ({token.symbol})
+                              </span>
                             </span>
                           </div>
                           <span className="text-sm font-medium text-green-500 shrink-0 ml-2">
