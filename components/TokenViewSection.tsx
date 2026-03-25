@@ -23,6 +23,7 @@ export default function TokenViewSection({
   contractAddress,
   appUrl,
   minidevIdeaId,
+  tokenSource,
   volume24h: initialVolume24h,
 }: TokenViewSectionProps) {
   // External tokens with no app URL and no minidev idea have no app to preview
