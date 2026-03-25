@@ -62,7 +62,8 @@ export async function GET(request: NextRequest) {
         };
 
         // Build map: tokenAddress (lowercase) -> best Base pair (highest liquidity)
-        const pairMap = new Map<string, (typeof data.pairs)[0]>();
+        type Pair = NonNullable<typeof data.pairs>[number];
+        const pairMap = new Map<string, Pair>();
         for (const pair of data.pairs || []) {
           if (pair.chainId !== "base") continue;
           const addr = pair.baseToken?.address?.toLowerCase();
