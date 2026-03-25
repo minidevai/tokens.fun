@@ -128,7 +128,7 @@ export default async function AdminPage({ params }: Props) {
   console.log("[AdminPage] Token data:", tokenData);
 
   return (
-    <div className="min-h-screen w-full font-body bg-bg text-slate-800 pb-10">
+    <div className="min-h-screen w-full font-title bg-bg text-slate-800 pb-10">
       <Navbar />
 
       <div className="flex justify-between px-5 pt-3">

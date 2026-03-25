@@ -72,7 +72,7 @@ body.modal-open {
 body {
   background: var(--color-bg);
   color: var(--color-text);
-  font-family: var(--font-funnel-sans), sans-serif;
+  font-family: var(--font-funnel-display), sans-serif;
 }
 
 /* Custom Scrollbar Styles */

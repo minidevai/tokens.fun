@@ -8,7 +8,10 @@ import { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { desc, eq, and, or, isNull } from "drizzle-orm";
-import { getRevenueByWallet, getTotalPlatformRevenue } from "@/lib/dune-revenue";
+import {
+  getRevenueByWallet,
+  getTotalPlatformRevenue,
+} from "@/lib/dune-revenue";
 import CountdownOverlay from "@/components/CountdownOverlay";
 
 // Force dynamic rendering - no caching
@@ -266,21 +269,25 @@ export default async function Home() {
   const [appTokens, agentTokens, allTokens, totalPlatformRevenue] =
     await Promise.all([
       getOurTokens(20, false, revenueMap), // App coins (isAgentToken = false)
-      getOurTokens(20, true, revenueMap),  // Agent coins (isAgentToken = true)
+      getOurTokens(20, true, revenueMap), // Agent coins (isAgentToken = true)
       getOurTokens(20, undefined, revenueMap), // All tokens (no filter)
       getTotalPlatformRevenue(),
     ]);
 
   // Pin MINI token first in Featured, followed by agent tokens
   const miniAddress = "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07";
-  let miniToken = allTokens.find(t => t.id?.toLowerCase() === miniAddress.toLowerCase());
+  let miniToken = allTokens.find(
+    (t) => t.id?.toLowerCase() === miniAddress.toLowerCase(),
+  );
 
   // Override MINI revenue with total platform revenue from Dune query 6834571 (revenue_usd column)
   if (miniToken && totalPlatformRevenue > 0) {
     miniToken = {
       ...miniToken,
-      stats: miniToken.stats?.map(s =>
-        s.id === "revenue" ? { ...s, value: formatMoney(totalPlatformRevenue) } : s
+      stats: miniToken.stats?.map((s) =>
+        s.id === "revenue"
+          ? { ...s, value: formatMoney(totalPlatformRevenue) }
+          : s,
       ),
     };
   }
@@ -297,15 +304,29 @@ export default async function Home() {
     if (miniRow) {
       const [market, social] = await Promise.all([
         getMarketDataForToken(miniRow.token.tokenAddress),
-        fetchSocialProfile(miniRow.token.creatorFarcasterUsername, miniRow.token.creatorTwitterHandle),
+        fetchSocialProfile(
+          miniRow.token.creatorFarcasterUsername,
+          miniRow.token.creatorTwitterHandle,
+        ),
       ]);
       const mcap = market?.marketCap ?? 0;
       const vol = market?.volume?.h24 ?? 0;
       const change = market?.priceChange?.h24 ?? 0;
-      const revenue = totalPlatformRevenue || (miniRow.token.duneRevenueCached ? parseFloat(miniRow.token.duneRevenueCached) : 0);
+      const revenue =
+        totalPlatformRevenue ||
+        (miniRow.token.duneRevenueCached
+          ? parseFloat(miniRow.token.duneRevenueCached)
+          : 0);
 
-      const displayHandle = miniRow.token.creatorFarcasterUsername || miniRow.token.creatorTwitterHandle || "";
-      const creatorAvatar = social?.farcaster?.avatarUrl || social?.twitter?.avatarUrl || miniRow.user?.avatarUrl || undefined;
+      const displayHandle =
+        miniRow.token.creatorFarcasterUsername ||
+        miniRow.token.creatorTwitterHandle ||
+        "";
+      const creatorAvatar =
+        social?.farcaster?.avatarUrl ||
+        social?.twitter?.avatarUrl ||
+        miniRow.user?.avatarUrl ||
+        undefined;
 
       miniToken = {
         id: miniRow.token.tokenAddress,
@@ -321,10 +342,19 @@ export default async function Home() {
         stats: [
           { id: "mktcap", label: "Market Cap", value: formatMoney(mcap) },
           { id: "24h", label: "Volume", value: formatMoney(vol) },
-          { id: "24h△", label: "24h Change", value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%` },
-          { id: "revenue", label: "Revenue", value: revenue > 0 ? formatMoney(revenue) : "$0" },
+          {
+            id: "24h△",
+            label: "24h Change",
+            value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
+          },
+          {
+            id: "revenue",
+            label: "Revenue",
+            value: revenue > 0 ? formatMoney(revenue) : "$0",
+          },
         ],
-        creatorFarcasterUsername: miniRow.token.creatorFarcasterUsername || undefined,
+        creatorFarcasterUsername:
+          miniRow.token.creatorFarcasterUsername || undefined,
         creatorTwitterHandle: miniRow.token.creatorTwitterHandle || undefined,
         creatorAvatar,
         farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
@@ -334,7 +364,12 @@ export default async function Home() {
   }
 
   const featuredTokens = miniToken
-    ? [miniToken, ...agentTokens.filter(t => t.id?.toLowerCase() !== miniAddress.toLowerCase())]
+    ? [
+        miniToken,
+        ...agentTokens.filter(
+          (t) => t.id?.toLowerCase() !== miniAddress.toLowerCase(),
+        ),
+      ]
     : agentTokens;
 
   const baseLeaderboard = toLeaderboard(allTokens, revenueMap);
