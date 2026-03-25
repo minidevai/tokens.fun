@@ -498,6 +498,7 @@ export default function CreateSection({
 
     if (activeSection === "app") {
       if (checkAndFocus("field-appName", !appName)) return;
+      if (checkAndFocus("field-creatorEmail", !creatorEmail)) return;
       if (appType === "Start from scratch") {
         if (checkAndFocus("field-template", !template)) return;
         if (checkAndFocus("field-appPrompt", !!template && !appPrompt)) return;
@@ -509,7 +510,6 @@ export default function CreateSection({
       if (checkAndFocus("field-audience", !audience)) return;
     } else if (activeSection === "token") {
       if (checkAndFocus("field-tokenSymbol", !tokenSymbol)) return;
-      if (checkAndFocus("field-creatorEmail", !creatorEmail)) return;
       if (checkAndFocus("field-agreedToTerms", !agreedToTerms)) return;
     }
   };
@@ -956,6 +956,7 @@ export default function CreateSection({
                     <FieldLabel label="Email" required />
                     <input
                       type="email"
+                      id="field-creatorEmail"
                       placeholder="you@example.com"
                       value={creatorEmail}
                       onChange={(e) => setCreatorEmail(e.target.value)}
