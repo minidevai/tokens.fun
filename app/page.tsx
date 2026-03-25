@@ -129,10 +129,7 @@ async function getOurTokens(
 }
 
 // Convert CardData to Leaderboard format
-function toLeaderboard(
-  cards: CardData[],
-  revenueMap?: Map<string, number>,
-): Leaderboard[] {
+function toLeaderboard(cards: CardData[]): Leaderboard[] {
   return cards.map((t: any) => ({
     id: t.id,
     name: t.appName,
@@ -150,10 +147,7 @@ function toLeaderboard(
     },
     volume: t.marketData?.volume?.h24 || 0,
     marketCap: t.marketData?.marketCap || 0,
-    // ✅ Add revenue so leaderboard can sort by it
-    revenue: t.tokenAdmin
-      ? (revenueMap?.get(t.tokenAdmin.toLowerCase()) ?? 0)
-      : 0,
+    revenue: t.revenue ?? 0,
   }));
 }
 
@@ -277,12 +271,12 @@ export default async function Home() {
     ? [miniToken, ...featuredCards.filter(t => t.id?.toLowerCase() !== miniAddress.toLowerCase())]
     : featuredCards;
 
-  const baseLeaderboard = toLeaderboard(allTokens, revenueMap);
+  const baseLeaderboard = toLeaderboard(allTokens);
 
   const initialData = {
     "tx-h24": [...baseLeaderboard].sort((a, b) => b.volume - a.volume),
     "market-cap": [...baseLeaderboard].sort((a, b) => b.marketCap - a.marketCap),
-    revenue: [...baseLeaderboard].sort((a, b) => b.revenue - a.revenue),
+    "deployed-at": [...baseLeaderboard].sort((a, b) => b.revenue - a.revenue),
   };
 
   return (

@@ -308,7 +308,7 @@ export default function LeaderboardClient({
                       </div>
                     </td>
                     <td className="py-4 text-right font-mono text-sm font-semibold text-text">
-                      {formatRevenue(token.volume * 0.05)}
+                      {formatRevenue(token.revenue)}
                     </td>
                     <td className="py-4 text-right font-mono text-sm">
                       {formatPercent(token.priceChange.h24)}
