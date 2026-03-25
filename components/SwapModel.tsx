@@ -547,7 +547,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
           </h2>
           <button
             onClick={handleClose}
-            className="p-1 hover:bg-gray-100 rounded-full transition-colors"
+            className="p-1 hover:text-text text-text-muted rounded-full transition-colors"
           >
             ✕
           </button>
@@ -566,7 +566,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                 <div className="flex items-center gap-1">
                   <button
                     onClick={toggleSwapDirection}
-                    className="flex items-center gap-0.5 rounded-full bg-white px-3 py-1 text-sm shadow-sm hover:shadow-md transition-shadow"
+                    className="flex items-center gap-0.5 rounded-full bg-white px-3 py-1 text-sm border hover:border-gray-400"
                   >
                     <IoChevronUp size={12} />
                     <IoChevronDown size={12} />
@@ -672,7 +672,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
             <div className="rounded-[2rem] bg-gray-50 p-6 border border-gray-100">
               <div className="flex justify-between items-center">
                 <p className="text-sm text-gray-500">Buy</p>
-                <div className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm shadow-sm">
+                <div className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm border border-none">
                   <span className="font-semibold">{buyToken?.symbol}</span>
                 </div>
               </div>
