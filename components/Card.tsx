@@ -186,7 +186,7 @@ export default React.memo(function Card({
         <hr className="border-border mb-5" />
 
         {/* Stats and Builder Section */}
-        <div className="grid grid-cols-5 gap-2 mb-7">
+        <div className="grid grid-cols-5 gap-4 mb-7">
           {/* The 4 Stats Columns */}
           {stats.map((stat) => (
             <div key={stat.id} className="flex flex-col min-w-0">
@@ -248,12 +248,12 @@ export default React.memo(function Card({
                   </div>
 
                   {/* Username */}
-                  <span className="text-xs font-bold text-text truncate max-w-[60px]">
+                  {/* <span className="text-xs font-bold text-text truncate max-w-[60px]">
                     @
                     {hasFarcaster
                       ? creatorFarcasterUsername
                       : creatorTwitterHandle}
-                  </span>
+                  </span> */}
                 </div>
 
                 {/* Hover Card Content */}
