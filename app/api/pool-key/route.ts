@@ -1,0 +1,121 @@
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/db";
+import { deployedTokens } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { ethers } from "ethers";
+
+// Public endpoint for DEX aggregators and external integrations
+// Returns the complete Uniswap V4 pool key needed to route swaps through Clanker pools
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+// Dynamic fee flag for Uniswap V4 (0x800000 = 8388608)
+const DYNAMIC_FEE_FLAG = 0x800000;
+// All Clanker pools use tick spacing 200
+const CLANKER_TICK_SPACING = 200;
+// Uniswap V4 Universal Router on Base
+const UNIVERSAL_ROUTER = "0x6ff5693b99212da76ad316178a184ab56d299b43";
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
+
+export async function GET(request: NextRequest) {
+  const searchParams = request.nextUrl.searchParams;
+  const tokenAddress = searchParams.get("token");
+
+  if (!tokenAddress) {
+    return NextResponse.json(
+      { error: "Token address required. Usage: /api/pool-key?token=0xTOKEN_ADDRESS" },
+      { status: 400, headers: CORS_HEADERS }
+    );
+  }
+
+  try {
+    const result = await db
+      .select()
+      .from(deployedTokens)
+      .where(eq(deployedTokens.tokenAddress, tokenAddress))
+      .limit(1);
+
+    if (result.length === 0) {
+      return NextResponse.json({ error: "Token not found" }, { status: 404, headers: CORS_HEADERS });
+    }
+
+    const token = result[0];
+
+    if (!token.poolId || !token.poolHook) {
+      return NextResponse.json(
+        { error: "Pool not yet initialized for this token" },
+        { status: 404, headers: CORS_HEADERS }
+      );
+    }
+
+    const pairedToken = token.pairedToken || "0x4200000000000000000000000000000000000006";
+    const isDynamicFee = token.feeType !== "static";
+    const fee = isDynamicFee ? DYNAMIC_FEE_FLAG : (token.feeConfig as any)?.staticFee ?? DYNAMIC_FEE_FLAG;
+
+    // Uniswap V4 currency ordering: lower address (lexicographic) = currency0
+    const currency0 = tokenAddress.toLowerCase() < pairedToken.toLowerCase() ? tokenAddress : pairedToken;
+    const currency1 = tokenAddress.toLowerCase() < pairedToken.toLowerCase() ? pairedToken : tokenAddress;
+
+    // Verify computed pool ID matches stored pool ID
+    const computedPoolId = ethers.utils.keccak256(
+      ethers.utils.defaultAbiCoder.encode(
+        ["address", "address", "uint24", "int24", "address"],
+        [currency0, currency1, fee, CLANKER_TICK_SPACING, token.poolHook]
+      )
+    );
+    const poolIdMatches = computedPoolId.toLowerCase() === token.poolId.toLowerCase();
+
+    return NextResponse.json({
+      // Full Uniswap V4 pool key — pass this directly to the Universal Router
+      poolKey: {
+        currency0,
+        currency1,
+        fee,
+        tickSpacing: CLANKER_TICK_SPACING,
+        hooks: token.poolHook,
+      },
+      // Pool ID (keccak256 of the pool key) — use this for on-chain state queries
+      poolId: token.poolId,
+      poolIdVerified: poolIdMatches,
+
+      // Swap routing info
+      chainId: 8453,
+      universalRouter: UNIVERSAL_ROUTER,
+      isDynamicFee,
+
+      // hookData format required by Clanker hooks when calling Universal Router:
+      // abi.encode(address referrer, bytes data)
+      // For no referrer: abi.encode(address(0), bytes(""))
+      // Hex: 0x0000000000000000000000000000000000000000000000000000000000000000
+      //         0000000000000000000000000000000000000000000000000000000000000040
+      //         0000000000000000000000000000000000000000000000000000000000000000
+      hookDataFormat: "abi.encode(address referrer, bytes data)",
+      hookDataNoReferrer: ethers.utils.defaultAbiCoder.encode(
+        ["address", "bytes"],
+        [ethers.constants.AddressZero, "0x"]
+      ),
+
+      // Token info
+      token: {
+        address: token.tokenAddress,
+        name: token.name,
+        symbol: token.symbol,
+        decimals: token.decimals,
+      },
+      pairedToken,
+    }, { headers: CORS_HEADERS });
+  } catch (error) {
+    console.error("Error fetching pool key:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500, headers: CORS_HEADERS }
+    );
+  }
+}

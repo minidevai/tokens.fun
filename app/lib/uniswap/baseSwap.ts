@@ -614,17 +614,14 @@ export async function executeBaseSwap(
     const amountInWei = ethers.utils.parseUnits(amountIn, tokenInDecimals);
     const amountOutWei = ethers.utils.parseUnits(quote.amountOut, quote.decimals);
     
-    // For dynamic fee pools, the manual quote is unreliable
-    // Set minAmountOut to 0 to let the swap execute - user accepts market price
-    // For static fee pools, use normal slippage
+    // Dynamic fee pools have variable fees; use a wider slippage tolerance but still protect the user
+    // Static fee pools use the standard slippage
     let minAmountOut: ethers.BigNumber;
     if (quote.isDynamicFeePool) {
-      // Dynamic fee pools: accept any output (user will see actual output in wallet)
-      minAmountOut = ethers.BigNumber.from(0);
-      console.log("Dynamic fee pool detected - using minAmountOut=0 (market order)");
+      minAmountOut = amountOutWei.mul(10000 - DYNAMIC_FEE_SLIPPAGE_BPS).div(10000);
+      console.log(`Dynamic fee pool detected - using ${DYNAMIC_FEE_SLIPPAGE_BPS / 100}% slippage protection`);
     } else {
-      const slippageBps = SLIPPAGE_BPS;
-      minAmountOut = amountOutWei.mul(10000 - slippageBps).div(10000);
+      minAmountOut = amountOutWei.mul(10000 - SLIPPAGE_BPS).div(10000);
     }
 
     console.log("Amount In (wei):", amountInWei.toString());
