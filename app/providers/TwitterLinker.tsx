@@ -7,23 +7,25 @@ export function TwitterLinker() {
   const { user } = usePrivy();
 
   useEffect(() => {
+    const privyUserId = user?.id;
     const wallet = user?.wallet?.address;
     const twitterAccount = user?.linkedAccounts?.find((a) => a.type === "twitter_oauth");
     const twitterUserId = (twitterAccount as any)?.subject;
     const twitterUsername = (twitterAccount as any)?.username;
 
-    if (!wallet || !twitterUserId || !twitterUsername) return;
+    if (!privyUserId || !wallet || !twitterUserId || !twitterUsername) return;
 
     fetch("/api/link-twitter", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        privyUserId,
         walletAddress: wallet,
         twitterHandle: twitterUsername,
         twitterUserId,
       }),
     }).catch(() => {});
-  }, [user?.wallet?.address, user?.linkedAccounts]);
+  }, [user?.id, user?.wallet?.address, user?.linkedAccounts]);
 
   return null;
 }

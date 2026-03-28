@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { users } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, or } from "drizzle-orm";
 
 /**
  * POST /api/link-twitter
@@ -13,27 +13,39 @@ import { eq } from "drizzle-orm";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { walletAddress, twitterHandle, twitterUserId } = body;
-    console.log("[link-twitter] Received:", { walletAddress, twitterHandle, twitterUserId });
+    const { privyUserId, walletAddress, twitterHandle, twitterUserId } = body;
+    console.log("[link-twitter] Received:", { privyUserId, walletAddress, twitterHandle, twitterUserId });
 
-    if (!walletAddress || !twitterHandle || !twitterUserId) {
-      console.warn("[link-twitter] Missing fields:", { walletAddress: !!walletAddress, twitterHandle: !!twitterHandle, twitterUserId: !!twitterUserId });
-      return NextResponse.json({ error: "walletAddress, twitterHandle and twitterUserId are required" }, { status: 400 });
+    if (!privyUserId || !walletAddress || !twitterHandle || !twitterUserId) {
+      console.warn("[link-twitter] Missing fields:", { privyUserId: !!privyUserId, walletAddress: !!walletAddress, twitterHandle: !!twitterHandle, twitterUserId: !!twitterUserId });
+      return NextResponse.json({ error: "privyUserId, walletAddress, twitterHandle and twitterUserId are required" }, { status: 400 });
     }
 
-    const existing = await db.select().from(users).where(eq(users.walletAddress, walletAddress.toLowerCase())).limit(1);
-    console.log("[link-twitter] User lookup result:", existing.length > 0 ? `found id=${existing[0].id}` : "not found");
+    const normalizedWallet = walletAddress.toLowerCase();
+    const normalizedHandle = twitterHandle.toLowerCase();
 
-    if (existing.length === 0) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    // Find existing user by Privy ID or wallet (handles all cases: new, existing, anonymous)
+    const existing = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(or(eq(users.id, privyUserId), eq(users.walletAddress, normalizedWallet)))
+      .limit(1);
+
+    if (existing.length > 0) {
+      await db
+        .update(users)
+        .set({ twitterHandle: normalizedHandle, twitterUserId })
+        .where(eq(users.id, existing[0].id));
+      console.log("[link-twitter] Updated existing user:", existing[0].id);
+    } else {
+      await db.insert(users).values({
+        id: privyUserId,
+        walletAddress: normalizedWallet,
+        twitterHandle: normalizedHandle,
+        twitterUserId,
+      });
+      console.log("[link-twitter] Created new user:", privyUserId);
     }
-
-    await db
-      .update(users)
-      .set({ twitterHandle: twitterHandle.toLowerCase(), twitterUserId })
-      .where(eq(users.walletAddress, walletAddress.toLowerCase()));
-
-    console.log("[link-twitter] Updated user twitter data for wallet:", walletAddress);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[link-twitter] Error:", error);
