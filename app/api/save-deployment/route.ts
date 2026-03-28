@@ -329,11 +329,36 @@ export async function POST(request: NextRequest) {
         referralCode: body.referralCode || null,
         referrerWallet: body.referrerWallet || null,
 
-        // Creator social accounts
+        // Creator social accounts — only save if user has verified the account
+        // Verify Twitter: check that the deployer's wallet is linked to this Twitter in our users table
         creatorFarcasterFid: body.creatorFarcasterFid || null,
         creatorFarcasterUsername: body.creatorFarcasterUsername || null,
-        creatorTwitterHandle: body.creatorTwitterHandle || null,
-        creatorTwitterUserId: body.creatorTwitterUserId || null,
+        creatorTwitterHandle: await (async () => {
+          if (!body.creatorTwitterHandle || !body.creatorTwitterUserId) return null;
+          // Verify: the deployer's wallet must have this Twitter linked in our DB
+          const verified = await db
+            .select({ twitterHandle: users.twitterHandle, twitterUserId: users.twitterUserId })
+            .from(users)
+            .where(eq(users.id, userId))
+            .limit(1);
+          if (verified.length > 0 && verified[0].twitterUserId === body.creatorTwitterUserId) {
+            return body.creatorTwitterHandle;
+          }
+          console.warn(`[save-deployment] Twitter verification failed: user ${userId} claimed @${body.creatorTwitterHandle} but DB has ${verified[0]?.twitterHandle || 'none'}`);
+          return null;
+        })(),
+        creatorTwitterUserId: await (async () => {
+          if (!body.creatorTwitterUserId) return null;
+          const verified = await db
+            .select({ twitterUserId: users.twitterUserId })
+            .from(users)
+            .where(eq(users.id, userId))
+            .limit(1);
+          if (verified.length > 0 && verified[0].twitterUserId === body.creatorTwitterUserId) {
+            return body.creatorTwitterUserId;
+          }
+          return null;
+        })(),
       });
     } catch (dbError) {
       Sentry.captureException(dbError, {
