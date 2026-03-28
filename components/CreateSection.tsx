@@ -395,16 +395,17 @@ export default function CreateSection({
   }, [authenticated, user, creatorWallet, creatorEmail, rewardAddress]);
 
   useEffect(() => {
+    const privyUserId = user?.id;
     const wallet = user?.wallet?.address;
     const twitterUserId = twitterAccount?.subject;
     const twitterUsername = twitterAccount?.username;
-    if (!wallet || !twitterUserId || !twitterUsername) return;
+    if (!privyUserId || !wallet || !twitterUserId || !twitterUsername) return;
     fetch("/api/link-twitter", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ walletAddress: wallet, twitterHandle: twitterUsername, twitterUserId }),
+      body: JSON.stringify({ privyUserId, walletAddress: wallet, twitterHandle: twitterUsername, twitterUserId }),
     }).catch(() => {});
-  }, [user?.wallet?.address, twitterAccount]);
+  }, [user?.id, user?.wallet?.address, twitterAccount]);
 
   const [imageUploading, setImageUploading] = useState(false);
 
