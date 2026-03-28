@@ -9,7 +9,7 @@ export function TwitterLinker() {
   useEffect(() => {
     const wallet = user?.wallet?.address;
     const twitterAccount = user?.linkedAccounts?.find((a) => a.type === "twitter_oauth");
-    const twitterUserId = (twitterAccount as any)?.userId;
+    const twitterUserId = (twitterAccount as any)?.subject;
     const twitterUsername = (twitterAccount as any)?.username;
 
     if (!wallet || !twitterUserId || !twitterUsername) return;

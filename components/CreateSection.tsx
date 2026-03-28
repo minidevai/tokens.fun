@@ -396,7 +396,7 @@ export default function CreateSection({
 
   useEffect(() => {
     const wallet = user?.wallet?.address;
-    const twitterUserId = (twitterAccount as any)?.userId;
+    const twitterUserId = twitterAccount?.subject;
     const twitterUsername = twitterAccount?.username;
     if (!wallet || !twitterUserId || !twitterUsername) return;
     fetch("/api/link-twitter", {
@@ -682,7 +682,7 @@ export default function CreateSection({
           farcasterAccount?.displayName ||
           undefined,
         creatorTwitterHandle: twitterAccount?.username || undefined,
-        creatorTwitterUserId: (twitterAccount as any)?.userId || undefined,
+        creatorTwitterUserId: twitterAccount?.subject || undefined,
         category: category || template || undefined,
         tokenSource: appType === "Import existing app" ? "external" : "minidev",
         appUrl:
