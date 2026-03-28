@@ -125,7 +125,7 @@ const PLATFORM_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET as Hex;
 const BUYBACK_WALLET = process.env.NEXT_PUBLIC_BUYBACK_WALLET as Hex;
 
 export function useTokenDeployment() {
-  const { authenticated, user } = usePrivy();
+  const { authenticated, user, getAccessToken } = usePrivy();
   const { wallets } = useWallets();
   
   const [deploying, setDeploying] = useState(false);
@@ -411,9 +411,13 @@ export function useTokenDeployment() {
 
         // Save to database via API
         try {
+          const authToken = await getAccessToken();
           await fetch("/api/save-deployment", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+            },
             body: JSON.stringify({
               tokenAddress: address,
               txHash: deployTxHash,

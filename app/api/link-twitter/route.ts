@@ -2,47 +2,48 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq, or } from "drizzle-orm";
+import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 
 /**
  * POST /api/link-twitter
- * Saves a user's Twitter handle + user ID against their wallet address.
- * Called from the frontend whenever a user connects Twitter via Privy.
- *
- * Body: { walletAddress, twitterHandle, twitterUserId }
+ * Saves a user's verified Twitter handle from their Privy JWT.
+ * The Twitter handle is extracted from the verified JWT — NOT from the request body.
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { privyUserId, walletAddress, twitterHandle, twitterUserId } = body;
-    console.log("[link-twitter] Received:", { privyUserId, walletAddress, twitterHandle, twitterUserId });
-
-    if (!privyUserId || !walletAddress || !twitterHandle || !twitterUserId) {
-      console.warn("[link-twitter] Missing fields:", { privyUserId: !!privyUserId, walletAddress: !!walletAddress, twitterHandle: !!twitterHandle, twitterUserId: !!twitterUserId });
-      return NextResponse.json({ error: "privyUserId, walletAddress, twitterHandle and twitterUserId are required" }, { status: 400 });
+    const verifiedUser = await verifyPrivyToken(request.headers.get("authorization"));
+    if (!verifiedUser || !verifiedUser.walletAddress) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
 
-    const normalizedWallet = walletAddress.toLowerCase();
-    const normalizedHandle = twitterHandle.toLowerCase();
+    if (!verifiedUser.linkedTwitter) {
+      return NextResponse.json({ error: "No Twitter account linked in Privy" }, { status: 400 });
+    }
 
-    // Find existing user by Privy ID or wallet (handles all cases: new, existing, anonymous)
+    const { privyUserId, walletAddress, linkedTwitter } = verifiedUser;
+    console.log("[link-twitter] Verified:", { privyUserId, walletAddress, twitterHandle: linkedTwitter.username });
+
     const existing = await db
       .select({ id: users.id })
       .from(users)
-      .where(or(eq(users.id, privyUserId), eq(users.walletAddress, normalizedWallet)))
+      .where(or(eq(users.id, privyUserId), eq(users.walletAddress, walletAddress)))
       .limit(1);
 
     if (existing.length > 0) {
       await db
         .update(users)
-        .set({ twitterHandle: normalizedHandle, twitterUserId })
+        .set({
+          twitterHandle: linkedTwitter.username.toLowerCase(),
+          twitterUserId: linkedTwitter.subject,
+        })
         .where(eq(users.id, existing[0].id));
       console.log("[link-twitter] Updated existing user:", existing[0].id);
     } else {
       await db.insert(users).values({
         id: privyUserId,
-        walletAddress: normalizedWallet,
-        twitterHandle: normalizedHandle,
-        twitterUserId,
+        walletAddress,
+        twitterHandle: linkedTwitter.username.toLowerCase(),
+        twitterUserId: linkedTwitter.subject,
       });
       console.log("[link-twitter] Created new user:", privyUserId);
     }

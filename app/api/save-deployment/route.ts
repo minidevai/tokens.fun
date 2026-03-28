@@ -5,6 +5,7 @@ import { deployedTokens, users } from "@/db/schema";
 import { nanoid } from "nanoid";
 import { eq } from "drizzle-orm";
 import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
+import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 
 interface SaveDeploymentRequest {
   // Core token info
@@ -104,7 +105,58 @@ interface SaveDeploymentRequest {
  */
 export async function POST(request: NextRequest) {
   try {
+    // ── Authentication: Verify Privy JWT ──────────────────────────────
+    const verifiedUser = await verifyPrivyToken(request.headers.get("authorization"));
+    if (!verifiedUser || !verifiedUser.walletAddress) {
+      return NextResponse.json(
+        { error: "Authentication required. Please sign in and try again." },
+        { status: 401 },
+      );
+    }
+
+    // ── Social verification: at least one verified social account ─────
+    const hasVerifiedTwitter = !!verifiedUser.linkedTwitter;
+    const hasVerifiedFarcaster = !!verifiedUser.linkedFarcaster;
+
+    if (!hasVerifiedTwitter && !hasVerifiedFarcaster) {
+      return NextResponse.json(
+        { error: "A verified social account (Twitter or Farcaster) is required to launch a token. Please connect your account via Privy first." },
+        { status: 403 },
+      );
+    }
+
     const body: SaveDeploymentRequest = await request.json();
+
+    // ── Override identity fields with verified data — never trust body ─
+    body.userWalletAddress = verifiedUser.walletAddress;
+    body.deployerAddress = verifiedUser.walletAddress;
+    if (body.privyUser) {
+      body.privyUser.id = verifiedUser.privyUserId;
+      body.privyUser.walletAddress = verifiedUser.walletAddress;
+      body.privyUser.privyDid = verifiedUser.privyUserId;
+    } else {
+      body.privyUser = {
+        id: verifiedUser.privyUserId,
+        walletAddress: verifiedUser.walletAddress,
+        privyDid: verifiedUser.privyUserId,
+      };
+    }
+
+    // Override social fields with Privy-verified data
+    if (verifiedUser.linkedTwitter) {
+      body.creatorTwitterHandle = verifiedUser.linkedTwitter.username;
+      body.creatorTwitterUserId = verifiedUser.linkedTwitter.subject;
+    } else {
+      body.creatorTwitterHandle = null;
+      body.creatorTwitterUserId = null;
+    }
+    if (verifiedUser.linkedFarcaster) {
+      body.creatorFarcasterUsername = verifiedUser.linkedFarcaster.username;
+      body.creatorFarcasterFid = verifiedUser.linkedFarcaster.fid;
+    } else {
+      body.creatorFarcasterUsername = null;
+      body.creatorFarcasterFid = null;
+    }
 
     // Set Sentry context so every error in this request includes token info
     Sentry.setContext("deployment", {
@@ -115,6 +167,7 @@ export async function POST(request: NextRequest) {
       txHash: body.txHash,
       tokenSource: body.tokenSource,
       customSlug: body.customSlug,
+      verifiedUser: verifiedUser.privyUserId,
     });
     // Validate required fields
     if (!body.tokenAddress || !body.txHash || !body.name || !body.symbol || !body.userWalletAddress) {
@@ -253,6 +306,8 @@ export async function POST(request: NextRequest) {
       throw userError;
     }
 
+    // Social verification already done at the top using Privy JWT — no DB lookup needed
+
     // Save deployed token with comprehensive ClankerV4 data
     try {
       await db.insert(deployedTokens).values({
@@ -329,36 +384,11 @@ export async function POST(request: NextRequest) {
         referralCode: body.referralCode || null,
         referrerWallet: body.referrerWallet || null,
 
-        // Creator social accounts — only save if user has verified the account
-        // Verify Twitter: check that the deployer's wallet is linked to this Twitter in our users table
+        // Creator social accounts
         creatorFarcasterFid: body.creatorFarcasterFid || null,
         creatorFarcasterUsername: body.creatorFarcasterUsername || null,
-        creatorTwitterHandle: await (async () => {
-          if (!body.creatorTwitterHandle || !body.creatorTwitterUserId) return null;
-          // Verify: the deployer's wallet must have this Twitter linked in our DB
-          const verified = await db
-            .select({ twitterHandle: users.twitterHandle, twitterUserId: users.twitterUserId })
-            .from(users)
-            .where(eq(users.id, userId))
-            .limit(1);
-          if (verified.length > 0 && verified[0].twitterUserId === body.creatorTwitterUserId) {
-            return body.creatorTwitterHandle;
-          }
-          console.warn(`[save-deployment] Twitter verification failed: user ${userId} claimed @${body.creatorTwitterHandle} but DB has ${verified[0]?.twitterHandle || 'none'}`);
-          return null;
-        })(),
-        creatorTwitterUserId: await (async () => {
-          if (!body.creatorTwitterUserId) return null;
-          const verified = await db
-            .select({ twitterUserId: users.twitterUserId })
-            .from(users)
-            .where(eq(users.id, userId))
-            .limit(1);
-          if (verified.length > 0 && verified[0].twitterUserId === body.creatorTwitterUserId) {
-            return body.creatorTwitterUserId;
-          }
-          return null;
-        })(),
+        creatorTwitterHandle: body.creatorTwitterHandle || null,
+        creatorTwitterUserId: body.creatorTwitterUserId || null,
       });
     } catch (dbError) {
       Sentry.captureException(dbError, {
