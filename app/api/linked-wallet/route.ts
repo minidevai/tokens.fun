@@ -19,6 +19,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "twitterUserId or twitterHandle is required" }, { status: 400 });
   }
 
+  console.log("[linked-wallet] Lookup:", { twitterUserId, twitterHandle });
+
   try {
     // Check 1: users table (populated when Twitter is connected via Privy)
     const userConditions = [];
@@ -30,6 +32,8 @@ export async function GET(request: NextRequest) {
       .from(users)
       .where(userConditions.length === 1 ? userConditions[0] : or(...userConditions))
       .limit(1);
+
+    console.log("[linked-wallet] users table result:", fromUsers.length > 0 ? fromUsers[0].walletAddress : "none");
 
     if (fromUsers.length > 0) {
       return NextResponse.json({ connected: true, walletAddress: fromUsers[0].walletAddress });
@@ -47,10 +51,13 @@ export async function GET(request: NextRequest) {
       .where(tokenConditions.length === 1 ? tokenConditions[0] : or(...tokenConditions))
       .limit(1);
 
+    console.log("[linked-wallet] deployedTokens table result:", fromTokens.length > 0 ? fromTokens[0].walletAddress : "none");
+
     if (fromTokens.length > 0) {
       return NextResponse.json({ connected: true, walletAddress: fromTokens[0].walletAddress });
     }
 
+    console.log("[linked-wallet] No match found — returning connected: false");
     return NextResponse.json({ connected: false });
   } catch (error) {
     console.error("[linked-wallet] Error:", error);
