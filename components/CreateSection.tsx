@@ -394,6 +394,18 @@ export default function CreateSection({
     }
   }, [authenticated, user, creatorWallet, creatorEmail, rewardAddress]);
 
+  useEffect(() => {
+    const wallet = user?.wallet?.address;
+    const twitterUserId = (twitterAccount as any)?.userId;
+    const twitterUsername = twitterAccount?.username;
+    if (!wallet || !twitterUserId || !twitterUsername) return;
+    fetch("/api/link-twitter", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ walletAddress: wallet, twitterHandle: twitterUsername, twitterUserId }),
+    }).catch(() => {});
+  }, [user?.wallet?.address, twitterAccount]);
+
   const [imageUploading, setImageUploading] = useState(false);
 
   const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {

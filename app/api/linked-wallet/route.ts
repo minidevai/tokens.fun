@@ -3,13 +3,11 @@ import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { eq, or } from "drizzle-orm";
 
-
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
   const apiKey = authHeader?.replace("Bearer ", "");
-  const deployApiKey = process.env.DEPLOY_API_KEY;
 
-  if (!apiKey || apiKey !== deployApiKey) {
+  if (!apiKey || apiKey !== process.env.DEPLOY_API_KEY) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -18,41 +16,44 @@ export async function GET(request: NextRequest) {
   const twitterHandle = searchParams.get("twitterHandle");
 
   if (!twitterUserId && !twitterHandle) {
-    return NextResponse.json(
-      { error: "twitterUserId or twitterHandle is required" },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "twitterUserId or twitterHandle is required" }, { status: 400 });
   }
 
   try {
-    const conditions = [];
-    if (twitterUserId) {
-      conditions.push(eq(deployedTokens.creatorTwitterUserId, twitterUserId));
-    }
-    if (twitterHandle) {
-      conditions.push(eq(deployedTokens.creatorTwitterHandle, twitterHandle.toLowerCase()));
+    // Check 1: users table (populated when Twitter is connected via Privy)
+    const userConditions = [];
+    if (twitterUserId) userConditions.push(eq(users.twitterUserId, twitterUserId));
+    if (twitterHandle) userConditions.push(eq(users.twitterHandle, twitterHandle.toLowerCase()));
+
+    const fromUsers = await db
+      .select({ walletAddress: users.walletAddress })
+      .from(users)
+      .where(userConditions.length === 1 ? userConditions[0] : or(...userConditions))
+      .limit(1);
+
+    if (fromUsers.length > 0) {
+      return NextResponse.json({ connected: true, walletAddress: fromUsers[0].walletAddress });
     }
 
-    const result = await db
+    // Check 2: deployedTokens table (fallback for users who deployed before link-twitter was added)
+    const tokenConditions = [];
+    if (twitterUserId) tokenConditions.push(eq(deployedTokens.creatorTwitterUserId, twitterUserId));
+    if (twitterHandle) tokenConditions.push(eq(deployedTokens.creatorTwitterHandle, twitterHandle.toLowerCase()));
+
+    const fromTokens = await db
       .select({ walletAddress: users.walletAddress })
       .from(deployedTokens)
       .innerJoin(users, eq(deployedTokens.userId, users.id))
-      .where(conditions.length === 1 ? conditions[0] : or(...conditions))
+      .where(tokenConditions.length === 1 ? tokenConditions[0] : or(...tokenConditions))
       .limit(1);
 
-    if (result.length === 0) {
-      return NextResponse.json({ connected: false });
+    if (fromTokens.length > 0) {
+      return NextResponse.json({ connected: true, walletAddress: fromTokens[0].walletAddress });
     }
 
-    return NextResponse.json({
-      connected: true,
-      walletAddress: result[0].walletAddress,
-    });
+    return NextResponse.json({ connected: false });
   } catch (error) {
     console.error("[linked-wallet] Error:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
