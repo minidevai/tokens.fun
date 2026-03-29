@@ -83,7 +83,11 @@ export async function GET(request: NextRequest) {
           creatorAvatar: row.user?.avatarUrl || liveAvatar,
           volume24h: market.volume24h,
           marketCap: market.marketCap,
-          user: row.user,
+          user: row.user ? {
+            walletAddress: row.user.walletAddress,
+            displayName: row.user.displayName,
+            avatarUrl: row.user.avatarUrl,
+          } : null,
         };
       })
     );

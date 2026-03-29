@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { v2 as cloudinary } from "cloudinary";
+import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 
 // Configure Cloudinary
 cloudinary.config({
@@ -20,6 +21,12 @@ function getClientIp(request: NextRequest): string {
 
 export async function POST(request: NextRequest) {
   try {
+    // Authentication
+    const verifiedUser = await verifyPrivyToken(request.headers.get("authorization"));
+    if (!verifiedUser) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+
     // Rate limiting
     const clientIp = getClientIp(request);
     const now = Date.now();

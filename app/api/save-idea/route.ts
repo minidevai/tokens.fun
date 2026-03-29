@@ -3,12 +3,19 @@ import * as Sentry from "@sentry/nextjs";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 
-const MINIDEV_API_URL = process.env.MINIDEV_INTERNAL_API_URL || process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_URL || "https://api.minidev.fun";
-const MINIDEV_API_KEY = process.env.MINIDEV_INTERNAL_API_KEY || process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_KEY || "";
+const MINIDEV_API_URL = process.env.MINIDEV_INTERNAL_API_URL || "https://api.minidev.fun";
+const MINIDEV_API_KEY = process.env.MINIDEV_INTERNAL_API_KEY || "";
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://tokens.fun";
 
 export async function POST(request: NextRequest) {
+  // Authenticate
+  const verifiedUser = await verifyPrivyToken(request.headers.get("authorization"));
+  if (!verifiedUser || !verifiedUser.walletAddress) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+
   let body!: Record<string, unknown>;
 
   try {
@@ -20,12 +27,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
+  // Override identity with verified data
+  body.creatorWallet = verifiedUser.walletAddress;
+
   Sentry.setContext("idea", {
     tokenAddress: body.tokenAddress,
     tokenName: body.tokenName,
     tokenSymbol: body.tokenSymbol,
     slug: body.slug,
     creatorWallet: body.creatorWallet,
+    verifiedUser: verifiedUser.privyUserId,
   });
 
   try {

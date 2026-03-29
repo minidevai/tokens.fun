@@ -3,7 +3,7 @@ import * as Sentry from "@sentry/nextjs";
 import { db } from "@/db";
 import { deployedTokens, users, referralCodes } from "@/db/schema";
 import { nanoid } from "nanoid";
-import { eq } from "drizzle-orm";
+import { eq, or } from "drizzle-orm";
 import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 import { verifyDeploymentOnChain } from "@/lib/auth/verifyOnChain";
@@ -232,15 +232,19 @@ export async function POST(request: NextRequest) {
             .set({ lastLoginAt: new Date() })
             .where(eq(users.id, userId));
         } else {
-          // Check if wallet address already exists (user might have deployed anonymously before)
+          // Check by wallet or privyDid (user might exist under a different ID)
           const existingByWallet = await db
             .select()
             .from(users)
-            .where(eq(users.walletAddress, body.privyUser.walletAddress || body.userWalletAddress))
+            .where(
+              or(
+                eq(users.walletAddress, body.privyUser.walletAddress || body.userWalletAddress),
+                eq(users.privyDid, body.privyUser.privyDid || body.privyUser.id),
+              )
+            )
             .limit(1);
 
           if (existingByWallet.length > 0) {
-            // Update existing user with Privy info
             userId = existingByWallet[0].id;
             await db
               .update(users)

@@ -44,6 +44,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "ideaId and status are required" }, { status: 400 });
   }
 
+  // Validate status enum
+  const validStatuses = ["building", "preview_ready", "completed", "failed"];
+  if (!validStatuses.includes(status)) {
+    return NextResponse.json({ error: `Invalid status. Must be one of: ${validStatuses.join(", ")}` }, { status: 400 });
+  }
+
+  // Validate URLs if provided
+  const validateUrl = (url: string | undefined) => !url || url.startsWith("https://");
+  if (!validateUrl(previewUrl) || !validateUrl(appUrl) || !validateUrl(setupUrl)) {
+    return NextResponse.json({ error: "URLs must use https://" }, { status: 400 });
+  }
+
   console.log("[webhook/build-complete] received:", { ideaId, status, previewUrl, appUrl, setupUrl });
 
   try {

@@ -3,14 +3,23 @@ import { db } from "@/db";
 import { referralCodes, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
+import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { code, walletAddress, userId } = body;
+    const verifiedUser = await verifyPrivyToken(request.headers.get("authorization"));
+    if (!verifiedUser || !verifiedUser.walletAddress) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
 
-    if (!code || !walletAddress || !userId) {
-      return NextResponse.json({ error: "Missing required fields: code, walletAddress, userId" }, { status: 400 });
+    const body = await request.json();
+    // Override identity with verified data
+    const code = body.code;
+    const walletAddress = verifiedUser.walletAddress;
+    const userId = verifiedUser.privyUserId;
+
+    if (!code) {
+      return NextResponse.json({ error: "Missing required field: code" }, { status: 400 });
     }
 
     if (!/^[a-zA-Z0-9]{3,20}$/.test(code)) {

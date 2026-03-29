@@ -6,7 +6,7 @@ import { desc, eq, and, or, isNull } from "drizzle-orm";
 export async function GET(request: NextRequest) {
   try {
     const searchParams = request.nextUrl.searchParams;
-    const limit = parseInt(searchParams.get("limit") || "10");
+    const limit = Math.min(parseInt(searchParams.get("limit") || "10"), 100);
     const isAgentTokenParam = searchParams.get("isAgentToken");
 
     // Build where conditions
@@ -48,7 +48,11 @@ export async function GET(request: NextRequest) {
       };
       return {
         ...tokenData,
-        user: row.user,
+        user: row.user ? {
+          walletAddress: row.user.walletAddress,
+          displayName: row.user.displayName,
+          avatarUrl: row.user.avatarUrl,
+        } : null,
         basescanUrl: `https://basescan.org/address/${row.token.tokenAddress}`,
       };
     });
