@@ -6,6 +6,12 @@ vi.mock("@/lib/auth/verifyPrivyToken", () => ({
   verifyPrivyToken: (...args: any[]) => mockVerifyPrivyToken(...args),
 }));
 
+// Mock on-chain verification
+const mockVerifyOnChain = vi.fn();
+vi.mock("@/lib/auth/verifyOnChain", () => ({
+  verifyDeploymentOnChain: (...args: any[]) => mockVerifyOnChain(...args),
+}));
+
 // Mock DB
 const mockDbSelect = vi.fn();
 const mockDbInsert = vi.fn();
@@ -71,9 +77,29 @@ const validBody = {
 };
 
 describe("POST /api/save-deployment", () => {
+  const PLATFORM_WALLET = "0xc8A889577446153e28D42254B75238Ae31EC7D57".toLowerCase();
+  const BUYBACK_WALLET = "0x6DCeEAFA8b06977e5bD2F2D9B0cF949f640f47D1".toLowerCase();
+
+  const validOnChainData = {
+    tokenAddress: "0x" + "a".repeat(40),
+    tokenAdmin: "0x" + "c".repeat(40),
+    msgSender: "0x" + "c".repeat(40),
+    tokenName: "Test Token",
+    tokenSymbol: "TEST",
+    tokenImage: "https://example.com/image.png",
+    poolHook: "0x7debe6943acefe85c4ee81aadd736466e07528cc",
+    poolId: "0x" + "f".repeat(64),
+    pairedToken: "0x4200000000000000000000000000000000000006",
+    locker: "0x9e922a1fd4bcf296d96e891da6714a0286a316f9",
+    mevModule: "0x72d44705acad6e449d55a00b0653948ccd0d721b",
+    rewardRecipients: [("0x" + "c".repeat(40)).toLowerCase(), BUYBACK_WALLET, PLATFORM_WALLET],
+    rewardBps: [4000, 1000, 5000],
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockDbSelect.mockResolvedValue([]);
+    mockVerifyOnChain.mockResolvedValue(validOnChainData);
   });
 
   it("rejects requests without auth header — 401", async () => {
@@ -183,4 +209,42 @@ describe("POST /api/save-deployment", () => {
     expect(res.status).not.toBe(401);
     expect(res.status).not.toBe(403);
   });
+
+  it("rejects when on-chain verification fails — 403", async () => {
+    mockVerifyPrivyToken.mockResolvedValue({
+      privyUserId: "did:privy:user9",
+      walletAddress: "0x" + "c".repeat(40),
+      linkedTwitter: { username: "legit", subject: "111" },
+    });
+    mockVerifyOnChain.mockResolvedValue({ error: "Transaction sender does not match" });
+    mockDbSelect.mockResolvedValue([{ id: "did:privy:user9" }]);
+
+    const { POST } = await import("../route");
+    const res = await POST(makeRequest(validBody, "Bearer valid") as any);
+    expect(res.status).toBe(403);
+    const data = await res.json();
+    expect(data.error).toContain("On-chain verification failed");
+  });
+
+  it("rejects when on-chain reward recipients missing platform wallet — 403", async () => {
+    mockVerifyPrivyToken.mockResolvedValue({
+      privyUserId: "did:privy:user10",
+      walletAddress: "0x" + "c".repeat(40),
+      linkedTwitter: { username: "legit", subject: "111" },
+    });
+    mockVerifyOnChain.mockResolvedValue({
+      ...validOnChainData,
+      rewardRecipients: [("0x" + "c".repeat(40)).toLowerCase()],
+      rewardBps: [10000],
+    });
+    mockDbSelect.mockResolvedValue([{ id: "did:privy:user10" }]);
+
+    const { POST } = await import("../route");
+    const res = await POST(makeRequest(validBody, "Bearer valid") as any);
+    expect(res.status).toBe(403);
+    const data = await res.json();
+    expect(data.error).toContain("platform wallet");
+  });
+
+  // Old body-based reward validation tests removed — now verified on-chain
 });
