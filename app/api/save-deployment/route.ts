@@ -212,6 +212,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Validate blockNumber is a non-negative integer string before BigInt()
+    if (body.blockNumber !== undefined && body.blockNumber !== null) {
+      if (!/^\d+$/.test(String(body.blockNumber))) {
+        return NextResponse.json(
+          { error: "Invalid blockNumber format" },
+          { status: 400 }
+        );
+      }
+    }
+
     // Get or create user
     let userId: string;
 
@@ -492,9 +502,7 @@ export async function POST(request: NextRequest) {
     });
     console.error("Failed to save deployment:", error);
     return NextResponse.json(
-      {
-        error: error instanceof Error ? error.message : "Failed to save deployment",
-      },
+      { error: "Failed to save deployment" },
       { status: 500 }
     );
   }

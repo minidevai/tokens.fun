@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 
 const MINIDEV_API_URL = process.env.MINIDEV_INTERNAL_API_URL || "https://api.minidev.fun";
@@ -89,9 +89,15 @@ export async function POST(request: NextRequest) {
     if (resolvedIdeaId && body.tokenAddress) {
       console.log("[save-idea] saving ideaId to DB:", resolvedIdeaId, "for token:", body.tokenAddress);
       try {
+        // Ownership check: only update tokens deployed by the authenticated wallet
         await db.update(deployedTokens)
           .set({ minidevIdeaId: resolvedIdeaId })
-          .where(eq(deployedTokens.tokenAddress, body.tokenAddress as string));
+          .where(
+            and(
+              eq(deployedTokens.tokenAddress, body.tokenAddress as string),
+              eq(deployedTokens.deployerAddress, verifiedUser.walletAddress),
+            )
+          );
         console.log("[save-idea] ideaId saved successfully");
       } catch (dbErr) {
         Sentry.captureException(dbErr, {

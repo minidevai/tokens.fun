@@ -114,3 +114,101 @@ describe("Security: NEXT_PUBLIC_ key leak prevention", () => {
     }
   });
 });
+
+describe("Security: Dangerous endpoint removal (expanded)", () => {
+  it("no route.ts should import or call eval()", () => {
+    const dangerousRoutes = [
+      "save-deployment/route.ts",
+      "save-idea/route.ts",
+      "link-twitter/route.ts",
+      "upload-image/route.ts",
+    ];
+    for (const file of dangerousRoutes) {
+      const route = readRoute(file);
+      if (route !== null) {
+        expect(route, `${file} must not contain eval()`).not.toContain("eval(");
+      }
+    }
+  });
+});
+
+describe("Security: Internal/admin endpoints require auth", () => {
+  it("linked-wallet should require DEPLOY_API_KEY authentication", () => {
+    const route = readRoute("linked-wallet/route.ts");
+    expect(route).not.toBeNull();
+    expect(route).toContain("DEPLOY_API_KEY");
+    expect(route).toContain("401");
+  });
+
+  it("linked-wallet must use fail-closed auth: missing key → 401", () => {
+    const route = readRoute("linked-wallet/route.ts");
+    expect(route).not.toBeNull();
+    // deployApiKey must be checked — prevents bypass when env var is not set
+    expect(route).toContain("!deployApiKey");
+  });
+
+  it("dune GET should NOT require authentication (public cache read)", () => {
+    const route = readRoute("dune/route.ts");
+    expect(route).not.toBeNull();
+    // The GET handler reads cached data — no auth needed
+    // The POST handler IS protected — verify GET does not contain 401 auth logic
+    const getBlock = route!.split("export async function POST")[0];
+    expect(getBlock).not.toContain("Unauthorized");
+  });
+
+  it("dune POST (refresh) must require CRON_SECRET", () => {
+    const route = readRoute("dune/route.ts");
+    expect(route).not.toBeNull();
+    expect(route).toContain("CRON_SECRET");
+    // POST block must contain 401
+    const postBlock = route!.split("export async function POST")[1] || "";
+    expect(postBlock).toContain("401");
+  });
+});
+
+describe("Security: Social account impersonation prevention", () => {
+  it("link-twitter must read Twitter handle from Privy JWT, not request body", () => {
+    const route = readRoute("link-twitter/route.ts");
+    expect(route).not.toBeNull();
+    // Must use verifiedUser.linkedTwitter, NOT body or query params
+    expect(route).toContain("verifiedUser.linkedTwitter");
+    // Must NOT read twitterHandle from the request body/params
+    expect(route).not.toContain("request.json()");
+    expect(route).not.toContain("searchParams.get");
+  });
+
+  it("link-twitter must require wallet to be present in JWT (not wallet-less session)", () => {
+    const route = readRoute("link-twitter/route.ts");
+    expect(route).not.toBeNull();
+    expect(route).toContain("verifiedUser.walletAddress");
+    // Must 401 if no wallet
+    expect(route).toContain("401");
+  });
+
+  it("save-deployment must reject tokens missing platform wallet in reward recipients", () => {
+    const route = readRoute("save-deployment/route.ts");
+    expect(route).not.toBeNull();
+    expect(route).toContain("PLATFORM_WALLET");
+    // Returns 403 when platform wallet is absent
+    expect(route).toContain("403");
+  });
+});
+
+describe("Security: Referral code verification", () => {
+  it("save-deployment must verify referral codes server-side against the DB", () => {
+    const route = readRoute("save-deployment/route.ts");
+    expect(route).not.toBeNull();
+    // Must look up referral code in DB, not just trust body value
+    expect(route).toContain("referralCodes");
+    expect(route).toContain("verifiedReferralCode");
+    expect(route).toContain("verifiedReferrerWallet");
+  });
+
+  it("save-deployment must use verified referral data for DB insert", () => {
+    const route = readRoute("save-deployment/route.ts");
+    expect(route).not.toBeNull();
+    // The insert must use verified values, not raw body values
+    expect(route).toContain("referralCode: verifiedReferralCode");
+    expect(route).toContain("referrerWallet: verifiedReferrerWallet");
+  });
+});

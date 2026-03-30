@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
   const query = searchParams.get("q");
 
   if (!query) return NextResponse.json({ data: [] });
+  if (query.length > 100) return NextResponse.json({ data: [], error: "Query too long" }, { status: 400 });
 
   try {
     const results = await db

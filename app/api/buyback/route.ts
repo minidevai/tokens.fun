@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { BUYBACK_CONFIG, validateBuybackConfig } from "@/lib/config/buybackConfig";
 import { checkAndExecuteBuyback } from "@/lib/services/buybackService";
+import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
 
 /**
  * MINI Token Buyback and Burn API
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
   const cronSecret = authHeader?.replace("Bearer ", "");
 
-  if (!cronSecret || cronSecret !== BUYBACK_CONFIG.cronSecret) {
+  if (!cronSecret || !BUYBACK_CONFIG.cronSecret || !timingSafeCompare(cronSecret, BUYBACK_CONFIG.cronSecret)) {
     console.log("[Buyback API] Unauthorized: invalid or missing CRON_SECRET");
     return NextResponse.json(
       { error: "Unauthorized", message: "Invalid or missing CRON_SECRET" },
