@@ -8,7 +8,10 @@ import { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { desc, eq, and, or, isNull, sql } from "drizzle-orm";
-import { getRevenueByWallet, getTotalPlatformRevenue } from "@/lib/dune-revenue";
+import {
+  getRevenueByWallet,
+  getTotalPlatformRevenue,
+} from "@/lib/dune-revenue";
 import CountdownOverlay from "@/components/CountdownOverlay";
 
 // Force dynamic rendering - no caching
@@ -77,8 +80,15 @@ async function getOurTokens(
             ? parseFloat(row.token.duneRevenueCached)
             : 0);
 
-        const creatorAvatar = social?.farcaster?.avatarUrl || social?.twitter?.avatarUrl || row.user?.avatarUrl || undefined;
-        const displayHandle = row.token.creatorFarcasterUsername || row.token.creatorTwitterHandle || "";
+        const creatorAvatar =
+          social?.farcaster?.avatarUrl ||
+          social?.twitter?.avatarUrl ||
+          row.user?.avatarUrl ||
+          undefined;
+        const displayHandle =
+          row.token.creatorFarcasterUsername ||
+          row.token.creatorTwitterHandle ||
+          "";
 
         return {
           id: row.token.tokenAddress,
@@ -105,7 +115,8 @@ async function getOurTokens(
               value: revenue > 0 ? formatMoney(revenue) : "$0",
             },
           ],
-          creatorFarcasterUsername: row.token.creatorFarcasterUsername || undefined,
+          creatorFarcasterUsername:
+            row.token.creatorFarcasterUsername || undefined,
           creatorTwitterHandle: row.token.creatorTwitterHandle || undefined,
           creatorAvatar: creatorAvatar,
           farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
@@ -186,11 +197,10 @@ export default async function Home() {
   // Fetch tokens (DexScreener) + total platform revenue concurrently
   // getTotalPlatformRevenue is only needed for the MINI override, so it
   // must not block the market-data fetches (avoids Vercel timeout issues).
-  const [allTokens, totalPlatformRevenue] =
-    await Promise.all([
-      getOurTokens(100, undefined, revenueMap, "volume"), // All tokens for leaderboard
-      getTotalPlatformRevenue(),
-    ]);
+  const [allTokens, totalPlatformRevenue] = await Promise.all([
+    getOurTokens(100, undefined, revenueMap, "volume"), // All tokens for leaderboard
+    getTotalPlatformRevenue(),
+  ]);
 
   // Fetch featured tokens (is_featured = true) from DB
   const featuredRows = await db
@@ -204,17 +214,35 @@ export default async function Home() {
   const featuredCards: CardData[] = [];
 
   for (const row of featuredRows) {
-    let card = allTokens.find(t => t.id?.toLowerCase() === row.token.tokenAddress.toLowerCase());
+    let card = allTokens.find(
+      (t) => t.id?.toLowerCase() === row.token.tokenAddress.toLowerCase(),
+    );
 
     if (!card) {
-      const social = await fetchSocialProfile(row.token.creatorFarcasterUsername, row.token.creatorTwitterHandle);
+      const social = await fetchSocialProfile(
+        row.token.creatorFarcasterUsername,
+        row.token.creatorTwitterHandle,
+      );
       const mcap = parseFloat(row.token.cachedMarketCap || "0");
       const vol = parseFloat(row.token.cachedVolume24h || "0");
       const change = parseFloat(row.token.cachedPriceChange24h || "0");
-      const liveRevenue = row.token.tokenAdmin ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0) : 0;
-      const revenue = liveRevenue || (row.token.duneRevenueCached ? parseFloat(row.token.duneRevenueCached) : 0);
-      const creatorAvatar = social?.farcaster?.avatarUrl || social?.twitter?.avatarUrl || row.user?.avatarUrl || undefined;
-      const displayHandle = row.token.creatorFarcasterUsername || row.token.creatorTwitterHandle || "";
+      const liveRevenue = row.token.tokenAdmin
+        ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0)
+        : 0;
+      const revenue =
+        liveRevenue ||
+        (row.token.duneRevenueCached
+          ? parseFloat(row.token.duneRevenueCached)
+          : 0);
+      const creatorAvatar =
+        social?.farcaster?.avatarUrl ||
+        social?.twitter?.avatarUrl ||
+        row.user?.avatarUrl ||
+        undefined;
+      const displayHandle =
+        row.token.creatorFarcasterUsername ||
+        row.token.creatorTwitterHandle ||
+        "";
 
       card = {
         id: row.token.tokenAddress,
@@ -241,23 +269,33 @@ export default async function Home() {
             value: revenue > 0 ? formatMoney(revenue) : "$0",
           },
         ],
-        creatorFarcasterUsername: row.token.creatorFarcasterUsername || undefined,
+        creatorFarcasterUsername:
+          row.token.creatorFarcasterUsername || undefined,
         creatorTwitterHandle: row.token.creatorTwitterHandle || undefined,
         creatorAvatar,
         farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
         twitterAvatarUrl: social?.twitter?.avatarUrl || creatorAvatar,
-        marketData: { marketCap: mcap, volume: { h24: vol }, priceChange: { h24: change } },
+        marketData: {
+          marketCap: mcap,
+          volume: { h24: vol },
+          priceChange: { h24: change },
+        },
         tokenAdmin: row.token.tokenAdmin,
         revenue,
       } as CardData;
     }
 
     // Override MINI revenue with total platform revenue
-    if (row.token.tokenAddress.toLowerCase() === miniAddress.toLowerCase() && totalPlatformRevenue > 0) {
+    if (
+      row.token.tokenAddress.toLowerCase() === miniAddress.toLowerCase() &&
+      totalPlatformRevenue > 0
+    ) {
       card = {
         ...card,
-        stats: card.stats?.map(s =>
-          s.id === "revenue" ? { ...s, value: formatMoney(totalPlatformRevenue) } : s
+        stats: card.stats?.map((s) =>
+          s.id === "revenue"
+            ? { ...s, value: formatMoney(totalPlatformRevenue) }
+            : s,
         ),
       };
     }
@@ -266,20 +304,30 @@ export default async function Home() {
   }
 
   // Pin MINI first, then the rest of featured
-  const miniToken = featuredCards.find(t => t.id?.toLowerCase() === miniAddress.toLowerCase());
+  const miniToken = featuredCards.find(
+    (t) => t.id?.toLowerCase() === miniAddress.toLowerCase(),
+  );
   const featuredTokens = miniToken
-    ? [miniToken, ...featuredCards.filter(t => t.id?.toLowerCase() !== miniAddress.toLowerCase())]
+    ? [
+        miniToken,
+        ...featuredCards.filter(
+          (t) => t.id?.toLowerCase() !== miniAddress.toLowerCase(),
+        ),
+      ]
     : featuredCards;
 
-  const baseLeaderboard = toLeaderboard(allTokens).map(token =>
-    token.id.toLowerCase() === miniAddress.toLowerCase() && totalPlatformRevenue > 0
+  const baseLeaderboard = toLeaderboard(allTokens).map((token) =>
+    token.id.toLowerCase() === miniAddress.toLowerCase() &&
+    totalPlatformRevenue > 0
       ? { ...token, revenue: totalPlatformRevenue }
-      : token
+      : token,
   );
 
   const initialData = {
     "tx-h24": [...baseLeaderboard].sort((a, b) => b.volume - a.volume),
-    "market-cap": [...baseLeaderboard].sort((a, b) => b.marketCap - a.marketCap),
+    "market-cap": [...baseLeaderboard].sort(
+      (a, b) => b.marketCap - a.marketCap,
+    ),
     "deployed-at": [...baseLeaderboard].sort((a, b) => b.revenue - a.revenue),
   };
 
