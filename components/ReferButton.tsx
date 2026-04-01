@@ -7,7 +7,7 @@ import { usePrivy } from "@privy-io/react-auth";
 import { useDebouncedCallback } from "use-debounce";
 
 export function ReferButton() {
-  const { authenticated, user, login } = usePrivy();
+  const { authenticated, user, login, getAccessToken } = usePrivy();
 
   const [existingCode, setExistingCode] = useState<string | null>(null);
   const [codeInput, setCodeInput] = useState("");
@@ -41,31 +41,39 @@ export function ReferButton() {
       if (user.wallet?.address) {
         params.set("walletAddress", user.wallet.address);
       }
-      fetch(`/api/referral/mine?${params}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.exists) {
-            setExistingCode(data.code);
-          }
+      getAccessToken().then((token) => {
+        fetch(`/api/referral/mine`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
         })
-        .catch(console.error)
-        .finally(() => setLoading(false));
+          .then((res) => res.json())
+          .then((data) => {
+            if (data.exists) {
+              setExistingCode(data.code);
+            }
+          })
+          .catch(console.error)
+          .finally(() => setLoading(false));
+      });
     }
-  }, [authenticated, user?.id, user?.wallet?.address]);
+  }, [authenticated, user?.id, user?.wallet?.address, getAccessToken]);
 
   // Fetch referral earnings when user has a wallet
   useEffect(() => {
     if (authenticated && user?.wallet?.address) {
-      fetch(`/api/referral/earnings?walletAddress=${user.wallet.address}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.success) {
-            setEarnings(data.data);
-          }
+      getAccessToken().then((token) => {
+        fetch(`/api/referral/earnings`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
         })
-        .catch(console.error);
+          .then((res) => res.json())
+          .then((data) => {
+            if (data.success) {
+              setEarnings(data.data);
+            }
+          })
+          .catch(console.error);
+      });
     }
-  }, [authenticated, user?.wallet?.address]);
+  }, [authenticated, user?.wallet?.address, getAccessToken]);
 
   // Debounced availability check
   const checkAvailability = useDebouncedCallback(async (code: string) => {
@@ -120,14 +128,14 @@ export function ReferButton() {
     setCreateError(null);
 
     try {
+      const authToken = await getAccessToken();
       const res = await fetch("/api/referral/create", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          code: codeInput,
-          walletAddress: user.wallet.address,
-          userId: user.id,
-        }),
+        headers: {
+          "Content-Type": "application/json",
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
+        body: JSON.stringify({ code: codeInput }),
       });
 
       const data = await res.json();

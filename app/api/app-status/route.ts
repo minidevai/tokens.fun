@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 /**
  * GET /api/app-status?contractAddress=0x...
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
         setupUrl: deployedTokens.minidevSetupUrl,
       })
       .from(deployedTokens)
-      .where(eq(deployedTokens.tokenAddress, contractAddress))
+      .where(sql`LOWER(${deployedTokens.tokenAddress}) = LOWER(${contractAddress})`)
       .limit(1);
 
     if (tokens.length === 0) {

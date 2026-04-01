@@ -2,18 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq, isNotNull } from "drizzle-orm";
+import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
-    const walletAddress = searchParams.get("walletAddress");
-
-    if (!walletAddress) {
-      return NextResponse.json(
-        { error: "walletAddress parameter is required" },
-        { status: 400 }
-      );
+    const verifiedUser = await verifyPrivyToken(request.headers.get("authorization"));
+    if (!verifiedUser || !verifiedUser.walletAddress) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
+
+    // Use verified wallet — don't trust query params for identity
+    const walletAddress = verifiedUser.walletAddress;
 
     // Find all tokens where this wallet is the referrer
     const referredTokens = await db

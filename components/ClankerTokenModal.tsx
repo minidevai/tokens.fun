@@ -82,7 +82,7 @@ const ADMIN_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET || "";
 export function ClankerTokenModal({ open, onClose }: Props) {
   const modalRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { user, authenticated, login } = usePrivy();
+  const { user, authenticated, login, getAccessToken } = usePrivy();
   const { wallets } = useWallets();
   const {
     deployToken,
@@ -192,8 +192,10 @@ export function ClankerTokenModal({ open, onClose }: Props) {
       const formDataUpload = new FormData();
       formDataUpload.append("file", file);
 
+      const modalAuthToken = await getAccessToken();
       const response = await fetch("/api/upload-image", {
         method: "POST",
+        headers: modalAuthToken ? { Authorization: `Bearer ${modalAuthToken}` } : {},
         body: formDataUpload,
       });
 

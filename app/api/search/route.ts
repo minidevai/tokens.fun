@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
   const query = searchParams.get("q");
 
   if (!query) return NextResponse.json({ data: [] });
+  if (query.length > 100) return NextResponse.json({ data: [], error: "Query too long" }, { status: 400 });
 
   try {
     const results = await db
@@ -83,7 +84,11 @@ export async function GET(request: NextRequest) {
           creatorAvatar: row.user?.avatarUrl || liveAvatar,
           volume24h: market.volume24h,
           marketCap: market.marketCap,
-          user: row.user,
+          user: row.user ? {
+            walletAddress: row.user.walletAddress,
+            displayName: row.user.displayName,
+            avatarUrl: row.user.avatarUrl,
+          } : null,
         };
       })
     );

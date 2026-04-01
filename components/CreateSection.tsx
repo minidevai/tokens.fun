@@ -100,6 +100,7 @@ export default function CreateSection({
     linkTwitter,
     unlinkFarcaster,
     unlinkTwitter,
+    getAccessToken,
   } = usePrivy();
   const { wallets } = useWallets();
   const {
@@ -394,6 +395,19 @@ export default function CreateSection({
     }
   }, [authenticated, user, creatorWallet, creatorEmail, rewardAddress]);
 
+  useEffect(() => {
+    const privyUserId = user?.id;
+    const wallet = user?.wallet?.address;
+    const twitterUserId = twitterAccount?.subject;
+    const twitterUsername = twitterAccount?.username;
+    if (!privyUserId || !wallet || !twitterUserId || !twitterUsername) return;
+    fetch("/api/link-twitter", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ privyUserId, walletAddress: wallet, twitterHandle: twitterUsername, twitterUserId }),
+    }).catch(() => {});
+  }, [user?.id, user?.wallet?.address, twitterAccount]);
+
   const [imageUploading, setImageUploading] = useState(false);
 
   const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -413,8 +427,10 @@ export default function CreateSection({
     try {
       const formData = new FormData();
       formData.append("file", file);
+      const uploadToken = await getAccessToken();
       const res = await fetch("/api/upload-image", {
         method: "POST",
+        headers: uploadToken ? { Authorization: `Bearer ${uploadToken}` } : {},
         body: formData,
       });
       if (res.ok) {
@@ -570,6 +586,7 @@ export default function CreateSection({
       if (useGeneratedImage) {
         // Use the auto-generated image — fetch it as a blob and upload to Cloudinary
         setLaunchStatus("Generating token image...");
+        const imgAuthToken = await getAccessToken();
         try {
           const genUrl = `${window.location.origin}/api/token-image?${new URLSearchParams({ ticker: tokenSymbol || "TOKEN" }).toString()}`;
           const blob = await fetch(genUrl).then((r) => r.blob());
@@ -581,6 +598,7 @@ export default function CreateSection({
 
           const uploadRes = await fetch("/api/upload-image", {
             method: "POST",
+            headers: imgAuthToken ? { Authorization: `Bearer ${imgAuthToken}` } : {},
             body: formData,
           });
 
@@ -595,6 +613,7 @@ export default function CreateSection({
       } else if (appIconPreview && !appIconUrl) {
         // User uploaded their own image
         setLaunchStatus("Uploading image...");
+        const imgAuthToken2 = await getAccessToken();
         try {
           const blob = await fetch(appIconPreview).then((r) => r.blob());
           const file = new File([blob], "token-image.png", { type: blob.type });
@@ -603,6 +622,7 @@ export default function CreateSection({
 
           const uploadRes = await fetch("/api/upload-image", {
             method: "POST",
+            headers: imgAuthToken2 ? { Authorization: `Bearer ${imgAuthToken2}` } : {},
             body: formData,
           });
 
@@ -670,7 +690,7 @@ export default function CreateSection({
           farcasterAccount?.displayName ||
           undefined,
         creatorTwitterHandle: twitterAccount?.username || undefined,
-        creatorTwitterUserId: (twitterAccount as any)?.userId || undefined,
+        creatorTwitterUserId: twitterAccount?.subject || undefined,
         category: category || template || undefined,
         tokenSource: appType === "Import existing app" ? "external" : "minidev",
         appUrl:
@@ -704,10 +724,12 @@ export default function CreateSection({
 
         const fullPrompt = getFullPrompt();
 
+        const ideaAuthToken = await getAccessToken();
         const ideaRes = await fetch("/api/save-idea", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            ...(ideaAuthToken ? { Authorization: `Bearer ${ideaAuthToken}` } : {}),
           },
           body: JSON.stringify({
             tokenAddress,
@@ -926,6 +948,22 @@ export default function CreateSection({
 
             {/* Main Form Content */}
             <main className="flex-1 max-w-3xl bg-bg md:bg-bg-secondary/20 md:border md:border-border rounded-[4rem] md:p-10 w-full md:shadow-sm">
+              {referralCode &&
+                referrerWallet &&
+                !(
+                  creatorWallet &&
+                  referrerWallet.toLowerCase() === creatorWallet.toLowerCase()
+                ) && (
+                  <div className="flex items-center gap-3 p-3 mb-6 bg-primary/5 border border-primary/20 rounded-2xl">
+                    <div className="w-2 h-2 bg-primary rounded-full shrink-0" />
+                    <p className="text-sm text-text">
+                      Referred by:{" "}
+                      <span className="font-medium text-primary">
+                        {referralCode}
+                      </span>
+                    </p>
+                  </div>
+                )}
               {activeSection === "app" && (
                 <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                   <div className="mb-8">
@@ -1907,24 +1945,7 @@ export default function CreateSection({
                   </div>
 
                   <div className="space-y-4 pt-2">
-                    {referralCode &&
-                      referrerWallet &&
-                      !(appType === "Start from scratch" && !!template) &&
-                      !(
-                        creatorWallet &&
-                        referrerWallet.toLowerCase() ===
-                          creatorWallet.toLowerCase()
-                      ) && (
-                        <div className="flex items-center gap-3 p-3 bg-primary/5 border border-primary/20 rounded-2xl">
-                          <div className="w-2 h-2 bg-primary rounded-full shrink-0" />
-                          <p className="text-sm text-text">
-                            Referred by:{" "}
-                            <span className="font-medium text-primary">
-                              {referralCode}
-                            </span>
-                          </p>
-                        </div>
-                      )}
+                    {/* Referral badge moved to top of form */}
 
                     {!isCorrectNetwork && (
                       <div className="flex items-center gap-3 p-4 bg-warning-50 border border-warning-100 rounded-2xl">

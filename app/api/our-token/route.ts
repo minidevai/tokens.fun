@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 /**
  * Get token data from our database by contract address
@@ -19,11 +19,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Query database for token (case-insensitive)
+    // Query database for token (case-insensitive via SQL lower())
     const tokens = await db
       .select()
       .from(deployedTokens)
-      .where(eq(deployedTokens.tokenAddress, contractAddress))
+      .where(sql`LOWER(${deployedTokens.tokenAddress}) = LOWER(${contractAddress})`)
       .limit(1);
 
     if (tokens.length === 0) {

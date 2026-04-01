@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { refreshPerTokenQueries } from "@/lib/dune-refresh";
+import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
 
 /**
  * GET /api/dune?tokenAddress=0x...
@@ -64,7 +65,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
   const cronSecret = process.env.CRON_SECRET;
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+  const provided = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  if (!cronSecret || !provided || !timingSafeCompare(provided, cronSecret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

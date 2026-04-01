@@ -195,11 +195,7 @@ export async function POST(request: NextRequest) {
   
   const clientIp = getClientIp(request);
   
-  // Rate limiting is disabled for API key holders
-  // API key validation above already gates access to this endpoint
-  // Uncomment below to re-enable rate limiting:
-  /*
-  // Check hourly rate limit
+  // Rate limiting per API key
   const hourlyResult = checkRateLimit(clientIp, HOURLY_RATE_LIMIT);
   if (!hourlyResult.success) {
     return NextResponse.json(
@@ -214,8 +210,7 @@ export async function POST(request: NextRequest) {
       }
     );
   }
-  
-  // Check daily rate limit
+
   const dailyResult = checkRateLimit(clientIp, DAILY_RATE_LIMIT);
   if (!dailyResult.success) {
     return NextResponse.json(
@@ -230,7 +225,6 @@ export async function POST(request: NextRequest) {
       }
     );
   }
-  */
 
   try {
     const body: PublicDeployRequest = await request.json();
@@ -685,7 +679,13 @@ export async function POST(request: NextRequest) {
 }
 
 // GET endpoint for API documentation/health check
-export async function GET() {
+export async function GET(request: NextRequest) {
+  // Gate docs behind API key
+  const apiKey = request.headers.get("authorization")?.replace("Bearer ", "")
+    || request.headers.get("x-api-key");
+  if (!apiKey || !DEPLOY_API_KEY || apiKey !== DEPLOY_API_KEY) {
+    return NextResponse.json({ status: "operational" });
+  }
   return NextResponse.json({
     name: "Tokens.fun Token Deployment API",
     version: "1.0.0",

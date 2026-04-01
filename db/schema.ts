@@ -13,6 +13,10 @@ export const users = pgTable("users", {
   // User info
   displayName: varchar("display_name", { length: 255 }),
   avatarUrl: text("avatar_url"),
+
+  // Linked social accounts
+  twitterHandle: varchar("twitter_handle", { length: 255 }),
+  twitterUserId: varchar("twitter_user_id", { length: 255 }),
   
   // Timestamps
   createdAt: timestamp("created_at").defaultNow().notNull(),

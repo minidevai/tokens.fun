@@ -3,8 +3,8 @@ import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
-const MINIDEV_API_URL = process.env.MINIDEV_INTERNAL_API_URL || process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_URL || "https://api.minidev.fun";
-const MINIDEV_API_KEY = process.env.MINIDEV_INTERNAL_API_KEY || process.env.NEXT_PUBLIC_MINIDEV_INTERNAL_API_KEY || "";
+const MINIDEV_API_URL = process.env.MINIDEV_INTERNAL_API_URL || "https://api.minidev.fun";
+const MINIDEV_API_KEY = process.env.MINIDEV_INTERNAL_API_KEY || "";
 
 export async function GET(request: NextRequest) {
   try {

@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { db } from "@/db";
-import { deployedTokens, users } from "@/db/schema";
+import { deployedTokens, users, referralCodes } from "@/db/schema";
 import { nanoid } from "nanoid";
-import { eq } from "drizzle-orm";
+import { eq, or } from "drizzle-orm";
 import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
+import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
+import { verifyDeploymentOnChain } from "@/lib/auth/verifyOnChain";
 
 interface SaveDeploymentRequest {
   // Core token info
@@ -104,7 +106,58 @@ interface SaveDeploymentRequest {
  */
 export async function POST(request: NextRequest) {
   try {
+    // ── Authentication: Verify Privy JWT ──────────────────────────────
+    const verifiedUser = await verifyPrivyToken(request.headers.get("authorization"));
+    if (!verifiedUser || !verifiedUser.walletAddress) {
+      return NextResponse.json(
+        { error: "Authentication required. Please sign in and try again." },
+        { status: 401 },
+      );
+    }
+
+    // ── Social verification: at least one verified social account ─────
+    const hasVerifiedTwitter = !!verifiedUser.linkedTwitter;
+    const hasVerifiedFarcaster = !!verifiedUser.linkedFarcaster;
+
+    if (!hasVerifiedTwitter && !hasVerifiedFarcaster) {
+      return NextResponse.json(
+        { error: "A verified social account (Twitter or Farcaster) is required to launch a token. Please connect your account via Privy first." },
+        { status: 403 },
+      );
+    }
+
     const body: SaveDeploymentRequest = await request.json();
+
+    // ── Override identity fields with verified data — never trust body ─
+    body.userWalletAddress = verifiedUser.walletAddress;
+    body.deployerAddress = verifiedUser.walletAddress;
+    if (body.privyUser) {
+      body.privyUser.id = verifiedUser.privyUserId;
+      body.privyUser.walletAddress = verifiedUser.walletAddress;
+      body.privyUser.privyDid = verifiedUser.privyUserId;
+    } else {
+      body.privyUser = {
+        id: verifiedUser.privyUserId,
+        walletAddress: verifiedUser.walletAddress,
+        privyDid: verifiedUser.privyUserId,
+      };
+    }
+
+    // Override social fields with Privy-verified data
+    if (verifiedUser.linkedTwitter) {
+      body.creatorTwitterHandle = verifiedUser.linkedTwitter.username;
+      body.creatorTwitterUserId = verifiedUser.linkedTwitter.subject;
+    } else {
+      body.creatorTwitterHandle = null;
+      body.creatorTwitterUserId = null;
+    }
+    if (verifiedUser.linkedFarcaster) {
+      body.creatorFarcasterUsername = verifiedUser.linkedFarcaster.username;
+      body.creatorFarcasterFid = verifiedUser.linkedFarcaster.fid;
+    } else {
+      body.creatorFarcasterUsername = null;
+      body.creatorFarcasterFid = null;
+    }
 
     // Set Sentry context so every error in this request includes token info
     Sentry.setContext("deployment", {
@@ -115,6 +168,7 @@ export async function POST(request: NextRequest) {
       txHash: body.txHash,
       tokenSource: body.tokenSource,
       customSlug: body.customSlug,
+      verifiedUser: verifiedUser.privyUserId,
     });
     // Validate required fields
     if (!body.tokenAddress || !body.txHash || !body.name || !body.symbol || !body.userWalletAddress) {
@@ -158,6 +212,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Validate blockNumber is a non-negative integer string before BigInt()
+    if (body.blockNumber !== undefined && body.blockNumber !== null) {
+      if (!/^\d+$/.test(String(body.blockNumber))) {
+        return NextResponse.json(
+          { error: "Invalid blockNumber format" },
+          { status: 400 }
+        );
+      }
+    }
+
     // Get or create user
     let userId: string;
 
@@ -178,15 +242,19 @@ export async function POST(request: NextRequest) {
             .set({ lastLoginAt: new Date() })
             .where(eq(users.id, userId));
         } else {
-          // Check if wallet address already exists (user might have deployed anonymously before)
+          // Check by wallet or privyDid (user might exist under a different ID)
           const existingByWallet = await db
             .select()
             .from(users)
-            .where(eq(users.walletAddress, body.privyUser.walletAddress || body.userWalletAddress))
+            .where(
+              or(
+                eq(users.walletAddress, body.privyUser.walletAddress || body.userWalletAddress),
+                eq(users.privyDid, body.privyUser.privyDid || body.privyUser.id),
+              )
+            )
             .limit(1);
 
           if (existingByWallet.length > 0) {
-            // Update existing user with Privy info
             userId = existingByWallet[0].id;
             await db
               .update(users)
@@ -253,44 +321,118 @@ export async function POST(request: NextRequest) {
       throw userError;
     }
 
-    // Save deployed token with comprehensive ClankerV4 data
+    // ── On-chain verification: read ALL contract data from the tx receipt ─
+    const PLATFORM_WALLET = (process.env.NEXT_PUBLIC_ADMIN_WALLET || "0xc8A889577446153e28D42254B75238Ae31EC7D57").toLowerCase();
+    const BUYBACK_WALLET = (process.env.NEXT_PUBLIC_BUYBACK_WALLET || "0x6DCeEAFA8b06977e5bD2F2D9B0cF949f640f47D1").toLowerCase();
+
+    const onChainData = await verifyDeploymentOnChain(
+      body.txHash as `0x${string}`,
+      verifiedUser.walletAddress,
+    );
+
+    if ("error" in onChainData) {
+      console.warn(`[save-deployment] On-chain verification failed: ${onChainData.error}. User: ${verifiedUser.privyUserId}`);
+      return NextResponse.json(
+        { error: `On-chain verification failed: ${onChainData.error}` },
+        { status: 403 },
+      );
+    }
+
+    // Validate reward recipients include platform + buyback wallets
+    if (onChainData.rewardRecipients.length > 0) {
+      if (!onChainData.rewardRecipients.includes(PLATFORM_WALLET)) {
+        console.warn(`[save-deployment] BLOCKED: on-chain reward recipients missing platform wallet. User: ${verifiedUser.privyUserId}`);
+        return NextResponse.json(
+          { error: "Invalid reward configuration — platform wallet is required on-chain." },
+          { status: 403 },
+        );
+      }
+      if (!onChainData.rewardRecipients.includes(BUYBACK_WALLET)) {
+        console.warn(`[save-deployment] BLOCKED: on-chain reward recipients missing buyback wallet. User: ${verifiedUser.privyUserId}`);
+        return NextResponse.json(
+          { error: "Invalid reward configuration — buyback wallet is required on-chain." },
+          { status: 403 },
+        );
+      }
+    }
+
+    // Use on-chain data for all contract-related fields — never trust body
+    const verifiedTokenAddress = onChainData.tokenAddress;
+    const verifiedTokenAdmin = onChainData.tokenAdmin;
+    const verifiedName = onChainData.tokenName;
+    const verifiedSymbol = onChainData.tokenSymbol;
+    const verifiedImageUrl = onChainData.tokenImage;
+    const verifiedPoolHook = onChainData.poolHook;
+    const verifiedPoolId = onChainData.poolId;
+    const verifiedPairedToken = onChainData.pairedToken;
+    const verifiedLocker = onChainData.locker;
+    const verifiedMevModule = onChainData.mevModule;
+    const verifiedRewardRecipients = onChainData.rewardRecipients.map((r, i) => ({
+      recipient: r,
+      admin: r, // admin is the same as recipient from on-chain data
+      bps: onChainData.rewardBps[i] || 0,
+    }));
+
+    console.log(`[save-deployment] On-chain verified: token=${verifiedTokenAddress}, admin=${verifiedTokenAdmin}, deployer=${onChainData.msgSender}`);
+
+    // ── Verify referral code server-side ──────────────────────────────
+    let verifiedReferralCode: string | null = null;
+    let verifiedReferrerWallet: string | null = null;
+
+    if (body.referralCode) {
+      const referral = await db
+        .select({ code: referralCodes.code, walletAddress: referralCodes.walletAddress })
+        .from(referralCodes)
+        .where(eq(referralCodes.code, body.referralCode))
+        .limit(1);
+
+      if (referral.length > 0) {
+        verifiedReferralCode = referral[0].code;
+        verifiedReferrerWallet = referral[0].walletAddress;
+        console.log(`[save-deployment] Referral verified: code=${verifiedReferralCode}, wallet=${verifiedReferrerWallet}`);
+      } else {
+        console.warn(`[save-deployment] Invalid referral code: ${body.referralCode}. Ignoring.`);
+      }
+    }
+
+    // Save deployed token with on-chain verified data
     try {
       await db.insert(deployedTokens).values({
         id: nanoid(),
         userId,
 
-        // Core token info
-        tokenAddress: body.tokenAddress,
-        name: body.name,
-        symbol: body.symbol,
+        // Core token info — FROM ON-CHAIN VERIFICATION
+        tokenAddress: verifiedTokenAddress,
+        name: verifiedName,
+        symbol: verifiedSymbol,
         decimals: 18,
-        totalSupply: "100000000000000000000000000000", // 100B with 18 decimals
+        totalSupply: "100000000000000000000000000000",
         blockNumber: body.blockNumber ? BigInt(body.blockNumber) : null,
 
-        // Deployment info
+        // Deployment info — FROM ON-CHAIN + VERIFIED WALLET
         txHash: body.txHash,
-        deployerAddress: body.deployerAddress,
-        tokenAdmin: body.userWalletAddress,
-        originalAdmin: body.userWalletAddress,
+        deployerAddress: verifiedUser.walletAddress,
+        tokenAdmin: verifiedTokenAdmin,
+        originalAdmin: verifiedTokenAdmin,
 
-        // Metadata
-        imageUrl: body.imageUrl || null,
+        // Metadata — image from on-chain, description from body (non-critical display data)
+        imageUrl: verifiedImageUrl || body.imageUrl || null,
         description: body.description || null,
         socialMediaUrls: body.socialMediaUrls || null,
 
-        // Pool & contract info
-        pairedToken: body.pairedToken || CLANKER_CONTRACTS.WETH,
-        poolId: body.poolId || null,
-        poolHook: body.poolHook || CLANKER_CONTRACTS.HookDynamicFeeV2,
-        locker: body.locker || CLANKER_CONTRACTS.FeeLocker,
+        // Pool & contract info — ALL FROM ON-CHAIN
+        pairedToken: verifiedPairedToken,
+        poolId: verifiedPoolId || null,
+        poolHook: verifiedPoolHook,
+        locker: verifiedLocker,
 
-        // Fee configuration
+        // Fee configuration — type inferred from on-chain hook, config from body (informational)
         feeType: body.feeType || "dynamic",
         feeConfig: body.feeConfig || null,
-        rewardRecipients: body.rewardRecipients || null,
+        rewardRecipients: verifiedRewardRecipients.length > 0 ? verifiedRewardRecipients : body.rewardRecipients || null,
 
-        // MEV protection
-        mevModule: body.mevModule || null,
+        // MEV protection — FROM ON-CHAIN
+        mevModule: verifiedMevModule || null,
         mevProtectionType: body.mevProtectionType || "timeDelay",
 
         // Extensions
@@ -326,8 +468,8 @@ export async function POST(request: NextRequest) {
         duneRevenueColumn: body.duneRevenueColumn || null,
 
         // Referral tracking
-        referralCode: body.referralCode || null,
-        referrerWallet: body.referrerWallet || null,
+        referralCode: verifiedReferralCode,
+        referrerWallet: verifiedReferrerWallet,
 
         // Creator social accounts
         creatorFarcasterFid: body.creatorFarcasterFid || null,
@@ -360,9 +502,7 @@ export async function POST(request: NextRequest) {
     });
     console.error("Failed to save deployment:", error);
     return NextResponse.json(
-      {
-        error: error instanceof Error ? error.message : "Failed to save deployment",
-      },
+      { error: "Failed to save deployment" },
       { status: 500 }
     );
   }

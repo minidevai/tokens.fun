@@ -2,16 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { referralCodes, users } from "@/db/schema";
 import { eq, or } from "drizzle-orm";
+import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 
 export async function GET(request: NextRequest) {
   try {
-    const { searchParams } = new URL(request.url);
-    const userId = searchParams.get("userId");
-    const walletAddress = searchParams.get("walletAddress");
-
-    if (!userId && !walletAddress) {
-      return NextResponse.json({ error: "Missing userId or walletAddress parameter" }, { status: 400 });
+    const verifiedUser = await verifyPrivyToken(request.headers.get("authorization"));
+    if (!verifiedUser) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
+
+    // Use verified identity — don't trust query params
+    const userId = verifiedUser.privyUserId;
+    const walletAddress = verifiedUser.walletAddress;
 
     // First try by userId directly
     if (userId) {

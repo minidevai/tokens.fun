@@ -1,0 +1,55 @@
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/db";
+import { users } from "@/db/schema";
+import { eq, or } from "drizzle-orm";
+import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
+
+/**
+ * POST /api/link-twitter
+ * Saves a user's verified Twitter handle from their Privy JWT.
+ * The Twitter handle is extracted from the verified JWT — NOT from the request body.
+ */
+export async function POST(request: NextRequest) {
+  try {
+    const verifiedUser = await verifyPrivyToken(request.headers.get("authorization"));
+    if (!verifiedUser || !verifiedUser.walletAddress) {
+      return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+    }
+
+    if (!verifiedUser.linkedTwitter) {
+      return NextResponse.json({ error: "No Twitter account linked in Privy" }, { status: 400 });
+    }
+
+    const { privyUserId, walletAddress, linkedTwitter } = verifiedUser;
+    console.log("[link-twitter] Verified:", { privyUserId, walletAddress, twitterHandle: linkedTwitter.username });
+
+    const existing = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(or(eq(users.id, privyUserId), eq(users.walletAddress, walletAddress)))
+      .limit(1);
+
+    if (existing.length > 0) {
+      await db
+        .update(users)
+        .set({
+          twitterHandle: linkedTwitter.username.toLowerCase(),
+          twitterUserId: linkedTwitter.subject,
+        })
+        .where(eq(users.id, existing[0].id));
+      console.log("[link-twitter] Updated existing user:", existing[0].id);
+    } else {
+      await db.insert(users).values({
+        id: privyUserId,
+        walletAddress,
+        twitterHandle: linkedTwitter.username.toLowerCase(),
+        twitterUserId: linkedTwitter.subject,
+      });
+      console.log("[link-twitter] Created new user:", privyUserId);
+    }
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("[link-twitter] Error:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}

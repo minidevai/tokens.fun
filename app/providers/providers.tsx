@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { PrivyProvider } from "@privy-io/react-auth";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { TwitterLinker } from "./TwitterLinker";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
@@ -173,6 +174,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             ],
           }}
         >
+          <TwitterLinker />
           {children}
         </PrivyProvider>
       </QueryClientProvider>
