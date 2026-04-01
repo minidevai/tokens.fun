@@ -10,32 +10,50 @@ import { Metadata } from "next";
 import { getRevenueByWallet } from "@/lib/dune-revenue";
 import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
 
+const formatMoney = (n: number) => {
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(2)}m`;
+  if (n >= 1e3) return `$${(n / 1e3).toFixed(2)}k`;
+  if (n > 0) return `$${n.toFixed(2)}`;
+  return "$0";
+};
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const token = await fetchOurToken(id);
 
-  if (!token) {
-    return {
-      title: "Token Not Found",
-    };
+  if (!token) return { title: "Token Not Found" };
+
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://tokens.fun";
+  const ogUrl = new URL(`${baseUrl}/api/dynamic-token-meta-image`);
+
+  ogUrl.searchParams.set("name", token.name || "");
+  ogUrl.searchParams.set("symbol", token.symbol || "");
+  ogUrl.searchParams.set(
+    "mcap",
+    formatMoney(parseFloat(token.cachedMarketCap || "0")),
+  );
+  ogUrl.searchParams.set(
+    "volume",
+    formatMoney(parseFloat(token.cachedVolume24h || "0")),
+  );
+  ogUrl.searchParams.set("change", `${token.cachedPriceChange24h || "0"}%`);
+
+  // Logic: Only add revenue if it is valid and > 0
+  const revValue = parseFloat(token.duneRevenueCached || "0");
+  if (revValue > 0) {
+    ogUrl.searchParams.set("revenue", formatMoney(revValue));
   }
 
-  const title = `${token.name} (${token.symbol}) | Tokens`;
-  const description =
-    token.description || `Trade ${token.name} on Base with Tokens.`;
+  if (token.imageUrl) ogUrl.searchParams.set("image", token.imageUrl);
 
   return {
-    title: title,
-    description: description,
+    title: `${token.name} (${token.symbol})`,
     openGraph: {
-      title: title,
-      description: description,
-      images: [token.imageUrl || "https://tokens.fun/og-image.png"],
+      images: [{ url: ogUrl.toString(), width: 1200, height: 630 }],
     },
     twitter: {
       card: "summary_large_image",
-      title: title,
-      images: [token.imageUrl || "https://tokens.fun/og-image.png"],
+      images: [ogUrl.toString()],
     },
   };
 }
@@ -55,26 +73,25 @@ interface OurTokenData {
   deployedAt: string;
   txHash: string;
   deployerAddress: string;
-  // Additional ClankerV4 fields
   poolId?: string | null;
   poolHook?: string | null;
   locker?: string | null;
   feeType?: string | null;
   tokenAdmin?: string | null;
-  // Creator social fields
   creatorFarcasterFid?: number | null;
   creatorFarcasterUsername?: string | null;
   creatorTwitterHandle?: string | null;
-  // External app
   appUrl?: string | null;
   category?: string | null;
-  // Minidev build tracking
   minidevIdeaId?: string | null;
-  // Token source & Dune revenue
   tokenSource?: string | null;
   duneQueryIds?: string[] | null;
   duneRevenueColumn?: string | null;
   duneRevenueCached?: string | null;
+  // ADDED THESE FIELDS TO MATCH DATABASE CACHE
+  cachedMarketCap?: string | null;
+  cachedVolume24h?: string | null;
+  cachedPriceChange24h?: string | null;
 }
 
 async function fetchOurToken(address: string): Promise<OurTokenData | null> {
@@ -154,7 +171,10 @@ async function fetchSocialProfile(
   }
 }
 
-async function fetchTokenDuneRevenue(queryId: string, revenueColumn: string): Promise<number | null> {
+async function fetchTokenDuneRevenue(
+  queryId: string,
+  revenueColumn: string,
+): Promise<number | null> {
   // Validate inputs
   if (!/^\d+$/.test(queryId.trim())) return null;
   if (!revenueColumn.trim()) return null;
@@ -165,7 +185,7 @@ async function fetchTokenDuneRevenue(queryId: string, revenueColumn: string): Pr
       {
         headers: { "X-Dune-API-Key": process.env.DUNE_API_KEY! },
         next: { revalidate: 1800 }, // 30 min cache
-      }
+      },
     );
     if (!res.ok) return null;
     const data = await res.json();
