@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { IoArrowBack } from "react-icons/io5";
 import CoinDetailsPage from "@/components/CoinDetailsPage";
-import GeckoTerminal from "@/components/GeckoTerminal";
 import Navbar from "@/components/NavBar";
 import { notFound } from "next/navigation";
 import { FiArrowUpRight } from "react-icons/fi";
@@ -19,32 +18,54 @@ const formatMoney = (n: number) => {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const token = await fetchOurToken(id);
 
+  // 1. Fetch the base token data
+  const token = await fetchOurToken(id);
   if (!token) return { title: "Token Not Found" };
 
+  // 2. Fetch live market data and revenue in parallel (Mirroring CoinPage logic)
+  const queryId = token.duneQueryIds?.[0];
+  const revenueColumn = token.duneRevenueColumn;
+
+  const [marketData, duneRevenueFromApi] = await Promise.all([
+    fetchMarketData(id),
+    queryId && revenueColumn
+      ? fetchTokenDuneRevenue(queryId, revenueColumn)
+      : !queryId && token.tokenAdmin
+        ? fetchDuneRevenue(token.tokenAdmin)
+        : Promise.resolve(null),
+  ]);
+
+  // 3. Extract live values, falling back to cache only if live fetch fails
+  const mcap =
+    marketData?.marketCap ?? parseFloat(token.cachedMarketCap || "0");
+  const volume =
+    marketData?.volume?.h24 ?? parseFloat(token.cachedVolume24h || "0");
+  const change =
+    marketData?.priceChange?.h24 ??
+    parseFloat(token.cachedPriceChange24h || "0");
+  const revenue =
+    duneRevenueFromApi ??
+    (token.duneRevenueCached ? parseFloat(token.duneRevenueCached) : 0);
+
+  // 4. Construct the OG URL
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://tokens.fun";
   const ogUrl = new URL(`${baseUrl}/api/dynamic-token-meta-image`);
 
   ogUrl.searchParams.set("name", token.name || "");
   ogUrl.searchParams.set("symbol", token.symbol || "");
-  ogUrl.searchParams.set(
-    "mcap",
-    formatMoney(parseFloat(token.cachedMarketCap || "0")),
-  );
-  ogUrl.searchParams.set(
-    "volume",
-    formatMoney(parseFloat(token.cachedVolume24h || "0")),
-  );
-  ogUrl.searchParams.set("change", `${token.cachedPriceChange24h || "0"}%`);
+  ogUrl.searchParams.set("mcap", formatMoney(mcap));
+  ogUrl.searchParams.set("volume", formatMoney(volume));
+  ogUrl.searchParams.set("change", `${change.toFixed(2)}%`);
 
-  // Logic: Only add revenue if it is valid and > 0
-  const revValue = parseFloat(token.duneRevenueCached || "0");
-  if (revValue > 0) {
-    ogUrl.searchParams.set("revenue", formatMoney(revValue));
+  // Only add revenue if it exists and is positive
+  if (revenue > 0) {
+    ogUrl.searchParams.set("revenue", formatMoney(revenue));
   }
 
-  if (token.imageUrl) ogUrl.searchParams.set("image", token.imageUrl);
+  if (token.imageUrl) {
+    ogUrl.searchParams.set("image", token.imageUrl);
+  }
 
   return {
     title: `${token.name} (${token.symbol})`,
@@ -88,7 +109,6 @@ interface OurTokenData {
   duneQueryIds?: string[] | null;
   duneRevenueColumn?: string | null;
   duneRevenueCached?: string | null;
-  // ADDED THESE FIELDS TO MATCH DATABASE CACHE
   cachedMarketCap?: string | null;
   cachedVolume24h?: string | null;
   cachedPriceChange24h?: string | null;
