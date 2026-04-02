@@ -3,10 +3,10 @@
 import { IoIosWarning, IoMdClose } from "react-icons/io";
 import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
 import { usePrivy } from "@privy-io/react-auth";
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 
-export function SocialsButton() {
+function SocialsButtonInner() {
   const [open, onOpenChange] = useState(false);
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -64,7 +64,6 @@ export function SocialsButton() {
 
       <div id="socials">
         <DialogContent className="max-w-3xl bg-bg p-0 overflow-hidden border border-border rounded-[3rem] shadow-2xl flex flex-col max-h-[90vh]">
-          {/* Header Section */}
           <div className="bg-bg/50 px-8 py-6 border-b border-border-light">
             <div className="flex items-center justify-between">
               <h2 className="text-xl font-bold text-text">Socials</h2>
@@ -75,7 +74,6 @@ export function SocialsButton() {
             </div>
           </div>
 
-          {/* Content Section */}
           <div className="p-8 overflow-y-auto scrollbar-hide flex-1 bg-bg space-y-6">
             {!authenticated ? (
               <div className="w-full bg-bg p-10 text-center">
@@ -179,5 +177,13 @@ export function SocialsButton() {
         </DialogContent>
       </div>
     </Dialog>
+  );
+}
+
+export function SocialsButton() {
+  return (
+    <Suspense>
+      <SocialsButtonInner />
+    </Suspense>
   );
 }
