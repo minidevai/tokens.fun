@@ -3,10 +3,26 @@
 import { IoIosWarning, IoMdClose } from "react-icons/io";
 import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
 import { usePrivy } from "@privy-io/react-auth";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 
 export function SocialsButton() {
   const [open, onOpenChange] = useState(false);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (searchParams.get("modal") === "socials") {
+      onOpenChange(true);
+    }
+  }, []);
+
+  const handleOpenChange = (value: boolean) => {
+    onOpenChange(value);
+    if (!value && searchParams.get("modal") === "socials") {
+      router.replace("/", { scroll: false });
+    }
+  };
   const {
     user,
     login,
@@ -36,7 +52,7 @@ export function SocialsButton() {
     | undefined;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <div className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-gray-400 transition-all duration-200 text-sm font-medium items-center gap-2">
           <span>Socials</span>
@@ -54,7 +70,7 @@ export function SocialsButton() {
               <h2 className="text-xl font-bold text-text">Socials</h2>
               <IoMdClose
                 className="h-5 w-5 cursor-pointer"
-                onClick={() => onOpenChange(false)}
+                onClick={() => handleOpenChange(false)}
               />
             </div>
           </div>
