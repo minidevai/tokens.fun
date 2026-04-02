@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -17,9 +18,10 @@ const WEBHOOK_SECRET = process.env.MINIDEV_INTERNAL_API_KEY || "";
  * }
  */
 export async function POST(request: NextRequest) {
-  // Verify secret
+  // Verify secret using timing-safe comparison
   const secret = request.headers.get("x-internal-api-key") || "";
-  if (!WEBHOOK_SECRET || secret !== WEBHOOK_SECRET) {
+  if (!WEBHOOK_SECRET || !secret || secret.length !== WEBHOOK_SECRET.length ||
+      !crypto.timingSafeEqual(Buffer.from(secret), Buffer.from(WEBHOOK_SECRET))) {
     console.warn("[webhook/build-complete] unauthorized attempt");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
