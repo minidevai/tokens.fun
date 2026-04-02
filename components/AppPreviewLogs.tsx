@@ -3,7 +3,7 @@
 import { FaCircleNotch, FaCheckCircle } from "react-icons/fa";
 
 const VOLUME_THRESHOLD = parseFloat(
-  process.env.NEXT_PUBLIC_VOLUME_THRESHOLD || "1"
+  process.env.NEXT_PUBLIC_VOLUME_THRESHOLD || "1",
 );
 
 interface AppPreviewLogsProps {
@@ -44,15 +44,31 @@ export default function AppPreviewLogs({
     },
     {
       text: "Building your app",
-      status: !volumeMet ? "pending" : hasPreview || isCompleted ? "done" : "active",
+      status: !volumeMet
+        ? "pending"
+        : hasPreview || isCompleted
+          ? "done"
+          : "active",
     },
     {
       text: "Preview deployment",
-      status: !volumeMet ? "pending" : isCompleted ? "done" : hasPreview ? "done" : "pending",
+      status: !volumeMet
+        ? "pending"
+        : isCompleted
+          ? "done"
+          : hasPreview
+            ? "done"
+            : "pending",
     },
     {
       text: "Configure your app",
-      status: !volumeMet ? "pending" : isCompleted ? "done" : needsConfigure ? "active" : "pending",
+      status: !volumeMet
+        ? "pending"
+        : isCompleted
+          ? "done"
+          : needsConfigure
+            ? "active"
+            : "pending",
       actionUrl: needsConfigure ? setupUrl : undefined,
       actionLabel: "Configure",
     },
@@ -137,7 +153,9 @@ export default function AppPreviewLogs({
                     )}
                   </div>
                   {stage.note && (
-                    <span className="text-xs text-text-muted mt-0.5">{stage.note}</span>
+                    <span className="text-xs text-text-muted mt-0.5">
+                      {stage.note}
+                    </span>
                   )}
                 </div>
               </div>
@@ -150,7 +168,9 @@ export default function AppPreviewLogs({
       <div className="p-4">
         <div className="flex items-center justify-between mb-3">
           <span className="font-semibold text-text text-sm">{statusLabel}</span>
-          <span className="text-xs font-medium text-text-muted">{stepLabel}</span>
+          <span className="text-xs font-medium text-text-muted">
+            {stepLabel}
+          </span>
         </div>
 
         <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden border border-gray-200/50">
