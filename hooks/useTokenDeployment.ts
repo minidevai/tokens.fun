@@ -59,6 +59,7 @@ export interface DeploymentConfig {
     vaultAmount: number;
     lockupDays: number;
     vestingDays?: number;
+    recipient?: string; // fee recipient wallet — defaults to deployer if not set
   };
   // External app & Dune revenue tracking
   tokenSource?: "minidev" | "external";
@@ -244,6 +245,14 @@ export function useTokenDeployment() {
             buybackPercentWad,
             beneficiaryPercentWad,
             yearlyMintRate: BigInt(0),
+            vesting: config.creatorVault
+              ? {
+                  percentage: config.creatorVault.vaultAmount,
+                  lockupDays: config.creatorVault.lockupDays,
+                  vestingDays: config.creatorVault.vestingDays,
+                  recipient: (config.creatorVault.recipient || config.userWalletAddress) as `0x${string}`,
+                }
+              : undefined,
           });
         } catch (deployErr) {
           console.error("Doppler deploy() error:", deployErr);
@@ -252,7 +261,7 @@ export function useTokenDeployment() {
           return { success: false, error: errorMessage };
         }
 
-        const { tokenAddress, poolId, transactionHash, hookAddress, protocolBeneficiary, treasuryAddress } = deployResult;
+        const { tokenAddress, poolId, transactionHash, hookAddress, protocolBeneficiary } = deployResult;
         setTxHash(transactionHash);
         console.log("Token deployed at:", tokenAddress, "poolId:", poolId);
 
@@ -264,66 +273,73 @@ export function useTokenDeployment() {
         // Save to database via API — verify on-chain data matches
         try {
           const authToken = await getAccessToken();
+          const saveBody = JSON.stringify({
+            // Doppler deployment results
+            tokenAddress,
+            txHash: transactionHash,
+            poolId: poolId || null,
+            // Token config
+            name: config.name,
+            symbol: config.symbol,
+            deployerAddress: config.userWalletAddress,
+            userWalletAddress: config.userWalletAddress,
+            imageUrl: config.imageUrl || null,
+            tokenURI: tokenURI,
+            description: config.description || null,
+            socialMediaUrls: config.socialMediaUrls?.filter((url) => url.trim()) || null,
+            // Doppler-specific
+            protocol: "doppler",
+            feeType: "rehype",
+            feeConfig: null,
+            poolHook: hookAddress,
+            // All beneficiaries including Doppler protocol (for admin page display)
+            // Treasury is NOT included — it's a separate mechanism (DirectBuyback, not a beneficiary)
+            beneficiaries: [
+              ...beneficiaries.map((b) => ({
+                address: b.address,
+                sharePercent: b.sharePercent,
+              })),
+              { address: protocolBeneficiary, sharePercent: 5 }, // Doppler protocol (5% of beneficiary)
+            ],
+            // Vault config
+            vaultPercentage: config.creatorVault?.vaultAmount ?? null,
+            vaultLockupDays: config.creatorVault?.lockupDays ?? null,
+            vaultVestingDays: config.creatorVault?.vestingDays ?? null,
+            vaultRecipient: config.creatorVault?.recipient || config.userWalletAddress || null,
+            // DevBuy info
+            devBuyEthAmount: config.devBuy?.ethAmount ? String(config.devBuy.ethAmount) : null,
+            // Context
+            contextPlatform: config.context?.platform || null,
+            contextMessageId: config.context?.messageId || null,
+            contextUserId: config.context?.id || null,
+            privyUser: user ? {
+              id: user.id,
+              walletAddress: user.wallet?.address,
+              email: user.email?.address,
+              privyDid: user.id,
+            } : undefined,
+            tokenSource: config.tokenSource || "minidev",
+            category: config.category || undefined,
+            appUrl: config.appUrl || undefined,
+            customSlug: config.customSlug || undefined,
+            duneQueryIds: config.duneQueryIds?.length ? config.duneQueryIds : undefined,
+            duneRevenueColumn: config.duneRevenueColumn || undefined,
+            referrerWallet: config.referrerWallet || null,
+            referralCode: config.referralCode || null,
+            // Creator social accounts
+            creatorFarcasterFid: config.creatorFarcasterFid || null,
+            creatorFarcasterUsername: config.creatorFarcasterUsername || null,
+            creatorTwitterHandle: config.creatorTwitterHandle || null,
+            creatorTwitterUserId: config.creatorTwitterUserId || null,
+          });
+          const saveHeaders = {
+            "Content-Type": "application/json",
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          };
           const saveResponse = await fetch("/api/save-deployment", {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-            },
-            body: JSON.stringify({
-              // Doppler deployment results
-              tokenAddress,
-              txHash: transactionHash,
-              poolId: poolId || null,
-              // Token config
-              name: config.name,
-              symbol: config.symbol,
-              deployerAddress: config.userWalletAddress,
-              userWalletAddress: config.userWalletAddress,
-              imageUrl: config.imageUrl || null,
-              tokenURI: tokenURI,
-              description: config.description || null,
-              socialMediaUrls: config.socialMediaUrls?.filter((url) => url.trim()) || null,
-              // Doppler-specific
-              protocol: "doppler",
-              feeType: "rehype",
-              feeConfig: null,
-              poolHook: hookAddress,
-              // All beneficiaries including Doppler protocol (for admin page display)
-              // Treasury is NOT included — it's a separate mechanism (DirectBuyback, not a beneficiary)
-              beneficiaries: [
-                ...beneficiaries.map((b) => ({
-                  address: b.address,
-                  sharePercent: b.sharePercent,
-                })),
-                { address: protocolBeneficiary, sharePercent: 5 }, // Doppler protocol (5% of beneficiary)
-              ],
-              // DevBuy info
-              devBuyEthAmount: config.devBuy?.ethAmount ? String(config.devBuy.ethAmount) : null,
-              // Context
-              contextPlatform: config.context?.platform || null,
-              contextMessageId: config.context?.messageId || null,
-              contextUserId: config.context?.id || null,
-              privyUser: user ? {
-                id: user.id,
-                walletAddress: user.wallet?.address,
-                email: user.email?.address,
-                privyDid: user.id,
-              } : undefined,
-              tokenSource: config.tokenSource || "minidev",
-              category: config.category || undefined,
-              appUrl: config.appUrl || undefined,
-              customSlug: config.customSlug || undefined,
-              duneQueryIds: config.duneQueryIds?.length ? config.duneQueryIds : undefined,
-              duneRevenueColumn: config.duneRevenueColumn || undefined,
-              referrerWallet: config.referrerWallet || null,
-              referralCode: config.referralCode || null,
-              // Creator social accounts
-              creatorFarcasterFid: config.creatorFarcasterFid || null,
-              creatorFarcasterUsername: config.creatorFarcasterUsername || null,
-              creatorTwitterHandle: config.creatorTwitterHandle || null,
-              creatorTwitterUserId: config.creatorTwitterUserId || null,
-            }),
+            headers: saveHeaders,
+            body: saveBody,
           });
 
           if (!saveResponse.ok) {
@@ -332,18 +348,8 @@ export function useTokenDeployment() {
             await new Promise(r => setTimeout(r, 2000));
             const retryResponse = await fetch("/api/save-deployment", {
               method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-              },
-              body: JSON.stringify({
-                tokenAddress, txHash: transactionHash, poolId: poolId || null,
-                name: config.name, symbol: config.symbol,
-                deployerAddress: config.userWalletAddress, userWalletAddress: config.userWalletAddress,
-                imageUrl: config.imageUrl || null, tokenURI, protocol: "doppler",
-                feeType: "rehype", feeConfig: null, poolHook: hookAddress,
-                referrerWallet: config.referrerWallet || null, referralCode: config.referralCode || null,
-              }),
+              headers: saveHeaders,
+              body: saveBody,
             });
             if (!retryResponse.ok) {
               const err = await retryResponse.json().catch(() => ({ error: "unknown" }));

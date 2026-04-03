@@ -32,6 +32,7 @@ import {
   type CreateMulticurveParams,
   type BeneficiaryData,
   type SaleConfig,
+  type VestingConfig,
   type GovernanceOption,
   type SupportedChainId,
   getAddresses,
@@ -129,6 +130,14 @@ export interface DeployConfig {
   yearlyMintRate?: bigint;
   curves?: MulticurveCurve[];
   sale?: Partial<SaleConfig>;
+
+  // Vesting — lock a portion of supply for the creator/team
+  vesting?: {
+    percentage: number;       // % of total supply to vest (1-100)
+    lockupDays: number;       // cliff duration in days
+    vestingDays?: number;     // linear vesting duration in days (after cliff)
+    recipient: Address;       // who receives vested tokens
+  };
 
   // Advanced: override buyback/beneficiary split (default 50/50)
   buybackPercentWad?: bigint; // default: parseEther("0.50")
@@ -243,6 +252,32 @@ export class DopplerV4 {
     const buybackWad = config.buybackPercentWad ?? DEFAULT_BUYBACK_WAD;
     const beneficiaryWad = config.beneficiaryPercentWad ?? DEFAULT_BENEFICIARY_WAD;
 
+    // Build vesting config if specified
+    let vestingConfig: VestingConfig | undefined;
+    if (config.vesting) {
+      if (config.vesting.percentage < 1 || config.vesting.percentage > 100) {
+        throw new Error("Vesting percentage must be between 1 and 100");
+      }
+      if (config.vesting.lockupDays < 1 || config.vesting.lockupDays > 3650) {
+        throw new Error("Lockup days must be between 1 and 3650 (10 years)");
+      }
+      if (config.vesting.vestingDays !== undefined && (config.vesting.vestingDays < 0 || config.vesting.vestingDays > 3650)) {
+        throw new Error("Vesting days must be between 0 and 3650 (10 years)");
+      }
+
+      const totalSupply = config.sale?.initialSupply ?? DEFAULT_TOTAL_SUPPLY;
+      const vestAmount = (totalSupply * BigInt(config.vesting.percentage)) / BigInt(100);
+      const cliffSeconds = config.vesting.lockupDays * 24 * 60 * 60;
+      const vestingSeconds = (config.vesting.vestingDays ?? 0) * 24 * 60 * 60;
+
+      vestingConfig = {
+        duration: cliffSeconds + vestingSeconds,
+        cliffDuration: cliffSeconds,
+        recipients: [normalizeAddress(config.vesting.recipient)],
+        amounts: [vestAmount],
+      };
+    }
+
     const params: CreateMulticurveParams = {
       token: {
         name: config.name.trim(),
@@ -284,6 +319,7 @@ export class DopplerV4 {
           },
         },
       },
+      vesting: vestingConfig,
       governance: { type: "noOp" } as GovernanceOption<typeof this.chainId>,
       migration: { type: "noOp" }, // no graduation, fees from swap #1
       userAddress,

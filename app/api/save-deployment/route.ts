@@ -61,6 +61,7 @@ interface SaveDeploymentRequest {
   vaultPercentage?: number;
   vaultLockupDays?: number;
   vaultVestingDays?: number;
+  vaultRecipient?: string;
   
   // Dev buy
   devBuyEthAmount?: string;
@@ -316,11 +317,12 @@ export async function POST(request: NextRequest) {
     const PLATFORM_WALLET = (process.env.NEXT_PUBLIC_ADMIN_WALLET || "0xc8A889577446153e28D42254B75238Ae31EC7D57").toLowerCase();
     const BUYBACK_WALLET = (process.env.NEXT_PUBLIC_BUYBACK_WALLET || "0x6DCeEAFA8b06977e5bD2F2D9B0cF949f640f47D1").toLowerCase();
 
-    // Collect all addresses that need on-chain share verification:
-    // creator wallet (may differ from deployer), referrer, buyback
+    // Collect all addresses that need on-chain share/vesting verification:
+    // creator wallet (may differ from deployer), referrer, vault recipient
     const addressesToVerify: string[] = [];
     if (body.userWalletAddress) addressesToVerify.push(body.userWalletAddress);
     if (body.referrerWallet) addressesToVerify.push(body.referrerWallet);
+    if (body.vaultRecipient) addressesToVerify.push(body.vaultRecipient);
 
     const onChainData = await verifyDeploymentOnChain(
       body.txHash as `0x${string}`,
@@ -352,6 +354,7 @@ export async function POST(request: NextRequest) {
     const verifiedPoolId = onChainData.poolId;
     const verifiedLocker = onChainData.locker || null;
     const verifiedMevModule = onChainData.mevModule || null;
+    const verifiedVesting = onChainData.vesting;
 
     if (!verifiedName || !verifiedSymbol) {
       return NextResponse.json(
@@ -467,11 +470,30 @@ export async function POST(request: NextRequest) {
         extensions: body.extensions || null,
         extensionsSupply: body.extensionsSupply || null,
 
-        // Vault
-        vaultAddress: body.vaultAddress || null,
-        vaultPercentage: body.vaultPercentage || null,
-        vaultLockupSeconds: body.vaultLockupDays ? body.vaultLockupDays * 24 * 60 * 60 : null,
-        vaultVestingSeconds: body.vaultVestingDays ? body.vaultVestingDays * 24 * 60 * 60 : null,
+        // Vault — percentage & recipient from on-chain, durations cross-checked
+        // On-chain vestingDuration = cliff + linear vesting (total).
+        // We store cliff (lockup) and linear vesting separately for display.
+        // Verify: body lockup + vesting must equal on-chain total. If mismatch, use on-chain total as lockup.
+        vaultAddress: verifiedVesting?.recipient || null,
+        vaultPercentage: verifiedVesting ? Math.round(verifiedVesting.vestingPercentage) : null,
+        vaultLockupSeconds: (() => {
+          if (!verifiedVesting) return null;
+          const bodyLockupSec = body.vaultLockupDays ? Number(body.vaultLockupDays) * 86400 : 0;
+          const bodyVestingSec = body.vaultVestingDays ? Number(body.vaultVestingDays) * 86400 : 0;
+          const bodyTotal = bodyLockupSec + bodyVestingSec;
+          // If body total matches on-chain, trust the split; otherwise store on-chain total as lockup
+          if (bodyTotal === verifiedVesting.vestingDurationSeconds) return bodyLockupSec;
+          return verifiedVesting.vestingDurationSeconds;
+        })(),
+        vaultVestingSeconds: (() => {
+          if (!verifiedVesting) return null;
+          const bodyLockupSec = body.vaultLockupDays ? Number(body.vaultLockupDays) * 86400 : 0;
+          const bodyVestingSec = body.vaultVestingDays ? Number(body.vaultVestingDays) * 86400 : 0;
+          const bodyTotal = bodyLockupSec + bodyVestingSec;
+          // Only store vesting separately if body total matches on-chain
+          if (bodyTotal === verifiedVesting.vestingDurationSeconds) return bodyVestingSec || null;
+          return null;
+        })(),
 
         // Dev buy
         devBuyEthAmount: body.devBuyEthAmount || null,

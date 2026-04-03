@@ -14,7 +14,6 @@ const publicClient = createPublicClient({
 
 const addresses = getAddresses(8453);
 const AIRLOCK_ADDRESS = addresses.airlock.toLowerCase();
-const WETH = addresses.weth.toLowerCase();
 
 const AIRLOCK_CREATE_EVENT = {
   type: "event",
@@ -30,6 +29,10 @@ const AIRLOCK_CREATE_EVENT = {
 const ERC20_ABI = [
   { name: "name", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "string" }] },
   { name: "symbol", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "string" }] },
+  { name: "vestingDuration", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  { name: "vestingStart", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  { name: "totalSupply", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  { name: "getVestingDataOf", type: "function", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ name: "totalAmount", type: "uint256" }, { name: "releasedAmount", type: "uint256" }] },
 ] as const;
 
 export interface OnChainBeneficiary {
@@ -60,6 +63,12 @@ export interface OnChainDeployment {
   feeDistribution: OnChainFeeDistribution | null;
   rewardRecipients: string[];
   rewardBps: number[];
+  vesting: {
+    vestingDurationSeconds: number;
+    vestingPercentage: number; // % of total supply vested
+    recipient: string | null;
+    vestedAmount: bigint;
+  } | null;
 }
 
 /**
@@ -262,6 +271,65 @@ export async function verifyDeploymentOnChain(
       }
     }
 
+    // Read vesting data from the DERC20 token contract
+    let vestingInfo: OnChainDeployment["vesting"] = null;
+    try {
+      const [vestingDuration, totalSupply] = await Promise.all([
+        publicClient.readContract({ address: tokenAddress as `0x${string}`, abi: ERC20_ABI, functionName: "vestingDuration" }),
+        publicClient.readContract({ address: tokenAddress as `0x${string}`, abi: ERC20_ABI, functionName: "totalSupply" }),
+      ]);
+
+      const vestDuration = vestingDuration as bigint;
+      const supply = totalSupply as bigint;
+
+      if (vestDuration > BigInt(0)) {
+        // Check deployer + any additional addresses for vesting allocation
+        const addressesToCheck = new Set([
+          tx.from.toLowerCase(),
+          ...(additionalAddressesToVerify?.map(a => a.toLowerCase()) || []),
+        ]);
+
+        let foundRecipient: string | null = null;
+        let foundAmount = BigInt(0);
+
+        const vestingResults = await Promise.all(
+          Array.from(addressesToCheck).map(async (addr) => {
+            try {
+              const vestingData = await publicClient.readContract({
+                address: tokenAddress as `0x${string}`,
+                abi: ERC20_ABI,
+                functionName: "getVestingDataOf",
+                args: [addr as `0x${string}`],
+              });
+              return { addr, totalAmount: (vestingData as [bigint, bigint])[0] };
+            } catch {
+              return { addr, totalAmount: BigInt(0) };
+            }
+          })
+        );
+
+        for (const { addr, totalAmount } of vestingResults) {
+          if (totalAmount > foundAmount) {
+            foundAmount = totalAmount;
+            foundRecipient = addr;
+          }
+        }
+
+        const vestingPct = supply > BigInt(0)
+          ? Number((foundAmount * BigInt(10000)) / supply) / 100
+          : 0;
+
+        vestingInfo = {
+          vestingDurationSeconds: Number(vestDuration),
+          vestingPercentage: vestingPct,
+          recipient: foundRecipient,
+          vestedAmount: foundAmount,
+        };
+      }
+    } catch {
+      console.warn("[verifyOnChain] Could not read vesting data from DERC20 — may not support vesting");
+    }
+
     return {
       tokenAddress,
       tokenAdmin: tx.from.toLowerCase(),
@@ -277,8 +345,9 @@ export async function verifyDeploymentOnChain(
       buybackDst,
       beneficiaries: onChainBeneficiaries,
       feeDistribution,
-      rewardRecipients: [], // Doppler doesn't emit beneficiary data in events
+      rewardRecipients: [],
       rewardBps: [],
+      vesting: vestingInfo,
     };
   } catch (err) {
     console.error("[verifyOnChain] Error:", err);

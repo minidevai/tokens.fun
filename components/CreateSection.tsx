@@ -684,6 +684,7 @@ export default function CreateSection({
               vaultAmount: vaultPercentage,
               lockupDays: vaultLockupDays,
               vestingDays: vaultVestingDays || undefined,
+              recipient: rewardAddress || creatorWallet,
             }
           : undefined,
         referrerWallet: effectiveReferrer,
