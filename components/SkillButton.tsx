@@ -21,14 +21,13 @@ export function SkillButton() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <div className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-gray-400 transition-all duration-200 md:text-sm font-medium items-center gap-2">
+        <div className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-gray-400 transition-all duration-200 md:text-sm font-medium items-center gap-2 cursor-pointer">
           <span>Skill</span>
         </div>
-        <div className="flex text-xl lg:hidden hover:text-text-muted">
+        <div className="flex text-xl lg:hidden hover:text-text-muted cursor-pointer">
           Skill
         </div>
       </DialogTrigger>
-
       <DialogContent className="max-w-2xl bg-bg p-0 overflow-hidden border border-border rounded-[3rem] shadow-2xl flex flex-col max-h-[90vh]">
         {/* Header Section */}
         <div className="bg-bg/50 px-8 py-6 border-b border-border-light">
