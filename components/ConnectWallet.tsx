@@ -3,9 +3,20 @@
 import { useState, useRef, useEffect } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { IoChevronDown } from "react-icons/io5";
+import { SiFarcaster } from "react-icons/si";
 
 export default function ConnectWalletButton() {
-  const { login, logout, user, ready } = usePrivy();
+  const {
+    login,
+    logout,
+    user,
+    ready,
+    linkTwitter,
+    unlinkTwitter,
+    linkFarcaster,
+    unlinkFarcaster,
+  } = usePrivy();
+
   const [showConfirm, setShowConfirm] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
 
@@ -14,6 +25,10 @@ export default function ConnectWalletButton() {
   const [agreed, setAgreed] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Social Connection States
+  const isTwitterLinked = !!user?.twitter;
+  const isFarcasterLinked = !!user?.farcaster;
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -35,6 +50,25 @@ export default function ConnectWalletButton() {
     };
   }, [showDropdown]);
 
+  const handleTermsProceed = () => {
+    setShowTermsModal(false);
+    login();
+  };
+
+  const handleConnectClick = () => {
+    setShowTermsModal(true);
+  };
+
+  const confirmLogout = () => {
+    logout();
+    setShowConfirm(false);
+    setShowDropdown(false);
+  };
+
+  const cancelLogout = () => {
+    setShowConfirm(false);
+  };
+
   // Show loading state while Privy is initializing
   if (!ready) {
     return (
@@ -44,40 +78,16 @@ export default function ConnectWalletButton() {
     );
   }
 
-  const handleLogoutClick = () => {
-    setShowConfirm(true);
-    setShowDropdown(false);
+  const formatAddress = (address?: string) => {
+    if (!address) return "";
+    return `${address.slice(0, 6)}...${address.slice(-4)}`;
   };
 
-  const confirmLogout = () => {
-    logout();
-    setShowConfirm(false);
-  };
-
-  const cancelLogout = () => {
-    setShowConfirm(false);
-  };
-
-  // Terms and Conditions logic
-  const handleConnectClick = () => {
-    setShowTermsModal(true);
-  };
-
-  const handleTermsProceed = () => {
-    if (agreed) {
-      setShowTermsModal(false);
-      login();
-    }
-  };
-
-  // Get wallet address for display
   const walletAddress = user?.wallet?.address;
-  const shortAddress = walletAddress
-    ? `${walletAddress.slice(0, 6)}...${walletAddress.slice(-4)}`
-    : null;
 
   return (
-    <>
+    <div className="relative">
+      {/* Main Button */}
       {!user ? (
         <div className="px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border rounded-full flex items-center justify-center text-sm md:text-base hover:border-gray-400 hover:cursor-pointer">
           <button onClick={handleConnectClick} className="hidden lg:block">
@@ -88,13 +98,13 @@ export default function ConnectWalletButton() {
           </button>
         </div>
       ) : (
-        <div className="relative" ref={dropdownRef}>
+        <>
           {/* Connected Button with Profile Picture and Dropdown Arrow */}
           <button
             onClick={() => setShowDropdown(!showDropdown)}
             className="px-3 md:px-4 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border rounded-full flex items-center gap-2 text-sm md:text-base hover:border-gray-400 transition-colors"
           >
-            {shortAddress}
+            {formatAddress(walletAddress)}
             {/* Down Arrow */}
             <IoChevronDown
               className={`w-4 h-4 transition-transform ${
@@ -102,32 +112,102 @@ export default function ConnectWalletButton() {
               }`}
             />
           </button>
+        </>
+      )}
 
-          {/* Dropdown Menu */}
-          {showDropdown && (
-            <div className="absolute right-0 lg:-right-1 mt-1 w-64 bg-white rounded-3xl shadow-2xl border overflow-hidden z-50">
-              {/* User Info Section */}
-              <div className="p-4 py-4 border-b ">
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium truncate">{shortAddress}</p>
+      {/* DROPDOWN MENU */}
+      {showDropdown && user && (
+        <div
+          ref={dropdownRef}
+          className="absolute right-0 py-1 mt-2 w-64 bg-bg border border-border rounded-[2.25rem] shadow-xl overflow-hidden z-40 flex flex-col"
+        >
+          <div className="p-4 border-b border-border">
+            <p className="text-xs font-semibold text-gray-400 mb-2 uppercase">
+              Connected Wallet
+            </p>
+            <p className="text-sm font-medium">
+              {formatAddress(walletAddress)}
+            </p>
+          </div>
+
+          {/* SOCIALS SECTION */}
+          <div className="p-4 border-b border-border">
+            <p className="text-xs font-semibold text-gray-400 mb-2 uppercase">
+              Socials
+            </p>
+            <div className="flex flex-col gap-3">
+              {/* X */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-4 h-4 fill-current"
+                    aria-hidden="true"
+                  >
+                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                  </svg>
+                  <span className="text-sm font-medium text-gray-700">X</span>
                 </div>
+                {isTwitterLinked ? (
+                  <button
+                    onClick={() =>
+                      user.twitter?.subject &&
+                      unlinkTwitter(user.twitter.subject)
+                    }
+                    className="text-xs font-medium text-red-500 hover:text-red-600 transition-colors px-3 py-1.5 rounded-full hover:bg-red-100"
+                  >
+                    Disconnect
+                  </button>
+                ) : (
+                  <button
+                    onClick={linkTwitter}
+                    className="text-xs font-medium text-black transition-colors px-3 py-1.5 rounded-full hover:bg-gray-200"
+                  >
+                    Connect
+                  </button>
+                )}
               </div>
 
-              {/* Disconnect Button */}
-              <div className="p-2">
-                <button
-                  onClick={handleLogoutClick}
-                  className="w-full px-2 py-2.5 rounded-full font-medium text-left"
-                >
-                  Disconnect
-                </button>
+              {/* Farcaster */}
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <SiFarcaster className="text-purple-600" />
+                  <span className="text-sm font-medium text-gray-700">
+                    Farcaster
+                  </span>
+                </div>
+                {isFarcasterLinked ? (
+                  <button
+                    onClick={() =>
+                      user.farcaster?.fid && unlinkFarcaster(user.farcaster.fid)
+                    }
+                    className="text-xs font-medium text-red-500 hover:text-red-600 transition-colors px-3 py-1.5 rounded-full hover:bg-red-100"
+                  >
+                    Disconnect
+                  </button>
+                ) : (
+                  <button
+                    onClick={linkFarcaster}
+                    className="text-xs font-medium text-[#7351b3] transition-colors px-3 py-1.5 rounded-full hover:bg-purple-100"
+                  >
+                    Connect
+                  </button>
+                )}
               </div>
             </div>
-          )}
+          </div>
+
+          {/* LOGOUT */}
+          <button
+            onClick={() => setShowConfirm(true)}
+            className="w-full text-left px-4 py-3 text-sm text-red-500 hover:bg-red-50 transition-colors font-medium"
+          >
+            Disconnect
+          </button>
         </div>
       )}
 
-      {/* TERMS AND CONDITIONS POPUP */}
+      {/* TERMS POPUP */}
       {showTermsModal && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-[3rem] p-8 shadow-2xl w-full max-w-lg text-center border border-gray-100">
@@ -169,7 +249,7 @@ export default function ConnectWalletButton() {
                   setShowTermsModal(false);
                   setAgreed(false);
                 }}
-                className="px-8 py-4 text-gray-500 rounded-full border border-gray-200 text-sm font-medium hover:text-negative transition-colors"
+                className="px-8 py-4 text-gray-500 text-sm font-medium hover:text-negative transition-colors"
               >
                 Cancel
               </button>
@@ -193,19 +273,17 @@ export default function ConnectWalletButton() {
       {showConfirm && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-[2.5rem] p-6 shadow-2xl w-full max-w-[320px] text-center border border-gray-100">
-            <h2 className="text-lg font-semibold mb-4">Are you sure?</h2>
-
-            <div className="flex justify-between">
+            <h2 className="text-lg font-semibold mb-6">Are you sure?</h2>
+            <div className="flex gap-3 justify-center">
               <button
                 onClick={confirmLogout}
-                className="px-4 py-2 bg-red-500 text-white rounded-full hover:bg-opacity-90 w-1/2 mr-2"
+                className="flex-1 px-4 py-2.5 bg-red-500 text-white font-medium rounded-full hover:bg-red-600 transition-colors shadow-lg shadow-red-500/20"
               >
                 Yes
               </button>
-
               <button
                 onClick={cancelLogout}
-                className="px-4 py-2 bg-gray-200 rounded-full hover:bg-gray-300 w-1/2 ml-2"
+                className="flex-1 px-4 py-2.5 bg-gray-100 text-gray-700 font-medium rounded-full hover:bg-gray-200 transition-colors"
               >
                 No
               </button>
@@ -213,6 +291,6 @@ export default function ConnectWalletButton() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
