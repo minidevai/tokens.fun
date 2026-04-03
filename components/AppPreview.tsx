@@ -1,12 +1,8 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import AppPreviewLogs from "./AppPreviewLogs";
-import { Safari } from "./ui/safari"; // Adjust this path if your folder structure differs
-
-const VOLUME_THRESHOLD = parseFloat(
-  process.env.NEXT_PUBLIC_VOLUME_THRESHOLD || "1",
-);
+import { Safari } from "./ui/safari";
 
 interface AppPreviewProps {
   url: string;
@@ -18,81 +14,49 @@ interface AppPreviewProps {
 export default function AppPreview({
   url,
   contractAddress,
+  minidevIdeaId,
   volume24h,
 }: AppPreviewProps) {
   const [finalUrl, setFinalUrl] = useState(url || "");
   const [previewUrl, setPreviewUrl] = useState("");
   const [isCompleted, setIsCompleted] = useState(!!url);
   const [setupUrl, setSetupUrl] = useState("");
-  const [buildStatus, setBuildStatus] = useState<string>("pending");
 
-  const volumeMet = volume24h >= VOLUME_THRESHOLD;
   const activeUrl = finalUrl || previewUrl;
-  const isPreviewOnly = !!previewUrl && !finalUrl;
-
-  // Track whether we've ever seen volume met or a non-pending status
-  // so we keep polling even if volume24h fluctuates
-  const shouldPollRef = useRef(false);
-  if (volumeMet || buildStatus !== "pending") {
-    shouldPollRef.current = true;
-  }
 
   useEffect(() => {
     // Already have the final URL — nothing to poll for
-    if (finalUrl) {
-      console.log(
-        "[AppPreview] finalUrl already set, skipping poll:",
-        finalUrl,
-      );
-      return;
-    }
+    if (finalUrl) return;
 
-    // Volume not met and no build activity yet — don't poll
-    if (!shouldPollRef.current) {
-      console.log(
-        "[AppPreview] volume not met and no build activity, skipping poll. volume24h:",
-        volume24h,
-        "threshold:",
-        VOLUME_THRESHOLD,
-      );
-      return;
-    }
-
-    console.log(
-      "[AppPreview] Starting poll for contractAddress:",
-      contractAddress,
-    );
+    // Only poll for minidev builds — external tokens with no URL are handled by TokenViewSection
+    if (!minidevIdeaId) return;
 
     const poll = async () => {
       try {
         const res = await fetch(
-          `/api/app-status?contractAddress=${contractAddress}`,
+          `/api/build-status?contractAddress=${contractAddress}`,
+          { cache: "no-store" },
         );
+        if (!res.ok) return;
         const data = await res.json();
 
-        console.log("[AppPreview] poll response:", JSON.stringify(data));
+        console.log("[AppPreview] build-status poll:", JSON.stringify(data));
 
-        if (data.status && data.status !== buildStatus) {
-          setBuildStatus(data.status);
-        }
+        // Normalize: minidev returns `buildStatus`, our route normalises to `status`
+        const status: string | undefined = data.status ?? data.buildStatus;
 
-        // If already completed, go straight to final — no intermediate states
-        if (data.status === "completed" && data.appUrl) {
-          console.log("[AppPreview] build completed, appUrl:", data.appUrl);
+        if (status === "completed" && data.appUrl) {
           setIsCompleted(true);
           setFinalUrl(data.appUrl);
           setPreviewUrl("");
           return;
         }
 
-        // Only show preview if not yet completed
         if (data.previewUrl && !previewUrl) {
-          console.log("[AppPreview] setting previewUrl:", data.previewUrl);
           setPreviewUrl(data.previewUrl);
         }
 
         if (data.setupUrl && !setupUrl) {
-          console.log("[AppPreview] setting setupUrl:", data.setupUrl);
           setSetupUrl(data.setupUrl);
         }
       } catch (err) {
@@ -103,7 +67,7 @@ export default function AppPreview({
     poll();
     const interval = setInterval(poll, 8000);
     return () => clearInterval(interval);
-  }, [contractAddress, finalUrl]);
+  }, [contractAddress, minidevIdeaId, finalUrl]);
 
   return (
     <div className="w-full h-full p-4 rounded-[2.25rem] border overflow-hidden flex items-center justify-center bg-bg/50">
@@ -118,28 +82,6 @@ export default function AppPreview({
                 className="w-full h-full border-none"
                 sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
               />
-              {/* {isPreviewOnly && (
-                <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/70 text-white text-xs font-medium px-3 py-1.5 rounded-full backdrop-blur-sm">
-                  <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse" />
-                  Preview Live — Final deployment in progress
-                  {setupUrl && (
-                    <a
-                      href={setupUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-white/20 text-white border border-white/30 rounded-full hover:bg-white/30 transition-colors whitespace-nowrap"
-                    >
-                      Configure
-                    </a>
-                  )}
-                </div>
-              )} */}
-              {/* {!isPreviewOnly && isCompleted && ( */}
-              {/* // <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-black/70 text-white text-xs font-medium px-3 py-1.5 rounded-full backdrop-blur-sm">
-                //   <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
-                //   Live
-                // </div>
-              // )} */}
             </div>
           </Safari>
         ) : (

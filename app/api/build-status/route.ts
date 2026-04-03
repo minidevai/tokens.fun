@@ -46,22 +46,28 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const data = await res.json();
+    const raw = await res.json();
 
-    console.log("[build-status] minidev response:", JSON.stringify(data));
+    console.log("[build-status] minidev response:", JSON.stringify(raw));
+
+    // Normalise: minidev uses `buildStatus`, expose as `status` for the frontend
+    const normalised = {
+      ...raw,
+      status: raw.status ?? raw.buildStatus ?? "pending",
+    };
 
     // Persist appUrl to DB when build completes so future page loads skip polling
-    if (data.status === "completed" && data.appUrl) {
+    if (normalised.status === "completed" && normalised.appUrl) {
       try {
         await db.update(deployedTokens)
-          .set({ appUrl: data.appUrl })
+          .set({ appUrl: normalised.appUrl })
           .where(eq(deployedTokens.tokenAddress, contractAddress));
       } catch (dbErr) {
         console.error("Failed to save appUrl to DB:", dbErr);
       }
     }
 
-    return NextResponse.json(data);
+    return NextResponse.json(normalised);
   } catch (error) {
     console.error("Failed to fetch build status:", error);
     return NextResponse.json(

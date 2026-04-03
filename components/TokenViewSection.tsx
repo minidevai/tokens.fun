@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import GeckoTerminal from "@/components/GeckoTerminal";
 import AppPreview from "@/components/AppPreview";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 const VOLUME_REFRESH_MS = 2 * 60 * 1000;
 
@@ -34,19 +34,23 @@ export default function TokenViewSection({
 
   // Track the app URL locally so the CTA disappears immediately after submission
   const [localAppUrl, setLocalAppUrl] = useState(appUrl ?? null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [submitState, setSubmitState] = useState<"idle" | "loading" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
 
-  // Show CTA when: external token, no URL set yet, connected wallet is the creator
-  const showAddUrlCta =
-    tokenSource === "external" &&
-    !localAppUrl &&
+  const isExternal = tokenSource === "external";
+
+  // True only when connected wallet is the token creator
+  const isOwner =
     authenticated &&
     !!connectedWallet &&
     !!tokenAdmin &&
     connectedWallet === tokenAdmin.toLowerCase();
+
+  // Show the "add URL" form only to owner when no URL is set yet
+  const showAddUrlForm = isExternal && !localAppUrl && isOwner;
+  // Show the "no preview" message to everyone else for external tokens without a URL
+  const showNoPreview = isExternal && !localAppUrl && !isOwner;
 
   async function handleSubmitUrl(e: React.FormEvent) {
     e.preventDefault();
@@ -78,7 +82,6 @@ export default function TokenViewSection({
         return;
       }
       setLocalAppUrl(trimmed);
-      setIsModalOpen(false);
       setUrlInput("");
       setSubmitState("idle");
     } catch {
@@ -87,12 +90,15 @@ export default function TokenViewSection({
     }
   }
 
-  // External tokens with no app URL and no minidev idea have no app to preview
+  // App Preview tab is shown for minidev builds, tokens with a URL, OR external tokens
+  // (external tokens always get the tab so owners/visitors see the right state)
   const hasAppPreview = !!(
     localAppUrl ||
     minidevIdeaId ||
-    tokenSource === "minidev"
+    tokenSource === "minidev" ||
+    tokenSource === "external"
   );
+
   const [activeTab, setActiveTab] = useState<"gecko" | "preview">("gecko");
   const [volume24h, setVolume24h] = useState(initialVolume24h);
   const [isSelectOpen, setIsSelectOpen] = useState(false);
@@ -124,7 +130,7 @@ export default function TokenViewSection({
 
   return (
     <section className="flex flex-col h-full">
-      {/* 2. Tabs / Select Container */}
+      {/* Tabs / Select Container */}
       <div className="flex justify-end pr-4 md:pr-12 -mb-[21px] z-20">
         {/* MOBILE: Custom Select (Visible below 'md') */}
         <div className="relative md:hidden w-48">
@@ -162,7 +168,7 @@ export default function TokenViewSection({
           )}
         </div>
 
-        {/* DESKTOP: Original Tabs (Visible 'md' and up) */}
+        {/* DESKTOP: Tabs (Visible 'md' and up) */}
         <div className="hidden md:flex gap-2">
           {tabs
             .filter((tab) => tab.id === "gecko" || hasAppPreview)
@@ -182,9 +188,10 @@ export default function TokenViewSection({
         </div>
       </div>
 
-      {/* 3. Content Area */}
+      {/* Content Area */}
       <div className="z-10">
         {activeTab === "gecko" || !hasAppPreview ? (
+          /* ── GeckoTerminal chart ── */
           poolAddress ? (
             <GeckoTerminal poolAddress={poolAddress} chainId={chainId} />
           ) : (
@@ -192,7 +199,53 @@ export default function TokenViewSection({
               Chart not available
             </div>
           )
+        ) : showAddUrlForm ? (
+          /* ── Owner: link your app URL ── */
+          <div className="rounded-[2.25rem] h-[70vh] border border-border bg-bg flex items-center justify-center p-6">
+            <div className="w-full max-w-sm flex flex-col gap-5">
+              <div className="text-center">
+                <p className="font-semibold text-text text-base mb-1">Link your app</p>
+                <p className="text-sm text-text-muted">
+                  Add your app URL to show an interactive preview here. This can only be set once.
+                </p>
+              </div>
+              <form onSubmit={handleSubmitUrl} className="flex flex-col gap-3">
+                <input
+                  type="url"
+                  value={urlInput}
+                  onChange={(e) => {
+                    setUrlInput(e.target.value);
+                    setErrorMsg("");
+                  }}
+                  placeholder="https://myapp.example.com"
+                  className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm placeholder:text-text-muted focus:outline-none focus:border-gray-400"
+                  autoFocus
+                />
+                {errorMsg && (
+                  <p className="text-xs text-red-500">{errorMsg}</p>
+                )}
+                <button
+                  type="submit"
+                  disabled={submitState === "loading" || !urlInput.trim()}
+                  className="w-full py-3 rounded-xl bg-text text-bg text-sm font-medium disabled:opacity-50 transition-opacity"
+                >
+                  {submitState === "loading" ? "Saving..." : "Save URL"}
+                </button>
+              </form>
+            </div>
+          </div>
+        ) : showNoPreview ? (
+          /* ── Non-owner: no preview available ── */
+          <div className="rounded-[2.25rem] h-[70vh] border border-border bg-bg flex items-center justify-center p-6">
+            <div className="text-center max-w-xs">
+              <p className="font-semibold text-text text-base mb-2">No preview available</p>
+              <p className="text-sm text-text-muted leading-relaxed">
+                If you are the owner, connect with the creator wallet to link an app.
+              </p>
+            </div>
+          </div>
         ) : (
+          /* ── AppPreview: minidev build or external URL set ── */
           <div className="rounded-[2.25rem] h-[70vh] overflow-hidden bg-bg">
             <AppPreview
               url={localAppUrl || ""}
@@ -204,59 +257,7 @@ export default function TokenViewSection({
         )}
       </div>
 
-      {/* Add app URL CTA — only shown to the token creator when no URL is set yet */}
-      {showAddUrlCta && (
-        <div className="mt-4 px-1">
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="w-full py-3 rounded-2xl border border-dashed border-border text-sm text-text-muted hover:border-gray-400 hover:text-text transition-colors"
-          >
-            + Add your app URL
-          </button>
-        </div>
-      )}
-
-      {/* Add app URL modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="bg-bg border border-border rounded-3xl p-6 w-full max-w-md mx-4 shadow-xl">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-semibold text-text text-lg">Add your app URL</h2>
-              <button
-                onClick={() => { setIsModalOpen(false); setUrlInput(""); setErrorMsg(""); setSubmitState("idle"); }}
-                className="text-text-muted hover:text-text transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-sm text-text-muted mb-4">
-              This URL will be shown as an interactive preview on your token page. It can only be set once.
-            </p>
-            <form onSubmit={handleSubmitUrl} className="flex flex-col gap-3">
-              <input
-                type="url"
-                value={urlInput}
-                onChange={(e) => { setUrlInput(e.target.value); setErrorMsg(""); }}
-                placeholder="https://myapp.example.com"
-                className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm placeholder:text-text-muted focus:outline-none focus:border-gray-400"
-                autoFocus
-              />
-              {errorMsg && (
-                <p className="text-xs text-red-500">{errorMsg}</p>
-              )}
-              <button
-                type="submit"
-                disabled={submitState === "loading" || !urlInput.trim()}
-                className="w-full py-3 rounded-xl bg-text text-bg text-sm font-medium disabled:opacity-50 transition-opacity"
-              >
-                {submitState === "loading" ? "Saving..." : "Save URL"}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Announcements... */}
+      {/* Announcements */}
       <div className="bg-bg rounded-[2.25rem] mt-6 border border-border/60 p-6">
         <h3 className="font-semibold text-text mb-4">Announcements</h3>
         <div className="min-h-[310px] flex flex-col items-center justify-center">
