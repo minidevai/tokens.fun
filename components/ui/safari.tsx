@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react";
+import { HTMLAttributes, ReactNode, useState } from "react";
 
 const SAFARI_WIDTH = 1444;
 const SAFARI_HEIGHT = 704;
@@ -62,6 +62,7 @@ export interface SafariProps extends HTMLAttributes<HTMLDivElement> {
   onCopy?: () => void;
   onOpen?: () => void;
   isCopied?: boolean;
+  children?: ReactNode;
 }
 
 export function Safari({
@@ -72,20 +73,47 @@ export function Safari({
   style,
   onCopy,
   onOpen,
-  isCopied,
+  isCopied: externalIsCopied,
+  children,
   ...props
 }: SafariProps) {
+  const [internalIsCopied, setInternalIsCopied] = useState(false);
+  const isCopied = externalIsCopied ?? internalIsCopied;
+
   const hasVideo = !!videoSrc;
-  const hasMedia = hasVideo || !!imageSrc;
+  const hasMedia = hasVideo || !!imageSrc || !!children;
   const OUTER_RX = 32;
   const INNER_RX = 30;
 
-  // Logic to determine if buttons should be disabled
   const isInteractionDisabled = !url;
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (onCopy) {
+      onCopy();
+    } else if (url) {
+      try {
+        await navigator.clipboard.writeText(url);
+        setInternalIsCopied(true);
+        setTimeout(() => setInternalIsCopied(false), 2000);
+      } catch (err) {
+        console.error("Failed to copy:", err);
+      }
+    }
+  };
+
+  const handleOpen = (e: React.MouseEvent) => {
+    e.preventDefault();
+    if (onOpen) {
+      onOpen();
+    } else if (url) {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+  };
 
   return (
     <div
-      className={`relative inline-block w-full align-middle leading-none ${className ?? ""}`}
+      className={`relative inline-block align-middle leading-none ${className ?? ""}`}
       style={{
         aspectRatio: `${SAFARI_WIDTH}/${SAFARI_HEIGHT}`,
         ...style,
@@ -100,6 +128,7 @@ export function Safari({
         style={{
           transform: "translateZ(0)",
           shapeRendering: "geometricPrecision",
+          pointerEvents: "none",
         }}
       >
         <defs>
@@ -123,8 +152,38 @@ export function Safari({
             <rect x="2" y="62" width="1440" height="40" fill="black" />
           </mask>
           <clipPath id="mediaClip">
-            <rect x="0" y="0" width="1440" height="840" rx={INNER_RX} />
+            <rect
+              x="0"
+              y="0"
+              width={SCREEN_WIDTH}
+              height={SCREEN_HEIGHT + 22}
+              rx={OUTER_RX}
+            />
           </clipPath>
+
+          {/* Silver gradients for light mode */}
+          <linearGradient
+            id="titleBarGrad"
+            x1="0"
+            y1="0"
+            x2="0"
+            y2="1"
+            gradientUnits="objectBoundingBox"
+          >
+            <stop offset="0%" stopColor="#f2f2f2" />
+            <stop offset="100%" stopColor="#d9d9d9" />
+          </linearGradient>
+          <linearGradient
+            id="bodyGrad"
+            x1="0"
+            y1="0"
+            x2="0"
+            y2="1"
+            gradientUnits="objectBoundingBox"
+          >
+            <stop offset="0%" stopColor="#e8e8e8" />
+            <stop offset="100%" stopColor="#c8c8c8" />
+          </linearGradient>
         </defs>
 
         {hasMedia && (
@@ -134,12 +193,15 @@ export function Safari({
             width={SCREEN_WIDTH}
             height={SCREEN_HEIGHT}
             clipPath="url(#mediaClip)"
+            style={{ pointerEvents: "auto" }}
           >
             <div
-              className="size-full overflow-hidden"
-              style={{ borderRadius: `${INNER_RX}px` }}
+              className="size-full overflow-hidden bg-background"
+              style={{ borderRadius: `0px 0px 24px 24px` }}
             >
-              {hasVideo ? (
+              {children ? (
+                children
+              ) : hasVideo ? (
                 <video
                   className="block size-full object-cover"
                   src={videoSrc}
@@ -160,18 +222,23 @@ export function Safari({
           </foreignObject>
         )}
 
-        <g mask={hasMedia ? "url(#safariPunch)" : undefined}>
+        <g
+          mask={hasMedia ? "url(#safariPunch)" : undefined}
+          style={{ pointerEvents: "none" }}
+        >
+          {/* Outer body — silver */}
           <rect
             x="0"
             y="0"
             width={SAFARI_WIDTH}
             height={SAFARI_HEIGHT}
             rx={OUTER_RX}
-            className="fill-[#404040]"
+            fill="url(#bodyGrad)"
           />
+          {/* Title bar — lighter silver */}
           <path
             d={`M0 ${OUTER_RX}C0 14.3269 14.3269 0 ${OUTER_RX} 0H${SAFARI_WIDTH - OUTER_RX}C${SAFARI_WIDTH - 14.3269} 0 ${SAFARI_WIDTH} 14.3269 ${SAFARI_WIDTH} ${OUTER_RX}V62H0V${OUTER_RX}Z`}
-            className="fill-[#262626]"
+            fill="url(#titleBarGrad)"
           />
           <rect
             x="2"
@@ -179,33 +246,48 @@ export function Safari({
             width="1440"
             height="59"
             rx={INNER_RX}
-            className="dark:fill-[#262626]"
+            fill="url(#titleBarGrad)"
           />
+
+          {/* Traffic lights */}
           <circle cx="26" cy="30" r="6" fill="#FF5F57" />
           <circle cx="46" cy="30" r="6" fill="#FEBC2E" />
           <circle cx="66" cy="30" r="6" fill="#28C840" />
+
+          {/* URL bar pill */}
           <rect
             x="343"
             y="13"
             width="758"
             height="36"
             rx="12"
-            className="fill-[#404040]"
+            fill="#e0e0e0"
+            stroke="#c4c4c4"
+            strokeWidth="1"
           />
         </g>
 
+        {/* Border */}
         <rect
-          x="1"
-          y="1"
-          width={SAFARI_WIDTH - 2}
-          height={SAFARI_HEIGHT - 2}
-          rx={OUTER_RX - 1}
+          x="1.5"
+          y="1.5"
+          width={SAFARI_WIDTH - 3}
+          height={SAFARI_HEIGHT - 3}
+          rx={OUTER_RX - 1.5}
           fill="none"
-          strokeWidth="2"
-          className="stroke-black/10"
-          style={{ vectorEffect: "non-scaling-stroke" }}
+          strokeWidth="1.5"
+          stroke="#b8b8b8"
+          style={{ pointerEvents: "none" }}
+        />
+        {/* Bottom lip accent */}
+        <path
+          d={`M${OUTER_RX} ${SAFARI_HEIGHT - 1.5} L${SAFARI_WIDTH - OUTER_RX} ${SAFARI_HEIGHT - 1.5}`}
+          strokeWidth="1.5"
+          stroke="#a8a8a8"
+          style={{ pointerEvents: "none" }}
         />
 
+        {/* URL bar interactive controls — same foreignObject position as original */}
         <foreignObject
           x="343"
           y="13"
@@ -216,8 +298,8 @@ export function Safari({
           <div className="flex items-center justify-between h-full px-3 w-full group">
             <div className="flex-1 flex overflow-hidden px-4">
               <span
-                className="text-[20px] text-[#A3A3A3] font-sans truncate select-all cursor-text mix-blend-luminosity"
-                onMouseDown={(e) => e.stopPropagation()} // Prevent SVG event hijacking
+                className="text-[20px] text-[#555] font-title truncate select-all cursor-text mix-blend-luminosity"
+                onMouseDown={(e) => e.stopPropagation()}
               >
                 {url}
               </span>
@@ -226,14 +308,11 @@ export function Safari({
             <div className="flex items-center gap-1 shrink-0">
               <button
                 disabled={isInteractionDisabled}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onCopy?.();
-                }}
+                onClick={handleCopy}
                 className={`p-1.5 transition-colors rounded-md ${
                   isInteractionDisabled
                     ? "opacity-30 cursor-not-allowed"
-                    : "text-[#A3A3A3] hover:text-white hover:bg-white/10"
+                    : "text-[#666] hover:text-[#222] hover:bg-black/10"
                 }`}
                 title={isInteractionDisabled ? "" : "Copy URL"}
               >
@@ -241,14 +320,11 @@ export function Safari({
               </button>
               <button
                 disabled={isInteractionDisabled}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onOpen?.();
-                }}
+                onClick={handleOpen}
                 className={`p-1.5 transition-colors rounded-md ${
                   isInteractionDisabled
                     ? "opacity-30 cursor-not-allowed"
-                    : "text-[#A3A3A3] hover:text-white hover:bg-white/10"
+                    : "text-[#666] hover:text-[#222] hover:bg-black/10"
                 }`}
                 title={isInteractionDisabled ? "" : "Open in new tab"}
               >

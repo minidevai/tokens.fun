@@ -15,6 +15,7 @@ import { executeBaseSwap, getBaseQuote } from "@/app/lib/uniswap/baseSwap";
 import type { SwapTokenInfo } from "@/app/providers/ModalProvider";
 import { ethers } from "ethers";
 import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
+import { ReportIssueModal } from "./ReportIssueModal";
 
 interface Props {
   open: boolean;
@@ -534,7 +535,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-4">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
@@ -770,6 +771,14 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
             {/* Error Message */}
             {error && (
               <div className="mt-4 p-4 rounded-2xl bg-red-50 border border-red-200">
+                <ReportIssueModal
+                  errorDescription="Execution Reverted: Insufficient Liquidity"
+                  trigger={
+                    <span className="text-red-500 cursor-pointer underline text-xs">
+                      Transaction failed. Report this?
+                    </span>
+                  }
+                />
                 <div className="flex items-start gap-3">
                   <div className="flex-shrink-0 w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
                     <FiAlertCircle className="w-6 h-6 text-red-600" />

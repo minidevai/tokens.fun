@@ -13,7 +13,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 
 const DEPLOY_API_KEY = process.env.DEPLOY_API_KEY;
 
@@ -44,26 +44,25 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Normalise address to lowercase for consistent matching
-  const normalised = tokenAddress.toLowerCase();
-
   try {
+    // Case-insensitive match — tokens.fun stores checksummed addresses,
+    // bot may send lowercase. lower() on both sides handles any casing.
     const result = await db
       .update(deployedTokens)
       .set({ minidevIdeaId: minidevProjectId })
-      .where(eq(deployedTokens.tokenAddress, normalised))
+      .where(sql`lower(${deployedTokens.tokenAddress}) = lower(${tokenAddress})`)
       .returning({ tokenAddress: deployedTokens.tokenAddress });
 
     if (result.length === 0) {
       return NextResponse.json(
-        { error: "Token not found", tokenAddress: normalised },
+        { error: "Token not found", tokenAddress },
         { status: 404 }
       );
     }
 
     return NextResponse.json({
       success: true,
-      tokenAddress: normalised,
+      tokenAddress: result[0].tokenAddress,
       minidevProjectId,
     });
   } catch (error) {

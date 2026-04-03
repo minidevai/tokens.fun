@@ -12,6 +12,7 @@ import { SkillButton } from "./SkillButton";
 import { ReferButton } from "./ReferButton";
 import FoundersButton from "./FoundersButton";
 import AboutButton from "./AboutButton";
+import { SocialsButton } from "./SocialsButton";
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -55,6 +56,7 @@ export default function Navbar() {
 
           {/* RIGHT SIDE: DESKTOP (lg and up) - Unchanged */}
           <div className="hidden lg:flex items-center gap-2 lg:gap-2.5">
+            <SocialsButton />
             <ReferButton />
             <SkillButton />
             <HowItWorksButton />
@@ -111,6 +113,7 @@ export default function Navbar() {
             <div className="flex flex-col items-center gap-4">
               <AboutButton />
               <FoundersButton />
+              <SocialsButton />
               <ReferButton />
               <SkillButton />
               <HowItWorksButton />
