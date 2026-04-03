@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 // CORS headers — allow external DEX aggregators and integrations to read pool info
 const CORS_HEADERS = {
@@ -12,8 +12,8 @@ const CORS_HEADERS = {
 
 // Dynamic fee flag for Uniswap V4 pools (0x800000)
 const DYNAMIC_FEE_FLAG = 8388608;
-// All Clanker pools use tick spacing 200
-const CLANKER_TICK_SPACING = 200;
+// Default tick spacing for Doppler/Clanker pools
+const DEFAULT_TICK_SPACING = 200;
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
@@ -28,11 +28,11 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // First, check our database for tokens deployed via our ClankerV4 contracts
+    // Check our database (case-insensitive to handle checksummed addresses)
     const ourToken = await db
       .select()
       .from(deployedTokens)
-      .where(eq(deployedTokens.tokenAddress, tokenAddress))
+      .where(sql`LOWER(${deployedTokens.tokenAddress}) = LOWER(${tokenAddress})`)
       .limit(1);
 
     if (ourToken.length > 0) {
@@ -40,12 +40,18 @@ export async function GET(request: NextRequest) {
 
       // Reconstruct full pool key so external sites can find the correct pool
       const pairedToken = token.pairedToken || "0x4200000000000000000000000000000000000006";
-      const isDynamicFee = token.feeType !== "static";
-      const fee = isDynamicFee ? DYNAMIC_FEE_FLAG : (token.feeConfig as any)?.staticFee ?? DYNAMIC_FEE_FLAG;
+      const feeConfig = token.feeConfig as any;
+      // Rehype pools use dynamic fee flag (hook controls the fee)
+      // Standard Multicurve uses static 10000
+      const isRehype = token.feeType === "rehype" || feeConfig?.dynamicFee || feeConfig?.hookControlled;
+      const isDynamicFee = isRehype || (token.feeType === "dynamic" && !feeConfig?.staticFee);
+      const fee = isDynamicFee ? DYNAMIC_FEE_FLAG : (feeConfig?.staticFee ?? feeConfig?.fee ?? 10000);
 
-      // Uniswap V4 currency ordering: lower address = currency0
-      const currency0 = tokenAddress.toLowerCase() < pairedToken.toLowerCase() ? tokenAddress : pairedToken;
-      const currency1 = tokenAddress.toLowerCase() < pairedToken.toLowerCase() ? pairedToken : tokenAddress;
+      // Uniswap V4 currency ordering: lower address = currency0 (use DB addresses, not query param)
+      const tokenAddr = token.tokenAddress.toLowerCase();
+      const pairedAddr = pairedToken.toLowerCase();
+      const currency0 = tokenAddr < pairedAddr ? tokenAddr : pairedAddr;
+      const currency1 = tokenAddr < pairedAddr ? pairedAddr : tokenAddr;
 
       return NextResponse.json({
         poolAddress: token.poolId || null,
@@ -59,7 +65,7 @@ export async function GET(request: NextRequest) {
           currency0,
           currency1,
           fee,
-          tickSpacing: CLANKER_TICK_SPACING,
+          tickSpacing: feeConfig?.tickSpacing ?? DEFAULT_TICK_SPACING,
           hooks: token.poolHook || null,
         },
         poolId: token.poolId || null,

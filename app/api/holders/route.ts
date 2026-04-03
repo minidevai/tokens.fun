@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
+import { DOPPLER_CONTRACTS as CLANKER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 
 const MORALIS_API_KEY = process.env.MORALIS_API_KEY;
 
@@ -29,9 +29,9 @@ export async function GET(request: NextRequest) {
     const tokenAddress = searchParams.get("tokenAddress");
     const chainId = searchParams.get("chainId") || "8453";
 
-    if (!tokenAddress) {
+    if (!tokenAddress || !/^0x[0-9a-fA-F]{40}$/.test(tokenAddress)) {
       return NextResponse.json(
-        { error: "tokenAddress is required" },
+        { error: "Valid tokenAddress is required" },
         { status: 400 }
       );
     }
@@ -96,8 +96,8 @@ export async function GET(request: NextRequest) {
     // Process holders
     const holders = data.result || [];
 
-    // Find vault holder (ClankerVault contract)
-    const vaultAddress = CLANKER_CONTRACTS.Vault.toLowerCase();
+    // Find vault/locker holder (Doppler: StreamableFeesLockerV2 holds locked LP positions)
+    const vaultAddress = CLANKER_CONTRACTS.StreamableFeesLockerV2.toLowerCase();
     const vaultHolder = holders.find(
       (h) => h.owner_address.toLowerCase() === vaultAddress
     );

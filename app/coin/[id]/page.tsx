@@ -7,7 +7,7 @@ import { FiArrowUpRight } from "react-icons/fi";
 import TokenViewSection from "@/components/TokenViewSection";
 import { Metadata } from "next";
 import { getRevenueByWallet } from "@/lib/dune-revenue";
-import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
+import { DOPPLER_CONTRACTS as CLANKER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 
 const formatMoney = (n: number) => {
   if (n >= 1e6) return `$${(n / 1e6).toFixed(2)}m`;

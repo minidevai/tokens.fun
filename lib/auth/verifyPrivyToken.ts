@@ -17,6 +17,35 @@ export interface VerifiedPrivyUser {
  * Returns the authenticated user's identity including verified social accounts,
  * or null if authentication fails.
  */
+/**
+ * Look up a user's verified social accounts by wallet address.
+ * Uses Privy's server API — no JWT needed.
+ */
+export async function getVerifiedSocialsByWallet(
+  walletAddress: string,
+): Promise<{ twitter?: { username: string; subject: string }; farcaster?: { fid: number; username: string; displayName?: string } } | null> {
+  try {
+    const user = await privyClient.getUserByWalletAddress(walletAddress);
+    if (!user) return null;
+
+    const twitter = user.linkedAccounts.find(
+      (a: any) => a.type === "twitter_oauth",
+    ) as any;
+
+    const farcaster = user.linkedAccounts.find(
+      (a: any) => a.type === "farcaster",
+    ) as any;
+
+    return {
+      twitter: twitter ? { username: twitter.username, subject: twitter.subject } : undefined,
+      farcaster: farcaster ? { fid: farcaster.fid, username: farcaster.username, displayName: farcaster.displayName } : undefined,
+    };
+  } catch (err) {
+    console.error("[getVerifiedSocialsByWallet] Failed:", err);
+    return null;
+  }
+}
+
 export async function verifyPrivyToken(
   authHeader: string | null,
 ): Promise<VerifiedPrivyUser | null> {

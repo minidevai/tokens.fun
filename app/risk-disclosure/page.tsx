@@ -190,7 +190,7 @@ export default function RiskDisclosurePage() {
             <span className="font-semibold text-text">
               third-party decentralized protocols
             </span>
-            , including but not limited to Uniswap and Clanker.
+            , including but not limited to Uniswap and Doppler.
           </p>
 
           <p className="text-text-muted mb-4 font-medium">
