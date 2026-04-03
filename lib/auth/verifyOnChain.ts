@@ -251,8 +251,10 @@ export async function verifyDeploymentOnChain(
 
       for (const addr of addressesToCheck) {
         try {
+          // Shares are on dopplerHookInitializer (the V4 hook), not rehypeDopplerHookInitializer
+          const hookAddr = (resolvedHook || addresses.dopplerHookInitializer) as `0x${string}`;
           const shares = await publicClient.readContract({
-            address: REHYPE_INITIALIZER,
+            address: hookAddr,
             abi: SHARES_ABI,
             functionName: "getShares",
             args: [poolId as `0x${string}`, addr as `0x${string}`],

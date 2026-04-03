@@ -37,9 +37,9 @@ const FEES_LOCKER_ABI = [
 ] as const;
 
 const DERC20_VESTING_ABI = [
-  { name: "getVestingDuration", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
-  { name: "getVestingStart", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
-  { name: "getVestingData", type: "function", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ name: "totalAmount", type: "uint256" }, { name: "releasedAmount", type: "uint256" }] },
+  { name: "vestingDuration", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  { name: "vestingStart", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  { name: "getVestingDataOf", type: "function", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ name: "totalAmount", type: "uint256" }, { name: "releasedAmount", type: "uint256" }] },
   { name: "getAvailableVestedAmount", type: "function", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ type: "uint256" }] },
   { name: "release", type: "function", stateMutability: "nonpayable", inputs: [{ name: "amount", type: "uint256" }], outputs: [] },
 ] as const;
@@ -164,6 +164,31 @@ export function useDopplerAdmin(
         } else {
           setRewardInfo(dbRecipients.map((r, i) => ({ index: i, admin: r.admin, recipient: r.recipient, bps: r.bps })));
         }
+      } else if (poolId && hookAddress) {
+        // Fallback: DB has no recipients — discover beneficiaries on-chain
+        const hook = new ethers.Contract(hookAddress, FEES_LOCKER_ABI, pd.provider);
+        const BUYBACK_WALLET = process.env.NEXT_PUBLIC_BUYBACK_WALLET || "";
+        const candidateAddrs = new Set([
+          addr.toLowerCase(), // connected wallet (likely deployer/creator)
+          ...(BUYBACK_WALLET ? [BUYBACK_WALLET.toLowerCase()] : []),
+        ]);
+        const discovered: { index: number; admin: string; recipient: string; bps: number }[] = [];
+        let idx = 0;
+        for (const candidate of candidateAddrs) {
+          try {
+            const shares = await hook.getShares(poolId, candidate);
+            const sharesBI = BigInt(shares.toString());
+            if (sharesBI > BigInt(0)) {
+              discovered.push({
+                index: idx++,
+                admin: candidate,
+                recipient: candidate,
+                bps: Number((sharesBI * BigInt(10000)) / WAD),
+              });
+            }
+          } catch { /* not a beneficiary */ }
+        }
+        if (discovered.length > 0) setRewardInfo(discovered);
       }
 
       // Calculate pending fees from on-chain accounting
@@ -204,11 +229,11 @@ export function useDopplerAdmin(
 
       // Vesting info
       try {
-        const dur = await token.getVestingDuration();
+        const dur = await token.vestingDuration();
         if (dur && dur.toString() !== "0") {
           const [start, data, avail] = await Promise.all([
-            token.getVestingStart(),
-            token.getVestingData(addr).catch(() => ({ totalAmount: BigInt(0), releasedAmount: BigInt(0) })),
+            token.vestingStart(),
+            token.getVestingDataOf(addr).catch(() => ({ totalAmount: BigInt(0), releasedAmount: BigInt(0) })),
             token.getAvailableVestedAmount(addr).catch(() => BigInt(0)),
           ]);
           setVaultInfo({
