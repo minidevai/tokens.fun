@@ -191,43 +191,52 @@ export function useDopplerAdmin(
         if (discovered.length > 0) setRewardInfo(discovered);
       }
 
-      // Check if there are fees to collect by simulating collectFees from the connected wallet.
-      // This catches both unharvested pool fees AND already-harvested pending claims.
-      // The user just sees "Collect Fees" — no internal mechanics exposed.
+      // Check pending fees from on-chain accounting.
+      // Two sources of pending fees:
+      //   1. Already harvested: delta = cumulatedFees - lastCumulatedFees > 0
+      //   2. Unharvested in pool: cumulatedFees == 0 but wallet is a beneficiary
+      // In both cases, calling collectFees will send the wallet's share.
       if (poolId && hookAddress && addr) {
         try {
-          const hookContract = new ethers.Contract(hookAddress, [
-            { name: "collectFees", type: "function", stateMutability: "nonpayable", inputs: [{ name: "poolId", type: "bytes32" }], outputs: [{ name: "fees0", type: "uint128" }, { name: "fees1", type: "uint128" }] },
-          ], pd.provider);
-          const result = await hookContract.callStatic.collectFees(poolId, { from: addr });
-          const fees0 = BigInt(result.fees0.toString());
-          const fees1 = BigInt(result.fees1.toString());
-          // fees0/1 are the TOTAL that would be harvested from pool, not the caller's share.
-          // If > 0, there are fees in the pool. The caller's share = fees * shares / WAD.
-          if (fees0 > BigInt(0) || fees1 > BigInt(0)) {
-            setHasPendingFees(true);
-            // Show estimated share for this wallet
-            const sharesAbi = [{ name: "getShares", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] }];
-            const shares = await new ethers.Contract(hookAddress, sharesAbi, pd.provider).getShares(poolId, addr);
-            const sharesBI = BigInt(shares.toString());
-            if (sharesBI > BigInt(0)) {
-              const myFees0 = fees0 * sharesBI / WAD;
-              const myFees1 = fees1 * sharesBI / WAD;
-              setClaimableFees({ tokenFees: myFees1, wethFees: myFees0 });
-              setTotalClaimableFees({ tokenFees: fees1, wethFees: fees0, perRecipient: [] });
+          const accountingAbi = [
+            { name: "getCumulatedFees0", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }], outputs: [{ type: "uint256" }] },
+            { name: "getCumulatedFees1", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }], outputs: [{ type: "uint256" }] },
+            { name: "getLastCumulatedFees0", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] },
+            { name: "getLastCumulatedFees1", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] },
+            { name: "getShares", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] },
+          ];
+          const hookContract = new ethers.Contract(hookAddress, accountingAbi, pd.provider);
+          const [cum0, cum1, last0, last1, shares] = await Promise.all([
+            hookContract.getCumulatedFees0(poolId),
+            hookContract.getCumulatedFees1(poolId),
+            hookContract.getLastCumulatedFees0(poolId, addr),
+            hookContract.getLastCumulatedFees1(poolId, addr),
+            hookContract.getShares(poolId, addr),
+          ]);
+          const sharesBI = BigInt(shares.toString());
+          if (sharesBI > BigInt(0)) {
+            const cumBI0 = BigInt(cum0.toString());
+            const cumBI1 = BigInt(cum1.toString());
+            const lastBI0 = BigInt(last0.toString());
+            const lastBI1 = BigInt(last1.toString());
+            const delta0 = cumBI0 - lastBI0;
+            const delta1 = cumBI1 - lastBI1;
+            const owed0 = delta0 * sharesBI / WAD;
+            const owed1 = delta1 * sharesBI / WAD;
+
+            if (owed0 > BigInt(0) || owed1 > BigInt(0)) {
+              // Known pending from accounting (harvested but not yet claimed by this wallet)
+              setHasPendingFees(true);
+              setClaimableFees({ tokenFees: owed1, wethFees: owed0 });
+              setTotalClaimableFees({ tokenFees: owed1, wethFees: owed0, perRecipient: [] });
+            } else {
+              // Accounting shows 0 — but there might be unharvested pool fees.
+              // If this wallet is a beneficiary, always enable — collectFees harvests + distributes.
+              setHasPendingFees(true);
             }
-          } else {
-            setHasPendingFees(false);
           }
         } catch {
-          // If simulation fails, check if wallet is a beneficiary — if so, enable button
-          try {
-            const sharesAbi = [{ name: "getShares", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] }];
-            const shares = await new ethers.Contract(hookAddress, sharesAbi, pd.provider).getShares(poolId, addr);
-            setHasPendingFees(BigInt(shares.toString()) > BigInt(0));
-          } catch {
-            setHasPendingFees(false);
-          }
+          setHasPendingFees(false);
         }
       }
 
