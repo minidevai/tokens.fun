@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { usePrivy } from "@privy-io/react-auth";
 import GeckoTerminal from "@/components/GeckoTerminal";
 import AppPreview from "@/components/AppPreview";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 
 const VOLUME_REFRESH_MS = 2 * 60 * 1000;
 
@@ -14,6 +15,7 @@ interface TokenViewSectionProps {
   appUrl?: string;
   minidevIdeaId?: string;
   tokenSource?: string | null;
+  tokenAdmin?: string | null;
   volume24h: number;
 }
 
@@ -24,11 +26,70 @@ export default function TokenViewSection({
   appUrl,
   minidevIdeaId,
   tokenSource,
+  tokenAdmin,
   volume24h: initialVolume24h,
 }: TokenViewSectionProps) {
+  const { user, authenticated, getAccessToken } = usePrivy();
+  const connectedWallet = user?.wallet?.address?.toLowerCase();
+
+  // Track the app URL locally so the CTA disappears immediately after submission
+  const [localAppUrl, setLocalAppUrl] = useState(appUrl ?? null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [urlInput, setUrlInput] = useState("");
+  const [submitState, setSubmitState] = useState<"idle" | "loading" | "error">("idle");
+  const [errorMsg, setErrorMsg] = useState("");
+
+  // Show CTA when: external token, no URL set yet, connected wallet is the creator
+  const showAddUrlCta =
+    tokenSource === "external" &&
+    !localAppUrl &&
+    authenticated &&
+    !!connectedWallet &&
+    !!tokenAdmin &&
+    connectedWallet === tokenAdmin.toLowerCase();
+
+  async function handleSubmitUrl(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = urlInput.trim();
+    if (!trimmed) return;
+    try {
+      new URL(trimmed);
+    } catch {
+      setErrorMsg("Please enter a valid URL (e.g. https://myapp.com)");
+      return;
+    }
+
+    setSubmitState("loading");
+    setErrorMsg("");
+    try {
+      const authToken = await getAccessToken();
+      const res = await fetch(`/api/v1/coin/${contractAddress}/app-url`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ appUrl: trimmed }),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setErrorMsg(json.message || "Failed to save URL. Please try again.");
+        setSubmitState("error");
+        return;
+      }
+      setLocalAppUrl(trimmed);
+      setIsModalOpen(false);
+      setUrlInput("");
+      setSubmitState("idle");
+    } catch {
+      setErrorMsg("Network error. Please try again.");
+      setSubmitState("error");
+    }
+  }
+
   // External tokens with no app URL and no minidev idea have no app to preview
   const hasAppPreview = !!(
-    appUrl ||
+    localAppUrl ||
     minidevIdeaId ||
     tokenSource === "minidev"
   );
@@ -134,7 +195,7 @@ export default function TokenViewSection({
         ) : (
           <div className="rounded-[2.25rem] h-[70vh] overflow-hidden bg-bg">
             <AppPreview
-              url={appUrl || ""}
+              url={localAppUrl || ""}
               contractAddress={contractAddress}
               minidevIdeaId={minidevIdeaId}
               volume24h={volume24h}
@@ -142,6 +203,58 @@ export default function TokenViewSection({
           </div>
         )}
       </div>
+
+      {/* Add app URL CTA — only shown to the token creator when no URL is set yet */}
+      {showAddUrlCta && (
+        <div className="mt-4 px-1">
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="w-full py-3 rounded-2xl border border-dashed border-border text-sm text-text-muted hover:border-gray-400 hover:text-text transition-colors"
+          >
+            + Add your app URL
+          </button>
+        </div>
+      )}
+
+      {/* Add app URL modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-bg border border-border rounded-3xl p-6 w-full max-w-md mx-4 shadow-xl">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-semibold text-text text-lg">Add your app URL</h2>
+              <button
+                onClick={() => { setIsModalOpen(false); setUrlInput(""); setErrorMsg(""); setSubmitState("idle"); }}
+                className="text-text-muted hover:text-text transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-sm text-text-muted mb-4">
+              This URL will be shown as an interactive preview on your token page. It can only be set once.
+            </p>
+            <form onSubmit={handleSubmitUrl} className="flex flex-col gap-3">
+              <input
+                type="url"
+                value={urlInput}
+                onChange={(e) => { setUrlInput(e.target.value); setErrorMsg(""); }}
+                placeholder="https://myapp.example.com"
+                className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm placeholder:text-text-muted focus:outline-none focus:border-gray-400"
+                autoFocus
+              />
+              {errorMsg && (
+                <p className="text-xs text-red-500">{errorMsg}</p>
+              )}
+              <button
+                type="submit"
+                disabled={submitState === "loading" || !urlInput.trim()}
+                className="w-full py-3 rounded-xl bg-text text-bg text-sm font-medium disabled:opacity-50 transition-opacity"
+              >
+                {submitState === "loading" ? "Saving..." : "Save URL"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Announcements... */}
       <div className="bg-bg rounded-[2.25rem] mt-6 border border-border/60 p-6">
