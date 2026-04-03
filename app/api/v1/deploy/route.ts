@@ -6,6 +6,7 @@ import {
   createWalletClient,
   createPublicClient,
   http,
+  isAddress,
   type Hex,
   type Address,
 } from "viem";
@@ -148,7 +149,7 @@ export async function POST(request: NextRequest) {
     if (!body.symbol || typeof body.symbol !== "string" || body.symbol.trim().length === 0) {
       return NextResponse.json({ error: "Token symbol is required" }, { status: 400 });
     }
-    if (!body.creatorWallet || !body.creatorWallet.startsWith("0x") || body.creatorWallet.length !== 42) {
+    if (!body.creatorWallet || !isAddress(body.creatorWallet, { strict: false })) {
       return NextResponse.json({ error: "Valid creator wallet address required" }, { status: 400 });
     }
     if (!body.tokenURI || typeof body.tokenURI !== "string") {
@@ -353,7 +354,7 @@ export async function POST(request: NextRequest) {
         feeType: "rehype",
         feeConfig: null,
         rewardRecipients: [
-          ...beneficiaries.map((b) => ({ recipient: b.address, admin: b.address, bps: Math.round(b.sharePercent * 100) })),
+          ...beneficiaries.map((b) => ({ recipient: b.address, admin: b.address, bps: Math.round(b.sharePercent * 100 * 0.95) })),
           { recipient: protocolBeneficiary, admin: protocolBeneficiary, bps: 500 },
         ],
         contextInterface: "tokens.fun",

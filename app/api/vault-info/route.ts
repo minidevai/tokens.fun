@@ -1,27 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ethers } from "ethers";
-import { DOPPLER_CONTRACTS, ERC20_ABI } from "@/lib/contracts/dopplerContracts";
+import { ERC20_ABI } from "@/lib/contracts/dopplerContracts";
 
 const BASE_RPC_URL = process.env.BASE_RPC_URL || "https://mainnet.base.org";
 
 // DERC20 vesting ABI (Doppler's token-level vesting, replaces Clanker Vault)
 const DERC20_VESTING_ABI = [
   {
-    name: "getVestingDuration",
+    name: "vestingDuration",
     type: "function",
     stateMutability: "view",
     inputs: [],
     outputs: [{ type: "uint256" }],
   },
   {
-    name: "getVestingStart",
+    name: "vestingStart",
     type: "function",
     stateMutability: "view",
     inputs: [],
     outputs: [{ type: "uint256" }],
   },
   {
-    name: "getVestingData",
+    name: "getVestingDataOf",
     type: "function",
     stateMutability: "view",
     inputs: [{ name: "account", type: "address" }],
@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
     const deployerAddress = searchParams.get("deployerAddress");
 
     // Check if this token has vesting by reading vestingDuration
-    const vestingDuration = await tokenContract.getVestingDuration().catch(() => BigInt(0));
+    const vestingDuration = await tokenContract.vestingDuration().catch(() => BigInt(0));
 
     if (!vestingDuration || vestingDuration.toString() === "0") {
       return NextResponse.json({
@@ -75,11 +75,11 @@ export async function GET(request: NextRequest) {
     // Fetch vesting data in parallel
     const [vestingStart, totalSupply, decimals, vestingData, availableToRelease, deployerBalance] =
       await Promise.all([
-        tokenContract.getVestingStart().catch(() => BigInt(0)),
+        tokenContract.vestingStart().catch(() => BigInt(0)),
         tokenContract.totalSupply().catch(() => BigInt(0)),
         tokenContract.decimals().catch(() => 18),
         deployerAddress && ethers.utils.isAddress(deployerAddress)
-          ? tokenContract.getVestingData(deployerAddress).catch(() => ({ totalAmount: BigInt(0), releasedAmount: BigInt(0) }))
+          ? tokenContract.getVestingDataOf(deployerAddress).catch(() => ({ totalAmount: BigInt(0), releasedAmount: BigInt(0) }))
           : Promise.resolve({ totalAmount: BigInt(0), releasedAmount: BigInt(0) }),
         deployerAddress && ethers.utils.isAddress(deployerAddress)
           ? tokenContract.getAvailableVestedAmount(deployerAddress).catch(() => BigInt(0))

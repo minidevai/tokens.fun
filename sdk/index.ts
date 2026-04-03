@@ -211,11 +211,11 @@ export class DopplerV4 {
   /**
    * Deploy a new token via Doppler Multicurve + RehypeDopplerHook.
    *
-   * Fee flow:
-   *   57% → treasuryAddress as pure WETH (DirectBuyback, auto on every swap)
-   *   43% → beneficiaries in TOKEN + WETH (each claims independently)
+   * Fee flow (default, no referral):
+   *   45% → treasuryAddress as pure WETH (DirectBuyback, auto on every swap)
+   *   55% → beneficiaries in TOKEN + WETH (each claims independently)
    *     - 95% of beneficiary portion → user beneficiaries
-   *     - 5% of beneficiary portion → Doppler protocol (2.15% of total)
+   *     - 5% of beneficiary portion → Doppler protocol (2.75% of total)
    */
   async deploy(config: DeployConfig): Promise<DeployResult> {
     if (!config.name?.trim()) throw new Error("Token name is required");
@@ -331,7 +331,7 @@ export class DopplerV4 {
       tokenAddress: result.tokenAddress,
       poolId: result.poolId,
       transactionHash: result.transactionHash,
-      hookAddress: addresses.dopplerHookInitializer!,
+      hookAddress: addresses.rehypeDopplerHookInitializer!,
       protocolBeneficiary: airlockBeneficiary.beneficiary as Address,
       treasuryAddress: normalizeAddress(config.treasuryAddress),
     };
@@ -361,7 +361,7 @@ export class DopplerV4 {
         // Last beneficiary gets the remainder to ensure exact WAD sum
         return { beneficiary: b.address, shares: remaining };
       }
-      const shares = (WAD * BigInt(Math.round(b.sharePercent * 1000))) / BigInt(100000);
+      const shares = (WAD * BigInt(Math.floor(b.sharePercent * 1000))) / BigInt(100000);
       remaining -= shares;
       return { beneficiary: b.address, shares };
     });

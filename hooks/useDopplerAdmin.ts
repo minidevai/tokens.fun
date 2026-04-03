@@ -37,9 +37,9 @@ const FEES_LOCKER_ABI = [
 ] as const;
 
 const DERC20_VESTING_ABI = [
-  { name: "getVestingDuration", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
-  { name: "getVestingStart", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
-  { name: "getVestingData", type: "function", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ name: "totalAmount", type: "uint256" }, { name: "releasedAmount", type: "uint256" }] },
+  { name: "vestingDuration", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  { name: "vestingStart", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
+  { name: "getVestingDataOf", type: "function", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ name: "totalAmount", type: "uint256" }, { name: "releasedAmount", type: "uint256" }] },
   { name: "getAvailableVestedAmount", type: "function", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ type: "uint256" }] },
   { name: "release", type: "function", stateMutability: "nonpayable", inputs: [{ name: "amount", type: "uint256" }], outputs: [] },
 ] as const;
@@ -164,51 +164,80 @@ export function useDopplerAdmin(
         } else {
           setRewardInfo(dbRecipients.map((r, i) => ({ index: i, admin: r.admin, recipient: r.recipient, bps: r.bps })));
         }
+      } else if (poolId && hookAddress) {
+        // Fallback: DB has no recipients — discover beneficiaries on-chain
+        const hook = new ethers.Contract(hookAddress, FEES_LOCKER_ABI, pd.provider);
+        const BUYBACK_WALLET = process.env.NEXT_PUBLIC_BUYBACK_WALLET || "";
+        const candidateAddrs = new Set([
+          addr.toLowerCase(), // connected wallet (likely deployer/creator)
+          ...(BUYBACK_WALLET ? [BUYBACK_WALLET.toLowerCase()] : []),
+        ]);
+        const discovered: { index: number; admin: string; recipient: string; bps: number }[] = [];
+        let idx = 0;
+        for (const candidate of candidateAddrs) {
+          try {
+            const shares = await hook.getShares(poolId, candidate);
+            const sharesBI = BigInt(shares.toString());
+            if (sharesBI > BigInt(0)) {
+              discovered.push({
+                index: idx++,
+                admin: candidate,
+                recipient: candidate,
+                bps: Number((sharesBI * BigInt(10000)) / WAD),
+              });
+            }
+          } catch { /* not a beneficiary */ }
+        }
+        if (discovered.length > 0) setRewardInfo(discovered);
       }
 
-      // Calculate pending fees from on-chain accounting
-      // pendingFees = (cumulatedFees - lastCumulatedFees[wallet]) * shares / WAD
-      // Don't use callStatic simulation — it returns 0 incorrectly
+      // Check if there are fees to collect by simulating collectFees from the connected wallet.
+      // This catches both unharvested pool fees AND already-harvested pending claims.
+      // The user just sees "Collect Fees" — no internal mechanics exposed.
       if (poolId && hookAddress && addr) {
         try {
-          const accountingAbi = [
-            { name: "getCumulatedFees0", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }], outputs: [{ type: "uint256" }] },
-            { name: "getCumulatedFees1", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }], outputs: [{ type: "uint256" }] },
-            { name: "getLastCumulatedFees0", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] },
-            { name: "getLastCumulatedFees1", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] },
-            { name: "getShares", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] },
-          ];
-          const hookContract = new ethers.Contract(hookAddress, accountingAbi, pd.provider);
-          const [cum0, cum1, last0, last1, shares] = await Promise.all([
-            hookContract.getCumulatedFees0(poolId),
-            hookContract.getCumulatedFees1(poolId),
-            hookContract.getLastCumulatedFees0(poolId, addr),
-            hookContract.getLastCumulatedFees1(poolId, addr),
-            hookContract.getShares(poolId, addr),
-          ]);
-          const sharesBI = BigInt(shares.toString());
-          if (sharesBI > BigInt(0)) {
-            const delta0 = BigInt(cum0.toString()) - BigInt(last0.toString());
-            const delta1 = BigInt(cum1.toString()) - BigInt(last1.toString());
-            const owed0 = delta0 * sharesBI / WAD;
-            const owed1 = delta1 * sharesBI / WAD;
-            const pending = owed0 > BigInt(0) || owed1 > BigInt(0);
-            setHasPendingFees(pending);
-            setClaimableFees({ tokenFees: owed1, wethFees: owed0 });
-            setTotalClaimableFees({ tokenFees: owed1, wethFees: owed0, perRecipient: [] });
+          const hookContract = new ethers.Contract(hookAddress, [
+            { name: "collectFees", type: "function", stateMutability: "nonpayable", inputs: [{ name: "poolId", type: "bytes32" }], outputs: [{ name: "fees0", type: "uint128" }, { name: "fees1", type: "uint128" }] },
+          ], pd.provider);
+          const result = await hookContract.callStatic.collectFees(poolId, { from: addr });
+          const fees0 = BigInt(result.fees0.toString());
+          const fees1 = BigInt(result.fees1.toString());
+          // fees0/1 are the TOTAL that would be harvested from pool, not the caller's share.
+          // If > 0, there are fees in the pool. The caller's share = fees * shares / WAD.
+          if (fees0 > BigInt(0) || fees1 > BigInt(0)) {
+            setHasPendingFees(true);
+            // Show estimated share for this wallet
+            const sharesAbi = [{ name: "getShares", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] }];
+            const shares = await new ethers.Contract(hookAddress, sharesAbi, pd.provider).getShares(poolId, addr);
+            const sharesBI = BigInt(shares.toString());
+            if (sharesBI > BigInt(0)) {
+              const myFees0 = fees0 * sharesBI / WAD;
+              const myFees1 = fees1 * sharesBI / WAD;
+              setClaimableFees({ tokenFees: myFees1, wethFees: myFees0 });
+              setTotalClaimableFees({ tokenFees: fees1, wethFees: fees0, perRecipient: [] });
+            }
+          } else {
+            setHasPendingFees(false);
           }
         } catch {
-          setHasPendingFees(false);
+          // If simulation fails, check if wallet is a beneficiary — if so, enable button
+          try {
+            const sharesAbi = [{ name: "getShares", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] }];
+            const shares = await new ethers.Contract(hookAddress, sharesAbi, pd.provider).getShares(poolId, addr);
+            setHasPendingFees(BigInt(shares.toString()) > BigInt(0));
+          } catch {
+            setHasPendingFees(false);
+          }
         }
       }
 
       // Vesting info
       try {
-        const dur = await token.getVestingDuration();
+        const dur = await token.vestingDuration();
         if (dur && dur.toString() !== "0") {
           const [start, data, avail] = await Promise.all([
-            token.getVestingStart(),
-            token.getVestingData(addr).catch(() => ({ totalAmount: BigInt(0), releasedAmount: BigInt(0) })),
+            token.vestingStart(),
+            token.getVestingDataOf(addr).catch(() => ({ totalAmount: BigInt(0), releasedAmount: BigInt(0) })),
             token.getAvailableVestedAmount(addr).catch(() => BigInt(0)),
           ]);
           setVaultInfo({
