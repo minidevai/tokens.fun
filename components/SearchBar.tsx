@@ -5,7 +5,7 @@ import { Search, Loader2, X, ArrowLeft } from "lucide-react";
 import { useClickAway } from "react-use";
 import { useDebounce } from "use-debounce";
 import SearchResultRow from "./SearchResultRow";
-import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog"; // Import your dialog components
+import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
 
 export default function SearchBar() {
   const [query, setQuery] = useState("");
@@ -77,14 +77,14 @@ export default function SearchBar() {
           </div>
         )}
       </div>
-      <div className="bg-bg-secondary p-4 lg:p-4 border-t border-border text-[10px] text-zinc-500 text-center font-medium tracking-wider">
+      <div className="bg-bg pt-4 border-t border-border text-xs text-zinc-500 text-center font-medium">
         END OF RESULT
       </div>
     </div>
   );
 
   return (
-    <div className="mx-3.5">
+    <div className="">
       {/* 1. MOBILE/TABLET UI (Stays the same) */}
       <div
         ref={containerRef}
@@ -108,7 +108,7 @@ export default function SearchBar() {
             <input
               type="text"
               placeholder="Search tokens..."
-              className="w-full rounded-full py-2 pl-12 pr-10 outline-none bg-bg border border-border"
+              className="w-full rounded-full pl-12 pr-10 outline-none bg-bg"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onFocus={() => query.length >= 2 && setIsOpen(true)}
@@ -126,7 +126,13 @@ export default function SearchBar() {
           onOpenChange={setIsOpen}
         >
           <DialogTrigger asChild>
-            <div className="relative group">
+            <div
+              className="flex items-center justify-center w-10 h-10 md:w-11 md:h-11 border border-border rounded-full hover:bg-accent hover:border-gray-400 transition-all duration-200"
+              aria-label="Search"
+            >
+              <Search className="w-5 h-5" />
+            </div>
+            <div className="lg:hidden relative group">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-zinc-500 group-focus-within:text-text transition-colors" />
               <input
                 type="text"

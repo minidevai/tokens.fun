@@ -2,9 +2,9 @@
 
 import { useState, useCallback } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
-import { createWalletClient, createPublicClient, http, custom, type Hex } from "viem";
+import { createWalletClient, createPublicClient, http, custom, parseEther, type Hex, type Address } from "viem";
 import { base } from "viem/chains";
-import { ClankerV4 } from "@/sdk";
+import { DopplerV4, type Beneficiary } from "@/sdk";
 
 /**
  * Parse raw viem/wallet errors into user-friendly messages
@@ -32,20 +32,20 @@ function parseDeployError(err: unknown): string {
     return "Transaction reverted on-chain — the contract rejected this deployment. Please check your configuration and try again.";
   }
 
-  // Truncate long messages
   if (msg.length > 200) {
     return msg.slice(0, 150) + "... (see console for full error)";
   }
   return msg;
 }
 
-interface DeploymentConfig {
+export interface DeploymentConfig {
   name: string;
   symbol: string;
   userWalletAddress: string;
   description?: string;
   socialMediaUrls?: string[];
-  imageUrl?: string;
+  imageUrl?: string; // Cloudinary URL for display
+  tokenURI?: string; // IPFS URI for on-chain metadata
   context?: {
     interface?: string;
     platform?: string;
@@ -59,10 +59,7 @@ interface DeploymentConfig {
     vaultAmount: number;
     lockupDays: number;
     vestingDays?: number;
-  };
-  sniperTax?: {
-    taxRate: number;
-    taxDuration: number;
+    recipient?: string; // fee recipient wallet — defaults to deployer if not set
   };
   // External app & Dune revenue tracking
   tokenSource?: "minidev" | "external";
@@ -88,46 +85,19 @@ interface DeploymentResult {
   error?: string;
 }
 
-// Liquidity staircase matching Clanker's official SDK "Project" positions
-// From: https://github.com/clanker-devco/clanker-sdk/blob/main/src/constants.ts
-// Starting tick: -230400 (~$27K market cap)
-const STANDARD_POSITIONS = [
-  {
-    tickLower: -230_400, // ~$27K market cap (starting tick)
-    tickUpper: -214_000, // ~$130K market cap
-    positionBps: 1000, // 10% - initial trading range
-  },
-  {
-    tickLower: -214_000, // ~$130K market cap
-    tickUpper: -155_000, // ~$50M market cap
-    positionBps: 5000, // 50% - early pump range (main liquidity)
-  },
-  {
-    tickLower: -202_000, // ~$450K market cap
-    tickUpper: -155_000, // ~$50M market cap
-    positionBps: 1500, // 15% - mid pump range
-  },
-  {
-    tickLower: -155_000, // ~$50M market cap
-    tickUpper: -120_000, // ~$1.5B market cap
-    positionBps: 2000, // 20% - significant appreciation
-  },
-  {
-    tickLower: -141_000, // ~$200M market cap
-    tickUpper: -120_000, // ~$1.5B market cap
-    positionBps: 500, // 5% - moon territory
-  },
-];
+// Platform wallet (treasury) — receives 50% as pure WETH via DirectBuyback
+const PLATFORM_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET as Address;
+// Buyback wallet — receives 10% as beneficiary for MINI buyback
+const BUYBACK_WALLET = process.env.NEXT_PUBLIC_BUYBACK_WALLET as Address;
 
-// Platform wallet for rewards
-const PLATFORM_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET as Hex;
-// Buyback wallet for 10% MINI buyback
-const BUYBACK_WALLET = process.env.NEXT_PUBLIC_BUYBACK_WALLET as Hex;
+if (typeof window !== "undefined" && (!PLATFORM_WALLET || !BUYBACK_WALLET)) {
+  console.error("Missing NEXT_PUBLIC_ADMIN_WALLET or NEXT_PUBLIC_BUYBACK_WALLET env vars. Token deployment will fail.");
+}
 
 export function useTokenDeployment() {
   const { authenticated, user, getAccessToken } = usePrivy();
   const { wallets } = useWallets();
-  
+
   const [deploying, setDeploying] = useState(false);
   const [txHash, setTxHash] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -152,7 +122,7 @@ export function useTokenDeployment() {
 
         // Get the account address from the provider
         const accounts = await eip1193Provider.request({
-          method: 'eth_requestAccounts'
+          method: "eth_requestAccounts",
         }) as string[];
 
         if (!accounts || accounts.length === 0) {
@@ -163,330 +133,255 @@ export function useTokenDeployment() {
 
         // Ensure wallet is on Base before deploying
         const currentChainId = parseInt(
-          await eip1193Provider.request({ method: 'eth_chainId' }) as string,
+          await eip1193Provider.request({ method: "eth_chainId" }) as string,
           16
         );
         if (currentChainId !== 8453) {
           try {
             await eip1193Provider.request({
-              method: 'wallet_switchEthereumChain',
-              params: [{ chainId: '0x2105' }],
+              method: "wallet_switchEthereumChain",
+              params: [{ chainId: "0x2105" }],
             });
           } catch (switchErr: any) {
             if (switchErr.code === 4902) {
               await eip1193Provider.request({
-                method: 'wallet_addEthereumChain',
+                method: "wallet_addEthereumChain",
                 params: [{
-                  chainId: '0x2105',
-                  chainName: 'Base',
-                  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-                  rpcUrls: ['https://mainnet.base.org'],
-                  blockExplorerUrls: ['https://basescan.org'],
+                  chainId: "0x2105",
+                  chainName: "Base",
+                  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+                  rpcUrls: ["https://mainnet.base.org"],
+                  blockExplorerUrls: ["https://basescan.org"],
                 }],
               });
             } else {
-              throw new Error('Please switch your wallet to Base network and try again.');
+              throw new Error("Please switch your wallet to Base network and try again.");
             }
           }
         }
 
-        // Create viem clients using user's wallet - use reliable public RPC
+        // Create viem clients
         const rpcUrl = process.env.NEXT_PUBLIC_BASE_RPC_URL || "https://base.publicnode.com";
-        
+
         const publicClient = createPublicClient({
           chain: base,
           transport: http(rpcUrl),
         });
 
-        // Create wallet client with the user's provider and account
         const walletClient = createWalletClient({
           account: accountAddress,
           chain: base,
           transport: custom(eip1193Provider),
         });
 
-        // Initialize Clanker SDK with user's wallet
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const clanker = new ClankerV4({
+        // Initialize Doppler SDK with user's wallet
+        const doppler = new DopplerV4({
           publicClient: publicClient as any,
-          wallet: walletClient as any,
+          walletClient: walletClient as any,
         });
 
-        // Build social media URLs array
-        const socialMediaUrls: { platform: string; url: string }[] = [];
-        if (config.socialMediaUrls) {
-          config.socialMediaUrls
-            .filter((url) => url.trim())
-            .forEach((url) => {
-              socialMediaUrls.push({ platform: "other", url });
-            });
+        // Fee architecture (Doppler RehypeDopplerHook + DirectBuyback):
+        //
+        // No referral:  45% platform (WETH) | 42.25% creator | 10% buyback | 2.75% Doppler
+        // With referral: 40% platform (WETH) | 42% creator | 10% buyback | 5% referrer | 3% Doppler
+        //
+        // SDK auto-adds 5% Doppler (scales user shares to 95%).
+        // Input percentages are of the beneficiary portion, computed to hit exact total targets.
+        //
+        // No referral (beneficiaryWad = 55%):
+        //   buyback input: 19.14% → 19.14 * 0.95 * 0.55 = 10.00% total
+        //   creator input: 80.86% → 80.86 * 0.95 * 0.55 = 42.25% total
+        //
+        // With referral (beneficiaryWad = 60%):
+        //   buyback input:  17.54% → 17.54 * 0.95 * 0.60 = 10.00% total
+        //   referrer input:  8.77% →  8.77 * 0.95 * 0.60 =  5.00% total
+        //   creator input:  73.69% → 73.69 * 0.95 * 0.60 = 42.00% total
+
+        const hasReferral = config.referrerWallet && /^0x[0-9a-fA-F]{40}$/.test(config.referrerWallet);
+        console.log("[deploy] referrerWallet:", config.referrerWallet, "referralCode:", config.referralCode, "hasReferral:", !!hasReferral);
+
+        const beneficiaries: Beneficiary[] = hasReferral
+          ? [
+              { address: config.userWalletAddress as Address, sharePercent: 73.69 },
+              { address: BUYBACK_WALLET, sharePercent: 17.54 },
+              { address: config.referrerWallet as Address, sharePercent: 8.77 },
+            ]
+          : [
+              { address: config.userWalletAddress as Address, sharePercent: 80.86 },
+              { address: BUYBACK_WALLET, sharePercent: 19.14 },
+            ];
+
+        // buybackWad / beneficiaryWad change based on referral
+        const buybackPercentWad = hasReferral ? parseEther("0.40") : parseEther("0.45");
+        const beneficiaryPercentWad = hasReferral ? parseEther("0.60") : parseEther("0.55");
+
+        // Build IPFS token URI
+        // If tokenURI is provided (from IPFS upload), use it
+        // Otherwise fall back to image URL (legacy path)
+        const tokenURI = config.tokenURI || config.imageUrl || "";
+        if (!tokenURI) {
+          throw new Error("Token image is required. Please upload an image.");
         }
 
-        // Build token configuration
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const tokenConfig: any = {
-          name: config.name.trim(),
-          symbol: config.symbol.trim().toUpperCase(),
-          tokenAdmin: config.userWalletAddress as Hex,
-
-          // Dynamic fees - Clanker recommended config
-          // See: https://clanker.gitbook.io/clanker-documentation/references/core-contracts/v4/clankerhook/clankerhookdynamicfee
-          fees: {
-            type: "dynamic",
-            baseFee: 10000,                   // 1% minimum (like MINI token)
-            maxFee: 30000,                    // 3% maximum (like MINI token)
-            referenceTickFilterPeriod: 30,   // 30 seconds (Clanker recommended)
-            resetPeriod: 120,                // 2 minutes (Clanker recommended)
-            resetTickFilter: 200,            // 2% price movement (Clanker recommended)
-            feeControlNumerator: 500000000,  // 500M (Clanker recommended)
-            decayFilterBps: 7500,            // 75% decay (Clanker recommended)
-          },
-
-          // Pool configuration - WETH with ~$27K starting market cap (Clanker default)
-          pool: {
-            pairedToken: "0x4200000000000000000000000000000000000006", // WETH on Base
-            tickIfToken0IsClanker: -230_400, // Clanker SDK default: ~$27K market cap
-            positions: STANDARD_POSITIONS,
-          },
-
-          // Rewards split (SDK expects object with recipients array)
-          rewards: {
-            recipients: config.referrerWallet
-              ? [
-                  // WITH REFERRAL: 4-way split
-                  {
-                    recipient: config.userWalletAddress as Hex,
-                    admin: config.userWalletAddress as Hex,
-                    bps: 4000, // 40% to deployer
-                    feeIn: "Paired",
-                  },
-                  {
-                    recipient: BUYBACK_WALLET as Hex,
-                    admin: PLATFORM_WALLET as Hex,
-                    bps: 1000, // 10% to MINI buyback
-                    feeIn: "Paired",
-                  },
-                  {
-                    recipient: config.referrerWallet as Hex,
-                    admin: config.referrerWallet as Hex,
-                    bps: 1000, // 10% to referrer
-                    feeIn: "Paired",
-                  },
-                  {
-                    recipient: PLATFORM_WALLET as Hex,
-                    admin: PLATFORM_WALLET as Hex,
-                    bps: 4000, // 40% to platform
-                    feeIn: "Paired",
-                  },
-                ]
-              : [
-                  // WITHOUT REFERRAL: 3-way split
-                  {
-                    recipient: config.userWalletAddress as Hex,
-                    admin: config.userWalletAddress as Hex,
-                    bps: 4000, // 40% to deployer
-                    feeIn: "Paired",
-                  },
-                  {
-                    recipient: BUYBACK_WALLET as Hex,
-                    admin: PLATFORM_WALLET as Hex,
-                    bps: 1000, // 10% to MINI buyback
-                    feeIn: "Paired",
-                  },
-                  {
-                    recipient: PLATFORM_WALLET as Hex,
-                    admin: PLATFORM_WALLET as Hex,
-                    bps: 5000, // 50% to platform
-                    feeIn: "Paired",
-                  },
-                ],
-          },
-
-          // Use feeConversion locker for WETH-only fee payouts
-          locker: "feeConversion",
-
-          // MEV protection with sniper auction (like MINI token)
-          // 80% starting fee, 5% ending fee, 15 second decay
-          mevProtection: "sniperAuctionV2",
-          sniperAuction: {
-            startingFee: 800000,   // 80% max MEV LP fee (must not exceed hook's MAX_MEV_LP_FEE)
-            endingFee: 50000,      // 5% ending fee
-            secondsToDecay: 15,    // 15 seconds (like MINI token)
-          },
-
-          // Context for tracking
-          context: {
-            interface: config.context?.interface || "Tokens",
-            platform: config.context?.platform || undefined,
-            messageId: config.context?.messageId || undefined,
-            id: config.context?.id || undefined,
-          },
-        };
-
-        // Add image if provided
-        if (config.imageUrl) {
-          tokenConfig.image = config.imageUrl;
+        if (process.env.NODE_ENV === "development") {
+          console.log("Deploying token with Doppler Protocol");
+          console.log("Deployer:", config.userWalletAddress);
+          console.log("Beneficiaries:", beneficiaries.length);
         }
 
-        // Add metadata if provided
-        if (config.description || socialMediaUrls.length > 0) {
-          tokenConfig.metadata = {
-            description: config.description,
-            socialMediaUrls: socialMediaUrls.length > 0 ? socialMediaUrls : undefined,
-          };
-        }
-
-        // Add dev buy if provided
-        if (config.devBuy && config.devBuy.ethAmount > 0) {
-          tokenConfig.devBuy = {
-            ethAmount: config.devBuy.ethAmount,
-          };
-        }
-
-        // Add vault extension if provided (SDK expects lockupDays and vestingDays)
-        if (config.creatorVault && config.creatorVault.vaultAmount > 0) {
-          // SDK expects days (minimum 7 days for lockup)
-          const lockupDays = Math.max(config.creatorVault.lockupDays, 7);
-          const vestingDays = config.creatorVault.vestingDays ?? 0;
-          
-          tokenConfig.vault = {
-            percentage: config.creatorVault.vaultAmount,
-            lockupDays: lockupDays,
-            vestingDays: vestingDays,
-          };
-        }
-
-        // Note: Sniper tax is not a standard Clanker v4.0.0 feature
-        // Commenting out for now - may need custom implementation
-        // if (config.sniperTax && config.sniperTax.taxRate > 0) {
-        //   tokenConfig.sniperTax = {
-        //     taxRate: config.sniperTax.taxRate,
-        //     taxDuration: config.sniperTax.taxDuration,
-        //   };
-        // }
-
-        console.log("Deploying token with user wallet:", config.userWalletAddress);
-        console.log("Platform wallet (admin):", PLATFORM_WALLET);
-        console.log("Buyback wallet:", BUYBACK_WALLET);
-        console.log("Token config:", JSON.stringify(tokenConfig, null, 2));
-
-        // Deploy the token - this will prompt user to sign the transaction
+        // Deploy via Doppler SDK
+        // This calls Airlock.createMulticurve() which creates:
+        //   - DERC20 token
+        //   - Uniswap V4 Multicurve pool (instant trading)
+        //   - StreamableFeesLockerV2 beneficiary registration
         let deployResult;
         try {
-          deployResult = await clanker.deploy(tokenConfig);
-        } catch (deployErr) {
-          console.error("Clanker deploy() threw error:", deployErr);
-          console.error("Error details:", {
-            message: deployErr instanceof Error ? deployErr.message : String(deployErr),
-            stack: deployErr instanceof Error ? deployErr.stack : undefined,
-            cause: deployErr instanceof Error ? deployErr.cause : undefined,
+          deployResult = await doppler.deploy({
+            name: config.name.trim(),
+            symbol: config.symbol.trim().toUpperCase(),
+            tokenURI,
+            treasuryAddress: PLATFORM_WALLET,
+            beneficiaries,
+            buybackPercentWad,
+            beneficiaryPercentWad,
+            yearlyMintRate: BigInt(0),
+            vesting: config.creatorVault
+              ? {
+                  percentage: config.creatorVault.vaultAmount,
+                  lockupDays: config.creatorVault.lockupDays,
+                  vestingDays: config.creatorVault.vestingDays,
+                  recipient: (config.creatorVault.recipient || config.userWalletAddress) as `0x${string}`,
+                }
+              : undefined,
           });
+        } catch (deployErr) {
+          console.error("Doppler deploy() error:", deployErr);
           const errorMessage = parseDeployError(deployErr);
           setError(errorMessage);
-          return {
-            success: false,
-            error: errorMessage,
-          };
+          return { success: false, error: errorMessage };
         }
 
-        const { txHash: deployTxHash, waitForTransaction, error: deployError } = deployResult;
+        const { tokenAddress, poolId, transactionHash, hookAddress, protocolBeneficiary } = deployResult;
+        setTxHash(transactionHash);
+        console.log("Token deployed at:", tokenAddress, "poolId:", poolId);
 
-        if (deployError) {
-          console.error("Deployment error from result:", deployError);
-          const errorMessage = parseDeployError(deployError);
-          setError(errorMessage);
-          return {
-            success: false,
-            error: errorMessage,
-          };
-        }
+        // TODO: DevBuy — auto-buy token with ETH after deployment
+        // Doppler has no atomic DevBuy extension like Clanker.
+        // Options: (1) executeBaseSwap after deploy (2 txs) or (2) Doppler Bundler (1 tx)
+        // For now, creators buy manually via the swap modal after deployment.
 
-        setTxHash(deployTxHash as string);
-        console.log("Transaction submitted:", deployTxHash);
-
-        // Wait for transaction confirmation
-        const deploymentResult = await waitForTransaction();
-        const { address, blockNumber, poolId, poolHook, locker: deployedLocker, mevModule, pairedToken, extensions } = deploymentResult;
-        console.log("Token deployed at:", address, "poolId:", poolId);
-
-        // Save to database via API
+        // Save to database via API — verify on-chain data matches
         try {
           const authToken = await getAccessToken();
-          await fetch("/api/save-deployment", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-            },
-            body: JSON.stringify({
-              tokenAddress: address,
-              txHash: deployTxHash,
-              // On-chain deployment results
-              blockNumber: blockNumber ? String(blockNumber) : null,
-              poolId: poolId || null,
-              poolHook: poolHook || null,
-              locker: deployedLocker || null,
-              mevModule: mevModule || null,
-              mevProtectionType: "sniperAuctionV2",
-              pairedToken: pairedToken || null,
-              extensions: extensions?.map((e: unknown) => String(e)) || null,
-              // Token config
-              name: config.name,
-              symbol: config.symbol,
-              deployerAddress: config.userWalletAddress,
-              userWalletAddress: config.userWalletAddress,
-              imageUrl: config.imageUrl || null,
-              description: config.description || null,
-              socialMediaUrls: config.socialMediaUrls?.filter((url) => url.trim()) || null,
-              feeType: tokenConfig.fees?.type || "dynamic",
-              feeConfig: tokenConfig.fees || null,
-              rewardRecipients: tokenConfig.rewards?.recipients || null,
-              devBuyEthAmount: config.devBuy?.ethAmount ? String(config.devBuy.ethAmount) : null,
-              vaultPercentage: config.creatorVault?.vaultAmount ? String(config.creatorVault.vaultAmount) : null,
-              vaultLockupDays: config.creatorVault?.lockupDays ? String(config.creatorVault.lockupDays) : null,
-              vaultVestingDays: config.creatorVault?.vestingDays ? String(config.creatorVault.vestingDays) : null,
-              contextPlatform: config.context?.platform || null,
-              contextMessageId: config.context?.messageId || null,
-              contextUserId: config.context?.id || null,
-              privyUser: user ? {
-                id: user.id,
-                walletAddress: user.wallet?.address,
-                email: user.email?.address,
-                privyDid: user.id,
-              } : undefined,
-              tokenSource: config.tokenSource || "minidev",
-              category: config.category || undefined,
-              appUrl: config.appUrl || undefined,
-              customSlug: config.customSlug || undefined,
-              duneQueryIds: config.duneQueryIds?.length ? config.duneQueryIds : undefined,
-              duneRevenueColumn: config.duneRevenueColumn || undefined,
-              referrerWallet: config.referrerWallet || null,
-              referralCode: config.referralCode || null,
-              // Creator social accounts
-              creatorFarcasterFid: config.creatorFarcasterFid || null,
-              creatorFarcasterUsername: config.creatorFarcasterUsername || null,
-              creatorTwitterHandle: config.creatorTwitterHandle || null,
-              creatorTwitterUserId: config.creatorTwitterUserId || null,
-            }),
+          const saveBody = JSON.stringify({
+            // Doppler deployment results
+            tokenAddress,
+            txHash: transactionHash,
+            poolId: poolId || null,
+            // Token config
+            name: config.name,
+            symbol: config.symbol,
+            deployerAddress: config.userWalletAddress,
+            userWalletAddress: config.userWalletAddress,
+            imageUrl: config.imageUrl || null,
+            tokenURI: tokenURI,
+            description: config.description || null,
+            socialMediaUrls: config.socialMediaUrls?.filter((url) => url.trim()) || null,
+            // Doppler-specific
+            protocol: "doppler",
+            feeType: "rehype",
+            feeConfig: null,
+            poolHook: hookAddress,
+            // All beneficiaries including Doppler protocol (for admin page display)
+            // Treasury is NOT included — it's a separate mechanism (DirectBuyback, not a beneficiary)
+            beneficiaries: [
+              ...beneficiaries.map((b) => ({
+                address: b.address,
+                sharePercent: b.sharePercent,
+              })),
+              { address: protocolBeneficiary, sharePercent: 5 }, // Doppler protocol (5% of beneficiary)
+            ],
+            // Vault config
+            vaultPercentage: config.creatorVault?.vaultAmount ?? null,
+            vaultLockupDays: config.creatorVault?.lockupDays ?? null,
+            vaultVestingDays: config.creatorVault?.vestingDays ?? null,
+            vaultRecipient: config.creatorVault?.recipient || config.userWalletAddress || null,
+            // DevBuy info
+            devBuyEthAmount: config.devBuy?.ethAmount ? String(config.devBuy.ethAmount) : null,
+            // Context
+            contextPlatform: config.context?.platform || null,
+            contextMessageId: config.context?.messageId || null,
+            contextUserId: config.context?.id || null,
+            privyUser: user ? {
+              id: user.id,
+              walletAddress: user.wallet?.address,
+              email: user.email?.address,
+              privyDid: user.id,
+            } : undefined,
+            tokenSource: config.tokenSource || "minidev",
+            category: config.category || undefined,
+            appUrl: config.appUrl || undefined,
+            customSlug: config.customSlug || undefined,
+            duneQueryIds: config.duneQueryIds?.length ? config.duneQueryIds : undefined,
+            duneRevenueColumn: config.duneRevenueColumn || undefined,
+            referrerWallet: config.referrerWallet || null,
+            referralCode: config.referralCode || null,
+            // Creator social accounts
+            creatorFarcasterFid: config.creatorFarcasterFid || null,
+            creatorFarcasterUsername: config.creatorFarcasterUsername || null,
+            creatorTwitterHandle: config.creatorTwitterHandle || null,
+            creatorTwitterUserId: config.creatorTwitterUserId || null,
           });
+          const saveHeaders = {
+            "Content-Type": "application/json",
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          };
+          const saveResponse = await fetch("/api/save-deployment", {
+            method: "POST",
+            headers: saveHeaders,
+            body: saveBody,
+          });
+
+          if (!saveResponse.ok) {
+            // Retry once
+            console.warn("Save deployment failed, retrying...", saveResponse.status);
+            await new Promise(r => setTimeout(r, 2000));
+            const retryResponse = await fetch("/api/save-deployment", {
+              method: "POST",
+              headers: saveHeaders,
+              body: saveBody,
+            });
+            if (!retryResponse.ok) {
+              const err = await retryResponse.json().catch(() => ({ error: "unknown" }));
+              console.error("Save deployment retry failed:", err);
+              return {
+                success: true,
+                tokenAddress: tokenAddress as string,
+                txHash: transactionHash as string,
+                error: `Token deployed but failed to save to platform. Your token is live at ${tokenAddress}. Please contact support with tx: ${transactionHash}`,
+              };
+            }
+          }
         } catch (dbError) {
           console.error("Failed to save to database:", dbError);
-          // Don't fail the deployment if DB save fails
+          return {
+            success: true,
+            tokenAddress: tokenAddress as string,
+            txHash: transactionHash as string,
+            error: `Token deployed but failed to save to platform. Your token is live at ${tokenAddress}. Please contact support with tx: ${transactionHash}`,
+          };
         }
 
         return {
           success: true,
-          tokenAddress: address as string,
-          txHash: deployTxHash as string,
+          tokenAddress: tokenAddress as string,
+          txHash: transactionHash as string,
         };
       } catch (err) {
         console.error("Token deployment error:", err);
         const errorMessage = parseDeployError(err);
         setError(errorMessage);
-        return {
-          success: false,
-          error: errorMessage,
-        };
+        return { success: false, error: errorMessage };
       } finally {
         setDeploying(false);
       }

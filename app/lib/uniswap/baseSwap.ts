@@ -30,29 +30,8 @@ const ESTIMATED_DYNAMIC_FEE = 50000;
 // Zero address for hooks
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
-// Clanker hook addresses on Base
-// Our ClankerV4 hooks (new contracts)
-const CLANKER_V4_HOOKS = [
-  "0x7deBE6943ACEFE85c4EE81Aadd736466e07528cC", // ClankerV4 HookDynamicFeeV2 (our default)
-  "0x1f6C7744a0B0393db8E96D3aaA023146828028cC", // ClankerV4 HookStaticFeeV2
-  "0xab29E4cb49980a6aC152515bb69470e0dEDC68cC", // ClankerV4 HookDynamicFee
-  "0x73E74c090446ad7c9745EBa3c26F3E1a9680E8CC", // ClankerV4 HookStaticFee
-];
-
-// Original Clanker hooks (for backward compatibility)
-const CLANKER_LEGACY_HOOKS = [
-  "0xb429d62f8f3bFFb98CdB9569533eA23bF0Ba28CC", // ClankerHookStaticFeeV2
-  "0xd60D6B218116cFd801E28F78d011a203D2b068Cc", // ClankerHookDynamicFeeV2
-  "0xDd5EeaFf7BD481AD55Db083062b13a3cdf0A68CC", // ClankerHookStaticFee
-  "0x34a45c6B61876d739400Bd71228CbcbD4F53E8cC", // ClankerHookDynamicFee
-];
-
-// Combined hooks - try our V4 hooks first, then legacy
-const CLANKER_HOOKS = [
-  ...CLANKER_V4_HOOKS,
-  ...CLANKER_LEGACY_HOOKS,
-  ZERO_ADDRESS, // Also try zero address as fallback
-];
+// Pool keys are stored in the DB at deploy time and fetched via /api/pool-info.
+// No hook discovery needed — we know the exact pool parameters.
 
 // Dynamic fee flag for Uniswap V4 pools
 const DYNAMIC_FEE_FLAG = 0x800000;
@@ -138,10 +117,10 @@ export type SwapResult =
   | { ok: false; reason: string };
 
 /* -------------------------------------------------------------------------- */
-/*                          Fetch Pool Info from Clanker                       */
+/*                          Fetch Pool Info from API                           */
 /* -------------------------------------------------------------------------- */
 
-interface ClankerPoolInfo {
+interface PoolInfo {
   poolId: string;
   lpFee: number;
   tick: number;
@@ -149,10 +128,10 @@ interface ClankerPoolInfo {
   sqrtPriceX96: string;
 }
 
-async function getPoolInfoFromClanker(
+async function getPoolInfoFromApi(
   tokenAddress: string,
   provider: ethers.providers.Provider
-): Promise<ClankerPoolInfo | null> {
+): Promise<PoolInfo | null> {
   try {
     // Fetch token info from our API route (avoids CORS)
     const response = await fetch(
@@ -185,22 +164,21 @@ async function getPoolInfoFromClanker(
       return null;
     }
     
-    // Return pool info including hook address from our database if available
-    const result: ClankerPoolInfo & { poolHook?: string; isOurToken?: boolean } = {
+    const result: PoolInfo & { poolHook?: string; isOurToken?: boolean; poolKey?: any } = {
       poolId,
       lpFee: slot0.lpFee,
       tick: slot0.tick,
       liquidity: liquidity.toString(),
       sqrtPriceX96: slot0.sqrtPriceX96.toString(),
     };
-    
-    // If this is our token, include the hook address for direct pool key construction
-    if (data.isOurToken && data.poolHook) {
-      (result as any).poolHook = data.poolHook;
-      (result as any).isOurToken = true;
-      console.log("Using known hook from database:", data.poolHook);
+
+    if (data.isOurToken) {
+      result.isOurToken = true;
+      if (data.poolHook) result.poolHook = data.poolHook;
+      if (data.poolKey) result.poolKey = data.poolKey;
+      console.log("Pool key from DB:", data.poolKey);
     }
-    
+
     return result;
   } catch (error) {
     console.error("Error fetching pool info:", error);
@@ -286,12 +264,12 @@ export async function getBaseQuote(
     const actualTokenOut = tokenOutAddress === ethers.constants.AddressZero ? WETH : tokenOutAddress;
 
     // Determine which token is the Clanker token (not WETH)
-    const clankerToken = actualTokenIn.toLowerCase() === WETH.toLowerCase() 
+    const nonWethToken = actualTokenIn.toLowerCase() === WETH.toLowerCase() 
       ? actualTokenOut 
       : actualTokenIn;
 
-    // Get pool info from Clanker API (includes hook address for our tokens)
-    const poolInfo = poolId ? null : await getPoolInfoFromClanker(clankerToken, provider);
+    // Always fetch pool info from API to get hook address (even if poolId is known)
+    const poolInfo = await getPoolInfoFromApi(nonWethToken, provider);
     const actualPoolId = poolId || poolInfo?.poolId;
     
     if (!actualPoolId) {
@@ -300,12 +278,18 @@ export async function getBaseQuote(
     }
 
     console.log("Pool ID:", actualPoolId);
-    
-    // Check if we have the hook address from our database (for ClankerV4 tokens)
+    console.log("Pool info from API:", poolInfo ? { poolHook: (poolInfo as any)?.poolHook, isOurToken: (poolInfo as any)?.isOurToken, poolKey: (poolInfo as any)?.poolKey } : "null/failed");
+
+    // Check if we have the hook address from our database
     const knownHook = (poolInfo as any)?.poolHook;
     const isOurToken = (poolInfo as any)?.isOurToken;
+    // Also check if API returned a full pool key we can use directly
+    const apiPoolKey = (poolInfo as any)?.poolKey;
     if (knownHook) {
       console.log("Known hook from database:", knownHook);
+    }
+    if (apiPoolKey) {
+      console.log("Pool key from API:", apiPoolKey);
     }
 
     const parsedAmount = ethers.utils.parseUnits(amountIn, tokenInDecimals);
@@ -321,88 +305,21 @@ export async function getBaseQuote(
       }
     }
 
-    // Discover the pool key by trying combinations
-    // Extended tick spacings and fees to cover more pool configurations
-    const possibleTickSpacings = [200, 60, 100, 10, 1, 50, 20, 40];
-    const possibleEthOptions = [WETH];
-    // Extended fees including more common Uniswap V4 fee tiers
-    const possibleFees = [DYNAMIC_FEE_FLAG, 3000, 10000, 500, 100, 1000, 5000, 2500];
-    const nonEthToken = clankerToken;
-    
-    let discoveredPoolKey: any = null;
-    
-    // Check if the pool ID looks valid (should be 66 chars including 0x for a keccak256 hash)
-    if (actualPoolId.length !== 66) {
-      console.warn("Pool ID appears invalid (not a keccak256 hash):", actualPoolId);
-      console.log("Attempting to compute pool ID from token addresses...");
-    }
-    
-    // If we have a known hook from our database, try it first
-    const hooksToTry = knownHook 
-      ? [knownHook, ...CLANKER_HOOKS.filter(h => h.toLowerCase() !== knownHook.toLowerCase())]
-      : CLANKER_HOOKS;
-    
-    outerLoop:
-    for (const ethOption of possibleEthOptions) {
-      const testCurrency0 = ethOption.toLowerCase() < nonEthToken.toLowerCase() ? ethOption : nonEthToken;
-      const testCurrency1 = ethOption.toLowerCase() < nonEthToken.toLowerCase() ? nonEthToken : ethOption;
-      
-      for (const testFee of possibleFees) {
-        for (const ts of possibleTickSpacings) {
-          for (const hook of hooksToTry) {
-            const computedPoolId = ethers.utils.keccak256(
-              ethers.utils.defaultAbiCoder.encode(
-                ["address", "address", "uint24", "int24", "address"],
-                [testCurrency0, testCurrency1, testFee, ts, hook]
-              )
-            );
-            if (computedPoolId.toLowerCase() === actualPoolId.toLowerCase()) {
-              discoveredPoolKey = {
-                currency0: testCurrency0,
-                currency1: testCurrency1,
-                fee: testFee,
-                tickSpacing: ts,
-                hooks: hook,
-              };
-              console.log("Discovered pool key:", discoveredPoolKey);
-              break outerLoop;
-            }
-          }
-        }
-      }
+    // Use pool key from API (stored at deploy time — no brute-force needed)
+    if (!apiPoolKey || !apiPoolKey.hooks) {
+      console.error("Pool key not available from API. Token may not be in our database or pool_hook is missing.");
+      return null;
     }
 
-    // If pool ID doesn't match any combination, try using the most common Clanker config
-    // Also update actualPoolId to use the computed one for fallback calls
-    let effectivePoolId = actualPoolId;
-    
-    if (!discoveredPoolKey) {
-      console.warn("Could not discover pool key for pool ID:", actualPoolId);
-      console.log("Trying default Clanker pool configuration...");
-      
-      // Try default Clanker configuration: dynamic fee, tick spacing 200, with Clanker hook
-      const testCurrency0 = WETH.toLowerCase() < nonEthToken.toLowerCase() ? WETH : nonEthToken;
-      const testCurrency1 = WETH.toLowerCase() < nonEthToken.toLowerCase() ? nonEthToken : WETH;
-      
-      // Use the most common Clanker hook (StaticFeeV2)
-      discoveredPoolKey = {
-        currency0: testCurrency0,
-        currency1: testCurrency1,
-        fee: DYNAMIC_FEE_FLAG,
-        tickSpacing: 200,
-        hooks: CLANKER_HOOKS[0], // ClankerHookStaticFeeV2
-      };
-      
-      // Compute the pool ID for this default config - USE THIS for all subsequent calls
-      effectivePoolId = ethers.utils.keccak256(
-        ethers.utils.defaultAbiCoder.encode(
-          ["address", "address", "uint24", "int24", "address"],
-          [discoveredPoolKey.currency0, discoveredPoolKey.currency1, discoveredPoolKey.fee, discoveredPoolKey.tickSpacing, discoveredPoolKey.hooks]
-        )
-      );
-      console.log("Using default pool key with computed ID:", effectivePoolId);
-      console.log("Default pool key:", discoveredPoolKey);
-    }
+    const discoveredPoolKey = {
+      currency0: apiPoolKey.currency0,
+      currency1: apiPoolKey.currency1,
+      fee: apiPoolKey.fee,
+      tickSpacing: apiPoolKey.tickSpacing,
+      hooks: apiPoolKey.hooks,
+    };
+    const effectivePoolId = actualPoolId;
+    console.log("Pool key:", discoveredPoolKey);
 
     // Determine swap direction based on discovered pool key
     const isWethIn = actualTokenIn.toLowerCase() === WETH.toLowerCase();
@@ -411,23 +328,9 @@ export async function getBaseQuote(
     console.log("Is WETH In:", isWethIn);
     console.log("Zero For One:", zeroForOne);
 
-    // Prepare hook data for Clanker hooks
-    // Clanker hooks expect: abi.encode(address referrer, bytes data)
-    const isClankerHook = CLANKER_HOOKS.some(
-      hook => hook.toLowerCase() === discoveredPoolKey.hooks.toLowerCase() && hook !== ZERO_ADDRESS
-    );
-    
-    // For quoter, we'll try multiple hook data formats
-    const hookDataFormats = isClankerHook ? [
-      // Try empty first (some hooks don't need data for quotes)
-      "0x",
-      // Then try the Clanker format with zero referrer
-      ethers.utils.defaultAbiCoder.encode(["address", "bytes"], [ethers.constants.AddressZero, "0x"]),
-      // Try with just zero bytes
-      "0x00",
-    ] : ["0x"];
-    
-    console.log("Is Clanker hook:", isClankerHook, "Hook:", discoveredPoolKey.hooks);
+    // Hook data for quoter — Doppler hooks use empty hook data
+    const hookDataFormats = ["0x", "0x00"];
+    console.log("Hook:", discoveredPoolKey.hooks);
 
     // Use the V4 Quoter contract for accurate quote
     const quoter = new ethers.Contract(QUOTER, QUOTER_ABI, provider);
@@ -686,20 +589,8 @@ export async function executeBaseSwap(
     const v4Planner = new V4Planner();
     const routePlanner = new RoutePlanner();
 
-    // Check if this is a Clanker hook (any of the known Clanker hook addresses)
-    const isClankerHook = CLANKER_HOOKS.some(
-      hook => hook.toLowerCase() === poolKey.hooks.toLowerCase() && hook !== ZERO_ADDRESS
-    );
-    
-    // For Clanker hooks, we need to encode the hook data properly
-    let hookData = "0x";
-    if (isClankerHook) {
-      hookData = ethers.utils.defaultAbiCoder.encode(
-        ["address", "bytes"],
-        [ethers.constants.AddressZero, "0x"]
-      );
-      console.log("Using Clanker hook data for hook:", poolKey.hooks);
-    }
+    // Doppler hooks use empty hook data
+    const hookData = "0x";
 
     // Build the swap config object using pool key from quote
     const swapConfig = {
@@ -851,7 +742,7 @@ export async function executeBaseSwap(
     
     // Check for specific error types
     if (errorData && typeof errorData === "string") {
-      // Clanker hook error 0x8b063d73 (insufficient output/slippage)
+      // Hook error 0x8b063d73 (insufficient output/slippage)
       if (errorData.startsWith("0x8b063d73")) {
         errorMessage = "Swap failed: Insufficient output amount. Try increasing your swap amount or slippage tolerance. Minimum recommended: 0.001 ETH.";
       }

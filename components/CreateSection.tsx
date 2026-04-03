@@ -353,9 +353,11 @@ export default function CreateSection({
   // Resolve referral code to wallet address
   useEffect(() => {
     if (referralCode) {
+      console.log("[CreateSection] Resolving referral code:", referralCode);
       fetch(`/api/referral/lookup?code=${referralCode}`)
         .then((res) => res.json())
         .then((data) => {
+          console.log("[CreateSection] Referral lookup result:", data);
           if (data.found) {
             setReferrerWallet(data.walletAddress);
           }
@@ -404,7 +406,12 @@ export default function CreateSection({
     fetch("/api/link-twitter", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ privyUserId, walletAddress: wallet, twitterHandle: twitterUsername, twitterUserId }),
+      body: JSON.stringify({
+        privyUserId,
+        walletAddress: wallet,
+        twitterHandle: twitterUsername,
+        twitterUserId,
+      }),
     }).catch(() => {});
   }, [user?.id, user?.wallet?.address, twitterAccount]);
 
@@ -598,7 +605,9 @@ export default function CreateSection({
 
           const uploadRes = await fetch("/api/upload-image", {
             method: "POST",
-            headers: imgAuthToken ? { Authorization: `Bearer ${imgAuthToken}` } : {},
+            headers: imgAuthToken
+              ? { Authorization: `Bearer ${imgAuthToken}` }
+              : {},
             body: formData,
           });
 
@@ -622,7 +631,9 @@ export default function CreateSection({
 
           const uploadRes = await fetch("/api/upload-image", {
             method: "POST",
-            headers: imgAuthToken2 ? { Authorization: `Bearer ${imgAuthToken2}` } : {},
+            headers: imgAuthToken2
+              ? { Authorization: `Bearer ${imgAuthToken2}` }
+              : {},
             body: formData,
           });
 
@@ -656,9 +667,11 @@ export default function CreateSection({
         referrerWallet &&
         referrerWallet.toLowerCase() === creatorWallet.toLowerCase();
       const effectiveReferrer =
-        referrerWallet && !isTemplateToken && !isSelfReferral
+        referrerWallet && !isSelfReferral
           ? referrerWallet
           : undefined;
+
+      console.log("[CreateSection] Deploy with referral:", { referralCode, referrerWallet, effectiveReferrer, isSelfReferral });
 
       const deployResult = await deployToken({
         name: appName,
@@ -680,6 +693,7 @@ export default function CreateSection({
               vaultAmount: vaultPercentage,
               lockupDays: vaultLockupDays,
               vestingDays: vaultVestingDays || undefined,
+              recipient: rewardAddress || creatorWallet,
             }
           : undefined,
         referrerWallet: effectiveReferrer,
@@ -729,7 +743,9 @@ export default function CreateSection({
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            ...(ideaAuthToken ? { Authorization: `Bearer ${ideaAuthToken}` } : {}),
+            ...(ideaAuthToken
+              ? { Authorization: `Bearer ${ideaAuthToken}` }
+              : {}),
           },
           body: JSON.stringify({
             tokenAddress,
@@ -1386,11 +1402,16 @@ export default function CreateSection({
                         <div className="text-xs leading-relaxed font-medium">
                           <p className="mb-2">
                             Once your token hits{" "}
-                            <strong>${Number(process.env.NEXT_PUBLIC_VOLUME_THRESHOLD || "1").toLocaleString()}</strong>
-                            {" "}in 24h trading volume, we&apos;ll
-                            build and launch your app for you, automatically and
-                            for free. Our AI is designed to build onchain apps
-                            with monetisation built in.
+                            <strong>
+                              $
+                              {Number(
+                                process.env.NEXT_PUBLIC_VOLUME_THRESHOLD || "1",
+                              ).toLocaleString()}
+                            </strong>{" "}
+                            in 24h trading volume, we&apos;ll build and launch
+                            your app for you, automatically and for free. Our AI
+                            is designed to build onchain apps with monetisation
+                            built in.
                           </p>
                           <p>
                             Once your app preview is live, you'll connect Privy
@@ -1533,62 +1554,85 @@ export default function CreateSection({
                       </div>
 
                       <div className="space-y-1.5">
-                        <FieldLabel label="Token Revenue" />
-                        <div className="grid grid-cols-3 gap-4">
-                          <div className="p-3 bg-bg-secondary/40 border border-border rounded-2xl text-center">
-                            <span className="text-xs text-text-muted block mb-1">
-                              Creator
-                            </span>
-                            <span className="text-sm font-bold text-text">
-                              40%
-                            </span>
+                        <FieldLabel label="Token Trading Fee Split (1%)" />
+                        <p className="text-xs text-text-muted mb-2">
+                          A 1% fee is collected on every trade. The platform takes its share first,
+                          then the remaining portion is split among the recipients.
+                        </p>
+                        {referrerWallet ? (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                              <span className="text-xs text-text-muted">Platform</span>
+                              <span className="text-sm font-bold text-text">40%</span>
+                            </div>
+                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                              <span className="text-xs text-text-muted">Creator (you)</span>
+                              <span className="text-sm font-bold text-text">42%</span>
+                            </div>
+                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                              <span className="text-xs text-text-muted">MINI Buyback</span>
+                              <span className="text-sm font-bold text-text">10%</span>
+                            </div>
+                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                              <span className="text-xs text-text-muted">Referrer</span>
+                              <span className="text-sm font-bold text-text">5%</span>
+                            </div>
+                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                              <span className="text-xs text-text-muted">Doppler Protocol</span>
+                              <span className="text-sm font-bold text-text">3%</span>
+                            </div>
                           </div>
-                          <div className="p-3 bg-bg-secondary/40 border border-border rounded-2xl text-center">
-                            <span className="text-xs text-text-muted block mb-1">
-                              MINI Buyback
-                            </span>
-                            <span className="text-sm font-bold text-text">
-                              10%
-                            </span>
+                        ) : (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                              <span className="text-xs text-text-muted">Platform</span>
+                              <span className="text-sm font-bold text-text">45%</span>
+                            </div>
+                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                              <span className="text-xs text-text-muted">Creator (you)</span>
+                              <span className="text-sm font-bold text-text">42.25%</span>
+                            </div>
+                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                              <span className="text-xs text-text-muted">MINI Buyback</span>
+                              <span className="text-sm font-bold text-text">10%</span>
+                            </div>
+                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                              <span className="text-xs text-text-muted">Doppler Protocol</span>
+                              <span className="text-sm font-bold text-text">2.75%</span>
+                            </div>
                           </div>
-                          <div className="p-3 bg-bg-secondary/40 border border-border rounded-2xl text-center">
-                            <span className="text-xs text-text-muted block mb-1">
-                              Platform
-                            </span>
-                            <span className="text-sm font-bold text-text">
-                              50%
-                            </span>
-                          </div>
-                        </div>
+                        )}
                         <p className="text-xs text-text-muted/50 mt-1">
-                          Fee splits are set by the contract and cannot be
-                          changed.
+                          Fee splits are set on-chain at deployment and cannot be changed.
                         </p>
                       </div>
 
                       <div className="space-y-1.5">
                         <FieldLabel label="App Revenue" />
-                        <div className="grid grid-cols-2 gap-4">
-                          <div className="p-3 bg-bg-secondary/40 border border-border rounded-2xl text-center">
-                            <span className="text-xs text-text-muted block mb-1">
-                              Creator
-                            </span>
-                            <span className="text-sm font-bold text-text">
-                              90%
-                            </span>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-text-muted">Launchpad Creator</span>
+                            <span className="text-sm font-bold text-text">42.75%</span>
                           </div>
-                          <div className="p-3 bg-bg-secondary/40 border border-border rounded-2xl text-center">
-                            <span className="text-xs text-text-muted block mb-1">
-                              {tokenSymbol || "Token"} Buyback
-                            </span>
-                            <span className="text-sm font-bold text-text">
-                              10%
-                            </span>
+                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-text-muted">Token Creator</span>
+                            <span className="text-sm font-bold text-text">38%</span>
+                          </div>
+                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-text-muted">Platform</span>
+                            <span className="text-sm font-bold text-text">10%</span>
+                          </div>
+                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-text-muted">MINI Buyback</span>
+                            <span className="text-sm font-bold text-text">4.75%</span>
+                          </div>
+                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-text-muted">Doppler Protocol</span>
+                            <span className="text-sm font-bold text-text">4.5%</span>
                           </div>
                         </div>
                         <p className="text-xs text-text-muted/50 mt-1">
-                          Fee splits are set by the contract and cannot be
-                          changed.
+                          App revenue splits apply to tokens launched within your launchpad.
                         </p>
                       </div>
                     </>
@@ -1856,24 +1900,7 @@ export default function CreateSection({
                       </div>
                     )}
 
-                    <SectionHeader
-                      title="Initial Buy (optional)"
-                      isOpen={showInitialBuy}
-                      onToggle={() => setShowInitialBuy(!showInitialBuy)}
-                    />
-                    {showInitialBuy && (
-                      <div className="pt-1 animate-in fade-in slide-in-from-top-2">
-                        <input
-                          type="number"
-                          step="0.001"
-                          min="0"
-                          placeholder="ETH Amount"
-                          value={devBuyAmount}
-                          onChange={(e) => setDevBuyAmount(e.target.value)}
-                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm"
-                        />
-                      </div>
-                    )}
+                    {/* Initial Buy hidden — Doppler has no atomic DevBuy, creators buy via swap modal */}
 
                     <SectionHeader
                       title="Token Vesting (optional)"

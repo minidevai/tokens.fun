@@ -28,8 +28,10 @@ interface TokenFormData {
   // Builder Social Links
   builderSocialUrls: string[];
 
-  // Image (Cloudinary URL)
+  // Image (Cloudinary URL for display)
   imageUrl: string;
+  // IPFS metadata URI for on-chain tokenURI (set after upload)
+  tokenURI: string;
 
   // Context (Social Provenance)
   contextInterface: string;
@@ -61,6 +63,7 @@ const initialFormData: TokenFormData = {
   socialMediaUrls: [""],
   builderSocialUrls: [""],
   imageUrl: "",
+  tokenURI: "",
   contextInterface: "Tokens",
   contextPlatform: "",
   contextMessageId: "",
@@ -92,6 +95,23 @@ export function ClankerTokenModal({ open, onClose }: Props) {
     clearError,
   } = useTokenDeployment();
   const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } = useEnsureBaseNetwork();
+
+  // Read referral from URL ?ref= param
+  const [referrerWallet, setReferrerWallet] = useState<string | null>(null);
+  const [referralCode, setReferralCode] = useState<string | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const refCode = params.get("ref");
+    if (refCode) {
+      setReferralCode(refCode);
+      fetch(`/api/referral/lookup?code=${encodeURIComponent(refCode)}`)
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (data?.walletAddress) setReferrerWallet(data.walletAddress);
+        })
+        .catch(() => {});
+    }
+  }, []);
 
   const [formData, setFormData] = useState<TokenFormData>(initialFormData);
   const [error, setError] = useState<string | null>(null);
@@ -191,6 +211,9 @@ export function ClankerTokenModal({ open, onClose }: Props) {
     try {
       const formDataUpload = new FormData();
       formDataUpload.append("file", file);
+      // Include name/symbol for IPFS metadata JSON
+      formDataUpload.append("name", formData.name || "");
+      formDataUpload.append("symbol", formData.symbol || "");
 
       const modalAuthToken = await getAccessToken();
       const response = await fetch("/api/upload-image", {
@@ -206,6 +229,10 @@ export function ClankerTokenModal({ open, onClose }: Props) {
 
       const data = await response.json();
       updateField("imageUrl", data.url);
+      // Store IPFS tokenURI for on-chain use (Doppler DERC20)
+      if (data.tokenURI) {
+        updateField("tokenURI", data.tokenURI);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to upload image");
     } finally {
@@ -263,6 +290,9 @@ export function ClankerTokenModal({ open, onClose }: Props) {
       description: formData.description || undefined,
       socialMediaUrls: formData.socialMediaUrls.filter((url) => url.trim()),
       imageUrl: formData.imageUrl || undefined,
+      tokenURI: formData.tokenURI || undefined,
+      referrerWallet: referrerWallet || undefined,
+      referralCode: referralCode || undefined,
       context: {
         interface: formData.contextInterface,
         platform: formData.contextPlatform || undefined,
@@ -277,12 +307,6 @@ export function ClankerTokenModal({ open, onClose }: Props) {
             vaultAmount: parseFloat(formData.vaultAmount),
             lockupDays: parseInt(formData.lockupDays),
             ...(formData.vestingDays && { vestingDays: parseInt(formData.vestingDays) }),
-          }
-        : undefined,
-      sniperTax: formData.enableSniperTax
-        ? {
-            taxRate: parseFloat(formData.sniperTaxRate),
-            taxDuration: parseInt(formData.sniperTaxDuration),
           }
         : undefined,
     });
