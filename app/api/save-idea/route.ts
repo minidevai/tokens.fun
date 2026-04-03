@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
           .set({ minidevIdeaId: resolvedIdeaId })
           .where(
             and(
-              eq(deployedTokens.tokenAddress, body.tokenAddress as string),
+              eq(deployedTokens.tokenAddress, (body.tokenAddress as string).toLowerCase()),
               eq(deployedTokens.deployerAddress, verifiedUser.walletAddress),
             )
           );

@@ -105,7 +105,7 @@ export default function PrivacyPage() {
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>
                 third-party websites, wallets, protocols, or services (e.g.,
-                Uniswap, Clanker, Farcaster, Anthropic)
+                Uniswap, Doppler, Farcaster, Anthropic)
               </span>
             </li>
             <li className="flex items-start text-text-muted">
@@ -900,7 +900,7 @@ export default function PrivacyPage() {
             </li>
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
-              <span>Blockchain protocols (Uniswap, Clanker)</span>
+              <span>Blockchain protocols (Uniswap, Doppler)</span>
             </li>
             <li className="flex items-start text-text-muted">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>

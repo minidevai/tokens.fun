@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { deployedTokens, users, referralCodes } from "@/db/schema";
 import { nanoid } from "nanoid";
 import { eq, or } from "drizzle-orm";
-import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
+import { DOPPLER_CONTRACTS as CLANKER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 import { verifyDeploymentOnChain } from "@/lib/auth/verifyOnChain";
 
@@ -46,6 +46,7 @@ interface SaveDeploymentRequest {
     decayFilterBps?: number;
   };
   rewardRecipients?: { recipient: string; admin: string; bps: number }[];
+  beneficiaries?: { address: string; sharePercent: number }[];
   
   // MEV protection
   mevModule?: string;
@@ -60,6 +61,7 @@ interface SaveDeploymentRequest {
   vaultPercentage?: number;
   vaultLockupDays?: number;
   vaultVestingDays?: number;
+  vaultRecipient?: string;
   
   // Dev buy
   devBuyEthAmount?: string;
@@ -143,21 +145,11 @@ export async function POST(request: NextRequest) {
       };
     }
 
-    // Override social fields with Privy-verified data
-    if (verifiedUser.linkedTwitter) {
-      body.creatorTwitterHandle = verifiedUser.linkedTwitter.username;
-      body.creatorTwitterUserId = verifiedUser.linkedTwitter.subject;
-    } else {
-      body.creatorTwitterHandle = null;
-      body.creatorTwitterUserId = null;
-    }
-    if (verifiedUser.linkedFarcaster) {
-      body.creatorFarcasterUsername = verifiedUser.linkedFarcaster.username;
-      body.creatorFarcasterFid = verifiedUser.linkedFarcaster.fid;
-    } else {
-      body.creatorFarcasterUsername = null;
-      body.creatorFarcasterFid = null;
-    }
+    // Social accounts — ALWAYS from Privy, never from body
+    const verifiedTwitterHandle = verifiedUser.linkedTwitter?.username ?? null;
+    const verifiedTwitterUserId = verifiedUser.linkedTwitter?.subject ?? null;
+    const verifiedFarcasterUsername = verifiedUser.linkedFarcaster?.username ?? null;
+    const verifiedFarcasterFid = verifiedUser.linkedFarcaster?.fid ?? null;
 
     // Set Sentry context so every error in this request includes token info
     Sentry.setContext("deployment", {
@@ -325,9 +317,17 @@ export async function POST(request: NextRequest) {
     const PLATFORM_WALLET = (process.env.NEXT_PUBLIC_ADMIN_WALLET || "0xc8A889577446153e28D42254B75238Ae31EC7D57").toLowerCase();
     const BUYBACK_WALLET = (process.env.NEXT_PUBLIC_BUYBACK_WALLET || "0x6DCeEAFA8b06977e5bD2F2D9B0cF949f640f47D1").toLowerCase();
 
+    // Collect all addresses that need on-chain share/vesting verification:
+    // creator wallet (may differ from deployer), referrer, vault recipient
+    const addressesToVerify: string[] = [];
+    if (body.userWalletAddress) addressesToVerify.push(body.userWalletAddress);
+    if (body.referrerWallet) addressesToVerify.push(body.referrerWallet);
+    if (body.vaultRecipient) addressesToVerify.push(body.vaultRecipient);
+
     const onChainData = await verifyDeploymentOnChain(
       body.txHash as `0x${string}`,
       verifiedUser.walletAddress,
+      addressesToVerify,
     );
 
     if ("error" in onChainData) {
@@ -338,42 +338,73 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate reward recipients include platform + buyback wallets
-    if (onChainData.rewardRecipients.length > 0) {
-      if (!onChainData.rewardRecipients.includes(PLATFORM_WALLET)) {
-        console.warn(`[save-deployment] BLOCKED: on-chain reward recipients missing platform wallet. User: ${verifiedUser.privyUserId}`);
-        return NextResponse.json(
-          { error: "Invalid reward configuration — platform wallet is required on-chain." },
-          { status: 403 },
-        );
-      }
-      if (!onChainData.rewardRecipients.includes(BUYBACK_WALLET)) {
-        console.warn(`[save-deployment] BLOCKED: on-chain reward recipients missing buyback wallet. User: ${verifiedUser.privyUserId}`);
-        return NextResponse.json(
-          { error: "Invalid reward configuration — buyback wallet is required on-chain." },
-          { status: 403 },
-        );
-      }
-    }
-
-    // Use on-chain data for all contract-related fields — never trust body
+    // On-chain verification proves: tx happened, token address is real, deployer matches.
+    // Doppler's Airlock Create event only emits: asset, numeraire, initializer, poolOrHook.
+    // Name/symbol/poolId/rewardRecipients are NOT in the event — accept from body.
+    // The on-chain tokenAddress is the trust anchor.
     const verifiedTokenAddress = onChainData.tokenAddress;
     const verifiedTokenAdmin = onChainData.tokenAdmin;
+    const verifiedPoolHook = onChainData.poolHook;
+    const verifiedPairedToken = onChainData.pairedToken;
+
+    // All from on-chain — name/symbol read from DERC20 contract, poolId computed from pool key
     const verifiedName = onChainData.tokenName;
     const verifiedSymbol = onChainData.tokenSymbol;
-    const verifiedImageUrl = onChainData.tokenImage;
-    const verifiedPoolHook = onChainData.poolHook;
+    const verifiedImageUrl = onChainData.tokenImage || body.imageUrl; // image is IPFS URI, not in events
     const verifiedPoolId = onChainData.poolId;
-    const verifiedPairedToken = onChainData.pairedToken;
-    const verifiedLocker = onChainData.locker;
-    const verifiedMevModule = onChainData.mevModule;
-    const verifiedRewardRecipients = onChainData.rewardRecipients.map((r, i) => ({
-      recipient: r,
-      admin: r, // admin is the same as recipient from on-chain data
-      bps: onChainData.rewardBps[i] || 0,
-    }));
+    const verifiedLocker = onChainData.locker || null;
+    const verifiedMevModule = onChainData.mevModule || null;
+    const verifiedVesting = onChainData.vesting;
+
+    if (!verifiedName || !verifiedSymbol) {
+      return NextResponse.json(
+        { error: "Could not verify token name/symbol on-chain" },
+        { status: 403 },
+      );
+    }
+    if (!verifiedPoolId) {
+      return NextResponse.json(
+        { error: "Could not verify pool on-chain. The pool may not be initialized." },
+        { status: 403 },
+      );
+    }
+
+    // CRITICAL: Verify the buybackDst (treasury) is our platform wallet
+    // Reject if we can't read it OR if it doesn't match — never silently pass
+    if (!onChainData.buybackDst) {
+      console.warn(`[save-deployment] BLOCKED: could not verify buybackDst on-chain. User: ${verifiedUser.privyUserId}`);
+      return NextResponse.json(
+        { error: "Could not verify treasury address on-chain." },
+        { status: 403 },
+      );
+    }
+    if (onChainData.buybackDst !== PLATFORM_WALLET) {
+      console.warn(`[save-deployment] BLOCKED: buybackDst ${onChainData.buybackDst} does not match platform wallet ${PLATFORM_WALLET}. User: ${verifiedUser.privyUserId}`);
+      return NextResponse.json(
+        { error: "Invalid treasury configuration — token not deployed with correct platform wallet." },
+        { status: 403 },
+      );
+    }
+
+    // Build reward recipients from on-chain beneficiary data
+    // The on-chain verification already read shares for known addresses (deployer, Doppler protocol)
+    // Also verify any additional addresses the client claims (buyback, referrer)
+    const verifiedRewardRecipients: { recipient: string; admin: string; bps: number }[] = [];
+
+    // Add on-chain verified beneficiaries
+    for (const b of onChainData.beneficiaries) {
+      verifiedRewardRecipients.push({
+        recipient: b.address,
+        admin: b.address,
+        bps: Math.round(b.sharePercent * 100),
+      });
+    }
+
+    // Only store on-chain verified beneficiaries — never trust client body
+    // The on-chain beneficiaries list comes from getShares() calls in verifyOnChain
 
     console.log(`[save-deployment] On-chain verified: token=${verifiedTokenAddress}, admin=${verifiedTokenAdmin}, deployer=${onChainData.msgSender}`);
+    console.log(`[save-deployment] Beneficiaries: ${verifiedRewardRecipients.length} (${onChainData.beneficiaries.length} on-chain, buybackDst: ${onChainData.buybackDst || "none"})`);
 
     // ── Verify referral code server-side ──────────────────────────────
     let verifiedReferralCode: string | null = null;
@@ -422,14 +453,14 @@ export async function POST(request: NextRequest) {
 
         // Pool & contract info — ALL FROM ON-CHAIN
         pairedToken: verifiedPairedToken,
-        poolId: verifiedPoolId || null,
+        poolId: verifiedPoolId,
         poolHook: verifiedPoolHook,
         locker: verifiedLocker,
 
         // Fee configuration — type inferred from on-chain hook, config from body (informational)
         feeType: body.feeType || "dynamic",
         feeConfig: body.feeConfig || null,
-        rewardRecipients: verifiedRewardRecipients.length > 0 ? verifiedRewardRecipients : body.rewardRecipients || null,
+        rewardRecipients: verifiedRewardRecipients,
 
         // MEV protection — FROM ON-CHAIN
         mevModule: verifiedMevModule || null,
@@ -439,11 +470,30 @@ export async function POST(request: NextRequest) {
         extensions: body.extensions || null,
         extensionsSupply: body.extensionsSupply || null,
 
-        // Vault
-        vaultAddress: body.vaultAddress || null,
-        vaultPercentage: body.vaultPercentage || null,
-        vaultLockupSeconds: body.vaultLockupDays ? body.vaultLockupDays * 24 * 60 * 60 : null,
-        vaultVestingSeconds: body.vaultVestingDays ? body.vaultVestingDays * 24 * 60 * 60 : null,
+        // Vault — percentage & recipient from on-chain, durations cross-checked
+        // On-chain vestingDuration = cliff + linear vesting (total).
+        // We store cliff (lockup) and linear vesting separately for display.
+        // Verify: body lockup + vesting must equal on-chain total. If mismatch, use on-chain total as lockup.
+        vaultAddress: verifiedVesting?.recipient || null,
+        vaultPercentage: verifiedVesting ? Math.round(verifiedVesting.vestingPercentage) : null,
+        vaultLockupSeconds: (() => {
+          if (!verifiedVesting) return null;
+          const bodyLockupSec = body.vaultLockupDays ? Number(body.vaultLockupDays) * 86400 : 0;
+          const bodyVestingSec = body.vaultVestingDays ? Number(body.vaultVestingDays) * 86400 : 0;
+          const bodyTotal = bodyLockupSec + bodyVestingSec;
+          // If body total matches on-chain, trust the split; otherwise store on-chain total as lockup
+          if (bodyTotal === verifiedVesting.vestingDurationSeconds) return bodyLockupSec;
+          return verifiedVesting.vestingDurationSeconds;
+        })(),
+        vaultVestingSeconds: (() => {
+          if (!verifiedVesting) return null;
+          const bodyLockupSec = body.vaultLockupDays ? Number(body.vaultLockupDays) * 86400 : 0;
+          const bodyVestingSec = body.vaultVestingDays ? Number(body.vaultVestingDays) * 86400 : 0;
+          const bodyTotal = bodyLockupSec + bodyVestingSec;
+          // Only store vesting separately if body total matches on-chain
+          if (bodyTotal === verifiedVesting.vestingDurationSeconds) return bodyVestingSec || null;
+          return null;
+        })(),
 
         // Dev buy
         devBuyEthAmount: body.devBuyEthAmount || null,
@@ -471,11 +521,11 @@ export async function POST(request: NextRequest) {
         referralCode: verifiedReferralCode,
         referrerWallet: verifiedReferrerWallet,
 
-        // Creator social accounts
-        creatorFarcasterFid: body.creatorFarcasterFid || null,
-        creatorFarcasterUsername: body.creatorFarcasterUsername || null,
-        creatorTwitterHandle: body.creatorTwitterHandle || null,
-        creatorTwitterUserId: body.creatorTwitterUserId || null,
+        // Creator social accounts — from Privy verification, never body
+        creatorFarcasterFid: verifiedFarcasterFid,
+        creatorFarcasterUsername: verifiedFarcasterUsername,
+        creatorTwitterHandle: verifiedTwitterHandle,
+        creatorTwitterUserId: verifiedTwitterUserId,
       });
     } catch (dbError) {
       Sentry.captureException(dbError, {
