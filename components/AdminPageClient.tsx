@@ -9,8 +9,8 @@ import { BsTwitterX } from "react-icons/bs";
 import { FiGlobe } from "react-icons/fi";
 import { ethers } from "ethers";
 import AdminCard from "@/components/AdminCard";
-import { useClankerAdmin } from "@/hooks/useClankerAdmin";
-import { CLANKER_CONTRACTS } from "@/lib/contracts/clankerContracts";
+import { useDopplerAdmin as useClankerAdmin } from "@/hooks/useDopplerAdmin";
+import { DOPPLER_CONTRACTS as CLANKER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 
 interface TokenData {
   name: string;
@@ -22,7 +22,6 @@ interface TokenData {
   twitterUrl?: string;
   farcasterUrl?: string;
   telegramUrl?: string;
-  // ClankerV4 specific fields
   isOurToken?: boolean;
   tokenAdmin?: string;
   deployerAddress?: string;
@@ -32,6 +31,7 @@ interface TokenData {
   feeType?: string;
   txHash?: string;
   description?: string;
+  rewardRecipients?: { recipient: string; admin: string; bps: number }[];
 }
 
 interface AdminPageClientProps {
@@ -69,6 +69,7 @@ export default function AdminPageClient({
     vaultInfo,
     claimableFees,
     totalClaimableFees,
+    hasPendingFees,
     tokenBalance,
     tokenSymbol,
     tokenDecimals,
@@ -85,7 +86,7 @@ export default function AdminPageClient({
     isVaultAdmin,
     refresh,
     clearTxState,
-  } = useClankerAdmin(tokenAddress, tokenData.locker);
+  } = useClankerAdmin(tokenAddress, tokenData.poolId, tokenData.rewardRecipients, tokenData.poolHook);
 
   // Local state for form inputs
   const [selectedRecipientIndices, setSelectedRecipientIndices] = useState<
@@ -396,17 +397,14 @@ export default function AdminPageClient({
 
                   <button
                     onClick={() => claimAllFees(selectedFeeToken)}
-                    disabled={
-                      txPending ||
-                      (selectedFeeToken === "weth"
-                        ? totalClaimableFees.wethFees === BigInt(0)
-                        : totalClaimableFees.tokenFees === BigInt(0))
-                    }
+                    disabled={txPending || !hasPendingFees}
                     className="w-full px-6 py-3 bg-primary text-white font-semibold rounded-full text-sm hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
                   >
                     {txPending
-                      ? "Claiming..."
-                      : "Claim Fees for All Recipients"}
+                      ? "Collecting..."
+                      : hasPendingFees
+                        ? "Collect Fees"
+                        : "No Pending Fees"}
                   </button>
 
                   {txHash && (

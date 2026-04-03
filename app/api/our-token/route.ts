@@ -61,6 +61,8 @@ export async function GET(request: NextRequest) {
         pairedToken: token.pairedToken,
         mevModule: token.mevModule,
         blockNumber: token.blockNumber?.toString(),
+        // Reward/beneficiary recipients
+        rewardRecipients: token.rewardRecipients,
         // Creator social fields
         creatorFarcasterFid: token.creatorFarcasterFid,
         creatorFarcasterUsername: token.creatorFarcasterUsername,
