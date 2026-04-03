@@ -50,19 +50,17 @@ export default function Navbar() {
             <FoundersButton />
           </div>
 
-          {/* Desktop Search Bar (Hidden on Mobile/SM) */}
-          <div className="flex-1 hidden lg:block">
-            <SearchBar />
-          </div>
-
-          {/* RIGHT SIDE: DESKTOP (lg and up) - Unchanged */}
-          <div className="hidden lg:flex items-center gap-2 lg:gap-2.5">
-            <BotButton />
-            <ReferButton />
-            <SkillButton />
-            <HowItWorksButton />
-            <CreateButton />
-            <ConnectWalletButton />
+          {/* Updated RIGHT SIDE: DESKTOP */}
+          <div className="hidden lg:flex items-center justify-end flex-1 gap-2 lg:gap-3">
+            <div className="flex items-center gap-2 lg:gap-2.5 mr-2">
+              <BotButton />
+              <ReferButton />
+              <SkillButton />
+              <HowItWorksButton />
+              <SearchBar />
+              <CreateButton />
+              <ConnectWalletButton />
+            </div>
           </div>
 
           {/* RIGHT SIDE: MOBILE/SM - Updated Layout */}
