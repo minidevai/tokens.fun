@@ -8,11 +8,12 @@ import ConnectWalletButton from "./ConnectWallet";
 import Link from "next/link";
 import SearchBar from "./SearchBar";
 import { HowItWorksButton } from "./HowItWorksButton";
-import { SkillButton } from "./SkillButton";
 import { ReferButton } from "./ReferButton";
 import FoundersButton from "./FoundersButton";
 import AboutButton from "./AboutButton";
 import { SocialsButton } from "./SocialsButton";
+import { SkillButton } from "./SkillButton";
+import BotButton from "./BotButton";
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -56,7 +57,7 @@ export default function Navbar() {
 
           {/* RIGHT SIDE: DESKTOP (lg and up) - Unchanged */}
           <div className="hidden lg:flex items-center gap-2 lg:gap-2.5">
-            <SocialsButton />
+            <BotButton />
             <ReferButton />
             <SkillButton />
             <HowItWorksButton />
@@ -110,14 +111,28 @@ export default function Navbar() {
             <div className="w-full pb-4 mb-10 items-center border-b">
               <SearchBar />
             </div>
-            <div className="flex flex-col items-center gap-4">
+          </div>
+          {/* Apply w-full to the wrapper to normalize the flex children */}
+          <div className="flex flex-col items-center gap-3 w-full">
+            <div className="flex justify-center">
               <AboutButton />
+            </div>
+            <div className="flex justify-center">
               <FoundersButton />
-              <SocialsButton />
+            </div>
+            <div className="flex justify-center">
+              <BotButton />
+            </div>
+            <div className="flex justify-center">
               <ReferButton />
+            </div>
+            <div className="flex justify-center">
               <SkillButton />
+            </div>
+            <div className="flex justify-center">
               <HowItWorksButton />
             </div>
+            <SocialsButton />
           </div>
         </div>
       </div>

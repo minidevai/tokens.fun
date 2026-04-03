@@ -404,7 +404,12 @@ export default function CreateSection({
     fetch("/api/link-twitter", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ privyUserId, walletAddress: wallet, twitterHandle: twitterUsername, twitterUserId }),
+      body: JSON.stringify({
+        privyUserId,
+        walletAddress: wallet,
+        twitterHandle: twitterUsername,
+        twitterUserId,
+      }),
     }).catch(() => {});
   }, [user?.id, user?.wallet?.address, twitterAccount]);
 
@@ -598,7 +603,9 @@ export default function CreateSection({
 
           const uploadRes = await fetch("/api/upload-image", {
             method: "POST",
-            headers: imgAuthToken ? { Authorization: `Bearer ${imgAuthToken}` } : {},
+            headers: imgAuthToken
+              ? { Authorization: `Bearer ${imgAuthToken}` }
+              : {},
             body: formData,
           });
 
@@ -622,7 +629,9 @@ export default function CreateSection({
 
           const uploadRes = await fetch("/api/upload-image", {
             method: "POST",
-            headers: imgAuthToken2 ? { Authorization: `Bearer ${imgAuthToken2}` } : {},
+            headers: imgAuthToken2
+              ? { Authorization: `Bearer ${imgAuthToken2}` }
+              : {},
             body: formData,
           });
 
@@ -729,7 +738,9 @@ export default function CreateSection({
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            ...(ideaAuthToken ? { Authorization: `Bearer ${ideaAuthToken}` } : {}),
+            ...(ideaAuthToken
+              ? { Authorization: `Bearer ${ideaAuthToken}` }
+              : {}),
           },
           body: JSON.stringify({
             tokenAddress,
@@ -1386,11 +1397,16 @@ export default function CreateSection({
                         <div className="text-xs leading-relaxed font-medium">
                           <p className="mb-2">
                             Once your token hits{" "}
-                            <strong>${Number(process.env.NEXT_PUBLIC_VOLUME_THRESHOLD || "1").toLocaleString()}</strong>
-                            {" "}in 24h trading volume, we&apos;ll
-                            build and launch your app for you, automatically and
-                            for free. Our AI is designed to build onchain apps
-                            with monetisation built in.
+                            <strong>
+                              $
+                              {Number(
+                                process.env.NEXT_PUBLIC_VOLUME_THRESHOLD || "1",
+                              ).toLocaleString()}
+                            </strong>{" "}
+                            in 24h trading volume, we&apos;ll build and launch
+                            your app for you, automatically and for free. Our AI
+                            is designed to build onchain apps with monetisation
+                            built in.
                           </p>
                           <p>
                             Once your app preview is live, you'll connect Privy

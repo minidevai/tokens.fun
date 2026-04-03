@@ -5,7 +5,7 @@ import { Search, Loader2, X, ArrowLeft } from "lucide-react";
 import { useClickAway } from "react-use";
 import { useDebounce } from "use-debounce";
 import SearchResultRow from "./SearchResultRow";
-import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog"; // Import your dialog components
+import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
 
 export default function SearchBar() {
   const [query, setQuery] = useState("");
@@ -77,7 +77,7 @@ export default function SearchBar() {
           </div>
         )}
       </div>
-      <div className="bg-bg-secondary p-4 lg:p-4 border-t border-border text-[10px] text-zinc-500 text-center font-medium tracking-wider">
+      <div className="bg-bg pt-4 border-t border-border text-xs text-zinc-500 text-center font-medium">
         END OF RESULT
       </div>
     </div>
