@@ -48,6 +48,7 @@ export default function Navbar() {
           <div className="hidden pl-2 lg:flex items-center gap-2 lg:gap-2.5">
             <AboutButton />
             <FoundersButton />
+            <SearchBar />
           </div>
 
           {/* Updated RIGHT SIDE: DESKTOP */}
@@ -57,7 +58,6 @@ export default function Navbar() {
               <ReferButton />
               <SkillButton />
               <HowItWorksButton />
-              <SearchBar />
               <CreateButton />
               <ConnectWalletButton />
             </div>
