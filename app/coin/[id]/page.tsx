@@ -405,6 +405,7 @@ export default async function CoinPage({ params }: Props) {
             appUrl={token.appUrl || undefined}
             minidevIdeaId={token.minidevIdeaId || undefined}
             tokenSource={token.tokenSource}
+            tokenAdmin={token.tokenAdmin}
             volume24h={volume24h}
           />
         </section>
