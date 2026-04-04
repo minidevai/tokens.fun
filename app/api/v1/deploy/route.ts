@@ -225,15 +225,14 @@ export async function POST(request: NextRequest) {
       walletClient: walletClient as any,
     });
 
-    // Fee: 45% platform (WETH) | 42.25% creator | 10% buyback | 2.75% Doppler
+    // Swap fees: 100% to treasury as WETH. LP fees: Creator 85%, Buyback 10%, Doppler 5%
     if (!ADMIN_WALLET) {
       return NextResponse.json({ error: "Treasury wallet not configured" }, { status: 503 });
     }
     const platformWallet = ADMIN_WALLET;
-    // Server API doesn't support referral — always no-referral split
     const beneficiaries: Beneficiary[] = [
-      { address: body.creatorWallet as Address, sharePercent: 80.86 },
-      { address: BUYBACK_WALLET, sharePercent: 19.14 },
+      { address: body.creatorWallet as Address, sharePercent: 85 },
+      { address: BUYBACK_WALLET, sharePercent: 10 },
     ];
 
     console.log(`[API v1] Deploying: ${body.name} (${body.symbol}) for ${body.creatorWallet} from IP ${clientIp}`);

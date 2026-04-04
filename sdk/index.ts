@@ -7,15 +7,10 @@
  *   - DirectBuyback mode (treasury gets pure WETH automatically)
  *   - noOp migration (pool stays permanent)
  *
- * Fee architecture (no referral):
- *   45% → buybackDst (treasury, pure WETH)
- *   55% → beneficiaries:
- *     42.25% → creator, 10% → MINI buyback, 2.75% → Doppler (5% of beneficiary, minimum)
- *
- * Fee architecture (with referral):
- *   40% → buybackDst (treasury, pure WETH)
- *   60% → beneficiaries:
- *     42% → creator, 10% → buyback, 5% → referrer, 3% → Doppler
+ * Fee architecture:
+ *   Swap fees: 100% → treasury as WETH via DirectBuyback
+ *   LP fees (per beneficiary, no referral): Creator 85%, Buyback 10%, Doppler 5%
+ *   LP fees (with referral): Creator 80%, Buyback 10%, Referrer 5%, Doppler 5%
  */
 
 import {
@@ -177,11 +172,10 @@ const DEFAULT_CURVES: MulticurveCurve[] = [
 const DEFAULT_POOL_FEE = 10000; // 1%
 const DEFAULT_TICK_SPACING = 200;
 
-// Fee split defaults — overridden per-deploy based on referral
-// No referral: 45% treasury, 55% beneficiaries
-// With referral: 40% treasury, 60% beneficiaries
-const DEFAULT_BUYBACK_WAD = parseEther("0.45");
-const DEFAULT_BENEFICIARY_WAD = parseEther("0.55");
+// 100% swap fees to treasury as WETH via DirectBuyback
+// LP fees are distributed per beneficiary shares separately
+const DEFAULT_BUYBACK_WAD = parseEther("1");
+const DEFAULT_BENEFICIARY_WAD = parseEther("0");
 
 // Protocol minimum: 5% of beneficiary shares (= 2.15% of total fees)
 const PROTOCOL_BENEFICIARY_SHARE_PCT = 5;

@@ -1554,20 +1554,16 @@ export default function CreateSection({
                       </div>
 
                       <div className="space-y-1.5">
-                        <FieldLabel label="Token Trading Fee Split (1%)" />
+                        <FieldLabel label="Token Trading Fee (1%)" />
                         <p className="text-xs text-text-muted mb-2">
-                          A 1% fee is collected on every trade. The platform takes its share first,
-                          then the remaining portion is split among the recipients.
+                          A 1% fee is collected on every trade. Swap fees go to the platform
+                          treasury. LP fees are distributed among the recipients below.
                         </p>
                         {referrerWallet ? (
                           <div className="space-y-2">
                             <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-text-muted">Platform</span>
-                              <span className="text-sm font-bold text-text">40%</span>
-                            </div>
-                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
                               <span className="text-xs text-text-muted">Creator (you)</span>
-                              <span className="text-sm font-bold text-text">42%</span>
+                              <span className="text-sm font-bold text-text">80%</span>
                             </div>
                             <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
                               <span className="text-xs text-text-muted">MINI Buyback</span>
@@ -1579,18 +1575,14 @@ export default function CreateSection({
                             </div>
                             <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
                               <span className="text-xs text-text-muted">Doppler Protocol</span>
-                              <span className="text-sm font-bold text-text">3%</span>
+                              <span className="text-sm font-bold text-text">5%</span>
                             </div>
                           </div>
                         ) : (
                           <div className="space-y-2">
                             <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-text-muted">Platform</span>
-                              <span className="text-sm font-bold text-text">45%</span>
-                            </div>
-                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
                               <span className="text-xs text-text-muted">Creator (you)</span>
-                              <span className="text-sm font-bold text-text">42.25%</span>
+                              <span className="text-sm font-bold text-text">85%</span>
                             </div>
                             <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
                               <span className="text-xs text-text-muted">MINI Buyback</span>
@@ -1598,7 +1590,7 @@ export default function CreateSection({
                             </div>
                             <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
                               <span className="text-xs text-text-muted">Doppler Protocol</span>
-                              <span className="text-sm font-bold text-text">2.75%</span>
+                              <span className="text-sm font-bold text-text">5%</span>
                             </div>
                           </div>
                         )}

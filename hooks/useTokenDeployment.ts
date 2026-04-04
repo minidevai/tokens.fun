@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
-import { createWalletClient, createPublicClient, http, custom, parseEther, type Hex, type Address } from "viem";
+import { createWalletClient, createPublicClient, http, custom, type Hex, type Address } from "viem";
 import { base } from "viem/chains";
 import { DopplerV4, type Beneficiary } from "@/sdk";
 
@@ -180,40 +180,26 @@ export function useTokenDeployment() {
           walletClient: walletClient as any,
         });
 
-        // Fee architecture (Doppler RehypeDopplerHook + DirectBuyback):
+        // Fee architecture:
+        //   Swap fees: 100% to treasury as WETH via DirectBuyback
+        //   LP fees: distributed per beneficiary shares
         //
-        // No referral:  45% platform (WETH) | 42.25% creator | 10% buyback | 2.75% Doppler
-        // With referral: 40% platform (WETH) | 42% creator | 10% buyback | 5% referrer | 3% Doppler
-        //
-        // SDK auto-adds 5% Doppler (scales user shares to 95%).
-        // Input percentages are of the beneficiary portion, computed to hit exact total targets.
-        //
-        // No referral (beneficiaryWad = 55%):
-        //   buyback input: 19.14% → 19.14 * 0.95 * 0.55 = 10.00% total
-        //   creator input: 80.86% → 80.86 * 0.95 * 0.55 = 42.25% total
-        //
-        // With referral (beneficiaryWad = 60%):
-        //   buyback input:  17.54% → 17.54 * 0.95 * 0.60 = 10.00% total
-        //   referrer input:  8.77% →  8.77 * 0.95 * 0.60 =  5.00% total
-        //   creator input:  73.69% → 73.69 * 0.95 * 0.60 = 42.00% total
+        // No referral: Creator 85%, Buyback 10%, Doppler 5%
+        // With referral: Creator 80%, Buyback 10%, Referrer 5%, Doppler 5%
 
         const hasReferral = config.referrerWallet && /^0x[0-9a-fA-F]{40}$/.test(config.referrerWallet);
         console.log("[deploy] referrerWallet:", config.referrerWallet, "referralCode:", config.referralCode, "hasReferral:", !!hasReferral);
 
         const beneficiaries: Beneficiary[] = hasReferral
           ? [
-              { address: config.userWalletAddress as Address, sharePercent: 73.69 },
-              { address: BUYBACK_WALLET, sharePercent: 17.54 },
-              { address: config.referrerWallet as Address, sharePercent: 8.77 },
+              { address: config.userWalletAddress as Address, sharePercent: 80 },
+              { address: BUYBACK_WALLET, sharePercent: 10 },
+              { address: config.referrerWallet as Address, sharePercent: 5 },
             ]
           : [
-              { address: config.userWalletAddress as Address, sharePercent: 80.86 },
-              { address: BUYBACK_WALLET, sharePercent: 19.14 },
+              { address: config.userWalletAddress as Address, sharePercent: 85 },
+              { address: BUYBACK_WALLET, sharePercent: 10 },
             ];
-
-        // buybackWad / beneficiaryWad change based on referral
-        const buybackPercentWad = hasReferral ? parseEther("0.40") : parseEther("0.45");
-        const beneficiaryPercentWad = hasReferral ? parseEther("0.60") : parseEther("0.55");
 
         // Build IPFS token URI
         // If tokenURI is provided (from IPFS upload), use it
@@ -242,8 +228,6 @@ export function useTokenDeployment() {
             tokenURI,
             treasuryAddress: PLATFORM_WALLET,
             beneficiaries,
-            buybackPercentWad,
-            beneficiaryPercentWad,
             yearlyMintRate: BigInt(0),
             vesting: config.creatorVault
               ? {
