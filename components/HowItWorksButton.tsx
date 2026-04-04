@@ -17,7 +17,7 @@ const STEPS: {
   {
     key: 1,
     label: "Step 1",
-    image: "/images/how_it_works/step-1.webp",
+    image: "/images/how_it_works/step-1.png",
     title: "Step 1",
     description:
       "Pick a template and describe what you want to build. Or import an existing app.",
@@ -25,7 +25,7 @@ const STEPS: {
   {
     key: 2,
     label: "Step 2",
-    image: "/images/how_it_works/step-2.webp",
+    image: "/images/how_it_works/step-2.png",
     title: "Step 2",
     description:
       "Your app is generated for free, fully working, with revenue built in from day one. No coding required.",
@@ -33,7 +33,7 @@ const STEPS: {
   {
     key: 3,
     label: "Step 3",
-    image: "/images/how_it_works/step-3.webp",
+    image: "/images/how_it_works/step-3.png",
     title: "Step 3",
     description:
       "Once your token hits a threshold, demand is proven. Your app gets built automatically.",
@@ -41,7 +41,7 @@ const STEPS: {
   {
     key: 4,
     label: "Step 4",
-    image: "/images/how_it_works/step-4.webp",
+    image: "/images/how_it_works/step-4.png",
     title: "Step 4",
     description:
       "Start earning from two streams: app revenue and trading fees from your token.",
@@ -105,11 +105,12 @@ export function HowItWorksButton() {
           {currentStep !== "fee" && currentStepData ? (
             <div className="flex flex-col gap-6">
               {/* Step image */}
-              <div className="p-2 px-6 overflow-hidden">
-                <img
-                  src={currentStepData.image}
-                  alt={currentStepData.title}
-                  className="w-full object-cover"
+              <div className="px-6">
+                <div
+                  className="w-full h-[300px] rounded-[2rem] bg-cover bg-center bg-no-repeat"
+                  style={{
+                    backgroundImage: `url(${currentStepData.image})`,
+                  }}
                 />
               </div>
             </div>
@@ -117,15 +118,23 @@ export function HowItWorksButton() {
             /* Fee Model */
             <div className="p-6 rounded-[2rem] border border-[#34C759] space-y-4">
               <h2 className="font-bold text-lg">Fee Model</h2>
+
               <p className="text-sm text-text leading-relaxed">
-                <span className="font-bold">Token Trading Fees:</span> You keep
-                40% of every token trade. The rest goes back into the protocol
-                revenue and MINI buybacks.
+                <span className="font-bold">Token Trading Fees:</span> A 1% fee
+                is applied to every trade. The platform takes 45% of this fee,
+                while you earn 42.25% as the creator. The remaining portion is
+                allocated to ecosystem growth, with 10% going toward MINI
+                buybacks and 2.75% to the Doppler Protocol. These fee splits are
+                set on-chain at deployment and cannot be changed.
               </p>
+
               <p className="text-sm text-text leading-relaxed">
-                <span className="font-bold">App Revenue:</span> You keep 90% of
-                app revenue. 10% of app revenue goes back into your token's
-                buyback.
+                <span className="font-bold">App Revenue:</span> Revenue
+                generated from your launchpad is distributed across all
+                participants. As the launchpad creator, you receive 42.75%,
+                while token creators earn 38%. The platform takes 10%, and 4.75%
+                allocated to MINI buybacks and 4.5% to the Doppler Protocol.
+                These splits apply to all tokens launched within your launchpad.
               </p>
             </div>
           )}
