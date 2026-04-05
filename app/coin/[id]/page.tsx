@@ -7,7 +7,7 @@ import { FiArrowUpRight } from "react-icons/fi";
 import TokenViewSection from "@/components/TokenViewSection";
 import { Metadata } from "next";
 import { getRevenueByWallet } from "@/lib/dune-revenue";
-import { DOPPLER_CONTRACTS as CLANKER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
+import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 
 const formatMoney = (n: number) => {
   if (n >= 1e6) return `$${(n / 1e6).toFixed(2)}m`;
@@ -376,7 +376,7 @@ export default async function CoinPage({ params }: Props) {
             <IoArrowBack /> Back
           </button>
         </Link>
-        {id.toLowerCase() !== CLANKER_CONTRACTS.MINI.toLowerCase() && (
+        {id.toLowerCase() !== DOPPLER_CONTRACTS.MINI.toLowerCase() && (
           <Link href={`/coin/${id}/admin`}>
             <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400">
               Admin <FiArrowUpRight />

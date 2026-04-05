@@ -51,8 +51,8 @@ vi.mock("@sentry/nextjs", () => ({
   captureException: vi.fn(),
 }));
 
-vi.mock("@/lib/contracts/clankerContracts", () => ({
-  CLANKER_CONTRACTS: { MINI: "0x0000000000000000000000000000000000000000" },
+vi.mock("@/lib/contracts/dopplerContracts", () => ({
+  DOPPLER_CONTRACTS: { MINI: "0x0000000000000000000000000000000000000000" },
 }));
 
 function makeRequest(body: any, authHeader?: string) {

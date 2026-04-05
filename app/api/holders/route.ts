@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { DOPPLER_CONTRACTS as CLANKER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
+import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 
 const MORALIS_API_KEY = process.env.MORALIS_API_KEY;
 
@@ -97,7 +97,7 @@ export async function GET(request: NextRequest) {
     const holders = data.result || [];
 
     // Find vault/locker holder (Doppler: StreamableFeesLockerV2 holds locked LP positions)
-    const vaultAddress = CLANKER_CONTRACTS.StreamableFeesLockerV2.toLowerCase();
+    const vaultAddress = DOPPLER_CONTRACTS.StreamableFeesLockerV2.toLowerCase();
     const vaultHolder = holders.find(
       (h) => h.owner_address.toLowerCase() === vaultAddress
     );

@@ -1,6 +1,7 @@
 import { createPublicClient, http, decodeEventLog, keccak256, encodeAbiParameters, type Hex } from "viem";
 import { base } from "viem/chains";
 import { getAddresses } from "@whetstone-research/doppler-sdk/evm";
+import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 
 // Server-only RPC for on-chain verification
 const RPC_URL = process.env.BASE_RPC_URL
@@ -144,7 +145,7 @@ export async function verifyDeploymentOnChain(
     const c0 = tokenAddress < pairedToken ? tokenAddress : pairedToken;
     const c1 = tokenAddress < pairedToken ? pairedToken : tokenAddress;
 
-    const STATE_VIEW = "0xa3c0c9b65bad0b08107aa264b0f3db444b867a71" as `0x${string}`;
+    const STATE_VIEW = DOPPLER_CONTRACTS.StateView as `0x${string}`;
     const stateViewAbi = [{ name: "getSlot0", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }], outputs: [{ name: "sqrtPriceX96", type: "uint160" }, { name: "tick", type: "int24" }, { name: "protocolFee", type: "uint24" }, { name: "lpFee", type: "uint24" }] }] as const;
 
     const hooksToTry = [

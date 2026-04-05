@@ -92,11 +92,8 @@ interface PublicDeployRequest {
   appUrl?: string;
   isAgentToken?: boolean;
 
-  // Creator social accounts
-  creatorFarcasterFid?: number;
-  creatorFarcasterUsername?: string;
-  creatorTwitterHandle?: string;
-  creatorTwitterUserId?: string;
+  // Note: social accounts are looked up server-side via Privy by wallet address.
+  // Do NOT accept social fields from the request body.
 }
 
 export async function POST(request: NextRequest) {
@@ -104,8 +101,17 @@ export async function POST(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
   const apiKey = authHeader?.replace("Bearer ", "");
 
-  const keyMatch = apiKey && DEPLOY_API_KEY && apiKey.length === DEPLOY_API_KEY.length
-    && require("crypto").timingSafeEqual(Buffer.from(apiKey), Buffer.from(DEPLOY_API_KEY));
+  if (!apiKey || !DEPLOY_API_KEY) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  // Timing-safe comparison without leaking key length
+  const maxLen = Math.max(apiKey.length, DEPLOY_API_KEY.length);
+  const a = Buffer.alloc(maxLen);
+  const b = Buffer.alloc(maxLen);
+  Buffer.from(apiKey).copy(a);
+  Buffer.from(DEPLOY_API_KEY).copy(b);
+  const { timingSafeEqual } = await import("crypto");
+  const keyMatch = timingSafeEqual(a, b) && apiKey.length === DEPLOY_API_KEY.length;
   if (!keyMatch) {
     return NextResponse.json(
       { error: "Unauthorized", message: "Invalid or missing API key." },
@@ -152,8 +158,8 @@ export async function POST(request: NextRequest) {
     if (!body.creatorWallet || !isAddress(body.creatorWallet, { strict: false })) {
       return NextResponse.json({ error: "Valid creator wallet address required" }, { status: 400 });
     }
-    if (!body.tokenURI || typeof body.tokenURI !== "string") {
-      return NextResponse.json({ error: "Token URI (IPFS) is required" }, { status: 400 });
+    if (!body.tokenURI || typeof body.tokenURI !== "string" || !body.tokenURI.startsWith("ipfs://")) {
+      return NextResponse.json({ error: "Token URI must be a valid IPFS URI (ipfs://...)" }, { status: 400 });
     }
     if (body.symbol.length > 10) {
       return NextResponse.json({ error: "Token symbol must be 10 characters or less" }, { status: 400 });

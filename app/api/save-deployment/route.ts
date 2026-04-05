@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { deployedTokens, users, referralCodes } from "@/db/schema";
 import { nanoid } from "nanoid";
 import { eq, or } from "drizzle-orm";
-import { DOPPLER_CONTRACTS as CLANKER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
+import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 import { verifyDeploymentOnChain } from "@/lib/auth/verifyOnChain";
 
@@ -314,7 +314,10 @@ export async function POST(request: NextRequest) {
     }
 
     // ── On-chain verification: read ALL contract data from the tx receipt ─
-    const PLATFORM_WALLET = (process.env.NEXT_PUBLIC_ADMIN_WALLET || "0xc8A889577446153e28D42254B75238Ae31EC7D57").toLowerCase();
+    const PLATFORM_WALLET = (process.env.ADMIN_WALLET_ADDRESS || process.env.NEXT_PUBLIC_ADMIN_WALLET || "").toLowerCase();
+    if (!PLATFORM_WALLET) {
+      return NextResponse.json({ error: "Platform wallet not configured" }, { status: 503 });
+    }
     const BUYBACK_WALLET = (process.env.NEXT_PUBLIC_BUYBACK_WALLET || "0x6DCeEAFA8b06977e5bD2F2D9B0cF949f640f47D1").toLowerCase();
 
     // Collect all addresses that need on-chain share/vesting verification:
@@ -418,9 +421,14 @@ export async function POST(request: NextRequest) {
         .limit(1);
 
       if (referral.length > 0) {
-        verifiedReferralCode = referral[0].code;
-        verifiedReferrerWallet = referral[0].walletAddress;
-        console.log(`[save-deployment] Referral verified: code=${verifiedReferralCode}, wallet=${verifiedReferrerWallet}`);
+        // Block self-referral
+        if (referral[0].walletAddress.toLowerCase() === verifiedUser.walletAddress?.toLowerCase()) {
+          console.warn(`[save-deployment] Self-referral blocked. User: ${verifiedUser.privyUserId}`);
+        } else {
+          verifiedReferralCode = referral[0].code;
+          verifiedReferrerWallet = referral[0].walletAddress;
+          console.log(`[save-deployment] Referral verified: code=${verifiedReferralCode}, wallet=${verifiedReferrerWallet}`);
+        }
       } else {
         console.warn(`[save-deployment] Invalid referral code: ${body.referralCode}. Ignoring.`);
       }

@@ -26,10 +26,15 @@ export const DOPPLER_CONTRACTS = {
   Bundler: BASE_ADDRESSES.bundler!,
   Quoter: BASE_ADDRESSES.uniswapV4Quoter,
 
+  // Hook initializers
+  DopplerHookInitializer: BASE_ADDRESSES.dopplerHookInitializer!,
+  RehypeDopplerHookInitializer: BASE_ADDRESSES.rehypeDopplerHookInitializer!,
+
   // Uniswap infra
   PoolManager: BASE_ADDRESSES.poolManager,
   UniversalRouter: BASE_ADDRESSES.universalRouter,
   Permit2: BASE_ADDRESSES.permit2,
+  StateView: "0xa3c0c9b65bad0b08107aa264b0f3db444b867a71",
 
   // Common tokens
   WETH: BASE_ADDRESSES.weth,
@@ -37,9 +42,6 @@ export const DOPPLER_CONTRACTS = {
   BURN_ADDRESS: "0x000000000000000000000000000000000000dEaD",
 } as const;
 
-// Re-export for backward compat — consumers importing CLANKER_CONTRACTS
-// should migrate to DOPPLER_CONTRACTS, but this alias prevents breakage
-export const CLANKER_CONTRACTS = DOPPLER_CONTRACTS;
 
 // StreamableFeesLockerV2 ABI (from Doppler SDK)
 // Key functions:

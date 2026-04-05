@@ -9,8 +9,8 @@ import { BsTwitterX } from "react-icons/bs";
 import { FiGlobe } from "react-icons/fi";
 import { ethers } from "ethers";
 import AdminCard from "@/components/AdminCard";
-import { useDopplerAdmin as useClankerAdmin } from "@/hooks/useDopplerAdmin";
-import { DOPPLER_CONTRACTS as CLANKER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
+import { useDopplerAdmin } from "@/hooks/useDopplerAdmin";
+import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 
 interface TokenData {
   name: string;
@@ -86,7 +86,7 @@ export default function AdminPageClient({
     isVaultAdmin,
     refresh,
     clearTxState,
-  } = useClankerAdmin(tokenAddress, tokenData.poolId, tokenData.rewardRecipients, tokenData.poolHook);
+  } = useDopplerAdmin(tokenAddress, tokenData.poolId, tokenData.rewardRecipients, tokenData.poolHook);
 
   // Local state for form inputs
   const [selectedRecipientIndices, setSelectedRecipientIndices] = useState<

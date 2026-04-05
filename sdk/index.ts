@@ -218,26 +218,41 @@ export class DopplerV4 {
     if (!config.treasuryAddress) throw new Error("Treasury address is required");
     if (!config.beneficiaries?.length) throw new Error("At least one beneficiary is required");
 
-    // Validate beneficiary shares sum to 100
-    const totalPercent = config.beneficiaries.reduce((sum, b) => sum + b.sharePercent, 0);
-    if (Math.abs(totalPercent - 100) > 0.01) {
+    // Get Doppler protocol address
+    const airlockBeneficiary = await getAirlockBeneficiary(this.publicClient);
+    const protocolAddress = airlockBeneficiary.beneficiary.toLowerCase();
+
+    // Check if Doppler is already included in beneficiaries
+    const hasProtocol = config.beneficiaries.some(
+      (b) => b.address.toLowerCase() === protocolAddress
+    );
+
+    let allBeneficiaries: Beneficiary[];
+    if (hasProtocol) {
+      // Doppler already included — use shares as-is
+      allBeneficiaries = config.beneficiaries.map((b) => ({
+        address: normalizeAddress(b.address),
+        sharePercent: b.sharePercent,
+      }));
+    } else {
+      // Doppler not included — add 5%, no scaling (user passes exact shares summing to 95%)
+      allBeneficiaries = config.beneficiaries.map((b) => ({
+        address: normalizeAddress(b.address),
+        sharePercent: b.sharePercent,
+      }));
+      allBeneficiaries.push({
+        address: airlockBeneficiary.beneficiary as Address,
+        sharePercent: PROTOCOL_BENEFICIARY_SHARE_PCT,
+      });
+    }
+
+    // Validate shares sum to 100
+    const totalPercent = allBeneficiaries.reduce((sum, b) => sum + b.sharePercent, 0);
+    if (Math.abs(totalPercent - 100) > 1) {
       throw new Error(`Beneficiary shares must sum to 100%, got ${totalPercent}%`);
     }
 
-    // Scale user beneficiaries to 95% (leave 5% for protocol)
-    const scaledBeneficiaries: Beneficiary[] = config.beneficiaries.map((b) => ({
-      address: normalizeAddress(b.address),
-      sharePercent: b.sharePercent * (100 - PROTOCOL_BENEFICIARY_SHARE_PCT) / 100,
-    }));
-
-    // Add Doppler protocol beneficiary (5% of beneficiary portion = 2.15% of total)
-    const airlockBeneficiary = await getAirlockBeneficiary(this.publicClient);
-    scaledBeneficiaries.push({
-      address: airlockBeneficiary.beneficiary as Address,
-      sharePercent: PROTOCOL_BENEFICIARY_SHARE_PCT,
-    });
-
-    const dopplerBeneficiaries = this.toBeneficiaryData(scaledBeneficiaries);
+    const dopplerBeneficiaries = this.toBeneficiaryData(allBeneficiaries);
 
     const userAddress = this.walletClient.account?.address;
     if (!userAddress) throw new Error("Wallet account not found");
