@@ -364,7 +364,7 @@ export class DopplerV4 {
       tokenAddress: result.tokenAddress,
       poolId: result.poolId,
       transactionHash: result.transactionHash,
-      hookAddress: addresses.rehypeDopplerHookInitializer!,
+      hookAddress: addresses.dopplerHookInitializer!,
       protocolBeneficiary: airlockBeneficiary.beneficiary as Address,
       treasuryAddress: normalizeAddress(config.treasuryAddress),
     };

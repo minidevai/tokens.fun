@@ -77,8 +77,10 @@ export function useDopplerAdmin(
   tokenAddress: string,
   poolId?: string,
   dbRecipients?: { recipient: string; admin: string; bps: number }[],
-  hookAddress?: string
+  hookAddressParam?: string
 ) {
+  // Fall back to dopplerHookInitializer if hookAddress not in DB (older tokens)
+  const hookAddress = hookAddressParam || DOPPLER_CONTRACTS.DopplerHookInitializer;
   const { authenticated } = usePrivy();
   const { wallets } = useWallets();
 
@@ -191,16 +193,26 @@ export function useDopplerAdmin(
         if (discovered.length > 0) setRewardInfo(discovered);
       }
 
-      // If wallet is a beneficiary, always enable Collect Fees.
-      // On Base gas is ~$0.001 — cheaper than showing inaccurate estimates.
-      if (poolId && hookAddress && addr) {
-        try {
-          const sharesAbi = [{ name: "getShares", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] }];
-          const shares = await new ethers.Contract(hookAddress, sharesAbi, pd.provider).getShares(poolId, addr);
-          setHasPendingFees(BigInt(shares.toString()) > BigInt(0));
-        } catch {
-          setHasPendingFees(false);
+      // If wallet is a beneficiary, enable Collect Fees.
+      // Try the resolved hookAddress first, then fallback to dopplerHookInitializer
+      // (older tokens may have rehypeDopplerHookInitializer stored, which doesn't have getShares)
+      if (poolId && addr) {
+        const sharesAbi = [{ name: "getShares", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] }];
+        const hooksToTry = [hookAddress, DOPPLER_CONTRACTS.DopplerHookInitializer].filter(
+          (v, i, a) => v && a.indexOf(v) === i // dedupe
+        );
+        let found = false;
+        for (const hook of hooksToTry) {
+          try {
+            const shares = await new ethers.Contract(hook, sharesAbi, pd.provider).getShares(poolId, addr);
+            if (BigInt(shares.toString()) > BigInt(0)) {
+              setHasPendingFees(true);
+              found = true;
+              break;
+            }
+          } catch { /* try next */ }
         }
+        if (!found) setHasPendingFees(false);
       }
 
       // Vesting info
