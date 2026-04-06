@@ -173,8 +173,7 @@ export default function BotSection() {
                     Ideal Mention
                   </span>
                   <div className="p-4 rounded-xl bg-bg-secondary border border-border italic text-sm text-text-muted mb-4">
-                    "@tokensfunbot $FRAME — launching a token for my Farcaster
-                    mini-app https://myapp.xyz"
+                    "@tokensfunbot $TKN — launching a token for the Example App demo https://example-app.demo"
                   </div>
 
                   <span className="text-xs font-bold text-text-subtle uppercase block mb-4">
@@ -184,7 +183,7 @@ export default function BotSection() {
                     Example App Token is now available — unlock advanced features for token holders.
                     <br />
                     <br />
-                    $TOKEN — experimental demo asset
+                    $TKN — experimental demo asset
                     <br />
                     <br />
                     <span className="underline">https://example-app.demo</span>
