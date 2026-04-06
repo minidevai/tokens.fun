@@ -4,11 +4,14 @@ import { Check } from "lucide-react";
 
 export default function BotSection() {
   const gates = [
-    "Account age ≥ 7 days",
-    "Followers ≥ 5",
+    "Account age ≥ 30 days",
+    "Followers ≥ 100",
     "Wallet linked on tokens.fun",
-    "≥ 3 Base transactions",
+    "≥ 3 Base transactions on Base",
     "Limit: 2 tokens/day",
+    "No reserved or trademark tickers",
+    "No trademarked names or impersonation",
+    "No financial return language in description",
   ];
 
   return (
@@ -27,11 +30,11 @@ export default function BotSection() {
             <span className="text-text-subtle">AI builds the rest.</span>
           </h1>
           <p className="text-lg text-text-muted max-w-2xl leading-relaxed">
-            The tokens.fun X bot lets anyone launch a token on Base directly
-            from a tweet. Mention the bot, describe what you want, and it
-            handles the rest — parsing your intent, deploying the token, and
-            replying with a live link. No forms, no dashboards. You can be as
-            vague or as specific as you want; the bot figures it out.
+            The tokens.fun X bot lets eligible accounts launch a token on Base
+            directly from a tweet — but only for two cases: a launchpad with a
+            clear purpose or domain, or a token built on top of an existing app
+            or product. Standalone token requests with no concept behind them
+            are not supported.
           </p>
         </div>
       </section>
@@ -65,7 +68,7 @@ export default function BotSection() {
                 <TimelineStep
                   num="01"
                   title="Mention @tokensfunbot"
-                  body="Send a tweet or reply to an existing one with your idea. No URL included."
+                  body="Describe a launchpad with a clear purpose or domain — e.g. 'a launchpad for indie games' or 'a platform for music artists'. Pure token requests with no defined concept are rejected."
                 />
                 <TimelineStep
                   num="02"
@@ -76,7 +79,7 @@ export default function BotSection() {
                   num="03"
                   title="Minidev Generation"
                   body="A custom fullstack app by minidev is automatically generated and deployed for your token idea."
-                  //   active
+                //   active
                 />
                 <TimelineStep
                   num="04"
@@ -91,43 +94,42 @@ export default function BotSection() {
                     Ideal Mention
                   </span>
                   <div className="p-4 rounded-xl bg-bg-secondary border border-border italic text-sm text-text-muted mb-4">
-                    "@tokensfunbot launch $VIBE — good vibes token for the
-                    community, built for people who just want to feel good
-                    on-chain"
+                    "@tokensfunbot $GAMES — a launchpad for indie game studios
+                    to fund and distribute their work on-chain"
                   </div>
 
                   <span className="text-xs font-bold text-text-subtle uppercase block mb-4">
                     Bot Reply
                   </span>
                   <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 text-sm text-text-muted">
-                    Vibes Token is live — A community token for people who want
-                    to feel good on-chain.
+                    Indie Games Launchpad is live — A launchpad for indie game
+                    studios to fund and distribute on-chain.
                     <br />
                     <br />
-                    $VIBE — built by @yourhandle
+                    $GAMES — built by @yourhandle
                     <br />
                     <br />
                     <span className="underline">
-                      https://launchpad-82.minidev.fun/
+                      https://launchpad-(id).minidev.fun/
                     </span>
                   </div>
                 </div>
 
                 <p className="px-2 mt-4 text-xs text-text-subtle">
-                  You don't need to follow this format exactly. These all work
-                  too: <br />•{" "}
+                  Must describe a launchpad with a real niche or purpose. These work: <br />•{" "}
                   <span className="italic">
-                    "@tokensfunbot gm make me a moon token"
+                    "@tokensfunbot $MUSIC — a launchpad for independent musicians and their fans"
                   </span>{" "}
                   <br />•{" "}
                   <span className="italic">
-                    "@tokensfunbot pepe needs a coin (replying to a tweet)"
+                    "@tokensfunbot $AILAB — launchpad for AI side projects and open-source tools"
                   </span>{" "}
                   <br />•{" "}
                   <span className="italic">
-                    "@tokensfunbot $CAT token for cat people (with an image
-                    attached)"
+                    "@tokensfunbot $DEFI — a launchpad for DeFi protocols on Base"
                   </span>
+                  <br />
+                  These don&apos;t: &quot;make me a token&quot;, &quot;launch $XYZ&quot; with no concept, memes, personal shoutouts.
                 </p>
               </div>
             </div>
@@ -145,7 +147,7 @@ export default function BotSection() {
                 <TimelineStep
                   num="01"
                   title="Include a URL"
-                  body="Mention the bot and include a link to an existing website or project you want to tokenize."
+                  body="Link to an existing app, startup, or product you want to tokenize. Tweets, articles, memes, and social media posts are not valid — it must be a real product or tool."
                 />
                 <TimelineStep
                   num="02"
@@ -156,7 +158,7 @@ export default function BotSection() {
                   num="03"
                   title="Direct Deployment"
                   body="The token is deployed immediately on Base with the external URL linked."
-                  //   active
+                //   active
                 />
                 <TimelineStep
                   num="04"
@@ -171,28 +173,25 @@ export default function BotSection() {
                     Ideal Mention
                   </span>
                   <div className="p-4 rounded-xl bg-bg-secondary border border-border italic text-sm text-text-muted mb-4">
-                    "@tokensfunbot tokenize $MINI — tokens.fun deserves a token
-                    https://tokens.fun"
+                    "@tokensfunbot $FRAME — launching a token for my Farcaster
+                    mini-app https://myapp.xyz"
                   </div>
 
                   <span className="text-xs font-bold text-text-subtle uppercase block mb-4">
                     Bot Reply
                   </span>
                   <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 text-sm text-text-muted">
-                    $MINI is live — A token for the tokens.fun community.
+                    Example App Token is now available — unlock advanced features for token holders.
                     <br />
                     <br />
-                    $MINI — built by @yourhandle
+                    $TOKEN — experimental demo asset
                     <br />
                     <br />
-                    <span className="underline">https://tokens.fun</span>
+                    <span className="underline">https://example-app.demo</span>
                   </div>
                 </div>
 
-                <p className="px-2 mt-4 text-xs text-text-subtle">
-                  The link in the reply is the resolved URL of the app you
-                  included in the tweet — not a minidev-hosted link.
-                </p>
+
               </div>
             </div>
           </div>
@@ -214,7 +213,7 @@ export default function BotSection() {
                     The Safety Check
                   </h2>
                   <p className="text-text-muted text-sm mt-1">
-                    Ensuring quality launches through automated validation.
+                    Every launch passes these checks before deployment. All thresholds are configurable.
                   </p>
                 </div>
               </div>
