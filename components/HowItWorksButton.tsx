@@ -20,7 +20,7 @@ const STEPS: {
     image: "/images/how_it_works/step-1.png",
     title: "Step 1",
     description:
-      "Pick a template and describe what you want to build. Or import an existing app.",
+      "Connect your X or Farcaster account, then pick a template and describe what you want to build. Or import an existing app. Your account must meet minimum eligibility requirements — account age, followers, and on-chain activity on Base.",
   },
   {
     key: 2,
@@ -28,7 +28,7 @@ const STEPS: {
     image: "/images/how_it_works/step-2.png",
     title: "Step 2",
     description:
-      "Your app is generated for free, fully working, with revenue built in from day one. No coding required.",
+      "Your app is generated for free, fully working, with revenue built in from day one. No coding required. Token names and tickers are checked against reserved symbols, trademarks, and content policies before launch.",
   },
   {
     key: 3,
@@ -36,7 +36,7 @@ const STEPS: {
     image: "/images/how_it_works/step-3.png",
     title: "Step 3",
     description:
-      "Once your token hits a threshold, demand is proven. Your app gets built automatically.",
+      "Once your token hits a threshold, demand is proven. Your app gets built automatically. You can launch up to 2 tokens per day.",
   },
   {
     key: 4,
