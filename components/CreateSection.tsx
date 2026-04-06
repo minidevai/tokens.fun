@@ -172,6 +172,7 @@ export default function CreateSection({
   const [vaultPercentage, setVaultPercentage] = useState(20);
   const [vaultLockupDays, setVaultLockupDays] = useState(30);
   const [vaultVestingDays, setVaultVestingDays] = useState(0);
+  const [vestingRecipients, setVestingRecipients] = useState<{ address: string; percentage: number }[]>([]);
 
   // Social/Metadata State
   const [showMetadata, setShowMetadata] = useState(false);
@@ -693,7 +694,9 @@ export default function CreateSection({
               vaultAmount: vaultPercentage,
               lockupDays: vaultLockupDays,
               vestingDays: vaultVestingDays || undefined,
-              recipient: rewardAddress || creatorWallet,
+              ...(vestingRecipients.length > 1
+                ? { recipients: vestingRecipients }
+                : { recipient: vestingRecipients[0]?.address || rewardAddress || creatorWallet }),
             }
           : undefined,
         referrerWallet: effectiveReferrer,
@@ -1554,46 +1557,31 @@ export default function CreateSection({
                       </div>
 
                       <div className="space-y-1.5">
-                        <FieldLabel label="Token Trading Fee (1%)" />
+                        <FieldLabel label="Liquidity Fee Distribution" />
                         <p className="text-xs text-text-muted mb-2">
-                          A 1% fee is collected on every trade. Swap fees go to the platform
-                          treasury. LP fees are distributed among the recipients below.
+                          Trading fees are distributed to LP position holders
+                          based on the shares below.
                         </p>
-                        {referrerWallet ? (
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-text-muted">Creator (you)</span>
-                              <span className="text-sm font-bold text-text">80%</span>
-                            </div>
-                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-text-muted">MINI Buyback</span>
-                              <span className="text-sm font-bold text-text">10%</span>
-                            </div>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-text-muted">Creator (you)</span>
+                            <span className="text-sm font-bold text-text">{referrerWallet ? "80%" : "85%"}</span>
+                          </div>
+                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-text-muted">MINI Buyback</span>
+                            <span className="text-sm font-bold text-text">10%</span>
+                          </div>
+                          {referrerWallet && (
                             <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
                               <span className="text-xs text-text-muted">Referrer</span>
                               <span className="text-sm font-bold text-text">5%</span>
                             </div>
-                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-text-muted">Doppler Protocol</span>
-                              <span className="text-sm font-bold text-text">5%</span>
-                            </div>
+                          )}
+                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-text-muted">Doppler Protocol</span>
+                            <span className="text-sm font-bold text-text">5%</span>
                           </div>
-                        ) : (
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-text-muted">Creator (you)</span>
-                              <span className="text-sm font-bold text-text">85%</span>
-                            </div>
-                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-text-muted">MINI Buyback</span>
-                              <span className="text-sm font-bold text-text">10%</span>
-                            </div>
-                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-text-muted">Doppler Protocol</span>
-                              <span className="text-sm font-bold text-text">5%</span>
-                            </div>
-                          </div>
-                        )}
+                        </div>
                         <p className="text-xs text-text-muted/50 mt-1">
                           Fee splits are set on-chain at deployment and cannot be changed.
                         </p>
@@ -1601,30 +1589,25 @@ export default function CreateSection({
 
                       <div className="space-y-1.5">
                         <FieldLabel label="App Revenue" />
+                        <p className="text-xs text-text-muted mb-2">
+                          Revenue splits for tokens launched within your launchpad.
+                        </p>
                         <div className="space-y-2">
                           <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">Launchpad Creator</span>
-                            <span className="text-sm font-bold text-text">42.75%</span>
-                          </div>
-                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
                             <span className="text-xs text-text-muted">Token Creator</span>
-                            <span className="text-sm font-bold text-text">38%</span>
+                            <span className="text-sm font-bold text-text">50%</span>
                           </div>
                           <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">Platform</span>
-                            <span className="text-sm font-bold text-text">10%</span>
-                          </div>
-                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">MINI Buyback</span>
-                            <span className="text-sm font-bold text-text">4.75%</span>
+                            <span className="text-xs text-text-muted">Launchpad Owner (you)</span>
+                            <span className="text-sm font-bold text-text">45%</span>
                           </div>
                           <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
                             <span className="text-xs text-text-muted">Doppler Protocol</span>
-                            <span className="text-sm font-bold text-text">4.5%</span>
+                            <span className="text-sm font-bold text-text">5%</span>
                           </div>
                         </div>
                         <p className="text-xs text-text-muted/50 mt-1">
-                          App revenue splits apply to tokens launched within your launchpad.
+                          These splits apply to all tokens launched within your launchpad.
                         </p>
                       </div>
                     </>
@@ -1900,31 +1883,146 @@ export default function CreateSection({
                       onToggle={() => setShowVesting(!showVesting)}
                     />
                     {showVesting && (
-                      <div className="grid grid-cols-2 gap-3 pt-1 animate-in fade-in slide-in-from-top-2">
-                        <input
-                          type="number"
-                          placeholder="e.g., 20"
-                          value={vaultPercentage || ""}
-                          onChange={(e) => {
-                            setVaultPercentage(parseInt(e.target.value) || 0);
-                            setEnableVault(true);
-                          }}
-                          className="px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm placeholder:text-text-muted"
-                        />
-                        <input
-                          type="number"
-                          placeholder="e.g., 30"
-                          value={vaultLockupDays || ""}
-                          onChange={(e) => {
-                            setVaultLockupDays(parseInt(e.target.value) || 0);
-                            setEnableVault(true);
-                          }}
-                          className="px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm placeholder:text-text-muted"
-                        />
-                        <p className="text-xs text-text-muted/50 col-span-2">
-                          Vesting % of total supply &middot; Lockup in days (min
-                          7)
+                      <div className="space-y-4 pt-1 animate-in fade-in slide-in-from-top-2">
+                        <div className="grid grid-cols-3 gap-3">
+                          <div className="space-y-1">
+                            <label className="text-xs text-text-muted">% of Supply</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={100}
+                              placeholder="e.g., 20"
+                              value={vaultPercentage || ""}
+                              onChange={(e) => {
+                                setVaultPercentage(parseInt(e.target.value) || 0);
+                                setEnableVault(true);
+                              }}
+                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm placeholder:text-text-muted"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs text-text-muted">Cliff (days)</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={3650}
+                              placeholder="e.g., 30"
+                              value={vaultLockupDays || ""}
+                              onChange={(e) => {
+                                setVaultLockupDays(parseInt(e.target.value) || 0);
+                                setEnableVault(true);
+                              }}
+                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm placeholder:text-text-muted"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-xs text-text-muted">Vesting (days)</label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={3650}
+                              placeholder="0"
+                              value={vaultVestingDays || ""}
+                              onChange={(e) => {
+                                setVaultVestingDays(parseInt(e.target.value) || 0);
+                                setEnableVault(true);
+                              }}
+                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm placeholder:text-text-muted"
+                            />
+                          </div>
+                        </div>
+                        <p className="text-xs text-text-muted/50">
+                          Tokens are locked during the cliff period, then unlock linearly over the vesting period.
+                          {vaultPercentage > 0 && vaultLockupDays > 0 && (
+                            <span className="block mt-1 text-text-muted">
+                              {vaultPercentage}% of supply locked for {vaultLockupDays} day cliff
+                              {vaultVestingDays > 0 ? ` + ${vaultVestingDays} day linear vest` : ""}.
+                            </span>
+                          )}
                         </p>
+
+                        {/* Vesting Recipients */}
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <label className="text-xs font-medium text-text">Recipients</label>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (vestingRecipients.length === 0) {
+                                  setVestingRecipients([{ address: creatorWallet, percentage: 100 }]);
+                                } else {
+                                  setVestingRecipients([...vestingRecipients, { address: "", percentage: 0 }]);
+                                }
+                              }}
+                              className="text-xs text-primary hover:underline"
+                            >
+                              + Add recipient
+                            </button>
+                          </div>
+
+                          {vestingRecipients.length === 0 && (
+                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-xl">
+                              <span className="text-xs text-text-muted font-mono truncate max-w-[60%]">
+                                {creatorWallet || "Your wallet"}
+                              </span>
+                              <span className="text-sm font-bold text-text">100%</span>
+                            </div>
+                          )}
+
+                          {vestingRecipients.map((r, i) => (
+                            <div key={i} className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                placeholder="0x..."
+                                value={r.address}
+                                onChange={(e) => {
+                                  const updated = [...vestingRecipients];
+                                  updated[i] = { ...updated[i], address: e.target.value };
+                                  setVestingRecipients(updated);
+                                }}
+                                className="flex-1 px-3 py-2.5 bg-bg-secondary border border-border rounded-xl text-xs font-mono placeholder:text-text-muted"
+                              />
+                              <input
+                                type="number"
+                                min={0}
+                                max={100}
+                                placeholder="%"
+                                value={r.percentage || ""}
+                                onChange={(e) => {
+                                  const updated = [...vestingRecipients];
+                                  updated[i] = { ...updated[i], percentage: parseInt(e.target.value) || 0 };
+                                  setVestingRecipients(updated);
+                                }}
+                                className="w-20 px-3 py-2.5 bg-bg-secondary border border-border rounded-xl text-sm text-center placeholder:text-text-muted"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const updated = vestingRecipients.filter((_, idx) => idx !== i);
+                                  setVestingRecipients(updated);
+                                }}
+                                className="text-text-muted hover:text-red-400 text-xs px-1"
+                              >
+                                &times;
+                              </button>
+                            </div>
+                          ))}
+
+                          {vestingRecipients.length > 0 && (
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="text-text-muted">
+                                Total: {vestingRecipients.reduce((s, r) => s + r.percentage, 0)}%
+                              </span>
+                              {Math.abs(vestingRecipients.reduce((s, r) => s + r.percentage, 0) - 100) > 1 && (
+                                <span className="text-red-400">Must sum to 100%</span>
+                              )}
+                            </div>
+                          )}
+
+                          <p className="text-xs text-text-muted/50">
+                            Each recipient receives their share of the vested tokens. Defaults to your wallet if no recipients are added.
+                          </p>
+                        </div>
                       </div>
                     )}
 

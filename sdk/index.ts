@@ -131,7 +131,8 @@ export interface DeployConfig {
     percentage: number;       // % of total supply to vest (1-100)
     lockupDays: number;       // cliff duration in days
     vestingDays?: number;     // linear vesting duration in days (after cliff)
-    recipient: Address;       // who receives vested tokens
+    recipient?: Address;      // single recipient (shorthand, ignored if recipients is set)
+    recipients?: { address: Address; percentage: number }[]; // multiple recipients, percentages must sum to 100
   };
 
   // Advanced: override buyback/beneficiary split (default 50/50)
@@ -275,15 +276,38 @@ export class DopplerV4 {
       }
 
       const totalSupply = config.sale?.initialSupply ?? DEFAULT_TOTAL_SUPPLY;
-      const vestAmount = (totalSupply * BigInt(config.vesting.percentage)) / BigInt(100);
+      const totalVestAmount = (totalSupply * BigInt(config.vesting.percentage)) / BigInt(100);
       const cliffSeconds = config.vesting.lockupDays * 24 * 60 * 60;
       const vestingSeconds = (config.vesting.vestingDays ?? 0) * 24 * 60 * 60;
+
+      let recipients: Address[];
+      let amounts: bigint[];
+
+      if (config.vesting.recipients && config.vesting.recipients.length > 0) {
+        const totalPct = config.vesting.recipients.reduce((s, r) => s + r.percentage, 0);
+        if (Math.abs(totalPct - 100) > 1) {
+          throw new Error(`Vesting recipient percentages must sum to 100%, got ${totalPct}%`);
+        }
+        recipients = config.vesting.recipients.map(r => normalizeAddress(r.address));
+        let remaining = totalVestAmount;
+        amounts = config.vesting.recipients.map((r, i) => {
+          if (i === config.vesting!.recipients!.length - 1) return remaining;
+          const amt = (totalVestAmount * BigInt(Math.floor(r.percentage * 100))) / BigInt(10000);
+          remaining -= amt;
+          return amt;
+        });
+      } else if (config.vesting.recipient) {
+        recipients = [normalizeAddress(config.vesting.recipient)];
+        amounts = [totalVestAmount];
+      } else {
+        throw new Error("Vesting requires at least one recipient");
+      }
 
       vestingConfig = {
         duration: cliffSeconds + vestingSeconds,
         cliffDuration: cliffSeconds,
-        recipients: [normalizeAddress(config.vesting.recipient)],
-        amounts: [vestAmount],
+        recipients,
+        amounts,
       };
     }
 

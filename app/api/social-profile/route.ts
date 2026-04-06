@@ -85,38 +85,21 @@ async function fetchTwitterProfile(handle: string): Promise<ProfileData | null> 
   }
 
   try {
-    // Use unavatar.io which aggregates profile pictures from multiple sources
-    // It supports Twitter/X and has good reliability
-    const avatarUrl = `https://unavatar.io/twitter/${encodeURIComponent(handle)}`;
-    
+    // Strip leading @ if present
+    const cleanHandle = handle.startsWith("@") ? handle.slice(1) : handle;
+
+    // Use unavatar.io/x/ endpoint (the /twitter/ path 301-redirects here anyway)
+    const avatarUrl = `https://unavatar.io/x/${encodeURIComponent(cleanHandle)}`;
+
     // Verify the image exists by making a HEAD request
-    const response = await fetch(avatarUrl, { 
+    const response = await fetch(avatarUrl, {
       method: 'HEAD',
-      // Add timeout to prevent hanging
       signal: AbortSignal.timeout(5000),
     });
-    
+
     if (response.ok && response.headers.get('content-type')?.includes('image')) {
       const profile: ProfileData = {
         avatarUrl,
-        displayName: handle,
-        username: handle,
-      };
-      profileCache.set(cacheKey, { data: profile, timestamp: Date.now() });
-      return profile;
-    }
-    
-    // Fallback: Try using the direct Twitter CDN URL pattern
-    // This works for many accounts but not all
-    const fallbackUrl = `https://unavatar.io/x/${encodeURIComponent(handle)}`;
-    const fallbackResponse = await fetch(fallbackUrl, { 
-      method: 'HEAD',
-      signal: AbortSignal.timeout(5000),
-    });
-    
-    if (fallbackResponse.ok && fallbackResponse.headers.get('content-type')?.includes('image')) {
-      const profile: ProfileData = {
-        avatarUrl: fallbackUrl,
         displayName: handle,
         username: handle,
       };

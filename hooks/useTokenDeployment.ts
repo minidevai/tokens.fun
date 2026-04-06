@@ -59,7 +59,8 @@ export interface DeploymentConfig {
     vaultAmount: number;
     lockupDays: number;
     vestingDays?: number;
-    recipient?: string; // fee recipient wallet — defaults to deployer if not set
+    recipient?: string; // single recipient — defaults to deployer if not set
+    recipients?: { address: string; percentage: number }[]; // multiple recipients with % share
   };
   // External app & Dune revenue tracking
   tokenSource?: "minidev" | "external";
@@ -234,7 +235,9 @@ export function useTokenDeployment() {
                   percentage: config.creatorVault.vaultAmount,
                   lockupDays: config.creatorVault.lockupDays,
                   vestingDays: config.creatorVault.vestingDays,
-                  recipient: (config.creatorVault.recipient || config.userWalletAddress) as `0x${string}`,
+                  ...(config.creatorVault.recipients && config.creatorVault.recipients.length > 0
+                    ? { recipients: config.creatorVault.recipients.map(r => ({ address: r.address as `0x${string}`, percentage: r.percentage })) }
+                    : { recipient: (config.creatorVault.recipient || config.userWalletAddress) as `0x${string}` }),
                 }
               : undefined,
           });
