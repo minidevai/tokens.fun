@@ -325,8 +325,8 @@ export default function AdminPageClient({
                   {/* Info banner */}
                   <div className="bg-blue-50 border border-blue-100 rounded-lg p-3 mb-4">
                     <p className="text-xs text-blue-700">
-                      Anyone can trigger fee claims. You pay gas, fees go
-                      directly to all recipients.
+                      Only beneficiaries can collect fees. Connect with a
+                      beneficiary wallet to claim your share.
                     </p>
                   </div>
 
@@ -404,7 +404,7 @@ export default function AdminPageClient({
                       ? "Collecting..."
                       : hasPendingFees
                         ? "Collect Fees"
-                        : "No Pending Fees"}
+                        : "You are not a beneficiary"}
                   </button>
 
                   {txHash && (

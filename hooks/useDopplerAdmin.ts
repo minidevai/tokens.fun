@@ -193,26 +193,15 @@ export function useDopplerAdmin(
         if (discovered.length > 0) setRewardInfo(discovered);
       }
 
-      // If wallet is a beneficiary, enable Collect Fees.
-      // Try the resolved hookAddress first, then fallback to dopplerHookInitializer
-      // (older tokens may have rehypeDopplerHookInitializer stored, which doesn't have getShares)
+      // Enable collect fees only if connected wallet is a beneficiary
       if (poolId && addr) {
         const sharesAbi = [{ name: "getShares", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] }];
-        const hooksToTry = [hookAddress, DOPPLER_CONTRACTS.DopplerHookInitializer].filter(
-          (v, i, a) => v && a.indexOf(v) === i // dedupe
-        );
-        let found = false;
-        for (const hook of hooksToTry) {
-          try {
-            const shares = await new ethers.Contract(hook, sharesAbi, pd.provider).getShares(poolId, addr);
-            if (BigInt(shares.toString()) > BigInt(0)) {
-              setHasPendingFees(true);
-              found = true;
-              break;
-            }
-          } catch { /* try next */ }
+        try {
+          const shares = await new ethers.Contract(DOPPLER_CONTRACTS.DopplerHookInitializer, sharesAbi, pd.provider).getShares(poolId, addr);
+          setHasPendingFees(BigInt(shares.toString()) > BigInt(0));
+        } catch {
+          setHasPendingFees(false);
         }
-        if (!found) setHasPendingFees(false);
       }
 
       // Vesting info
@@ -249,18 +238,16 @@ export function useDopplerAdmin(
     else { setIsConnected(false); setWalletAddress(null); setLoading(false); }
   }, [authenticated, wallets, fetchAdminData]);
 
-  // Collect fees — calls collectFees(poolId) on the dopplerHookInitializer
-  // Distributes caller's beneficiary share to their wallet based on on-chain shares
+  // Collect fees — calls collectFees(poolId) on dopplerHookInitializer
+  // Always uses dopplerHookInitializer (not rehype) — collectFees(poolId) only exists there
   const collectFees = useCallback(async () => {
     if (!poolId) { setTxError("Pool ID not available"); return; }
-    if (!hookAddress) { setTxError("Hook address not available"); return; }
     const pd = await getProviderAndSigner();
     if (!pd) return;
     setTxPending(true); setTxError(null); setTxHash(null);
     try {
-      // dopplerHookInitializer.collectFees(poolId) — distributes to msg.sender based on shares
       const collectAbi = [{ name: "collectFees", type: "function", stateMutability: "nonpayable", inputs: [{ name: "poolId", type: "bytes32" }], outputs: [{ name: "fees0", type: "uint128" }, { name: "fees1", type: "uint128" }] }];
-      const hook = new ethers.Contract(hookAddress, collectAbi, pd.signer);
+      const hook = new ethers.Contract(DOPPLER_CONTRACTS.DopplerHookInitializer, collectAbi, pd.signer);
       const tx = await hook.collectFees(poolId);
       setTxHash(tx.hash);
       await tx.wait();
@@ -275,12 +262,11 @@ export function useDopplerAdmin(
   const updateBeneficiary = useCallback(async (newAddr: string) => {
     if (!ethers.utils.isAddress(newAddr)) { setTxError("Invalid address"); return; }
     if (!poolId) { setTxError("Pool ID not available"); return; }
-    if (!hookAddress) { setTxError("Hook address not available"); return; }
     const pd = await getProviderAndSigner();
     if (!pd) return;
     setTxPending(true); setTxError(null); setTxHash(null);
     try {
-      const hook = new ethers.Contract(hookAddress, FEES_LOCKER_ABI, pd.signer);
+      const hook = new ethers.Contract(DOPPLER_CONTRACTS.DopplerHookInitializer, FEES_LOCKER_ABI, pd.signer);
       const tx = await hook.updateBeneficiary(poolId, newAddr);
       setTxHash(tx.hash);
       await tx.wait();
