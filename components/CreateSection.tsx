@@ -1404,17 +1404,9 @@ export default function CreateSection({
                         <IoInformationCircle className="w-6 h-6 mt-0.5 shrink-0 text-info-500" />
                         <div className="text-xs leading-relaxed font-medium">
                           <p className="mb-2">
-                            Once your token hits{" "}
-                            <strong>
-                              $
-                              {Number(
-                                process.env.NEXT_PUBLIC_VOLUME_THRESHOLD || "1",
-                              ).toLocaleString()}
-                            </strong>{" "}
-                            in 24h trading volume, we&apos;ll build and launch
-                            your app for you, automatically and for free. Our AI
-                            is designed to build onchain apps with monetisation
-                            built in.
+                            We&apos;ll build and launch your app for you,
+                            automatically and for free. Our AI is designed to
+                            build onchain apps with monetisation built in.
                           </p>
                           <p>
                             Once your app preview is live, you'll connect Privy

@@ -21,6 +21,7 @@ interface Stage {
   note?: string;
   actionUrl?: string;
   actionLabel?: string;
+  hidden?: boolean;
 }
 
 export default function AppPreviewLogs({
@@ -41,6 +42,7 @@ export default function AppPreviewLogs({
       note: !volumeMet
         ? `$${volume24h.toFixed(2)} / $${VOLUME_THRESHOLD.toFixed(2)} 24h volume`
         : undefined,
+      hidden: true,
     },
     {
       text: "Building your app",
@@ -78,10 +80,11 @@ export default function AppPreviewLogs({
     },
   ];
 
-  const completedCount = stages.filter((s) => s.status === "done").length;
+  const visibleStages = stages.filter((s) => !s.hidden);
+  const completedCount = visibleStages.filter((s) => s.status === "done").length;
   const progressPercent = !volumeMet
     ? Math.min(5, (volume24h / VOLUME_THRESHOLD) * 100)
-    : Math.round((completedCount / stages.length) * 100);
+    : Math.round((completedCount / visibleStages.length) * 100);
 
   const statusLabel = !volumeMet
     ? "Idea"
@@ -95,7 +98,7 @@ export default function AppPreviewLogs({
     ? `$${volume24h.toFixed(2)} / $${VOLUME_THRESHOLD.toFixed(2)}`
     : isCompleted
       ? "Complete"
-      : `${completedCount} / ${stages.length} Steps`;
+      : `${completedCount} / ${visibleStages.length} Steps`;
 
   const description = !volumeMet
     ? "Hit the volume target and your app gets built."
@@ -113,7 +116,7 @@ export default function AppPreviewLogs({
           <div className="absolute left-[7px] top-2 bottom-2 w-[1px] bg-border z-0" />
 
           <div className="space-y-8">
-            {stages.map((stage, idx) => (
+            {stages.filter((s) => !s.hidden).map((stage, idx) => (
               <div key={idx} className="relative flex items-start gap-4 z-10">
                 <div className="flex-shrink-0 mt-0.5 bg-bg ring-4 ring-bg">
                   {stage.status === "done" ? (
