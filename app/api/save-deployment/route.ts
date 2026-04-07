@@ -3,10 +3,13 @@ import * as Sentry from "@sentry/nextjs";
 import { db } from "@/db";
 import { deployedTokens, users, referralCodes } from "@/db/schema";
 import { nanoid } from "nanoid";
-import { eq, or } from "drizzle-orm";
+import { eq, or, and, gte, count } from "drizzle-orm";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 import { verifyDeploymentOnChain } from "@/lib/auth/verifyOnChain";
+import { validateTokenContent } from "@/lib/validation/tokenContent";
+import { checkCreatorEligibility } from "@/lib/validation/creatorEligibility";
+import { isBlockedAppUrl } from "@/lib/validation/appUrl";
 
 interface SaveDeploymentRequest {
   // Core token info
@@ -128,6 +131,58 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // ── Creator eligibility check ─────────────────────────────────────────
+    const eligibility = await checkCreatorEligibility({
+      twitter: verifiedUser.linkedTwitter
+        ? { subject: verifiedUser.linkedTwitter.subject }
+        : undefined,
+      farcaster: verifiedUser.linkedFarcaster
+        ? { fid: verifiedUser.linkedFarcaster.fid }
+        : undefined,
+      walletAddress: verifiedUser.walletAddress ?? undefined,
+    });
+    if (!eligibility.eligible) {
+      const details = Object.entries(eligibility.checks)
+        .filter(([, c]) => !c.passed && c.reason)
+        .map(([platform, c]) => `${platform}: ${c.reason}`);
+      return NextResponse.json(
+        { error: "Creator eligibility check failed", details },
+        { status: 403 }
+      );
+    }
+
+    // ── Daily token limit (cumulative across xbot + website) ─────────────
+    // Look up the canonical userId by wallet — xbot may have created the user
+    // with a different ID (api_external_XXX) before Privy auth existed.
+    // Counting by wallet-resolved userId ensures both sources count together.
+    const maxPerDay = parseInt(process.env.MAX_TOKENS_PER_USER_PER_DAY ?? "2", 10);
+    const userByWallet = verifiedUser.walletAddress
+      ? await db
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.walletAddress, verifiedUser.walletAddress.toLowerCase()))
+          .limit(1)
+      : [];
+    const canonicalUserId = userByWallet[0]?.id ?? verifiedUser.privyUserId;
+    const startOfDay = new Date();
+    startOfDay.setUTCHours(0, 0, 0, 0);
+    const todayRows = await db
+      .select({ total: count() })
+      .from(deployedTokens)
+      .where(
+        and(
+          eq(deployedTokens.userId, canonicalUserId),
+          gte(deployedTokens.createdAt, startOfDay)
+        )
+      );
+    const todayCount = todayRows[0]?.total ?? 0;
+    if (todayCount >= maxPerDay) {
+      return NextResponse.json(
+        { error: `Daily token limit reached (${maxPerDay}/day). Try again tomorrow.` },
+        { status: 429 }
+      );
+    }
+
     const body: SaveDeploymentRequest = await request.json();
 
     // ── Override identity fields with verified data — never trust body ─
@@ -176,6 +231,27 @@ export async function POST(request: NextRequest) {
       });
       return NextResponse.json(
         { error: "Missing required fields" },
+        { status: 400 }
+      );
+    }
+
+    // ── App URL validation ────────────────────────────────────────────────
+    if (body.appUrl && isBlockedAppUrl(body.appUrl)) {
+      return NextResponse.json(
+        { error: "App URL must be a real app or website — social media and messaging links are not allowed." },
+        { status: 400 }
+      );
+    }
+
+    // ── Token content validation ──────────────────────────────────────────
+    const contentResult = validateTokenContent({
+      name: body.name,
+      symbol: body.symbol,
+      description: body.description ?? undefined,
+    });
+    if (!contentResult.valid) {
+      return NextResponse.json(
+        { error: "Token validation failed", details: contentResult.errors },
         { status: 400 }
       );
     }
@@ -263,7 +339,7 @@ export async function POST(request: NextRequest) {
               .insert(users)
               .values({
                 id: body.privyUser.id,
-                walletAddress: body.privyUser.walletAddress || body.userWalletAddress,
+                walletAddress: (body.privyUser.walletAddress || body.userWalletAddress)?.toLowerCase(),
                 email: body.privyUser.email || null,
                 privyDid: body.privyUser.privyDid || body.privyUser.id,
                 lastLoginAt: new Date(),
@@ -278,7 +354,7 @@ export async function POST(request: NextRequest) {
         const existingByWallet = await db
           .select()
           .from(users)
-          .where(eq(users.walletAddress, body.userWalletAddress))
+          .where(eq(users.walletAddress, body.userWalletAddress?.toLowerCase()))
           .limit(1);
 
         if (existingByWallet.length > 0) {
@@ -294,7 +370,7 @@ export async function POST(request: NextRequest) {
             .insert(users)
             .values({
               id: anonymousId,
-              walletAddress: body.userWalletAddress,
+              walletAddress: body.userWalletAddress?.toLowerCase(),
               lastLoginAt: new Date(),
             })
             .returning();
