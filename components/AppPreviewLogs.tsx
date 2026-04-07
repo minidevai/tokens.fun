@@ -11,6 +11,8 @@ interface AppPreviewLogsProps {
   isCompleted?: boolean;
   hasPreview?: boolean;
   setupUrl?: string;
+  onGoLive?: () => void;
+  isDeploying?: boolean;
 }
 
 type StageStatus = "done" | "active" | "pending";
@@ -19,7 +21,6 @@ interface Stage {
   text: string;
   status: StageStatus;
   note?: string;
-  actionUrl?: string;
   actionLabel?: string;
   hidden?: boolean;
 }
@@ -29,11 +30,13 @@ export default function AppPreviewLogs({
   isCompleted = false,
   hasPreview = false,
   setupUrl,
+  onGoLive,
+  isDeploying = false,
 }: AppPreviewLogsProps) {
   const volumeMet = volume24h >= VOLUME_THRESHOLD;
 
-  // Show configure step when setupUrl is available and not yet completed
-  const needsConfigure = !!setupUrl && !isCompleted;
+  // Go live step is active once preview is deployed and final deploy isn't done yet
+  const needsConfigure = (hasPreview || !!setupUrl) && !isCompleted;
 
   const stages: Stage[] = [
     {
@@ -63,16 +66,15 @@ export default function AppPreviewLogs({
             : "pending",
     },
     {
-      text: "Configure your app",
+      text: isDeploying ? "Deploying your app…" : "Go live",
       status: !volumeMet
         ? "pending"
         : isCompleted
           ? "done"
-          : needsConfigure
+          : needsConfigure || isDeploying
             ? "active"
             : "pending",
-      actionUrl: needsConfigure ? setupUrl : undefined,
-      actionLabel: "Configure",
+      actionLabel: "Go Live",
     },
     {
       text: "Final deployment",
@@ -144,15 +146,14 @@ export default function AppPreviewLogs({
                     >
                       {stage.text}
                     </span>
-                    {stage.actionUrl && stage.status === "active" && (
-                      <a
-                        href={stage.actionUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                    {stage.actionLabel && stage.status === "active" && onGoLive && (
+                      <button
+                        type="button"
+                        onClick={onGoLive}
                         className="px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide bg-primary text-white rounded-full hover:bg-primary/90 transition-colors whitespace-nowrap"
                       >
-                        {stage.actionLabel || "Action"}
-                      </a>
+                        {stage.actionLabel}
+                      </button>
                     )}
                   </div>
                   {stage.note && (

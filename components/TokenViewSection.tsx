@@ -252,6 +252,7 @@ export default function TokenViewSection({
               contractAddress={contractAddress}
               minidevIdeaId={minidevIdeaId}
               volume24h={volume24h}
+              tokenAdmin={tokenAdmin}
             />
           </div>
         )}
@@ -272,3 +273,4 @@ export default function TokenViewSection({
     </section>
   );
 }
+

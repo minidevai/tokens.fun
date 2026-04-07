@@ -1,0 +1,428 @@
+"use client";
+
+export const dynamic = "force-dynamic";
+
+import { use, useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { usePrivy, useWallets } from "@privy-io/react-auth";
+import Link from "next/link";
+import { IoArrowBack } from "react-icons/io5";
+import { FaCheckCircle, FaCircleNotch } from "react-icons/fa";
+
+type ParamsPromise = Promise<{ id: string }>;
+
+interface SupabaseConnection {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  organization: { id: string; name: string } | null;
+}
+
+function GoLiveForm({
+  contractAddress,
+  minidevIdeaId,
+  tokenAdmin,
+}: {
+  contractAddress: string;
+  minidevIdeaId: string;
+  tokenAdmin: string | null;
+}) {
+  const router = useRouter();
+  const { getAccessToken, connectWallet } = usePrivy();
+  const { wallets } = useWallets();
+  const externalWallet = wallets.find((w) => w.walletClientType !== "privy");
+  const isCorrectWallet =
+    !tokenAdmin ||
+    !externalWallet ||
+    externalWallet.address.toLowerCase() === tokenAdmin.toLowerCase();
+
+  const PRIVY_KEY = `go_live_privy_${contractAddress}`;
+  const CV_KEY = `go_live_supabase_cv_${contractAddress}`;
+  const DEPLOYING_KEY = `go_live_deploying_${contractAddress}`;
+
+  const [privyAppId, setPrivyAppId] = useState("");
+  const [supabase, setSupabase] = useState<SupabaseConnection | null>(null);
+  const [supabaseConnecting, setSupabaseConnecting] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+
+  // Restore privyAppId from localStorage (survives OAuth redirect + Safari ITP)
+  useEffect(() => {
+    const saved = localStorage.getItem(PRIVY_KEY);
+    if (saved) setPrivyAppId(saved);
+  }, [PRIVY_KEY]);
+
+  useEffect(() => {
+    localStorage.setItem(PRIVY_KEY, privyAppId);
+  }, [privyAppId, PRIVY_KEY]);
+
+  // Handle Supabase OAuth callback (code + state arrive as query params after redirect)
+  const exchangeCode = useCallback(
+    async (code: string, state: string) => {
+      const codeVerifier = localStorage.getItem(CV_KEY);
+      localStorage.removeItem(CV_KEY);
+
+      if (!codeVerifier) {
+        setError("OAuth session expired. Please try connecting Supabase again.");
+        return;
+      }
+
+      setSupabaseConnecting(true);
+      setError(null);
+
+      try {
+        const res = await fetch("/api/auth/supabase/callback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code, state, codeVerifier }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.error || "Failed to connect Supabase.");
+          return;
+        }
+
+        setSupabase({
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken,
+          expiresIn: data.expiresIn,
+          organization: data.organization,
+        });
+
+        // Clean up OAuth params from URL
+        const url = new URL(window.location.href);
+        url.searchParams.delete("supabase_code");
+        url.searchParams.delete("supabase_state");
+        window.history.replaceState({}, "", url.toString());
+      } catch {
+        setError("Failed to connect Supabase. Please try again.");
+      } finally {
+        setSupabaseConnecting(false);
+      }
+    },
+    [CV_KEY],
+  );
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("supabase_code");
+    const state = params.get("supabase_state");
+    if (code && state) exchangeCode(code, state);
+  }, [exchangeCode]);
+
+  async function connectSupabase() {
+    setSupabaseConnecting(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/supabase");
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Failed to initiate Supabase connection.");
+        setSupabaseConnecting(false);
+        return;
+      }
+
+      localStorage.setItem(CV_KEY, data.codeVerifier);
+      localStorage.setItem(
+        "supabase_return_url",
+        `/coin/${contractAddress}/go-live`,
+      );
+      window.location.href = data.authorizationUrl;
+    } catch {
+      setError("Failed to initiate Supabase connection.");
+      setSupabaseConnecting(false);
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!privyAppId.trim() || !supabase || !externalWallet) return;
+
+    setSubmitting(true);
+    setError(null);
+
+    try {
+      const authToken = await getAccessToken();
+      const res = await fetch(`/api/v1/coin/${contractAddress}/go-live`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          projectId: minidevIdeaId,
+          privyAppId: privyAppId.trim(),
+          supabaseAccessToken: supabase.accessToken,
+          supabaseRefreshToken: supabase.refreshToken,
+          supabaseExpiresIn: supabase.expiresIn,
+          supabaseOrganizationId: supabase.organization?.id,
+          supabaseOrganizationName: supabase.organization?.name,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Failed to submit. Please try again.");
+        setSubmitting(false);
+        return;
+      }
+
+      localStorage.removeItem(PRIVY_KEY);
+      localStorage.setItem(DEPLOYING_KEY, Date.now().toString());
+      setSuccess(true);
+    } catch {
+      setError("An unexpected error occurred. Please try again.");
+      setSubmitting(false);
+    }
+  }
+
+  const canSubmit =
+    !!externalWallet &&
+    isCorrectWallet &&
+    privyAppId.trim().length > 0 &&
+    !!supabase &&
+    !submitting;
+
+  if (success) {
+    return (
+      <div className="flex flex-col items-center justify-center text-center py-16 px-6 max-w-sm mx-auto">
+        <div className="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center mb-5">
+          <FaCheckCircle className="w-8 h-8 text-green-500" />
+        </div>
+        <h2 className="text-xl font-bold text-text mb-2">You&apos;re all set!</h2>
+        <p className="text-sm text-text-muted leading-relaxed mb-8">
+          Your credentials have been saved. Your app is being configured and
+          will deploy automatically.
+        </p>
+        <div className="inline-flex items-center gap-2 bg-bg-secondary rounded-full px-4 py-2 mb-8">
+          <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+          <span className="text-xs font-semibold text-text">
+            Deploying in background…
+          </span>
+        </div>
+        <button
+          onClick={() => router.push(`/coin/${contractAddress}`)}
+          className="text-sm text-text-muted hover:text-text underline transition-colors"
+        >
+          Back to token page
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-5 max-w-sm w-full mx-auto">
+      {/* Connected Wallet */}
+      <div>
+        <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">
+          Connected Wallet <span className="text-red-400">*</span>
+        </label>
+        <div className="bg-bg-secondary border border-border rounded-2xl px-4 py-3.5">
+          {externalWallet ? (
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FaCheckCircle className="w-3.5 h-3.5 text-green-500 shrink-0" />
+                <span className="text-sm font-mono text-text">
+                  {externalWallet.address.slice(0, 6)}…
+                  {externalWallet.address.slice(-4)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => connectWallet()}
+                className="text-xs text-text-muted hover:text-text transition-colors"
+              >
+                Switch
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => connectWallet()}
+              className="w-full text-sm font-medium text-text-muted hover:text-text transition-colors text-left"
+            >
+              Connect a wallet →
+            </button>
+          )}
+        </div>
+        {externalWallet && !isCorrectWallet && (
+          <p className="text-xs text-red-500 mt-1.5 px-1">
+            Wrong wallet connected. Please connect the token deployer wallet (
+            {tokenAdmin!.slice(0, 6)}…{tokenAdmin!.slice(-4)}) to continue.
+          </p>
+        )}
+        {(!externalWallet || isCorrectWallet) && (
+          <p className="text-xs text-text-muted mt-1.5 px-1">
+            The wallet that receives your token revenue.
+          </p>
+        )}
+      </div>
+
+      {/* Privy App ID */}
+      <div>
+        <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">
+          Privy App ID <span className="text-red-400">*</span>
+        </label>
+        <div className="bg-bg-secondary border border-border rounded-2xl px-4 py-3.5 focus-within:border-gray-400 transition-colors">
+          <input
+            type="text"
+            placeholder="clxxxxxxxxxxxxxxxxx"
+            value={privyAppId}
+            onChange={(e) => setPrivyAppId(e.target.value)}
+            required
+            className="w-full bg-transparent border-none focus:outline-none text-text placeholder-text-muted text-sm"
+          />
+        </div>
+        <p className="text-xs text-text-muted mt-1.5 px-1">
+          From your{" "}
+          <a
+            href="https://dashboard.privy.io"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline hover:text-text"
+          >
+            Privy dashboard
+          </a>
+          . Used for wallet auth in your launchpad.
+        </p>
+      </div>
+
+      {/* Supabase */}
+      <div>
+        <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">
+          Supabase <span className="text-red-400">*</span>
+        </label>
+        <div className="bg-bg-secondary border border-border rounded-2xl px-4 py-3.5">
+          {supabase ? (
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FaCheckCircle className="w-3.5 h-3.5 text-green-500 shrink-0" />
+                <span className="text-sm font-medium text-text">
+                  {supabase.organization?.name ?? "Connected"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSupabase(null)}
+                className="text-xs text-text-muted hover:text-text transition-colors"
+              >
+                Disconnect
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={connectSupabase}
+              disabled={supabaseConnecting}
+              className="w-full flex items-center justify-center gap-2 text-sm font-medium text-text hover:text-text-muted disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+            >
+              {supabaseConnecting ? (
+                <>
+                  <FaCircleNotch className="w-4 h-4 animate-spin" />
+                  Connecting…
+                </>
+              ) : (
+                "Connect Supabase →"
+              )}
+            </button>
+          )}
+        </div>
+        <p className="text-xs text-text-muted mt-1.5 px-1">
+          Authorize Minidev to create a Supabase project for your launchpad.
+        </p>
+      </div>
+
+      {error && (
+        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-2xl p-3">
+          <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
+        </div>
+      )}
+
+      <button
+        type="submit"
+        disabled={!canSubmit}
+        className="w-full py-3.5 rounded-2xl bg-text text-bg text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+      >
+        {submitting ? (
+          <span className="flex items-center justify-center gap-2">
+            <FaCircleNotch className="w-4 h-4 animate-spin" />
+            Deploying…
+          </span>
+        ) : (
+          "Launch My App"
+        )}
+      </button>
+    </form>
+  );
+}
+
+export default function GoLivePage({
+  params,
+}: {
+  params: ParamsPromise;
+}) {
+  const { id } = use(params);
+  const [minidevIdeaId, setMinidevIdeaId] = useState<string | null>(null);
+  const [tokenAdmin, setTokenAdmin] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch(`/api/our-token?contractAddress=${id}`)
+      .then((r) => r.json())
+      .then((json) => {
+        setMinidevIdeaId(json.data?.minidevIdeaId ?? null);
+        setTokenAdmin(json.data?.tokenAdmin ?? null);
+      })
+      .catch(() => {
+        setMinidevIdeaId(null);
+        setTokenAdmin(null);
+      })
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  return (
+    <div className="min-h-screen bg-bg flex flex-col">
+      {/* Header */}
+      <div className="px-5 pt-5 pb-4 border-b border-border flex items-center gap-4">
+        <Link href={`/coin/${id}`}>
+          <button className="font-normal text-text bg-bg border rounded-full px-4 h-9 inline-flex items-center gap-1.5 hover:border-gray-400 transition-colors text-sm">
+            <IoArrowBack className="w-4 h-4" /> Back
+          </button>
+        </Link>
+        <div>
+          <h1 className="text-base font-bold text-text leading-tight">
+            Go Live
+          </h1>
+          <p className="text-xs text-text-muted">
+            Connect your credentials to deploy your app
+          </p>
+        </div>
+      </div>
+
+      {/* Body */}
+      <div className="flex-1 flex items-center justify-center px-5 py-12">
+        {loading ? (
+          <FaCircleNotch className="w-6 h-6 text-text-muted animate-spin" />
+        ) : !minidevIdeaId ? (
+          <div className="text-center">
+            <p className="text-sm text-text-muted mb-4">
+              This token doesn&apos;t have a minidev app attached.
+            </p>
+            <Link
+              href={`/coin/${id}`}
+              className="text-sm underline text-text-muted hover:text-text"
+            >
+              Go back
+            </Link>
+          </div>
+        ) : (
+          <GoLiveForm contractAddress={id} minidevIdeaId={minidevIdeaId} tokenAdmin={tokenAdmin} />
+        )}
+      </div>
+    </div>
+  );
+}
