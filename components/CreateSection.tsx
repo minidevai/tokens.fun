@@ -774,7 +774,7 @@ export default function CreateSection({
             farcaster: tokenFarcaster || undefined,
             theme: selectedTheme || undefined,
             slug: customSlug.trim() || undefined,
-            // username: derivedUsername || undefined, // Disabled — using slug.minidev.fun format
+            creatorName: twitterAccount?.username || farcasterAccount?.username || undefined,
           }),
         });
 
