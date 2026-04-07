@@ -54,7 +54,7 @@ export default function Navbar() {
           {/* Updated RIGHT SIDE: DESKTOP */}
           <div className="hidden lg:flex items-center justify-end flex-1 gap-2 lg:gap-3">
             <div className="flex items-center gap-2 lg:gap-2.5 mr-2">
-              <BotButton />
+              {/* <BotButton /> */}
               <ReferButton />
               <SkillButton />
               <HowItWorksButton />
@@ -118,9 +118,9 @@ export default function Navbar() {
             <div className="flex justify-center">
               <FoundersButton />
             </div>
-            <div className="flex justify-center">
+            {/* <div className="flex justify-center">
               <BotButton />
-            </div>
+            </div> */}
             <div className="flex justify-center">
               <ReferButton />
             </div>
