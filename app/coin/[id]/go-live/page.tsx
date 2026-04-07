@@ -41,6 +41,7 @@ function GoLiveForm({
   const DEPLOYING_KEY = `go_live_deploying_${contractAddress}`;
 
   const [privyAppId, setPrivyAppId] = useState("");
+  const [privyAppSecret, setPrivyAppSecret] = useState("");
   const [supabase, setSupabase] = useState<SupabaseConnection | null>(null);
   const [supabaseConnecting, setSupabaseConnecting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -139,7 +140,7 @@ function GoLiveForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!privyAppId.trim() || !supabase || !externalWallet) return;
+    if (!privyAppId.trim() || !privyAppSecret.trim() || !supabase || !externalWallet) return;
 
     setSubmitting(true);
     setError(null);
@@ -155,6 +156,7 @@ function GoLiveForm({
         body: JSON.stringify({
           projectId: minidevIdeaId,
           privyAppId: privyAppId.trim(),
+          privyAppSecret: privyAppSecret.trim(),
           supabaseAccessToken: supabase.accessToken,
           supabaseRefreshToken: supabase.refreshToken,
           supabaseExpiresIn: supabase.expiresIn,
@@ -184,6 +186,7 @@ function GoLiveForm({
     !!externalWallet &&
     isCorrectWallet &&
     privyAppId.trim().length > 0 &&
+    privyAppSecret.trim().length > 0 &&
     !!supabase &&
     !submitting;
 
@@ -288,6 +291,26 @@ function GoLiveForm({
             Privy dashboard
           </a>
           . Used for wallet auth in your launchpad.
+        </p>
+      </div>
+
+      {/* Privy App Secret */}
+      <div>
+        <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">
+          Privy App Secret <span className="text-red-400">*</span>
+        </label>
+        <div className="bg-bg-secondary border border-border rounded-2xl px-4 py-3.5 focus-within:border-gray-400 transition-colors">
+          <input
+            type="password"
+            placeholder="privy_app_secret_..."
+            value={privyAppSecret}
+            onChange={(e) => setPrivyAppSecret(e.target.value)}
+            required
+            className="w-full bg-transparent border-none focus:outline-none text-text placeholder-text-muted text-sm"
+          />
+        </div>
+        <p className="text-xs text-text-muted mt-1.5 px-1">
+          From your Privy dashboard (Settings → API Keys). Required for server-side security.
         </p>
       </div>
 

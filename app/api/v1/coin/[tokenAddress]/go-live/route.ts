@@ -31,6 +31,7 @@ export async function POST(
   let body: {
     projectId: string;
     privyAppId: string;
+    privyAppSecret: string;
     supabaseAccessToken: string;
     supabaseRefreshToken: string;
     supabaseExpiresIn: number;
@@ -50,6 +51,7 @@ export async function POST(
   const {
     projectId,
     privyAppId,
+    privyAppSecret,
     supabaseAccessToken,
     supabaseRefreshToken,
     supabaseExpiresIn,
@@ -88,6 +90,7 @@ export async function POST(
       body: JSON.stringify({
         projectId,
         privyAppId,
+        privyAppSecret,
         walletAddress: privyUser.walletAddress,
         supabaseAccessToken,
         supabaseRefreshToken,
