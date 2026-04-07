@@ -247,13 +247,26 @@ export class DopplerV4 {
       });
     }
 
+    // Merge duplicate addresses (e.g. creator == platform wallet during testing)
+    const mergedMap = new Map<string, Beneficiary>();
+    for (const b of allBeneficiaries) {
+      const key = b.address.toLowerCase();
+      const existing = mergedMap.get(key);
+      if (existing) {
+        mergedMap.set(key, { address: existing.address, sharePercent: existing.sharePercent + b.sharePercent });
+      } else {
+        mergedMap.set(key, b);
+      }
+    }
+    const mergedBeneficiaries = Array.from(mergedMap.values());
+
     // Validate shares sum to 100
-    const totalPercent = allBeneficiaries.reduce((sum, b) => sum + b.sharePercent, 0);
+    const totalPercent = mergedBeneficiaries.reduce((sum, b) => sum + b.sharePercent, 0);
     if (Math.abs(totalPercent - 100) > 1) {
       throw new Error(`Beneficiary shares must sum to 100%, got ${totalPercent}%`);
     }
 
-    const dopplerBeneficiaries = this.toBeneficiaryData(allBeneficiaries);
+    const dopplerBeneficiaries = this.toBeneficiaryData(mergedBeneficiaries);
 
     const userAddress = this.walletClient.account?.address;
     if (!userAddress) throw new Error("Wallet account not found");
@@ -320,7 +333,11 @@ export class DopplerV4 {
       },
       sale: {
         initialSupply: config.sale?.initialSupply ?? DEFAULT_TOTAL_SUPPLY,
-        numTokensToSell: config.sale?.numTokensToSell ?? DEFAULT_TOKENS_TO_SELL,
+        // Reduce tokens sold on bonding curve by vesting amount so there's supply available for vesting
+        numTokensToSell: config.sale?.numTokensToSell
+          ?? (vestingConfig
+            ? DEFAULT_TOTAL_SUPPLY - (vestingConfig.amounts ?? []).reduce((s, a) => s + a, BigInt(0))
+            : DEFAULT_TOKENS_TO_SELL),
         numeraire: config.sale?.numeraire ?? ADDRESSES.weth,
       },
       pool: {
@@ -381,17 +398,11 @@ export class DopplerV4 {
   private toBeneficiaryData(beneficiaries: Beneficiary[]): BeneficiaryData[] {
     const WAD = BigInt("1000000000000000000");
 
-    // Convert percents to WAD shares, ensuring the last one absorbs rounding dust
-    const sorted = [...beneficiaries].sort((a, b) => {
-      const aL = a.address.toLowerCase();
-      const bL = b.address.toLowerCase();
-      return aL < bL ? -1 : aL > bL ? 1 : 0;
-    });
-
+    // Convert percents to WAD shares. The SDK sorts beneficiaries internally —
+    // we just need shares to sum to exactly WAD.
     let remaining = WAD;
-    const data: BeneficiaryData[] = sorted.map((b, i) => {
-      if (i === sorted.length - 1) {
-        // Last beneficiary gets the remainder to ensure exact WAD sum
+    const data: BeneficiaryData[] = beneficiaries.map((b, i) => {
+      if (i === beneficiaries.length - 1) {
         return { beneficiary: b.address, shares: remaining };
       }
       const shares = (WAD * BigInt(Math.floor(b.sharePercent * 1000))) / BigInt(100000);

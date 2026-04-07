@@ -323,42 +323,13 @@ export default function AdminPageClient({
               ) : (
                 <div className="w-full">
                   {/* Info banner */}
-                  <div className="bg-blue-50 border border-blue-100 rounded-lg p-3 mb-4">
-                    <p className="text-xs text-blue-700">
-                      Only beneficiaries can collect fees. Connect with a
-                      beneficiary wallet to claim your share.
+                  <div className="bg-primary/5 border border-primary/20 rounded-lg p-3 mb-4">
+                    <p className="text-xs text-foreground-muted">
+                      {hasPendingFees ? "Fees available to collect" : "No pending fees"}
                     </p>
-                  </div>
-
-                  {/* Fee Token Selector - shows TOTAL fees across all recipients */}
-                  <label className="text-sm text-gray-500 mb-2 block">
-                    Total claimable fees (all recipients)
-                  </label>
-                  <div className="flex gap-2 mb-4">
-                    <button
-                      onClick={() => setSelectedFeeToken("weth")}
-                      className={`flex-1 p-3 rounded-lg border text-sm font-medium transition-colors ${
-                        selectedFeeToken === "weth"
-                          ? "border-primary bg-green-50 text-primary"
-                          : "border-gray-200 hover:bg-gray-50"
-                      }`}
-                    >
-                      WETH: {formatTokenAmount(totalClaimableFees.wethFees, 18)}
-                    </button>
-                    <button
-                      onClick={() => setSelectedFeeToken("token")}
-                      className={`flex-1 p-3 rounded-lg border text-sm font-medium transition-colors ${
-                        selectedFeeToken === "token"
-                          ? "border-primary bg-green-50 text-primary"
-                          : "border-gray-200 hover:bg-gray-50"
-                      }`}
-                    >
-                      {tokenSymbol}:{" "}
-                      {formatTokenAmount(
-                        totalClaimableFees.tokenFees,
-                        tokenDecimals,
-                      )}
-                    </button>
+                    <p className="text-[10px] text-foreground-muted mt-1">
+                      Fees are distributed to beneficiaries in both WETH and token.
+                    </p>
                   </div>
 
                   {/* Show recipients that will receive fees */}

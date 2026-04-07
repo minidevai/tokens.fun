@@ -695,7 +695,13 @@ export default function CreateSection({
               lockupDays: vaultLockupDays,
               vestingDays: vaultVestingDays || undefined,
               ...(vestingRecipients.length > 1
-                ? { recipients: vestingRecipients }
+                ? {
+                    // Convert supply-relative %s to shares of vested portion (must sum to 100%)
+                    recipients: vestingRecipients.map((r) => ({
+                      address: r.address,
+                      percentage: vaultPercentage > 0 ? (r.percentage / vaultPercentage) * 100 : 0,
+                    })),
+                  }
                 : { recipient: vestingRecipients[0]?.address || rewardAddress || creatorWallet }),
             }
           : undefined,
@@ -1941,7 +1947,7 @@ export default function CreateSection({
                               type="button"
                               onClick={() => {
                                 if (vestingRecipients.length === 0) {
-                                  setVestingRecipients([{ address: creatorWallet, percentage: 100 }]);
+                                  setVestingRecipients([{ address: creatorWallet, percentage: vaultPercentage || 0 }]);
                                 } else {
                                   setVestingRecipients([...vestingRecipients, { address: "", percentage: 0 }]);
                                 }
@@ -1957,7 +1963,7 @@ export default function CreateSection({
                               <span className="text-xs text-text-muted font-mono truncate max-w-[60%]">
                                 {creatorWallet || "Your wallet"}
                               </span>
-                              <span className="text-sm font-bold text-text">100%</span>
+                              <span className="text-sm font-bold text-text">{vaultPercentage || 0}%</span>
                             </div>
                           )}
 
@@ -1974,19 +1980,22 @@ export default function CreateSection({
                                 }}
                                 className="flex-1 px-3 py-2.5 bg-bg-secondary border border-border rounded-xl text-xs font-mono placeholder:text-text-muted"
                               />
-                              <input
-                                type="number"
-                                min={0}
-                                max={100}
-                                placeholder="%"
-                                value={r.percentage || ""}
-                                onChange={(e) => {
-                                  const updated = [...vestingRecipients];
-                                  updated[i] = { ...updated[i], percentage: parseInt(e.target.value) || 0 };
-                                  setVestingRecipients(updated);
-                                }}
-                                className="w-20 px-3 py-2.5 bg-bg-secondary border border-border rounded-xl text-sm text-center placeholder:text-text-muted"
-                              />
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={vaultPercentage || 100}
+                                  placeholder="%"
+                                  value={r.percentage || ""}
+                                  onChange={(e) => {
+                                    const updated = [...vestingRecipients];
+                                    updated[i] = { ...updated[i], percentage: parseFloat(e.target.value) || 0 };
+                                    setVestingRecipients(updated);
+                                  }}
+                                  className="w-20 px-3 py-2.5 bg-bg-secondary border border-border rounded-xl text-sm text-center placeholder:text-text-muted"
+                                />
+                                <span className="text-xs text-text-muted">%</span>
+                              </div>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2003,16 +2012,16 @@ export default function CreateSection({
                           {vestingRecipients.length > 0 && (
                             <div className="flex items-center justify-between text-xs">
                               <span className="text-text-muted">
-                                Total: {vestingRecipients.reduce((s, r) => s + r.percentage, 0)}%
+                                Total: {vestingRecipients.reduce((s, r) => s + r.percentage, 0)}% of supply
                               </span>
-                              {Math.abs(vestingRecipients.reduce((s, r) => s + r.percentage, 0) - 100) > 1 && (
-                                <span className="text-red-400">Must sum to 100%</span>
+                              {Math.abs(vestingRecipients.reduce((s, r) => s + r.percentage, 0) - (vaultPercentage || 0)) > 0.5 && (
+                                <span className="text-red-400">Must sum to {vaultPercentage || 0}%</span>
                               )}
                             </div>
                           )}
 
                           <p className="text-xs text-text-muted/50">
-                            Each recipient receives their share of the vested tokens. Defaults to your wallet if no recipients are added.
+                            Each recipient&apos;s share is a % of total supply. Must sum to {vaultPercentage || 0}%. Defaults to your wallet if no recipients are added.
                           </p>
                         </div>
                       </div>

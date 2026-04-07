@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
-import { DopplerV4, type Beneficiary } from "@/sdk";
+import { DopplerV4, type Beneficiary, type DeployConfig } from "@/sdk";
 import { getVerifiedSocialsByWallet } from "@/lib/auth/verifyPrivyToken";
 import {
   createWalletClient,
@@ -56,6 +56,10 @@ if (!DEPLOY_API_KEY) {
   console.warn("Warning: DEPLOY_API_KEY not set. API will be unprotected.");
 }
 
+if (!BUYBACK_WALLET) {
+  console.warn("Warning: NEXT_PUBLIC_BUYBACK_WALLET not set. Deployments will fail.");
+}
+
 // Rate limit configurations
 const HOURLY_RATE_LIMIT: RateLimitConfig = {
   maxRequests: 5,
@@ -91,6 +95,15 @@ interface PublicDeployRequest {
   duneQueryId?: string;
   appUrl?: string;
   isAgentToken?: boolean;
+
+  // Optional vesting
+  vault?: {
+    percentage: number;       // % of total supply to vest (1-100)
+    lockupDays: number;       // cliff period in days
+    vestingDays?: number;     // linear vesting after cliff in days
+    recipient?: string;       // single recipient wallet
+    recipients?: { address: string; percentage: number }[]; // multiple recipients, percentages relative to total supply, must sum to vault.percentage
+  };
 
   // Note: social accounts are looked up server-side via Privy by wallet address.
   // Do NOT accept social fields from the request body.
@@ -225,6 +238,40 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Validate vault configuration if provided
+    if (body.vault) {
+      if (!Number.isInteger(body.vault.percentage) || body.vault.percentage < 1 || body.vault.percentage > 100) {
+        return NextResponse.json({ error: "Vault percentage must be a whole number between 1 and 100" }, { status: 400 });
+      }
+      if (!Number.isInteger(body.vault.lockupDays) || body.vault.lockupDays < 1) {
+        return NextResponse.json({ error: "Vault lockupDays must be a whole number >= 1" }, { status: 400 });
+      }
+      if (body.vault.vestingDays != null && (!Number.isInteger(body.vault.vestingDays) || body.vault.vestingDays < 0)) {
+        return NextResponse.json({ error: "Vault vestingDays must be a whole number >= 0" }, { status: 400 });
+      }
+      if (body.vault.recipients && body.vault.recipients.length > 0) {
+        // Recipient percentages are relative to total supply — must sum exactly to vault.percentage
+        const recipientSum = body.vault.recipients.reduce((s, r) => s + r.percentage, 0);
+        if (recipientSum !== body.vault.percentage) {
+          return NextResponse.json(
+            { error: `Vault recipient percentages must sum exactly to the vault percentage (${body.vault.percentage}%). Got ${recipientSum}%.` },
+            { status: 400 }
+          );
+        }
+        for (const r of body.vault.recipients) {
+          if (!isAddress(r.address, { strict: false })) {
+            return NextResponse.json({ error: `Invalid recipient address: ${r.address}` }, { status: 400 });
+          }
+          if (!Number.isInteger(r.percentage) || r.percentage <= 0) {
+            return NextResponse.json({ error: `Recipient percentage must be a whole number > 0 for ${r.address}` }, { status: 400 });
+          }
+        }
+      }
+      if (body.vault.recipient && !isAddress(body.vault.recipient, { strict: false })) {
+        return NextResponse.json({ error: "Invalid vault recipient address" }, { status: 400 });
+      }
+    }
+
     // Initialize Doppler SDK
     const doppler = new DopplerV4({
       publicClient: publicClient as any,
@@ -232,8 +279,8 @@ export async function POST(request: NextRequest) {
     });
 
     // Swap fees: 100% to treasury as WETH. LP fees: Creator 85%, Buyback 10%, Doppler 5%
-    if (!ADMIN_WALLET) {
-      return NextResponse.json({ error: "Treasury wallet not configured" }, { status: 503 });
+    if (!ADMIN_WALLET || !BUYBACK_WALLET) {
+      return NextResponse.json({ error: "Server wallet configuration incomplete" }, { status: 503 });
     }
     const platformWallet = ADMIN_WALLET;
     const beneficiaries: Beneficiary[] = [
@@ -241,7 +288,32 @@ export async function POST(request: NextRequest) {
       { address: BUYBACK_WALLET, sharePercent: 10 },
     ];
 
+    // Build vesting config for SDK (convert percentages from total-supply-relative to vault-relative)
+    let vestingConfig: DeployConfig["vesting"] | undefined;
+    if (body.vault) {
+      vestingConfig = {
+        percentage: body.vault.percentage,
+        lockupDays: body.vault.lockupDays,
+        vestingDays: body.vault.vestingDays,
+      };
+      if (body.vault.recipients && body.vault.recipients.length > 0) {
+        // Convert from total-supply-relative to vault-relative (SDK expects sum to 100%)
+        vestingConfig.recipients = body.vault.recipients.map(r => ({
+          address: r.address as Address,
+          percentage: (r.percentage / body.vault!.percentage) * 100,
+        }));
+      } else if (body.vault.recipient) {
+        vestingConfig.recipient = body.vault.recipient as Address;
+      } else {
+        // Default: vesting goes to creator wallet
+        vestingConfig.recipient = body.creatorWallet as Address;
+      }
+    }
+
     console.log(`[API v1] Deploying: ${body.name} (${body.symbol}) for ${body.creatorWallet} from IP ${clientIp}`);
+    if (vestingConfig) {
+      console.log(`[API v1] Vesting: ${vestingConfig.percentage}% supply, ${vestingConfig.lockupDays}d cliff, ${vestingConfig.vestingDays || 0}d vesting`);
+    }
 
     // Deploy with retry logic
     const MAX_RETRIES = 3;
@@ -257,13 +329,14 @@ export async function POST(request: NextRequest) {
           tokenURI: body.tokenURI,
           treasuryAddress: platformWallet,
           beneficiaries,
+          vesting: vestingConfig,
         });
         break;
       } catch (err) {
         const errorStr = String(err);
         if (errorStr.includes("reverted") || errorStr.includes("execution reverted")) {
           console.error("[API v1] Contract reverted:", errorStr);
-          return NextResponse.json({ error: "Deployment failed", message: errorStr }, { status: 500 });
+          return NextResponse.json({ error: "Deployment failed", message: "Contract execution reverted. Please try again or contact support." }, { status: 500 });
         }
         if (errorStr.includes("timeout") || errorStr.includes("ETIMEDOUT")) {
           console.warn(`[API v1] Attempt ${attempt} timed out`);
@@ -399,7 +472,7 @@ export async function POST(request: NextRequest) {
     Sentry.captureException(error, { tags: { route: "v1-deploy" } });
     console.error("[API v1] Error:", error);
     return NextResponse.json(
-      { error: "Internal server error", message: error instanceof Error ? error.message : "Unknown error" },
+      { error: "Internal server error", message: "An unexpected error occurred. Please try again or contact support." },
       { status: 500 }
     );
   }
