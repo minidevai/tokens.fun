@@ -25,6 +25,7 @@ export async function GET(
 
   try {
     const userId = `wallet_${privyUser.walletAddress.toLowerCase()}`;
+    console.log(`[supabase-status] Checking for userId=${userId} at ${MINIDEV_API_URL}`);
     const res = await fetch(
       `${MINIDEV_API_URL}/api/internal/supabase-status?userId=${encodeURIComponent(userId)}`,
       {

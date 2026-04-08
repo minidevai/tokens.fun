@@ -30,7 +30,11 @@ function GoLiveForm({
   const router = useRouter();
   const { getAccessToken, connectWallet } = usePrivy();
   const { wallets } = useWallets();
-  const externalWallet = wallets.find((w) => w.walletClientType !== "privy");
+  // Prefer the wallet matching tokenAdmin, then any external wallet
+  const matchingWallet = tokenAdmin
+    ? wallets.find((w) => w.address.toLowerCase() === tokenAdmin.toLowerCase())
+    : null;
+  const externalWallet = matchingWallet || wallets.find((w) => w.walletClientType !== "privy");
   const isCorrectWallet =
     !tokenAdmin ||
     !externalWallet ||
@@ -38,6 +42,7 @@ function GoLiveForm({
 
   const PRIVY_KEY = `go_live_privy_${contractAddress}`;
   const PRIVY_SECRET_KEY = `go_live_privy_secret_${contractAddress}`;
+  const SUPABASE_KEY = `go_live_supabase_${contractAddress}`;
   const CV_KEY = `go_live_supabase_cv_${contractAddress}`;
   const DEPLOYING_KEY = `go_live_deploying_${contractAddress}`;
 
@@ -49,19 +54,26 @@ function GoLiveForm({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  // Restore Privy fields from localStorage (survives OAuth redirect)
+  // Restore all form state from localStorage (survives OAuth redirect + reload)
   useEffect(() => {
     const savedId = localStorage.getItem(PRIVY_KEY);
     if (savedId) setPrivyAppId(savedId);
     const savedSecret = localStorage.getItem(PRIVY_SECRET_KEY);
     if (savedSecret) setPrivyAppSecret(savedSecret);
-  }, [PRIVY_KEY, PRIVY_SECRET_KEY]);
+    const savedSupabase = localStorage.getItem(SUPABASE_KEY);
+    if (savedSupabase) {
+      try { setSupabase(JSON.parse(savedSupabase)); } catch { /* ignore */ }
+    }
+  }, [PRIVY_KEY, PRIVY_SECRET_KEY, SUPABASE_KEY]);
 
-  // Persist Privy fields to localStorage
+  // Persist form state to localStorage
   useEffect(() => { localStorage.setItem(PRIVY_KEY, privyAppId); }, [privyAppId, PRIVY_KEY]);
   useEffect(() => { localStorage.setItem(PRIVY_SECRET_KEY, privyAppSecret); }, [privyAppSecret, PRIVY_SECRET_KEY]);
+  useEffect(() => {
+    if (supabase) localStorage.setItem(SUPABASE_KEY, JSON.stringify(supabase));
+  }, [supabase, SUPABASE_KEY]);
 
-  // Check if user already has a Supabase connection in the backend DB
+  // Also check backend DB for existing Supabase connection (if not already loaded from localStorage)
   useEffect(() => {
     if (supabase) return;
     if (!externalWallet) return;
@@ -69,21 +81,23 @@ function GoLiveForm({
     async function checkExistingSupabase() {
       try {
         const authToken = await getAccessToken();
+        console.log("[go-live] Checking supabase-status, wallet:", externalWallet?.address, "authToken:", authToken ? "SET" : "MISSING");
         const res = await fetch(`/api/v1/coin/${contractAddress}/go-live/supabase-status`, {
           headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
         });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.connected) {
-            setSupabase({
-              accessToken: "existing",
-              refreshToken: "existing",
-              expiresIn: 0,
-              organization: data.organization ? { id: data.organization.id, name: data.organization.name } : null,
-            });
-          }
+        const data = await res.json();
+        console.log("[go-live] supabase-status response:", res.status, data);
+        if (res.ok && data.connected) {
+          setSupabase({
+            accessToken: "existing",
+            refreshToken: "existing",
+            expiresIn: 0,
+            organization: data.organization ? { id: data.organization.id, name: data.organization.name } : null,
+          });
         }
-      } catch { /* user will connect manually */ }
+      } catch (err) {
+        console.error("[go-live] supabase-status check failed:", err);
+      }
     }
     checkExistingSupabase();
   }, [externalWallet, contractAddress, getAccessToken, supabase]);
@@ -207,6 +221,7 @@ function GoLiveForm({
       // Clean up sensitive data from localStorage
       localStorage.removeItem(PRIVY_KEY);
       localStorage.removeItem(PRIVY_SECRET_KEY);
+      localStorage.removeItem(SUPABASE_KEY);
       localStorage.setItem(DEPLOYING_KEY, Date.now().toString());
       setSuccess(true);
     } catch {
