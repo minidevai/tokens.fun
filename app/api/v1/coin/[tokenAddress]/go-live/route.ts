@@ -32,6 +32,7 @@ export async function POST(
     projectId: string;
     privyAppId: string;
     privyAppSecret: string;
+    walletAddress?: string;
     supabaseAccessToken: string;
     supabaseRefreshToken: string;
     supabaseExpiresIn: number;
@@ -62,6 +63,7 @@ export async function POST(
   if (
     !projectId ||
     !privyAppId ||
+    !privyAppSecret ||
     !supabaseAccessToken ||
     !supabaseRefreshToken ||
     !supabaseExpiresIn
@@ -69,7 +71,7 @@ export async function POST(
     return NextResponse.json(
       {
         error:
-          "Missing required fields: projectId, privyAppId, supabaseAccessToken, supabaseRefreshToken, supabaseExpiresIn",
+          "Missing required fields: projectId, privyAppId, privyAppSecret, supabaseAccessToken, supabaseRefreshToken, supabaseExpiresIn",
       },
       { status: 400 },
     );
@@ -93,7 +95,7 @@ export async function POST(
         projectId,
         privyAppId,
         privyAppSecret,
-        walletAddress: privyUser.walletAddress,
+        walletAddress: body.walletAddress || privyUser.walletAddress,
         supabaseAccessToken,
         supabaseRefreshToken,
         supabaseExpiresIn,

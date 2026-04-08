@@ -187,6 +187,7 @@ function GoLiveForm({
           projectId: minidevIdeaId,
           privyAppId: privyAppId.trim(),
           privyAppSecret: privyAppSecret.trim(),
+          walletAddress: externalWallet.address,
           supabaseAccessToken: supabase.accessToken,
           supabaseRefreshToken: supabase.refreshToken,
           supabaseExpiresIn: supabase.expiresIn,
