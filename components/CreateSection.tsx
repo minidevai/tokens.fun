@@ -156,6 +156,7 @@ export default function CreateSection({
   const [tokenSymbol, setTokenSymbol] = useState("");
   const [appIconPreview, setAppIconPreview] = useState("");
   const [appIconUrl, setAppIconUrl] = useState("");
+  const [appTokenURI, setAppTokenURI] = useState("");
   const [useGeneratedImage, setUseGeneratedImage] = useState(true);
 
   // Custom slug (Start from scratch only)
@@ -616,6 +617,7 @@ export default function CreateSection({
             const uploadData = await uploadRes.json();
             imageUrl = uploadData.url;
             setAppIconUrl(imageUrl);
+            if (uploadData.tokenURI) setAppTokenURI(uploadData.tokenURI);
           }
         } catch (uploadErr) {
           console.error("Generated image upload failed:", uploadErr);
@@ -642,6 +644,7 @@ export default function CreateSection({
             const uploadData = await uploadRes.json();
             imageUrl = uploadData.url;
             setAppIconUrl(imageUrl);
+            if (uploadData.tokenURI) setAppTokenURI(uploadData.tokenURI);
           }
         } catch (uploadErr) {
           console.error("Image upload failed:", uploadErr);
@@ -681,6 +684,7 @@ export default function CreateSection({
         description: appIdea || undefined,
         socialMediaUrls: socialUrls.length > 0 ? socialUrls : undefined,
         imageUrl: imageUrl || undefined,
+        tokenURI: appTokenURI || undefined,
         context: {
           interface: "Crystals",
           platform: "web",
