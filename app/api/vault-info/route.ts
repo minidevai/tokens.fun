@@ -73,17 +73,16 @@ export async function GET(request: NextRequest) {
     }
 
     // Fetch vesting data in parallel
-    const [vestingStart, totalSupply, decimals, vestingData, availableToRelease, deployerBalance] =
+    // Total vested = token's self-balance (DERC20 holds vested tokens in its own address)
+    const [vestingStart, totalSupply, decimals, vestedBalance, vestingData, deployerBalance] =
       await Promise.all([
         tokenContract.vestingStart().catch(() => BigInt(0)),
         tokenContract.totalSupply().catch(() => BigInt(0)),
         tokenContract.decimals().catch(() => 18),
+        tokenContract.balanceOf(tokenAddress).catch(() => BigInt(0)),
         deployerAddress && ethers.utils.isAddress(deployerAddress)
           ? tokenContract.getVestingDataOf(deployerAddress).catch(() => ({ totalAmount: BigInt(0), releasedAmount: BigInt(0) }))
           : Promise.resolve({ totalAmount: BigInt(0), releasedAmount: BigInt(0) }),
-        deployerAddress && ethers.utils.isAddress(deployerAddress)
-          ? tokenContract.getAvailableVestedAmount(deployerAddress).catch(() => BigInt(0))
-          : Promise.resolve(BigInt(0)),
         deployerAddress && ethers.utils.isAddress(deployerAddress)
           ? tokenContract.balanceOf(deployerAddress).catch(() => BigInt(0))
           : Promise.resolve(BigInt(0)),
@@ -92,14 +91,13 @@ export async function GET(request: NextRequest) {
     const start = Number(vestingStart.toString());
     const duration = Number(vestingDuration.toString());
     const vestingEnd = start + duration;
-    const totalAmount = BigInt(vestingData.totalAmount.toString());
-    const releasedAmount = BigInt(vestingData.releasedAmount.toString());
-    const available = BigInt(availableToRelease.toString());
+    const totalVested = BigInt(vestedBalance.toString());
+    const deployerVestingTotal = BigInt(vestingData.totalAmount.toString());
+    const deployerVestingReleased = BigInt(vestingData.releasedAmount.toString());
     const supply = BigInt(totalSupply.toString());
-    const remainingLocked = totalAmount - releasedAmount;
 
     const vaultedPercentage =
-      supply > BigInt(0) ? Number((remainingLocked * BigInt(10000)) / supply) / 100 : 0;
+      supply > BigInt(0) ? Number((totalVested * BigInt(10000)) / supply) / 100 : 0;
 
     const deployerHoldingPercentage =
       deployerAddress && supply > BigInt(0) && deployerBalance > BigInt(0)
@@ -116,10 +114,10 @@ export async function GET(request: NextRequest) {
       hasVault: true,
       data: {
         admin: deployerAddress || null,
-        totalAmount: totalAmount.toString(),
-        claimedAmount: releasedAmount.toString(),
-        remainingLocked: remainingLocked.toString(),
-        availableToClaim: available.toString(),
+        totalAmount: totalVested.toString(),
+        claimedAmount: deployerVestingReleased.toString(),
+        remainingLocked: totalVested.toString(),
+        availableToClaim: (deployerVestingTotal - deployerVestingReleased).toString(),
         lockupEnd: start, // vesting start = lockup end in Doppler model
         vestingEnd,
         isLocked,

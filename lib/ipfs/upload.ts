@@ -159,7 +159,8 @@ export function ipfsToHttp(ipfsUri: string): string {
   if (!ipfsUri) return "";
   if (ipfsUri.startsWith("ipfs://")) {
     const cid = ipfsUri.replace("ipfs://", "");
-    return `${PINATA_GATEWAY}/ipfs/${cid}`;
+    // Use public gateway for display URLs — dedicated gateways may require auth
+    return `https://gateway.pinata.cloud/ipfs/${cid}`;
   }
   return ipfsUri;
 }
