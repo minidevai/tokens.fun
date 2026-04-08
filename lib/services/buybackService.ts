@@ -250,18 +250,18 @@ export async function swapWethForMini(
 
     // Estimate expected output and apply slippage tolerance
     const estimatedOutput = await estimateSwapOutput(provider, poolId, wethAmount, zeroForOne);
-    let minAmountOut = ethers.BigNumber.from(0);
 
-    if (estimatedOutput.gt(0)) {
-      // Apply slippage: minOut = estimated * (10000 - slippageBps) / 10000
-      minAmountOut = estimatedOutput
-        .mul(10000 - BUYBACK_CONFIG.slippageBps)
-        .div(10000);
-      console.log("[Buyback] Estimated MINI output:", ethers.utils.formatEther(estimatedOutput));
-      console.log("[Buyback] Min output after", BUYBACK_CONFIG.slippageBps / 100, "% slippage:", ethers.utils.formatEther(minAmountOut));
-    } else {
-      console.warn("[Buyback] Could not estimate output, proceeding without slippage protection");
+    if (!estimatedOutput.gt(0)) {
+      console.error("[Buyback] Could not estimate output — aborting swap to prevent sandwich attacks");
+      return { success: false, error: "Failed to estimate swap output. Swap aborted to prevent front-running." };
     }
+
+    // Apply slippage: minOut = estimated * (10000 - slippageBps) / 10000
+    const minAmountOut = estimatedOutput
+      .mul(10000 - BUYBACK_CONFIG.slippageBps)
+      .div(10000);
+    console.log("[Buyback] Estimated MINI output:", ethers.utils.formatEther(estimatedOutput));
+    console.log("[Buyback] Min output after", BUYBACK_CONFIG.slippageBps / 100, "% slippage:", ethers.utils.formatEther(minAmountOut));
 
     // Prepare hook data for Clanker hooks
     const hookData = ethers.utils.defaultAbiCoder.encode(
