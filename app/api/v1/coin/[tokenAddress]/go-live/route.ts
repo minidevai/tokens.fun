@@ -79,21 +79,21 @@ export async function POST(
   console.log(`[go-live] token=${tokenAddress} project=${projectId} userId=${userId}`);
   console.log(`[go-live] privyAppId=${privyAppId.slice(0, 10)}... secret=${privyAppSecret ? "SET" : "MISSING"}`);
   console.log(`[go-live] supabase: token=${supabaseAccessToken ? "SET" : "MISSING"} org=${supabaseOrganizationId || "none"}`);
-  console.log(`[go-live] calling ${MINIDEV_API_URL}/api/internal/submit-setup`);
+  console.log(`[go-live] calling ${MINIDEV_API_URL}/api/internal/submit-setup-proxy`);
 
   const res = await fetch(
-    `${MINIDEV_API_URL}/api/internal/submit-setup`,
+    `${MINIDEV_API_URL}/api/internal/submit-setup-proxy`,
     {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-internal-api-key": MINIDEV_API_KEY,
-        "x-privy-user-id": userId,
       },
       body: JSON.stringify({
         projectId,
         privyAppId,
         privyAppSecret,
+        walletAddress: privyUser.walletAddress,
         supabaseAccessToken,
         supabaseRefreshToken,
         supabaseExpiresIn,
