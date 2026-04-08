@@ -75,9 +75,11 @@ export async function POST(
     );
   }
 
-  console.log(
-    `[go-live] submitting setup for token ${tokenAddress}, project ${projectId}`,
-  );
+  const userId = `wallet_${privyUser.walletAddress!.toLowerCase()}`;
+  console.log(`[go-live] token=${tokenAddress} project=${projectId} userId=${userId}`);
+  console.log(`[go-live] privyAppId=${privyAppId.slice(0, 10)}... secret=${privyAppSecret ? "SET" : "MISSING"}`);
+  console.log(`[go-live] supabase: token=${supabaseAccessToken ? "SET" : "MISSING"} org=${supabaseOrganizationId || "none"}`);
+  console.log(`[go-live] calling ${MINIDEV_API_URL}/api/internal/submit-setup`);
 
   const res = await fetch(
     `${MINIDEV_API_URL}/api/internal/submit-setup`,
@@ -86,7 +88,7 @@ export async function POST(
       headers: {
         "Content-Type": "application/json",
         "x-internal-api-key": MINIDEV_API_KEY,
-        "x-privy-user-id": `wallet_${privyUser.walletAddress!.toLowerCase()}`,
+        "x-privy-user-id": userId,
       },
       body: JSON.stringify({
         projectId,
@@ -104,9 +106,11 @@ export async function POST(
   const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {
-    console.error(`[go-live] minidev rejected:`, data);
+    console.error(`[go-live] FAILED ${res.status}:`, data);
     return NextResponse.json(data, { status: res.status });
   }
+
+  console.log(`[go-live] SUCCESS for project ${projectId}:`, data);
 
   return NextResponse.json(data);
 }
