@@ -37,6 +37,7 @@ function GoLiveForm({
     externalWallet.address.toLowerCase() === tokenAdmin.toLowerCase();
 
   const PRIVY_KEY = `go_live_privy_${contractAddress}`;
+  const PRIVY_SECRET_KEY = `go_live_privy_secret_${contractAddress}`;
   const CV_KEY = `go_live_supabase_cv_${contractAddress}`;
   const DEPLOYING_KEY = `go_live_deploying_${contractAddress}`;
 
@@ -48,15 +49,44 @@ function GoLiveForm({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  // Restore privyAppId from localStorage (survives OAuth redirect + Safari ITP)
+  // Restore Privy fields from localStorage (survives OAuth redirect)
   useEffect(() => {
-    const saved = localStorage.getItem(PRIVY_KEY);
-    if (saved) setPrivyAppId(saved);
-  }, [PRIVY_KEY]);
+    const savedId = localStorage.getItem(PRIVY_KEY);
+    if (savedId) setPrivyAppId(savedId);
+    const savedSecret = localStorage.getItem(PRIVY_SECRET_KEY);
+    if (savedSecret) setPrivyAppSecret(savedSecret);
+  }, [PRIVY_KEY, PRIVY_SECRET_KEY]);
 
+  // Persist Privy fields to localStorage
+  useEffect(() => { localStorage.setItem(PRIVY_KEY, privyAppId); }, [privyAppId, PRIVY_KEY]);
+  useEffect(() => { localStorage.setItem(PRIVY_SECRET_KEY, privyAppSecret); }, [privyAppSecret, PRIVY_SECRET_KEY]);
+
+  // Check if user already has a Supabase connection in the backend DB
   useEffect(() => {
-    localStorage.setItem(PRIVY_KEY, privyAppId);
-  }, [privyAppId, PRIVY_KEY]);
+    if (supabase) return;
+    if (!externalWallet) return;
+
+    async function checkExistingSupabase() {
+      try {
+        const authToken = await getAccessToken();
+        const res = await fetch(`/api/v1/coin/${contractAddress}/go-live/supabase-status`, {
+          headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.connected) {
+            setSupabase({
+              accessToken: "existing",
+              refreshToken: "existing",
+              expiresIn: 0,
+              organization: data.organization ? { id: data.organization.id, name: data.organization.name } : null,
+            });
+          }
+        }
+      } catch { /* user will connect manually */ }
+    }
+    checkExistingSupabase();
+  }, [externalWallet, contractAddress, getAccessToken, supabase]);
 
   // Handle Supabase OAuth callback (code + state arrive as query params after redirect)
   const exchangeCode = useCallback(
@@ -173,7 +203,9 @@ function GoLiveForm({
         return;
       }
 
+      // Clean up sensitive data from localStorage
       localStorage.removeItem(PRIVY_KEY);
+      localStorage.removeItem(PRIVY_SECRET_KEY);
       localStorage.setItem(DEPLOYING_KEY, Date.now().toString());
       setSuccess(true);
     } catch {
