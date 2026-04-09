@@ -20,8 +20,14 @@ export const DOPPLER_CONTRACTS = {
   Airlock: BASE_ADDRESSES.airlock,
   TokenFactory: BASE_ADDRESSES.tokenFactory,
   DopplerHookMigrator: BASE_ADDRESSES.dopplerHookMigrator!,
-  StreamableFeesLockerV2: BASE_ADDRESSES.streamableFeesLocker!,
+  StreamableFeesLocker: BASE_ADDRESSES.streamableFeesLocker!,
+  StreamableFeesLockerV2:
+    BASE_ADDRESSES.streamableFeesLockerV2 ?? BASE_ADDRESSES.streamableFeesLocker!,
   MulticurveInitializer: BASE_ADDRESSES.v4MulticurveInitializer!,
+  ScheduledMulticurveInitializer: BASE_ADDRESSES.v4ScheduledMulticurveInitializer!,
+  DecayMulticurveInitializer:
+    (BASE_ADDRESSES as { v4DecayMulticurveInitializer?: string }).v4DecayMulticurveInitializer ??
+    (BASE_ADDRESSES as { decayMulticurveInitializer?: string }).decayMulticurveInitializer,
   NoOpGovernanceFactory: BASE_ADDRESSES.noOpGovernanceFactory!,
   Bundler: BASE_ADDRESSES.bundler!,
   Quoter: BASE_ADDRESSES.uniswapV4Quoter,

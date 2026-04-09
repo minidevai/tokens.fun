@@ -1,7 +1,7 @@
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq, isNotNull, isNull } from "drizzle-orm";
-import { getRevenueByWallet, fetchDuneResults } from "@/lib/dune-revenue";
+import { getRevenueByWallet } from "@/lib/dune-revenue";
 
 const DUNE_API_KEY = process.env.DUNE_API_KEY;
 

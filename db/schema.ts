@@ -151,6 +151,15 @@ export const deployedTokens = pgTable("deployed_tokens", {
   duneRevenueColumn: text("dune_revenue_column"), // column name in Dune query result that holds revenue (e.g. "revenue_usd")
   duneRevenueCached: text("dune_revenue_cached"), // stored as string for precision (USD)
   duneLastFetchedAt: timestamp("dune_last_fetched_at"),
+  lifetimeFeesToken: text("lifetime_fees_token"),
+  lifetimeFeesWeth: text("lifetime_fees_weth"),
+  feesLastCollectedAt: timestamp("fees_last_collected_at"),
+  dopplerCollectedFees0Raw: text("doppler_collected_fees0_raw").default("0"),
+  dopplerCollectedFees1Raw: text("doppler_collected_fees1_raw").default("0"),
+  dopplerCollectedRevenueUsd: text("doppler_collected_revenue_usd"),
+  dopplerCollectCount: integer("doppler_collect_count").default(0),
+  dopplerLastCollectedAt: timestamp("doppler_last_collected_at"),
+  dopplerFeeLastFetchedAt: timestamp("doppler_fee_last_fetched_at"),
 
   // ============================================================================
   // Cached Market Data (refreshed by cron from DexScreener)

@@ -12,3 +12,9 @@ restartPolicyMaxRetries = 10
 # Command : npm run cron:refresh-dune
 # Schedule: 0 */6 * * *   (every 6 hours)
 # Env vars required: DATABASE_URL, DUNE_API_KEY, DUNE_MASTER_QUERY_ID
+
+# ─── Doppler Revenue Cron ─────────────────────────────────────────────────────
+# In Railway: add another Cron service for chain-based Doppler fee revenue.
+# Command : npm run cron:refresh-revenue
+# Schedule: 5 */6 * * *   (every 6 hours, staggered from Dune)
+# Env vars required: DATABASE_URL plus BASE_RPC_URL or ALCHEMY_API_KEY

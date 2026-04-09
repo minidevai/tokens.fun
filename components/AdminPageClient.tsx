@@ -10,7 +10,6 @@ import { FiGlobe } from "react-icons/fi";
 import { ethers } from "ethers";
 import AdminCard from "@/components/AdminCard";
 import { useDopplerAdmin } from "@/hooks/useDopplerAdmin";
-import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 
 interface TokenData {
   name: string;
@@ -59,7 +58,7 @@ export default function AdminPageClient({
   tokenAddress,
   tokenData,
 }: AdminPageClientProps) {
-  const { login, user, ready } = usePrivy();
+  const { login } = usePrivy();
 
   // Pass isOurToken and locker to use correct contracts
   const {
@@ -67,25 +66,20 @@ export default function AdminPageClient({
     walletAddress,
     rewardInfo,
     vaultInfo,
-    claimableFees,
     totalClaimableFees,
     hasPendingFees,
     tokenBalance,
     tokenSymbol,
     tokenDecimals,
     loading,
-    error,
     txPending,
     txHash,
     txError,
-    claimFees,
     claimAllFees,
     updateRewardRecipient,
     claimVaultTokens,
     isRewardAdmin,
     isVaultAdmin,
-    refresh,
-    clearTxState,
   } = useDopplerAdmin(tokenAddress, tokenData.poolId, tokenData.rewardRecipients, tokenData.poolHook);
 
   // Local state for form inputs
@@ -93,12 +87,36 @@ export default function AdminPageClient({
     number[]
   >([]);
   const [newRecipientAddress, setNewRecipientAddress] = useState("");
-  const [selectedFeeToken, setSelectedFeeToken] = useState<"token" | "weth">(
+  const [selectedFeeToken] = useState<"token" | "weth">(
     "weth",
   );
+  const [checkingRevenue, setCheckingRevenue] = useState(false);
+  const [revenueData, setRevenueData] = useState<{
+    collectedSource: string;
+    collected: {
+      tokenFeesRaw: string;
+      wethFeesRaw: string;
+      revenueUsd: number;
+      collectCount: number;
+      lastCollectedAt: string | null;
+      lastFetchedAt: string | null;
+    };
+    pending: {
+      tokenFeesRaw: string;
+      wethFeesRaw: string;
+      revenueUsd: number;
+      contractAddress: string | null;
+    };
+    total: {
+      tokenFeesRaw: string;
+      wethFeesRaw: string;
+      revenueUsd: number;
+    };
+  } | null>(null);
+  const [revenueError, setRevenueError] = useState<string | null>(null);
 
   const shortAddress = formatAddress(tokenAddress);
-  const { name, symbol, imageUrl, creatorHandle, creatorAvatar } = tokenData;
+  const { name, symbol, imageUrl } = tokenData;
 
   // Toggle selection for reward recipient
   const toggleRecipientSelection = (index: number) => {
@@ -118,15 +136,30 @@ export default function AdminPageClient({
     setNewRecipientAddress("");
   };
 
-  // Check claimable fees across ALL recipients
-  const hasClaimableFees =
-    totalClaimableFees.tokenFees > BigInt(0) ||
-    totalClaimableFees.wethFees > BigInt(0);
-
   // Check if user can claim (is a reward recipient) - kept for UI display purposes
   const isRecipient = rewardInfo.some(
     (r) => r.recipient.toLowerCase() === walletAddress?.toLowerCase(),
   );
+
+  const handleCheckRevenue = async () => {
+    setCheckingRevenue(true);
+    setRevenueError(null);
+    try {
+      const res = await fetch(`/api/revenue?contractAddress=${tokenAddress}`);
+      const data = await res.json();
+      if (!res.ok) {
+        setRevenueError(data.error || "Failed to fetch revenue");
+        setRevenueData(null);
+        return;
+      }
+      setRevenueData(data);
+    } catch {
+      setRevenueError("Network error");
+      setRevenueData(null);
+    } finally {
+      setCheckingRevenue(false);
+    }
+  };
 
   return (
     <div className="relative w-full max-w-[1600px] mx-auto">
@@ -377,6 +410,97 @@ export default function AdminPageClient({
                         ? "Collect Fees"
                         : "You are not a beneficiary"}
                   </button>
+
+                  {/*
+                  {tokenData.poolId && (
+                    <button
+                      onClick={handleCheckRevenue}
+                      disabled={checkingRevenue}
+                      className="w-full px-6 py-3 mt-2 border border-gray-300 text-gray-700 font-semibold rounded-full text-sm hover:border-gray-400 hover:bg-gray-50 transition-colors disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+                    >
+                      {checkingRevenue ? "Checking..." : "Check Revenue"}
+                    </button>
+                  )}
+
+                  {revenueError && (
+                    <p className="mt-2 text-xs text-red-500 text-center">
+                      {revenueError}
+                    </p>
+                  )}
+
+                  {revenueData && (
+                    <div className="mt-3 bg-gray-100 rounded-xl p-4 text-sm">
+                      <div className="flex justify-between items-center mb-3">
+                        <span className="text-gray-600">Total Revenue</span>
+                        <span className="font-bold text-gray-900">
+                          ${revenueData.total.revenueUsd.toFixed(2)}
+                        </span>
+                      </div>
+
+                      <div className="space-y-3">
+                        <div className="bg-white rounded-lg p-3 border border-gray-200">
+                          <div className="flex justify-between mb-2">
+                            <span className="text-gray-600">Collected</span>
+                            <span className="font-medium">
+                              ${revenueData.collected.revenueUsd.toFixed(2)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between text-xs text-gray-500">
+                            <span>{tokenSymbol}</span>
+                            <span>
+                              {(Number(BigInt(revenueData.collected.tokenFeesRaw)) / 1e18).toFixed(4)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between text-xs text-gray-500 mt-1">
+                            <span>WETH</span>
+                            <span>
+                              {(Number(BigInt(revenueData.collected.wethFeesRaw)) / 1e18).toFixed(6)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg p-3 border border-gray-200">
+                          <div className="flex justify-between mb-2">
+                            <span className="text-gray-600">Pending</span>
+                            <span className="font-medium">
+                              ${revenueData.pending.revenueUsd.toFixed(2)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between text-xs text-gray-500">
+                            <span>{tokenSymbol}</span>
+                            <span>
+                              {(Number(BigInt(revenueData.pending.tokenFeesRaw)) / 1e18).toFixed(4)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between text-xs text-gray-500 mt-1">
+                            <span>WETH</span>
+                            <span>
+                              {(Number(BigInt(revenueData.pending.wethFeesRaw)) / 1e18).toFixed(6)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 pt-3 border-t border-gray-200 text-xs text-gray-500 space-y-1">
+                        <p>
+                          Collections indexed: {revenueData.collected.collectCount}
+                        </p>
+                        {revenueData.collected.lastCollectedAt && (
+                          <p>
+                            Last collected:{" "}
+                            {new Date(revenueData.collected.lastCollectedAt).toLocaleString()}
+                          </p>
+                        )}
+                        {revenueData.collected.lastFetchedAt && (
+                          <p>
+                            Last refreshed:{" "}
+                            {new Date(revenueData.collected.lastFetchedAt).toLocaleString()}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  */}
 
                   {txHash && (
                     <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg">
