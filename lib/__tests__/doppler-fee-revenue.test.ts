@@ -66,33 +66,33 @@ describe("getCollectFeesContractCandidates", () => {
 describe("resolveGrossPendingFees", () => {
   it("uses the beneficiary + airlock breakdown when it is larger than the base fee fields", () => {
     const result = resolveGrossPendingFees({
-      fees0: 0n,
-      fees1: 0n,
-      beneficiaryFees0: 10n,
-      beneficiaryFees1: 20n,
-      airlockOwnerFees0: 5n,
-      airlockOwnerFees1: 7n,
+      fees0: BigInt(0),
+      fees1: BigInt(0),
+      beneficiaryFees0: BigInt(10),
+      beneficiaryFees1: BigInt(20),
+      airlockOwnerFees0: BigInt(5),
+      airlockOwnerFees1: BigInt(7),
     });
 
     expect(result).toEqual({
-      grossFees0: 15n,
-      grossFees1: 27n,
+      grossFees0: BigInt(15),
+      grossFees1: BigInt(27),
     });
   });
 
   it("keeps the base fee fields when they already exceed the breakdown sum", () => {
     const result = resolveGrossPendingFees({
-      fees0: 100n,
-      fees1: 200n,
-      beneficiaryFees0: 10n,
-      beneficiaryFees1: 20n,
-      airlockOwnerFees0: 5n,
-      airlockOwnerFees1: 7n,
+      fees0: BigInt(100),
+      fees1: BigInt(200),
+      beneficiaryFees0: BigInt(10),
+      beneficiaryFees1: BigInt(20),
+      airlockOwnerFees0: BigInt(5),
+      airlockOwnerFees1: BigInt(7),
     });
 
     expect(result).toEqual({
-      grossFees0: 100n,
-      grossFees1: 200n,
+      grossFees0: BigInt(100),
+      grossFees1: BigInt(200),
     });
   });
 });
