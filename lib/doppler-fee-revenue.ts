@@ -6,7 +6,7 @@ import { deployedTokens } from "@/db/schema";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 
 const WETH_ADDRESS = DOPPLER_CONTRACTS.WETH.toLowerCase();
-const COLLECT_EVENT_BATCH_SIZE = 500_000n;
+const COLLECT_EVENT_BATCH_SIZE = BigInt(500_000);
 export const DOPPLER_COLLECT_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const DOPPLER_COLLECT_EVENT_CONTRACTS = [
   DOPPLER_CONTRACTS.DopplerHookInitializer,
@@ -208,9 +208,9 @@ export async function getCollectedPoolFees({
   });
 
   const latestBlock = await publicClient.getBlockNumber();
-  const startBlock = fromBlock && fromBlock > 0n ? fromBlock : 0n;
-  let fees0Total = 0n;
-  let fees1Total = 0n;
+  const startBlock = fromBlock && fromBlock > BigInt(0) ? fromBlock : BigInt(0);
+  let fees0Total = BigInt(0);
+  let fees1Total = BigInt(0);
   let collectCount = 0;
   let lastCollectAt: Date | null = null;
   const blockTimestampCache = new Map<bigint, bigint>();
@@ -218,7 +218,7 @@ export async function getCollectedPoolFees({
   for (
     let batchStart = startBlock;
     batchStart <= latestBlock;
-    batchStart += COLLECT_EVENT_BATCH_SIZE + 1n
+    batchStart += COLLECT_EVENT_BATCH_SIZE + BigInt(1)
   ) {
     const batchEnd =
       batchStart + COLLECT_EVENT_BATCH_SIZE > latestBlock
@@ -359,7 +359,7 @@ export async function getGrossPendingPoolFees({
       beneficiaryFees1,
       airlockOwnerFees0,
       airlockOwnerFees1,
-    ] = result as [bigint, bigint, bigint, bigint, bigint, bigint, bigint];
+    ] = result;
 
     const { grossFees0, grossFees1 } = resolveGrossPendingFees({
       fees0,

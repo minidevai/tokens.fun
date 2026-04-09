@@ -13,6 +13,11 @@ import {
 } from "@whetstone-research/doppler-sdk/evm";
 
 const BASE_ADDRESSES = getAddresses(8453);
+const OPTIONAL_BASE_ADDRESSES = BASE_ADDRESSES as typeof BASE_ADDRESSES & {
+  streamableFeesLockerV2?: string;
+  v4DecayMulticurveInitializer?: string;
+  decayMulticurveInitializer?: string;
+};
 
 // Doppler contract addresses on Base Mainnet
 export const DOPPLER_CONTRACTS = {
@@ -22,12 +27,12 @@ export const DOPPLER_CONTRACTS = {
   DopplerHookMigrator: BASE_ADDRESSES.dopplerHookMigrator!,
   StreamableFeesLocker: BASE_ADDRESSES.streamableFeesLocker!,
   StreamableFeesLockerV2:
-    BASE_ADDRESSES.streamableFeesLockerV2 ?? BASE_ADDRESSES.streamableFeesLocker!,
+    OPTIONAL_BASE_ADDRESSES.streamableFeesLockerV2 ?? BASE_ADDRESSES.streamableFeesLocker!,
   MulticurveInitializer: BASE_ADDRESSES.v4MulticurveInitializer!,
   ScheduledMulticurveInitializer: BASE_ADDRESSES.v4ScheduledMulticurveInitializer!,
   DecayMulticurveInitializer:
-    (BASE_ADDRESSES as { v4DecayMulticurveInitializer?: string }).v4DecayMulticurveInitializer ??
-    (BASE_ADDRESSES as { decayMulticurveInitializer?: string }).decayMulticurveInitializer,
+    OPTIONAL_BASE_ADDRESSES.v4DecayMulticurveInitializer ??
+    OPTIONAL_BASE_ADDRESSES.decayMulticurveInitializer,
   NoOpGovernanceFactory: BASE_ADDRESSES.noOpGovernanceFactory!,
   Bundler: BASE_ADDRESSES.bundler!,
   Quoter: BASE_ADDRESSES.uniswapV4Quoter,
