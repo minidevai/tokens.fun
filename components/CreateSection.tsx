@@ -592,6 +592,7 @@ export default function CreateSection({
     try {
       let imageUrl = appIconUrl;
       let tokenURI = appTokenURI;
+      let imageCID = "";
 
       if (useGeneratedImage) {
         // Use the auto-generated image — fetch it as a blob and upload to Cloudinary
@@ -622,6 +623,7 @@ export default function CreateSection({
               tokenURI = uploadData.tokenURI;
               setAppTokenURI(tokenURI);
             }
+            if (uploadData.imageCID) imageCID = uploadData.imageCID;
           }
         } catch (uploadErr) {
           console.error("Generated image upload failed:", uploadErr);
@@ -652,6 +654,7 @@ export default function CreateSection({
               tokenURI = uploadData.tokenURI;
               setAppTokenURI(tokenURI);
             }
+            if (uploadData.imageCID) imageCID = uploadData.imageCID;
           }
         } catch (uploadErr) {
           console.error("Image upload failed:", uploadErr);
@@ -692,6 +695,7 @@ export default function CreateSection({
         socialMediaUrls: socialUrls.length > 0 ? socialUrls : undefined,
         imageUrl: imageUrl || undefined,
         tokenURI: tokenURI || undefined,
+        imageCID: imageCID || undefined,
         context: {
           interface: "Crystals",
           platform: "web",
