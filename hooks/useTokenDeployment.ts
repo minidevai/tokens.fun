@@ -44,8 +44,9 @@ export interface DeploymentConfig {
   userWalletAddress: string;
   description?: string;
   socialMediaUrls?: string[];
-  imageUrl?: string; // Cloudinary URL for display
+  imageUrl?: string; // Cloudinary/Pinata URL for display
   tokenURI?: string; // IPFS URI for on-chain metadata
+  imageCID?: string; // IPFS CID of the uploaded image (for building metadata with correct name/symbol)
   context?: {
     interface?: string;
     platform?: string;
@@ -202,10 +203,34 @@ export function useTokenDeployment() {
               { address: BUYBACK_WALLET, sharePercent: 10 },
             ];
 
-        // Build IPFS token URI
-        // If tokenURI is provided (from IPFS upload), use it
-        // Otherwise fall back to image URL (legacy path)
-        const tokenURI = config.tokenURI || config.imageUrl || "";
+        // Build IPFS token URI with correct name/symbol
+        // If imageCID is available, regenerate metadata JSON with proper fields
+        // Otherwise use provided tokenURI or fall back to image URL
+        let tokenURI = "";
+        if (config.imageCID) {
+          // Rebuild metadata with correct name/symbol using the image CID
+          const authToken = await getAccessToken();
+          const metaRes = await fetch("/api/generate-token-uri", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+            },
+            body: JSON.stringify({
+              name: config.name.trim(),
+              symbol: config.symbol.trim().toUpperCase(),
+              description: config.description || undefined,
+              imageCID: config.imageCID,
+            }),
+          });
+          if (metaRes.ok) {
+            const metaData = await metaRes.json();
+            tokenURI = metaData.tokenUri || "";
+          }
+        }
+        if (!tokenURI) {
+          tokenURI = config.tokenURI || config.imageUrl || "";
+        }
         if (!tokenURI) {
           throw new Error("Token image is required. Please upload an image.");
         }

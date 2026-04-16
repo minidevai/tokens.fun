@@ -479,16 +479,19 @@ export default function CreateSection({
   // Validation Check before proceeding to next section
   const canProceed = () => {
     if (activeSection === "app") {
-      if (!appName || !appIdea || !audience) return false;
-      if (appType === "Start from scratch") {
+      if (appType === "Describe your idea") {
+        if (!appName || !appIdea || !appPrompt) return false;
+      } else if (appType === "Start from scratch") {
+        if (!appName || !appIdea || !audience) return false;
         if (!template || !appPrompt) return false;
       } else {
+        if (!appName || !appIdea || !audience) return false;
         if (!category || !appUrl) return false;
       }
     }
     if (activeSection === "app") {
       if (
-        appType === "Start from scratch" &&
+        (appType === "Start from scratch" || appType === "Describe your idea") &&
         customSlug.trim() &&
         slugAvailable === false
       ) {
@@ -524,15 +527,20 @@ export default function CreateSection({
     if (activeSection === "app") {
       if (checkAndFocus("field-appName", !appName)) return;
       if (checkAndFocus("field-creatorEmail", !creatorEmail)) return;
-      if (appType === "Start from scratch") {
+      if (appType === "Describe your idea") {
+        if (checkAndFocus("field-appPrompt-describe", !appPrompt)) return;
+        if (checkAndFocus("field-appIdea", !appIdea)) return;
+      } else if (appType === "Start from scratch") {
         if (checkAndFocus("field-template", !template)) return;
         if (checkAndFocus("field-appPrompt", !!template && !appPrompt)) return;
+        if (checkAndFocus("field-appIdea", !appIdea)) return;
+        if (checkAndFocus("field-audience", !audience)) return;
       } else {
         if (checkAndFocus("field-category", !category)) return;
         if (checkAndFocus("field-appUrl", !appUrl)) return;
+        if (checkAndFocus("field-appIdea", !appIdea)) return;
+        if (checkAndFocus("field-audience", !audience)) return;
       }
-      if (checkAndFocus("field-appIdea", !appIdea)) return;
-      if (checkAndFocus("field-audience", !audience)) return;
     } else if (activeSection === "token") {
       if (checkAndFocus("field-tokenSymbol", !tokenSymbol)) return;
       if (checkAndFocus("field-agreedToTerms", !agreedToTerms)) return;
@@ -574,7 +582,8 @@ export default function CreateSection({
       !creatorEmail ||
       (appType === "Start from scratch" &&
         (!appPrompt || !template || !audience)) ||
-      (appType === "Import existing app" && !appUrl)
+      (appType === "Import existing app" && !appUrl) ||
+      (appType === "Describe your idea" && (!appIdea || !appPrompt))
     ) {
       focusFirstEmptyField();
       return;
@@ -592,6 +601,7 @@ export default function CreateSection({
     try {
       let imageUrl = appIconUrl;
       let tokenURI = appTokenURI;
+      let imageCID = "";
 
       if (useGeneratedImage) {
         // Use the auto-generated image — fetch it as a blob and upload to Cloudinary
@@ -622,6 +632,7 @@ export default function CreateSection({
               tokenURI = uploadData.tokenURI;
               setAppTokenURI(tokenURI);
             }
+            if (uploadData.imageCID) imageCID = uploadData.imageCID;
           }
         } catch (uploadErr) {
           console.error("Generated image upload failed:", uploadErr);
@@ -652,6 +663,7 @@ export default function CreateSection({
               tokenURI = uploadData.tokenURI;
               setAppTokenURI(tokenURI);
             }
+            if (uploadData.imageCID) imageCID = uploadData.imageCID;
           }
         } catch (uploadErr) {
           console.error("Image upload failed:", uploadErr);
@@ -692,6 +704,7 @@ export default function CreateSection({
         socialMediaUrls: socialUrls.length > 0 ? socialUrls : undefined,
         imageUrl: imageUrl || undefined,
         tokenURI: tokenURI || undefined,
+        imageCID: imageCID || undefined,
         context: {
           interface: "Crystals",
           platform: "web",
@@ -737,7 +750,7 @@ export default function CreateSection({
             ? duneRevenueColumn.trim()
             : undefined,
         customSlug:
-          appType === "Start from scratch" && customSlug.trim()
+          (appType === "Start from scratch" || appType === "Describe your idea") && customSlug.trim()
             ? customSlug.trim()
             : undefined,
       });
@@ -753,10 +766,17 @@ export default function CreateSection({
 
       const tokenAddress = deployResult.tokenAddress;
 
-      if (appType === "Start from scratch") {
-        setLaunchStatus("Saving your app idea...");
+      if (appType === "Start from scratch" || appType === "Describe your idea") {
+        const isImmediateGeneration = appType === "Describe your idea";
+        setLaunchStatus(
+          isImmediateGeneration
+            ? "Creating your app preview..."
+            : "Saving your app idea..."
+        );
 
-        const fullPrompt = getFullPrompt();
+        const fullPrompt = isImmediateGeneration
+          ? appPrompt  // For "Describe your idea", appPrompt is the build prompt (separate from appIdea description)
+          : getFullPrompt();
 
         const ideaAuthToken = await getAccessToken();
         const ideaRes = await fetch("/api/save-idea", {
@@ -773,8 +793,8 @@ export default function CreateSection({
             tokenSymbol,
             description: appIdea,
             appPrompt: fullPrompt,
-            template,
-            audience,
+            template: isImmediateGeneration ? undefined : template,
+            audience: isImmediateGeneration ? undefined : audience,
             creatorWallet,
             rewardRecipientWallet: rewardAddress || creatorWallet,
             creatorEmail: creatorEmail || undefined,
@@ -783,9 +803,10 @@ export default function CreateSection({
             twitter: tokenTwitter || undefined,
             telegram: tokenTelegram || undefined,
             farcaster: tokenFarcaster || undefined,
-            theme: selectedTheme || undefined,
+            theme: isImmediateGeneration ? undefined : (selectedTheme || undefined),
             slug: customSlug.trim() || undefined,
             creatorName: twitterAccount?.username || farcasterAccount?.username || creatorEmail?.split("@")[0] || undefined,
+            immediateGeneration: isImmediateGeneration || undefined,
           }),
         });
 
@@ -885,7 +906,28 @@ export default function CreateSection({
             </div>
 
             <div className="w-full max-w-4xl mx-auto px-4 md:px-8 mt-4 relative md:z-20">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <button
+                  onClick={() => {
+                    setAppType("Describe your idea");
+                    setActiveSection("app");
+                  }}
+                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border-2 border-primary/30 bg-primary/5 hover:border-primary/60 transition-all duration-300"
+                >
+                  <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-bg border border-primary/20">
+                    <span className="text-2xl">✨</span>
+                  </div>
+                  <div className="max-w-[280px]">
+                    <h4 className="font-bold text-xl text-text transition-colors">
+                      Describe your idea
+                    </h4>
+                    <p className="text-sm text-text-muted mt-3 leading-relaxed">
+                      Tell us what you want to build. AI generates a working
+                      preview app. Go live when ready.
+                    </p>
+                  </div>
+                </button>
+
                 <button
                   onClick={() => {
                     setAppType("Start from scratch");
@@ -1041,6 +1083,87 @@ export default function CreateSection({
                       activity.
                     </p>
                   </div>
+
+                  {appType === "Describe your idea" && (
+                    <>
+                      <div className="space-y-1.5">
+                        <FieldLabel label="What do you want to build?" required />
+                        <textarea
+                          id="field-appPrompt-describe"
+                          placeholder="Describe the app you want to build in detail. What does it do? Who is it for? What features should it have? The more detail you give, the better the generated app will be."
+                          value={appPrompt}
+                          onChange={(e) => setAppPrompt(e.target.value)}
+                          rows={6}
+                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none"
+                        />
+                        <p className="text-xs text-text-muted/50 mt-1">
+                          This is the prompt used to generate your app. Be specific about features, audience, and functionality.
+                        </p>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <FieldLabel label="Custom Slug" optional />
+                        <div className="relative">
+                          <input
+                            type="text"
+                            placeholder="my-app"
+                            value={customSlug}
+                            onChange={(e) => {
+                              setSlugAvailable(null);
+                              setCustomSlug(
+                                e.target.value
+                                  .toLowerCase()
+                                  .replace(/[^a-z0-9-]/g, ""),
+                              );
+                            }}
+                            maxLength={30}
+                            className={`w-full px-4 py-3 bg-bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all pr-10 ${
+                              customSlug.trim() && slugAvailable === false
+                                ? "border-red-400"
+                                : customSlug.trim() && slugAvailable === true
+                                  ? "border-green-400"
+                                  : "border-border"
+                            }`}
+                          />
+                          {slugChecking && (
+                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted text-xs">
+                              …
+                            </span>
+                          )}
+                          {!slugChecking &&
+                            customSlug.trim() &&
+                            slugAvailable === true && (
+                              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-green-400 text-xs">
+                                ✓
+                              </span>
+                            )}
+                        </div>
+                        {customSlug.trim() && slugAvailable === false && (
+                          <p className="text-xs text-red-400 mt-1">
+                            {!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(
+                              customSlug.trim(),
+                            )
+                              ? "Only lowercase letters, numbers, and hyphens. Min 3 chars."
+                              : "This slug is already taken."}
+                          </p>
+                        )}
+                        {customSlug.trim() && slugAvailable !== false && (
+                          <p className="text-xs text-text-muted/70 mt-1">
+                            Your app URL:{" "}
+                            <span className="text-text font-medium">
+                              {customSlug.trim()}.minidev.fun
+                            </span>
+                          </p>
+                        )}
+                        {!customSlug.trim() && (
+                          <p className="text-xs text-text-muted/50 mt-1">
+                            Leave blank to use the default URL. Must be unique
+                            if set.
+                          </p>
+                        )}
+                      </div>
+                    </>
+                  )}
 
                   {appType === "Start from scratch" && (
                     <>
@@ -1246,22 +1369,24 @@ export default function CreateSection({
                     <div className="flex justify-between">
                       <FieldLabel label="Description" required />
                       <span
-                        className={`text-[10px] font-bold ${getWordCount(appIdea) > 10 ? "text-negative" : "text-text-muted"}`}
+                        className={`text-[10px] font-bold ${getWordCount(appIdea) > 25 ? "text-negative" : "text-text-muted"}`}
                       >
-                        {getWordCount(appIdea)}/10 words
+                        {getWordCount(appIdea)}/25 words
                       </span>
                     </div>
-                    <input
+                    <textarea
                       id="field-appIdea"
-                      type="text"
-                      placeholder="Describe your app"
+                      placeholder={appType === "Describe your idea"
+                        ? "A short description shown on your token page (e.g., 'Track your runs, set goals, and compete with friends')"
+                        : "Describe your app"
+                      }
                       value={appIdea}
                       onChange={(e) => setAppIdea(e.target.value)}
-                      className="w-full px-4 py-3 bg-bg-secondary border border-border focus:ring-1 focus:ring-primary rounded-2xl text-sm outline-none"
+                      rows={2}
+                      className="w-full px-4 py-3 bg-bg-secondary border border-border focus:ring-1 focus:ring-primary rounded-2xl text-sm outline-none resize-none"
                     />
                     <p className="text-xs text-text-muted/50 mt-1">
-                      A one-liner that tells visitors exactly what your app does
-                      and who it's for.
+                      A short description shown on your token page. Tells visitors what your app does.
                     </p>
                   </div>
 

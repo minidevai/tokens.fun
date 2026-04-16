@@ -1,46 +1,54 @@
 import { NextRequest, NextResponse } from "next/server";
-import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
+import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 import { uploadJsonToIPFS } from "@/lib/ipfs/upload";
 
-const DEPLOY_API_KEY = process.env.DEPLOY_API_KEY || "";
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "";
-
 export async function POST(request: NextRequest) {
-  const authHeader = request.headers.get("authorization");
-  const apiKey = authHeader?.replace("Bearer ", "");
-
-  if (!apiKey || !DEPLOY_API_KEY || !timingSafeCompare(apiKey, DEPLOY_API_KEY)) {
+  const verifiedUser = await verifyPrivyToken(request.headers.get("authorization"));
+  if (!verifiedUser) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let body: { name?: string; symbol?: string; description?: string };
+  let body: {
+    name?: string;
+    symbol?: string;
+    description?: string;
+    imageCID?: string; // IPFS CID of already-uploaded image
+    imageUrl?: string; // Fallback: download from URL and reference
+  };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const { name, symbol, description } = body;
+  const { name, symbol, description, imageCID, imageUrl } = body;
 
   if (!name || !symbol) {
     return NextResponse.json({ error: "name and symbol are required" }, { status: 400 });
   }
 
-  const ticker = symbol.toUpperCase();
-
-  // Use the origin from the request as fallback so it always resolves correctly
-  const baseUrl = APP_URL || new URL(request.url).origin;
-  const imageUrl = `${baseUrl}/api/token-image?ticker=${encodeURIComponent(ticker)}`;
+  if (!imageCID && !imageUrl) {
+    return NextResponse.json({ error: "imageCID or imageUrl is required" }, { status: 400 });
+  }
 
   try {
+    // Build the image reference — prefer direct CID if available
+    const imageRef = imageCID
+      ? `ipfs://${imageCID}`
+      : imageUrl || "";
+
     const metadata: Record<string, string> = {
       name,
-      symbol: ticker,
-      image: imageUrl,
+      symbol: symbol.toUpperCase(),
+      image: imageRef,
       ...(description ? { description } : {}),
     };
 
-    const metadataCID = await uploadJsonToIPFS(metadata, `${ticker}-metadata.json`);
+    console.log(`[generate-token-uri] metadata:`, JSON.stringify(metadata));
+
+    const metadataCID = await uploadJsonToIPFS(metadata, `${symbol.toUpperCase()}-metadata.json`);
+
+    console.log(`[generate-token-uri] tokenUri: ipfs://${metadataCID}`);
 
     return NextResponse.json({ tokenUri: `ipfs://${metadataCID}` });
   } catch (error) {

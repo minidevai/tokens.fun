@@ -89,6 +89,8 @@ interface OurTokenData {
   appUrl?: string | null;
   category?: string | null;
   minidevIdeaId?: string | null;
+  minidevBuildStatus?: string | null;
+  minidevPreviewUrl?: string | null;
   tokenSource?: string | null;
   duneQueryIds?: string[] | null;
   duneRevenueColumn?: string | null;
@@ -370,6 +372,8 @@ export default async function CoinPage({ params }: Props) {
             contractAddress={token.tokenAddress}
             appUrl={token.appUrl || undefined}
             minidevIdeaId={token.minidevIdeaId || undefined}
+            minidevBuildStatus={token.minidevBuildStatus || undefined}
+            minidevPreviewUrl={token.minidevPreviewUrl || undefined}
             tokenSource={token.tokenSource}
             tokenAdmin={token.tokenAdmin}
             volume24h={volume24h}

@@ -90,15 +90,25 @@ export async function POST(request: NextRequest) {
       console.log("[save-idea] saving ideaId to DB:", resolvedIdeaId, "for token:", body.tokenAddress);
       try {
         // Ownership check: only update tokens deployed by the authenticated wallet
+        const updateFields: Record<string, unknown> = {
+          minidevIdeaId: resolvedIdeaId,
+        };
+
+        // For "Describe your idea" (immediateGeneration), set build status to 'building'
+        // so the coin page knows to show preview status and poll for completion
+        if (body.immediateGeneration) {
+          updateFields.minidevBuildStatus = "building";
+        }
+
         await db.update(deployedTokens)
-          .set({ minidevIdeaId: resolvedIdeaId })
+          .set(updateFields)
           .where(
             and(
               eq(deployedTokens.tokenAddress, (body.tokenAddress as string).toLowerCase()),
               eq(deployedTokens.deployerAddress, verifiedUser.walletAddress),
             )
           );
-        console.log("[save-idea] ideaId saved successfully");
+        console.log("[save-idea] ideaId saved successfully", body.immediateGeneration ? "(immediateGeneration: building)" : "");
       } catch (dbErr) {
         Sentry.captureException(dbErr, {
           tags: { route: "save-idea", phase: "db-update-ideaId" },

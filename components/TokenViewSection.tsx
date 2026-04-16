@@ -14,6 +14,8 @@ interface TokenViewSectionProps {
   contractAddress: string;
   appUrl?: string;
   minidevIdeaId?: string;
+  minidevBuildStatus?: string;
+  minidevPreviewUrl?: string;
   tokenSource?: string | null;
   tokenAdmin?: string | null;
   volume24h: number;
@@ -25,6 +27,8 @@ export default function TokenViewSection({
   contractAddress,
   appUrl,
   minidevIdeaId,
+  minidevBuildStatus,
+  minidevPreviewUrl,
   tokenSource,
   tokenAdmin,
   volume24h: initialVolume24h,
@@ -39,6 +43,26 @@ export default function TokenViewSection({
   const [errorMsg, setErrorMsg] = useState("");
 
   const isExternal = tokenSource === "external";
+
+  // Poll for build status updates (so "building" → "preview_ready" updates in real-time)
+  const [buildStatus, setBuildStatus] = useState(minidevBuildStatus);
+  useEffect(() => {
+    if (!minidevIdeaId || buildStatus === "completed" || buildStatus === "live" || buildStatus === "preview_ready" || buildStatus === "failed") return;
+
+    const pollStatus = async () => {
+      try {
+        const res = await fetch(`/api/our-token?contractAddress=${contractAddress}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json.success && json.data?.minidevBuildStatus) {
+          setBuildStatus(json.data.minidevBuildStatus);
+        }
+      } catch { /* silent */ }
+    };
+
+    const interval = setInterval(pollStatus, 10000);
+    return () => clearInterval(interval);
+  }, [contractAddress, minidevIdeaId, buildStatus]);
 
   // True only when connected wallet is the token creator
   const isOwner =
@@ -130,6 +154,27 @@ export default function TokenViewSection({
 
   return (
     <section className="flex flex-col h-full">
+      {/* Preview mode banner — above everything */}
+      {isOwner && buildStatus === "preview_ready" && minidevIdeaId && (
+        <div className="flex items-center justify-between px-5 py-3 mb-3 rounded-2xl border border-primary/20 bg-primary/5">
+          <span className="text-sm font-medium text-text">
+            Preview mode <span className="text-text-muted font-normal">— using platform keys</span>
+          </span>
+          <a
+            href={`/coin/${contractAddress}/go-live`}
+            className="px-5 py-2 bg-text text-bg text-sm font-semibold rounded-full hover:opacity-90 transition-opacity"
+          >
+            Go Live
+          </a>
+        </div>
+      )}
+      {buildStatus === "building" && (
+        <div className="flex items-center gap-2.5 px-5 py-3 mb-3 rounded-2xl border border-yellow-200 bg-yellow-50">
+          <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
+          <span className="text-sm font-medium text-yellow-700">Building your app...</span>
+        </div>
+      )}
+
       {/* Tabs / Select Container */}
       <div className="flex justify-end pr-4 md:pr-12 -mb-[21px] z-20">
         {/* MOBILE: Custom Select (Visible below 'md') */}
@@ -257,6 +302,8 @@ export default function TokenViewSection({
           </div>
         )}
       </div>
+
+      {/* Preview Status + Go Live — intentionally empty here, moved ABOVE the content area */}
 
       {/* Announcements */}
       <div className="bg-bg rounded-[2.25rem] mt-6 border border-border/60 p-6">
