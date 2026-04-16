@@ -72,6 +72,8 @@ export async function GET(request: NextRequest) {
         category: token.category,
         // Minidev build tracking
         minidevIdeaId: token.minidevIdeaId,
+        minidevBuildStatus: token.minidevBuildStatus,
+        minidevPreviewUrl: token.minidevPreviewUrl,
         // Token source & Dune revenue
         tokenSource: token.tokenSource,
         duneQueryIds: token.duneQueryIds,

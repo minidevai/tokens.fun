@@ -431,6 +431,218 @@ function GoLiveForm({
   );
 }
 
+/**
+ * Dynamic Go-Live form for "Describe your idea" tokens.
+ * Fetches required keys from minidev, renders a form for each one,
+ * then calls /api/idea-go-live to redeploy with the creator's keys.
+ */
+function IdeaGoLiveForm({
+  contractAddress,
+  minidevIdeaId,
+  tokenAdmin,
+}: {
+  contractAddress: string;
+  minidevIdeaId: string;
+  tokenAdmin: string | null;
+}) {
+  const router = useRouter();
+  const { getAccessToken, connectWallet } = usePrivy();
+  const { wallets } = useWallets();
+  const matchingWallet = tokenAdmin
+    ? wallets.find((w) => w.address.toLowerCase() === tokenAdmin.toLowerCase())
+    : null;
+  const externalWallet = matchingWallet || wallets.find((w) => w.walletClientType !== "privy");
+  const isCorrectWallet =
+    !tokenAdmin ||
+    !externalWallet ||
+    externalWallet.address.toLowerCase() === tokenAdmin.toLowerCase();
+
+  const [requiredKeys, setRequiredKeys] = useState<Array<{
+    envVarName: string;
+    displayName: string;
+    description: string;
+    isPublic: boolean;
+    steps: string[];
+  }>>([]);
+  const [keyValues, setKeyValues] = useState<Record<string, string>>({});
+  const [loadingKeys, setLoadingKeys] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+
+  // Fetch required keys from minidev (auth required to get requiredKeys)
+  useEffect(() => {
+    (async () => {
+      const authToken = await getAccessToken();
+      return fetch(`/api/idea-status?projectId=${minidevIdeaId}`, {
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+      });
+    })()
+      .then((r) => r.json())
+      .then((data) => {
+        const keys = data.requiredKeys || [];
+        setRequiredKeys(keys);
+        // Pre-fill empty values
+        const initial: Record<string, string> = {};
+        for (const k of keys) {
+          initial[k.envVarName] = "";
+        }
+        setKeyValues(initial);
+      })
+      .catch(() => setError("Failed to load required keys"))
+      .finally(() => setLoadingKeys(false));
+  }, [minidevIdeaId]);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!externalWallet || !isCorrectWallet) return;
+
+    // Check all required keys are filled
+    const missing = requiredKeys.filter((k) => !keyValues[k.envVarName]?.trim());
+    if (missing.length > 0) {
+      setError(`Missing: ${missing.map((k) => k.displayName).join(", ")}`);
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+
+    try {
+      const authToken = await getAccessToken();
+      const res = await fetch("/api/idea-go-live", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
+        body: JSON.stringify({
+          projectId: minidevIdeaId,
+          apiKeys: keyValues,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to go live. Please try again.");
+        setSubmitting(false);
+        return;
+      }
+
+      setSuccess(true);
+    } catch {
+      setError("An unexpected error occurred. Please try again.");
+      setSubmitting(false);
+    }
+  }
+
+  if (success) {
+    return (
+      <div className="flex flex-col items-center justify-center text-center py-16 px-6 max-w-sm mx-auto">
+        <div className="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center mb-5">
+          <FaCheckCircle className="w-8 h-8 text-green-500" />
+        </div>
+        <h2 className="text-xl font-bold text-text mb-2">You&apos;re live!</h2>
+        <p className="text-sm text-text-muted leading-relaxed mb-8">
+          Your app is now running with your own API keys. It may take a minute to redeploy.
+        </p>
+        <button
+          onClick={() => router.push(`/coin/${contractAddress}`)}
+          className="text-sm text-text-muted hover:text-text underline transition-colors"
+        >
+          Back to token page
+        </button>
+      </div>
+    );
+  }
+
+  if (loadingKeys) {
+    return <FaCircleNotch className="w-6 h-6 text-text-muted animate-spin" />;
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-5 max-w-sm w-full mx-auto">
+      {/* Connected Wallet */}
+      <div>
+        <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">
+          Connected Wallet <span className="text-red-400">*</span>
+        </label>
+        <div className="bg-bg-secondary border border-border rounded-2xl px-4 py-3.5">
+          {externalWallet ? (
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FaCheckCircle className="w-3.5 h-3.5 text-green-500 shrink-0" />
+                <span className="text-sm font-mono text-text">
+                  {externalWallet.address.slice(0, 6)}...{externalWallet.address.slice(-4)}
+                </span>
+              </div>
+              <button type="button" onClick={() => connectWallet()} className="text-xs text-text-muted hover:text-text transition-colors">
+                Switch
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => connectWallet()} className="w-full text-sm font-medium text-text-muted hover:text-text transition-colors text-left">
+              Connect a wallet
+            </button>
+          )}
+        </div>
+        {externalWallet && !isCorrectWallet && (
+          <p className="text-xs text-red-500 mt-1.5 px-1">
+            Wrong wallet. Connect the creator wallet ({tokenAdmin!.slice(0, 6)}...{tokenAdmin!.slice(-4)}).
+          </p>
+        )}
+      </div>
+
+      {/* Dynamic API Key Fields */}
+      {requiredKeys.map((key) => (
+        <div key={key.envVarName}>
+          <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">
+            {key.displayName} <span className="text-red-400">*</span>
+          </label>
+          <div className="bg-bg-secondary border border-border rounded-2xl px-4 py-3.5 focus-within:border-gray-400 transition-colors">
+            <input
+              type={key.isPublic ? "text" : "password"}
+              placeholder={key.envVarName}
+              value={keyValues[key.envVarName] || ""}
+              onChange={(e) => setKeyValues((prev) => ({ ...prev, [key.envVarName]: e.target.value }))}
+              required
+              className="w-full bg-transparent border-none focus:outline-none text-text placeholder-text-muted text-sm"
+            />
+          </div>
+          <p className="text-xs text-text-muted mt-1.5 px-1">{key.description}</p>
+          {key.steps.length > 0 && (
+            <ol className="text-xs text-text-muted mt-1 px-1 list-decimal list-inside space-y-0.5">
+              {key.steps.map((step, i) => (
+                <li key={i}>{step}</li>
+              ))}
+            </ol>
+          )}
+        </div>
+      ))}
+
+      {error && (
+        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-2xl p-3">
+          <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
+        </div>
+      )}
+
+      <button
+        type="submit"
+        disabled={!externalWallet || !isCorrectWallet || submitting}
+        className="w-full py-3.5 rounded-2xl bg-text text-bg text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
+      >
+        {submitting ? (
+          <span className="flex items-center justify-center gap-2">
+            <FaCircleNotch className="w-4 h-4 animate-spin" />
+            Deploying...
+          </span>
+        ) : (
+          "Go Live"
+        )}
+      </button>
+    </form>
+  );
+}
+
 export default function GoLivePage({
   params,
 }: {
@@ -438,6 +650,8 @@ export default function GoLivePage({
 }) {
   const { id } = use(params);
   const [minidevIdeaId, setMinidevIdeaId] = useState<string | null>(null);
+  const [minidevBuildStatus, setMinidevBuildStatus] = useState<string | null>(null);
+  const [tokenSource, setTokenSource] = useState<string | null>(null);
   const [tokenAdmin, setTokenAdmin] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -446,6 +660,8 @@ export default function GoLivePage({
       .then((r) => r.json())
       .then((json) => {
         setMinidevIdeaId(json.data?.minidevIdeaId ?? null);
+        setMinidevBuildStatus(json.data?.minidevBuildStatus ?? null);
+        setTokenSource(json.data?.tokenSource ?? null);
         setTokenAdmin(json.data?.tokenAdmin ?? null);
       })
       .catch(() => {
@@ -454,6 +670,15 @@ export default function GoLivePage({
       })
       .finally(() => setLoading(false));
   }, [id]);
+
+  // Determine which go-live flow to show:
+  // - "Describe your idea" tokens have minidevBuildStatus set to "building" or "preview_ready"
+  //   by the immediateGeneration flow. Launchpad tokens start at "pending" and go through
+  //   the volume monitor which sets them to "completed" directly.
+  // - We check for "building" OR "preview_ready" status as the discriminator.
+  //   Launchpad tokens that went through volume monitor have status "completed" by the time
+  //   they reach the go-live page (volume monitor deploys the launchpad, then sends setup email).
+  const isIdeaFlow = minidevBuildStatus === "preview_ready" || minidevBuildStatus === "building";
 
   return (
     <div className="min-h-screen bg-bg flex flex-col">
@@ -469,7 +694,9 @@ export default function GoLivePage({
             Go Live
           </h1>
           <p className="text-xs text-text-muted">
-            Connect your credentials to deploy your app
+            {isIdeaFlow
+              ? "Add your API keys to take your preview app live"
+              : "Connect your credentials to deploy your app"}
           </p>
         </div>
       </div>
@@ -490,6 +717,8 @@ export default function GoLivePage({
               Go back
             </Link>
           </div>
+        ) : isIdeaFlow ? (
+          <IdeaGoLiveForm contractAddress={id} minidevIdeaId={minidevIdeaId} tokenAdmin={tokenAdmin} />
         ) : (
           <GoLiveForm contractAddress={id} minidevIdeaId={minidevIdeaId} tokenAdmin={tokenAdmin} />
         )}

@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Validate status enum
-  const validStatuses = ["building", "preview_ready", "completed", "failed"];
+  const validStatuses = ["building", "preview_ready", "completed", "failed", "live"];
   if (!validStatuses.includes(status)) {
     return NextResponse.json({ error: `Invalid status. Must be one of: ${validStatuses.join(", ")}` }, { status: 400 });
   }
