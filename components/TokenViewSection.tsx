@@ -39,7 +39,9 @@ export default function TokenViewSection({
   // Track the app URL locally so the CTA disappears immediately after submission
   const [localAppUrl, setLocalAppUrl] = useState(appUrl ?? null);
   const [urlInput, setUrlInput] = useState("");
-  const [submitState, setSubmitState] = useState<"idle" | "loading" | "error">("idle");
+  const [submitState, setSubmitState] = useState<"idle" | "loading" | "error">(
+    "idle",
+  );
   const [errorMsg, setErrorMsg] = useState("");
 
   const isExternal = tokenSource === "external";
@@ -123,7 +125,7 @@ export default function TokenViewSection({
     tokenSource === "external"
   );
 
-  const [activeTab, setActiveTab] = useState<"gecko" | "preview">("gecko");
+  const [activeTab, setActiveTab] = useState<"gecko" | "preview">("preview");
   const [volume24h, setVolume24h] = useState(initialVolume24h);
   const [isSelectOpen, setIsSelectOpen] = useState(false);
 
@@ -148,8 +150,8 @@ export default function TokenViewSection({
   }, [contractAddress]);
 
   const tabs = [
-    { id: "gecko", label: "GeckoTerminal" },
     { id: "preview", label: "App Preview" },
+    { id: "gecko", label: "GeckoTerminal" },
   ] as const;
 
   return (
@@ -249,9 +251,12 @@ export default function TokenViewSection({
           <div className="rounded-[2.25rem] h-[70vh] border border-border bg-bg flex items-center justify-center p-6">
             <div className="w-full max-w-sm flex flex-col gap-5">
               <div className="text-center">
-                <p className="font-semibold text-text text-base mb-1">Link your app</p>
+                <p className="font-semibold text-text text-base mb-1">
+                  Link your app
+                </p>
                 <p className="text-sm text-text-muted">
-                  Add your app URL to show an interactive preview here. This can only be set once.
+                  Add your app URL to show an interactive preview here. This can
+                  only be set once.
                 </p>
               </div>
               <form onSubmit={handleSubmitUrl} className="flex flex-col gap-3">
@@ -266,9 +271,7 @@ export default function TokenViewSection({
                   className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm placeholder:text-text-muted focus:outline-none focus:border-gray-400"
                   autoFocus
                 />
-                {errorMsg && (
-                  <p className="text-xs text-red-500">{errorMsg}</p>
-                )}
+                {errorMsg && <p className="text-xs text-red-500">{errorMsg}</p>}
                 <button
                   type="submit"
                   disabled={submitState === "loading" || !urlInput.trim()}
@@ -283,9 +286,12 @@ export default function TokenViewSection({
           /* ── Non-owner: no preview available ── */
           <div className="rounded-[2.25rem] h-[70vh] border border-border bg-bg flex items-center justify-center p-6">
             <div className="text-center max-w-xs">
-              <p className="font-semibold text-text text-base mb-2">No preview available</p>
+              <p className="font-semibold text-text text-base mb-2">
+                No preview available
+              </p>
               <p className="text-sm text-text-muted leading-relaxed">
-                If you are the owner, connect with the creator wallet to link an app.
+                If you are the owner, connect with the creator wallet to link an
+                app.
               </p>
             </div>
           </div>
@@ -320,4 +326,3 @@ export default function TokenViewSection({
     </section>
   );
 }
-

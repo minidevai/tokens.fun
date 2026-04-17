@@ -129,7 +129,7 @@ export default function AppPreview({
               </div>
             )}
             <Safari url={activeUrl} className="w-full mt-2">
-              <div className="relative w-full h-full bg-white dark:bg-zinc-950">
+              <div className="relative w-full h-full bg-white">
                 <iframe
                   id="app-preview"
                   title="App Preview"
@@ -141,16 +141,22 @@ export default function AppPreview({
             </Safari>
           </div>
         ) : (
-          <div className="flex items-center justify-center h-full w-full bg-bg">
-            <AppPreviewLogs
-              volume24h={volume24h}
-              isCompleted={isCompleted}
-              hasPreview={!!previewUrl}
-              setupUrl={setupUrl}
-              onGoLive={isOwner && minidevIdeaId && !isDeploying ? handleGoLive : undefined}
-              isDeploying={isDeploying}
-            />
-          </div>
+          <Safari url={activeUrl} className="w-full mt-2">
+            <div className="flex relative items-center justify-center h-full w-full bg-bg">
+              <AppPreviewLogs
+                volume24h={volume24h}
+                isCompleted={isCompleted}
+                hasPreview={!!previewUrl}
+                // setupUrl={setupUrl}
+                onGoLive={
+                  isOwner && minidevIdeaId && !isDeploying
+                    ? handleGoLive
+                    : undefined
+                }
+                isDeploying={isDeploying}
+              />
+            </div>
+          </Safari>
         )}
       </div>
     </div>
