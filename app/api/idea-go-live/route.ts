@@ -53,18 +53,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(data, { status: res.status });
     }
 
-    // Update Crystals DB: set minidevBuildStatus to "live"
+    // Backend returns 202 with status:'deploying' — redeploy runs async.
+    // Crystals DB will be flipped to 'live' by the build-complete webhook when the deploy finishes.
+    // Mark as deploying now so the UI knows to poll.
     try {
       await db.update(deployedTokens)
-        .set({ minidevBuildStatus: "live" })
+        .set({ minidevBuildStatus: "building" })
         .where(eq(deployedTokens.minidevIdeaId, body.projectId!));
-      console.log("[idea-go-live] Updated minidevBuildStatus to 'live' for project:", body.projectId);
     } catch (dbErr) {
-      console.error("[idea-go-live] Failed to update build status:", dbErr);
-      // Non-blocking — the go-live itself succeeded
+      console.error("[idea-go-live] Failed to mark build status as building:", dbErr);
     }
 
-    return NextResponse.json(data);
+    return NextResponse.json(data, { status: res.status });
   } catch (error) {
     console.error("[idea-go-live] Failed:", error);
     return NextResponse.json(

@@ -522,13 +522,37 @@ function IdeaGoLiveForm({
       });
 
       const data = await res.json();
-      if (!res.ok) {
+      if (!res.ok && res.status !== 202) {
         setError(data.error || "Failed to go live. Please try again.");
         setSubmitting(false);
         return;
       }
 
-      setSuccess(true);
+      // Backend returned 202 { status: 'deploying' } — redeploy runs in background.
+      // Poll status endpoint until isLive=true (or status=='live'), timeout at 5 min.
+      const started = Date.now();
+      const TIMEOUT_MS = 5 * 60 * 1000;
+      const INTERVAL_MS = 5000;
+
+      while (Date.now() - started < TIMEOUT_MS) {
+        await new Promise((r) => setTimeout(r, INTERVAL_MS));
+        try {
+          const statusAuth = await getAccessToken();
+          const sRes = await fetch(`/api/idea-status?projectId=${minidevIdeaId}`, {
+            headers: statusAuth ? { Authorization: `Bearer ${statusAuth}` } : {},
+          });
+          const sData = await sRes.json();
+          if (sData.status === "live" || sData.isLive === true) {
+            setSuccess(true);
+            return;
+          }
+        } catch {
+          // transient poll error — keep trying
+        }
+      }
+
+      setError("Deploy is taking longer than expected. Refresh the token page in a minute.");
+      setSubmitting(false);
     } catch {
       setError("An unexpected error occurred. Please try again.");
       setSubmitting(false);
