@@ -136,14 +136,18 @@ export default function CreateSection({
   }, [activeSection]);
 
   // App Section State
-  const [appType, setAppType] = useState("Start from scratch");
+  const [appType, setAppType] = useState("Build it for me");
+  const [buildMethod, setBuildMethod] = useState<"prompt" | "template" | "">(
+    "",
+  );
   const [appName, setAppName] = useState("");
   const [appIdea, setAppIdea] = useState("");
   const [audience, setAudience] = useState("");
 
-  // App Section: Scratch
+  // App Section: Scratch (Template)
   const [template, setTemplate] = useState("");
   const [appPrompt, setAppPrompt] = useState("");
+  const [appNiche, setAppNiche] = useState("");
   const [selectedTheme, setSelectedTheme] = useState("minidev-sunset");
 
   // App Section: Import
@@ -159,7 +163,7 @@ export default function CreateSection({
   const [appTokenURI, setAppTokenURI] = useState("");
   const [useGeneratedImage, setUseGeneratedImage] = useState(true);
 
-  // Custom slug (Start from scratch only)
+  // Custom slug (Start from scratch / prompt only)
   const [customSlug, setCustomSlug] = useState("");
   const [slugAvailable, setSlugAvailable] = useState<boolean | null>(null);
   const [slugChecking, setSlugChecking] = useState(false);
@@ -173,7 +177,9 @@ export default function CreateSection({
   const [vaultPercentage, setVaultPercentage] = useState(20);
   const [vaultLockupDays, setVaultLockupDays] = useState(30);
   const [vaultVestingDays, setVaultVestingDays] = useState(0);
-  const [vestingRecipients, setVestingRecipients] = useState<{ address: string; percentage: number }[]>([]);
+  const [vestingRecipients, setVestingRecipients] = useState<
+    { address: string; percentage: number }[]
+  >([]);
 
   // Social/Metadata State
   const [showMetadata, setShowMetadata] = useState(false);
@@ -202,13 +208,15 @@ export default function CreateSection({
       if (!saved) return;
       const draft = JSON.parse(saved);
       if (draft.appType) setAppType(draft.appType);
+      // if (draft.buildMethod) setBuildMethod(draft.buildMethod);
       if (draft.appName) setAppName(draft.appName);
       if (draft.appIdea) setAppIdea(draft.appIdea);
       if (draft.audience) setAudience(draft.audience);
-      if (draft.template) setTemplate(draft.template);
+      // if (draft.template) setTemplate(draft.template);
+      if (draft.appNiche) setAppNiche(draft.appNiche);
       if (draft.appPrompt) setAppPrompt(draft.appPrompt);
       if (draft.selectedTheme) setSelectedTheme(draft.selectedTheme);
-      if (draft.category) setCategory(draft.category);
+      // if (draft.category) setCategory(draft.category);
       if (draft.appUrl) setAppUrl(draft.appUrl);
       if (draft.tokenSymbol) setTokenSymbol(draft.tokenSymbol);
       if (draft.devBuyAmount) setDevBuyAmount(draft.devBuyAmount);
@@ -236,6 +244,7 @@ export default function CreateSection({
   useEffect(() => {
     const draft = {
       appType,
+      buildMethod,
       appName,
       appIdea,
       audience,
@@ -262,6 +271,7 @@ export default function CreateSection({
     }
   }, [
     appType,
+    buildMethod,
     appName,
     appIdea,
     audience,
@@ -317,6 +327,7 @@ export default function CreateSection({
     }, 500);
     return () => clearTimeout(timer);
   }, [customSlug]);
+
   // Derive connected social accounts from Privy user
   const farcasterAccount = user?.linkedAccounts?.find(
     (account: any) => account.type === "farcaster",
@@ -336,11 +347,6 @@ export default function CreateSection({
     | { type: string; username?: string; name?: string; subject?: string }
     | undefined;
 
-  // Username derivation disabled — using slug.minidev.fun format (not slug.username.minidev.fun)
-  // const derivedUsername = useMemo(() => {
-  //   const raw = creatorEmail?.split("@")[0] || "";
-  //   return raw.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
-  // }, [creatorEmail]);
   const derivedUsername = "";
 
   // Referral state
@@ -371,7 +377,7 @@ export default function CreateSection({
   // Pre-fill prompt when template is selected
   useEffect(() => {
     if (template === "Launchpad") {
-      setAppPrompt("Build a launchpad for ");
+      setAppNiche("Build a launchpad for ");
     }
   }, [template]);
 
@@ -479,19 +485,22 @@ export default function CreateSection({
   // Validation Check before proceeding to next section
   const canProceed = () => {
     if (activeSection === "app") {
-      if (appType === "Describe your idea") {
-        if (!appName || !appIdea || !appPrompt) return false;
-      } else if (appType === "Start from scratch") {
-        if (!appName || !appIdea || !audience) return false;
-        if (!template || !appPrompt) return false;
+      if (appType === "Build it for me") {
+        if (buildMethod === "") return false;
+        if (buildMethod === "prompt") {
+          if (!appName || !appIdea || !appPrompt) return false;
+        } else if (buildMethod === "template") {
+          if (!appName || !appIdea || !audience || !template || !appPrompt)
+            return false;
+        }
       } else {
-        if (!appName || !appIdea || !audience) return false;
-        if (!category || !appUrl) return false;
+        if (!appName || !appIdea || !audience || !category || !appUrl)
+          return false;
       }
     }
     if (activeSection === "app") {
       if (
-        (appType === "Start from scratch" || appType === "Describe your idea") &&
+        appType === "Build it for me" &&
         customSlug.trim() &&
         slugAvailable === false
       ) {
@@ -525,16 +534,20 @@ export default function CreateSection({
     };
 
     if (activeSection === "app") {
+      if (appType === "Build it for me" && buildMethod === "") return;
+
       if (checkAndFocus("field-appName", !appName)) return;
-      if (checkAndFocus("field-creatorEmail", !creatorEmail)) return;
-      if (appType === "Describe your idea") {
-        if (checkAndFocus("field-appPrompt-describe", !appPrompt)) return;
-        if (checkAndFocus("field-appIdea", !appIdea)) return;
-      } else if (appType === "Start from scratch") {
-        if (checkAndFocus("field-template", !template)) return;
-        if (checkAndFocus("field-appPrompt", !!template && !appPrompt)) return;
-        if (checkAndFocus("field-appIdea", !appIdea)) return;
-        if (checkAndFocus("field-audience", !audience)) return;
+
+      if (appType === "Build it for me") {
+        if (buildMethod === "prompt") {
+          if (checkAndFocus("field-appPrompt-describe", !appPrompt)) return;
+          if (checkAndFocus("field-appIdea", !appIdea)) return;
+        } else if (buildMethod === "template") {
+          if (checkAndFocus("field-template", !template)) return;
+          if (checkAndFocus("field-appNiche", !!template && !appNiche)) return;
+          if (checkAndFocus("field-appIdea", !appIdea)) return;
+          if (checkAndFocus("field-audience", !audience)) return;
+        }
       } else {
         if (checkAndFocus("field-category", !category)) return;
         if (checkAndFocus("field-appUrl", !appUrl)) return;
@@ -580,10 +593,13 @@ export default function CreateSection({
       !agreedToTerms ||
       !network ||
       !creatorEmail ||
-      (appType === "Start from scratch" &&
+      (appType === "Build it for me" &&
+        buildMethod === "template" &&
         (!appPrompt || !template || !audience)) ||
       (appType === "Import existing app" && !appUrl) ||
-      (appType === "Describe your idea" && (!appIdea || !appPrompt))
+      (appType === "Build it for me" &&
+        buildMethod === "prompt" &&
+        (!appIdea || !appPrompt))
     ) {
       focusFirstEmptyField();
       return;
@@ -685,16 +701,18 @@ export default function CreateSection({
           ? [duneQueryIds.trim()]
           : undefined;
 
-      const isTemplateToken = appType === "Start from scratch" && !!template;
       const isSelfReferral =
         referrerWallet &&
         referrerWallet.toLowerCase() === creatorWallet.toLowerCase();
       const effectiveReferrer =
-        referrerWallet && !isSelfReferral
-          ? referrerWallet
-          : undefined;
+        referrerWallet && !isSelfReferral ? referrerWallet : undefined;
 
-      console.log("[CreateSection] Deploy with referral:", { referralCode, referrerWallet, effectiveReferrer, isSelfReferral });
+      console.log("[CreateSection] Deploy with referral:", {
+        referralCode,
+        referrerWallet,
+        effectiveReferrer,
+        isSelfReferral,
+      });
 
       const deployResult = await deployToken({
         name: appName,
@@ -723,10 +741,18 @@ export default function CreateSection({
                     // Convert supply-relative %s to shares of vested portion (must sum to 100%)
                     recipients: vestingRecipients.map((r) => ({
                       address: r.address,
-                      percentage: vaultPercentage > 0 ? (r.percentage / vaultPercentage) * 100 : 0,
+                      percentage:
+                        vaultPercentage > 0
+                          ? (r.percentage / vaultPercentage) * 100
+                          : 0,
                     })),
                   }
-                : { recipient: vestingRecipients[0]?.address || rewardAddress || creatorWallet }),
+                : {
+                    recipient:
+                      vestingRecipients[0]?.address ||
+                      rewardAddress ||
+                      creatorWallet,
+                  }),
             }
           : undefined,
         referrerWallet: effectiveReferrer,
@@ -750,7 +776,7 @@ export default function CreateSection({
             ? duneRevenueColumn.trim()
             : undefined,
         customSlug:
-          (appType === "Start from scratch" || appType === "Describe your idea") && customSlug.trim()
+          appType === "Build it for me" && customSlug.trim()
             ? customSlug.trim()
             : undefined,
       });
@@ -766,17 +792,15 @@ export default function CreateSection({
 
       const tokenAddress = deployResult.tokenAddress;
 
-      if (appType === "Start from scratch" || appType === "Describe your idea") {
-        const isImmediateGeneration = appType === "Describe your idea";
+      if (appType === "Build it for me") {
+        const isImmediateGeneration = buildMethod === "prompt";
         setLaunchStatus(
           isImmediateGeneration
             ? "Creating your app preview..."
-            : "Saving your app idea..."
+            : "Saving your app idea...",
         );
 
-        const fullPrompt = isImmediateGeneration
-          ? appPrompt  // For "Describe your idea", appPrompt is the build prompt (separate from appIdea description)
-          : getFullPrompt();
+        const fullPrompt = isImmediateGeneration ? appPrompt : getFullPrompt();
 
         const ideaAuthToken = await getAccessToken();
         const ideaRes = await fetch("/api/save-idea", {
@@ -803,9 +827,15 @@ export default function CreateSection({
             twitter: tokenTwitter || undefined,
             telegram: tokenTelegram || undefined,
             farcaster: tokenFarcaster || undefined,
-            theme: isImmediateGeneration ? undefined : (selectedTheme || undefined),
+            theme: isImmediateGeneration
+              ? undefined
+              : selectedTheme || undefined,
             slug: customSlug.trim() || undefined,
-            creatorName: twitterAccount?.username || farcasterAccount?.username || creatorEmail?.split("@")[0] || undefined,
+            creatorName:
+              twitterAccount?.username ||
+              farcasterAccount?.username ||
+              creatorEmail?.split("@")[0] ||
+              undefined,
             immediateGeneration: isImmediateGeneration || undefined,
           }),
         });
@@ -827,7 +857,7 @@ export default function CreateSection({
       setAppName("");
       setAppIdea("");
       setTokenSymbol("");
-      setAppPrompt("");
+      setAppNiche("");
       setAppIconPreview("");
       setAppIconUrl("");
       setTemplate("");
@@ -837,7 +867,8 @@ export default function CreateSection({
       setDuneQueryIds("");
       setCustomSlug("");
       setSlugAvailable(null);
-      setAppType("Start from scratch");
+      setAppType("Build it for me");
+      setBuildMethod("");
       setActiveSection("none");
 
       // Redirect after showing the toast briefly
@@ -906,31 +937,10 @@ export default function CreateSection({
             </div>
 
             <div className="w-full max-w-4xl mx-auto px-4 md:px-8 mt-4 relative md:z-20">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <button
                   onClick={() => {
-                    setAppType("Describe your idea");
-                    setActiveSection("app");
-                  }}
-                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border-2 border-primary/30 bg-primary/5 hover:border-primary/60 transition-all duration-300"
-                >
-                  <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-bg border border-primary/20">
-                    <span className="text-2xl">✨</span>
-                  </div>
-                  <div className="max-w-[280px]">
-                    <h4 className="font-bold text-xl text-text transition-colors">
-                      Describe your idea
-                    </h4>
-                    <p className="text-sm text-text-muted mt-3 leading-relaxed">
-                      Tell us what you want to build. AI generates a working
-                      preview app. Go live when ready.
-                    </p>
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setAppType("Start from scratch");
+                    setAppType("Build it for me");
                     setActiveSection("app");
                   }}
                   className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-bg-secondary hover:border-gray-400 transition-all duration-300"
@@ -938,17 +948,17 @@ export default function CreateSection({
                   <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-bg border border-border">
                     <img
                       src="/images/start_from_scratch_icon.png"
-                      alt="Start from scratch"
-                      className="w-8 h-8 transition-all"
+                      alt="Build it for me"
+                      className="w-8 h-8"
                     />
                   </div>
                   <div className="max-w-[280px]">
                     <h4 className="font-bold text-xl text-text transition-colors">
-                      Start from scratch
+                      Build it for me
                     </h4>
                     <p className="text-sm text-text-muted mt-3 leading-relaxed">
-                      Launch with a pre-built template and generate your app for
-                      free. Takes ~5mins.
+                      Describe your idea or pick a template, we generate your
+                      app in minutes. Takes ~5 mins
                     </p>
                   </div>
                 </button>
@@ -1052,512 +1062,645 @@ export default function CreateSection({
                     </p>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <FieldLabel label="App Name" required />
-                    <input
-                      id="field-appName"
-                      type="text"
-                      placeholder="e.g., My App"
-                      value={appName}
-                      onChange={(e) => setAppName(e.target.value)}
-                      className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
-                    />
-                    <p className="text-xs text-text-muted/50 mt-1">
-                      Your app&apos;s public name, this will also be the name of
-                      your token.
-                    </p>
-                  </div>
+                  {appType === "Build it for me" && (
+                    <div className="space-y-4 mb-8">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <button
+                          onClick={() => setBuildMethod("prompt")}
+                          className={`group relative h-[180px] flex flex-col items-center text-center gap-4 pt-8 pb-6 rounded-[2rem] select-none border-2 transition-all duration-300 ${
+                            buildMethod === "prompt"
+                              ? "border-[#34C759]/60 bg-[#34C759]/10"
+                              : "border-border bg-bg-secondary hover:border-gray-400"
+                          }`}
+                        >
+                          <div className="w-12 h-12 flex items-center justify-center rounded-2xl bg-bg border border-border">
+                            <img
+                              src="/images/start_from_a_prompt.png"
+                              alt="Prompt"
+                              className="w-6"
+                            />
+                          </div>
+                          <div className="max-w-[220px]">
+                            <h4 className="font-bold text-lg text-text">
+                              Start from a prompt
+                            </h4>
+                          </div>
+                        </button>
+                        <button
+                          onClick={() => setBuildMethod("template")}
+                          className={`group relative h-[180px] flex flex-col items-center text-center gap-4 pt-8 pb-6 rounded-[2rem] select-none border-2 transition-all duration-300 ${
+                            buildMethod === "template"
+                              ? "border-[#34C759]/60 bg-[#34C759]/10"
+                              : "border-border bg-bg-secondary hover:border-gray-400"
+                          }`}
+                        >
+                          <div className="w-12 h-12 flex items-center justify-center rounded-2xl bg-bg border border-border">
+                            <img
+                              src="/images/start_from_a_template.png"
+                              alt="Template"
+                              className="w-6"
+                            />
+                          </div>
+                          <div className="max-w-[220px]">
+                            <h4 className="font-bold text-lg text-text">
+                              Start from a template
+                            </h4>
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
-                  <div className="space-y-1.5">
-                    <FieldLabel label="Email" required />
-                    <input
-                      type="email"
-                      id="field-creatorEmail"
-                      placeholder="you@example.com"
-                      value={creatorEmail}
-                      onChange={(e) => setCreatorEmail(e.target.value)}
-                      className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
-                    />
-                    <p className="text-xs text-text-muted/50 mt-1">
-                      We&apos;ll send you updates about your app and token
-                      activity.
-                    </p>
-                  </div>
-
-                  {appType === "Describe your idea" && (
+                  {!(appType === "Build it for me" && buildMethod === "") && (
                     <>
                       <div className="space-y-1.5">
-                        <FieldLabel label="What do you want to build?" required />
-                        <textarea
-                          id="field-appPrompt-describe"
-                          placeholder="Describe the app you want to build in detail. What does it do? Who is it for? What features should it have? The more detail you give, the better the generated app will be."
-                          value={appPrompt}
-                          onChange={(e) => setAppPrompt(e.target.value)}
-                          rows={6}
-                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none"
+                        <FieldLabel label="App Name" required />
+                        <input
+                          id="field-appName"
+                          type="text"
+                          placeholder="e.g., My App"
+                          value={appName}
+                          onChange={(e) => setAppName(e.target.value)}
+                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
                         />
                         <p className="text-xs text-text-muted/50 mt-1">
-                          This is the prompt used to generate your app. Be specific about features, audience, and functionality.
+                          Your app&apos;s public name, this will also be the
+                          name of your token.
                         </p>
                       </div>
 
                       <div className="space-y-1.5">
-                        <FieldLabel label="Custom Slug" optional />
-                        <div className="relative">
-                          <input
-                            type="text"
-                            placeholder="my-app"
-                            value={customSlug}
-                            onChange={(e) => {
-                              setSlugAvailable(null);
-                              setCustomSlug(
-                                e.target.value
-                                  .toLowerCase()
-                                  .replace(/[^a-z0-9-]/g, ""),
-                              );
-                            }}
-                            maxLength={30}
-                            className={`w-full px-4 py-3 bg-bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all pr-10 ${
-                              customSlug.trim() && slugAvailable === false
-                                ? "border-red-400"
-                                : customSlug.trim() && slugAvailable === true
-                                  ? "border-green-400"
-                                  : "border-border"
-                            }`}
-                          />
-                          {slugChecking && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted text-xs">
-                              …
-                            </span>
-                          )}
-                          {!slugChecking &&
-                            customSlug.trim() &&
-                            slugAvailable === true && (
-                              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-green-400 text-xs">
-                                ✓
-                              </span>
-                            )}
+                        <div className="flex justify-between">
+                          <FieldLabel label="Description" required />
+                          <span
+                            className={`text-[10px] font-bold ${getWordCount(appIdea) > 25 ? "text-negative" : "text-text-muted"}`}
+                          >
+                            {getWordCount(appIdea)}/25 words
+                          </span>
                         </div>
-                        {customSlug.trim() && slugAvailable === false && (
-                          <p className="text-xs text-red-400 mt-1">
-                            {!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(
-                              customSlug.trim(),
-                            )
-                              ? "Only lowercase letters, numbers, and hyphens. Min 3 chars."
-                              : "This slug is already taken."}
-                          </p>
-                        )}
-                        {customSlug.trim() && slugAvailable !== false && (
-                          <p className="text-xs text-text-muted/70 mt-1">
-                            Your app URL:{" "}
-                            <span className="text-text font-medium">
-                              {customSlug.trim()}.minidev.fun
-                            </span>
-                          </p>
-                        )}
-                        {!customSlug.trim() && (
-                          <p className="text-xs text-text-muted/50 mt-1">
-                            Leave blank to use the default URL. Must be unique
-                            if set.
-                          </p>
-                        )}
-                      </div>
-                    </>
-                  )}
-
-                  {appType === "Start from scratch" && (
-                    <>
-                      <div className="space-y-1.5">
-                        <FieldLabel label="Custom Slug" optional />
-                        <div className="relative">
-                          <input
-                            type="text"
-                            placeholder="my-app"
-                            value={customSlug}
-                            onChange={(e) => {
-                              setSlugAvailable(null);
-                              setCustomSlug(
-                                e.target.value
-                                  .toLowerCase()
-                                  .replace(/[^a-z0-9-]/g, ""),
-                              );
-                            }}
-                            maxLength={30}
-                            className={`w-full px-4 py-3 bg-bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all pr-10 ${
-                              customSlug.trim() && slugAvailable === false
-                                ? "border-red-400"
-                                : customSlug.trim() && slugAvailable === true
-                                  ? "border-green-400"
-                                  : "border-border"
-                            }`}
-                          />
-                          {slugChecking && (
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted text-xs">
-                              …
-                            </span>
-                          )}
-                          {!slugChecking &&
-                            customSlug.trim() &&
-                            slugAvailable === true && (
-                              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-green-400 text-xs">
-                                ✓
-                              </span>
-                            )}
-                        </div>
-                        {customSlug.trim() && slugAvailable === false && (
-                          <p className="text-xs text-red-400 mt-1">
-                            {!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(
-                              customSlug.trim(),
-                            )
-                              ? "Only lowercase letters, numbers, and hyphens. Min 3 chars."
-                              : "This slug is already taken."}
-                          </p>
-                        )}
-                        {customSlug.trim() && slugAvailable !== false && (
-                          <p className="text-xs text-text-muted/70 mt-1">
-                            Your app URL:{" "}
-                            <span className="text-text font-medium">
-                              {customSlug.trim()}.minidev.fun
-                            </span>
-                          </p>
-                        )}
-                        {!customSlug.trim() && (
-                          <p className="text-xs text-text-muted/50 mt-1">
-                            Leave blank to use the default URL. Must be unique
-                            if set.
-                          </p>
-                        )}
+                        <textarea
+                          id="field-appIdea"
+                          placeholder={"Describe your app"}
+                          value={appIdea}
+                          onChange={(e) => setAppIdea(e.target.value)}
+                          rows={2}
+                          className="w-full px-4 py-3 bg-bg-secondary border border-border focus:ring-1 focus:ring-primary rounded-2xl text-sm outline-none resize-none"
+                        />
+                        <p className="text-xs text-text-muted/50 mt-1">
+                          A short description shown on your token page. Tells
+                          visitors what your app does.
+                        </p>
                       </div>
 
-                      <div
-                        className={`space-y-1.5 outline-none rounded-xl p-1 -m-1 transition-all ${
-                          !template
-                            ? "focus:ring-1 focus:p-3 focus:ring-red-500"
-                            : ""
-                        }`}
-                        id="field-template"
-                        tabIndex={-1}
-                      >
-                        <FieldLabel label="Template" required />
-                        <div className="flex flex-wrap gap-2">
-                          {[
-                            { name: "Launchpad", icon: "/images/token.png" },
-                          ].map((temp) => (
-                            <button
-                              key={temp.name}
-                              onClick={() => setTemplate(temp.name)}
-                              className={`flex items-center justify-center gap-2 px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
-                                template === temp.name
-                                  ? "bg-[#34C759]/10 border-primary text-primary"
-                                  : "bg-bg-secondary border-border text-text-muted"
+                      {appType === "Build it for me" &&
+                        buildMethod === "prompt" && (
+                          <div
+                            className="space-y-1.5 relative"
+                            id="field-category"
+                            tabIndex={-1}
+                          >
+                            <FieldLabel label="Category" required />
+                            <div
+                              onClick={() => setIsCategoryOpen(!isCategoryOpen)}
+                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl cursor-pointer flex justify-between items-center text-sm focus-within:ring-1 focus-within:ring-primary transition-all"
+                            >
+                              <span
+                                className={
+                                  category ? "text-text" : "text-text-muted"
+                                }
+                              >
+                                {category || "Select a category"}
+                              </span>
+                              <svg
+                                className={`w-4 h-4 text-text transition-transform ${isCategoryOpen ? "rotate-180" : ""}`}
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M19 9l-7 7-7-7"
+                                />
+                              </svg>
+                            </div>
+                            {isCategoryOpen && (
+                              <div className="absolute top-full mt-2 w-full bg-bg border border-border rounded-2xl shadow-lg z-50 overflow-hidden max-h-60 overflow-y-auto">
+                                {[
+                                  "crypto x AI",
+                                  "Launchpad",
+                                  "Prediction Market",
+                                  "DeFi",
+                                  "Stablecoin & Payments",
+                                  "Utility",
+                                  "SocialFi",
+                                ].map((cat) => (
+                                  <div
+                                    key={cat}
+                                    onClick={() => {
+                                      setCategory(cat);
+                                      setIsCategoryOpen(false);
+                                    }}
+                                    className="px-4 py-3 hover:bg-bg-secondary cursor-pointer text-sm text-text"
+                                  >
+                                    {cat}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                      {appType === "Build it for me" &&
+                        buildMethod === "prompt" && (
+                          <>
+                            <div className="space-y-1.5">
+                              <FieldLabel label="App Prompt" required />
+                              <textarea
+                                id="field-appPrompt-describe"
+                                placeholder="Describe the app you want to build in detail."
+                                value={appPrompt}
+                                onChange={(e) => setAppPrompt(e.target.value)}
+                                rows={6}
+                                className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none"
+                              />
+                              <p className="text-xs text-text-muted/50 mt-1">
+                                Describe your app in detail without complicated
+                                features. The more specific, the better your app
+                                will be.
+                              </p>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <FieldLabel label="Custom Slug" optional />
+                              <div className="relative">
+                                <input
+                                  type="text"
+                                  placeholder="my-app"
+                                  value={customSlug}
+                                  onChange={(e) => {
+                                    setSlugAvailable(null);
+                                    setCustomSlug(
+                                      e.target.value
+                                        .toLowerCase()
+                                        .replace(/[^a-z0-9-]/g, ""),
+                                    );
+                                  }}
+                                  maxLength={30}
+                                  className={`w-full px-4 py-3 bg-bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all pr-10 ${
+                                    customSlug.trim() && slugAvailable === false
+                                      ? "border-red-400"
+                                      : customSlug.trim() &&
+                                          slugAvailable === true
+                                        ? "border-green-400"
+                                        : "border-border"
+                                  }`}
+                                />
+                                {slugChecking && (
+                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted text-xs">
+                                    …
+                                  </span>
+                                )}
+                                {!slugChecking &&
+                                  customSlug.trim() &&
+                                  slugAvailable === true && (
+                                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-green-400 text-xs">
+                                      ✓
+                                    </span>
+                                  )}
+                              </div>
+                              {customSlug.trim() && slugAvailable === false && (
+                                <p className="text-xs text-red-400 mt-1">
+                                  {!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(
+                                    customSlug.trim(),
+                                  )
+                                    ? "Only lowercase letters, numbers, and hyphens. Min 3 chars."
+                                    : "This slug is already taken."}
+                                </p>
+                              )}
+                              {customSlug.trim() && slugAvailable !== false && (
+                                <p className="text-xs text-text-muted/70 mt-1">
+                                  Your app URL:{" "}
+                                  <span className="text-text font-medium">
+                                    {customSlug.trim()}.minidev.fun
+                                  </span>
+                                </p>
+                              )}
+                              {!customSlug.trim() && (
+                                <p className="text-xs text-text-muted/50 mt-1">
+                                  Leave blank to use the default URL. Must be
+                                  unique if set.
+                                </p>
+                              )}
+                            </div>
+                          </>
+                        )}
+
+                      {appType === "Build it for me" &&
+                        buildMethod === "template" && (
+                          <>
+                            <div
+                              className={`space-y-1.5 outline-none rounded-xl p-1 -m-1 transition-all ${
+                                !template
+                                  ? "focus:ring-1 focus:p-3 focus:ring-red-500"
+                                  : ""
                               }`}
+                              id="field-template"
+                              tabIndex={-1}
                             >
-                              <img src={temp.icon} alt="" className="w-5 h-5" />
-                              {temp.name}
-                            </button>
-                          ))}
-                          <p className="text-xs text-text-muted/50 mt-1">
-                            Choose a pre-built app as your starting point, then
-                            customize it for your specific niche or audience.{" "}
-                            <br />
-                            Want to go beyond templates? Apply to{" "}
-                            <a
-                              className="underline"
-                              href="https://tokens.fun/founders"
-                            >
-                              Token Founders
-                            </a>
-                            .
-                          </p>
-                        </div>
-                      </div>
-                      {template && (
+                              <FieldLabel label="Template" required />
+                              <div className="flex flex-wrap gap-2">
+                                {[
+                                  {
+                                    name: "Launchpad",
+                                    icon: "/images/token.png",
+                                  },
+                                ].map((temp) => (
+                                  <button
+                                    key={temp.name}
+                                    onClick={() => setTemplate(temp.name)}
+                                    className={`flex items-center justify-center gap-2 px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
+                                      template === temp.name
+                                        ? "bg-[#34C759]/10 border-primary text-primary"
+                                        : "bg-bg-secondary border-border text-text-muted"
+                                    }`}
+                                  >
+                                    <img
+                                      src={temp.icon}
+                                      alt=""
+                                      className="w-5 h-5"
+                                    />
+                                    {temp.name}
+                                  </button>
+                                ))}
+                                <p className="text-xs text-text-muted/50 mt-1">
+                                  Choose a pre-built app as your starting point,
+                                  then customize it for your specific niche or
+                                  audience. <br />
+                                  Want to go beyond templates? Apply to{" "}
+                                  <a
+                                    className="underline"
+                                    href="https://tokens.fun/founders"
+                                  >
+                                    Token Founders
+                                  </a>
+                                  .
+                                </p>
+                              </div>
+                            </div>
+                            {template && (
+                              <>
+                                <div className="space-y-1.5">
+                                  <FieldLabel label="YOUR NICHE" required />
+                                  <textarea
+                                    id="field-appNiche"
+                                    placeholder={`Describe your ${template} in detail`}
+                                    value={appNiche}
+                                    onChange={(e) =>
+                                      setAppNiche(e.target.value)
+                                    }
+                                    rows={4}
+                                    className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none"
+                                  />
+                                  <p className="text-xs text-text-muted/50 mt-1">
+                                    Describe the specific audience, niche or
+                                    industry this app is for.
+                                  </p>
+                                </div>
+                              </>
+                            )}
+                          </>
+                        )}
+
+                      {appType === "Import existing app" && (
                         <>
+                          <div
+                            className="space-y-1.5 relative"
+                            id="field-category"
+                            tabIndex={-1}
+                          >
+                            <FieldLabel label="Category" required />
+                            <div
+                              onClick={() => setIsCategoryOpen(!isCategoryOpen)}
+                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl cursor-pointer flex justify-between items-center text-sm focus-within:ring-1 focus-within:ring-primary transition-all"
+                            >
+                              <span
+                                className={
+                                  category ? "text-text" : "text-text-muted"
+                                }
+                              >
+                                {category || "Select a category"}
+                              </span>
+                              <svg
+                                className={`w-4 h-4 text-text transition-transform ${isCategoryOpen ? "rotate-180" : ""}`}
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={2}
+                                  d="M19 9l-7 7-7-7"
+                                />
+                              </svg>
+                            </div>
+                            {isCategoryOpen && (
+                              <div className="absolute top-full mt-2 w-full bg-bg border border-border rounded-2xl shadow-lg z-50 overflow-hidden max-h-60 overflow-y-auto">
+                                {[
+                                  "crypto x AI",
+                                  "Launchpad",
+                                  "Prediction Market",
+                                  "DeFi",
+                                  "Stablecoin & Payments",
+                                  "Utility",
+                                  "SocialFi",
+                                ].map((cat) => (
+                                  <div
+                                    key={cat}
+                                    onClick={() => {
+                                      setCategory(cat);
+                                      setIsCategoryOpen(false);
+                                    }}
+                                    className="px-4 py-3 hover:bg-bg-secondary cursor-pointer text-sm text-text"
+                                  >
+                                    {cat}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
                           <div className="space-y-1.5">
-                            <FieldLabel label="YOUR NICHE" required />
-                            <textarea
-                              id="field-appPrompt"
-                              placeholder={`Describe your ${template} in detail`}
-                              value={appPrompt}
-                              onChange={(e) => setAppPrompt(e.target.value)}
-                              rows={4}
-                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none"
+                            <FieldLabel label="App URL" required />
+                            <input
+                              id="field-appUrl"
+                              type="url"
+                              placeholder="https://yourapp.com"
+                              value={appUrl}
+                              onChange={(e) => setAppUrl(e.target.value)}
+                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
                             />
-                            <p className="text-xs text-text-muted/50 mt-1">
-                              Describe the specific audience, niche or industry
-                              this app is for.
-                            </p>
                           </div>
                         </>
                       )}
-                    </>
-                  )}
 
-                  {appType === "Import existing app" && (
-                    <>
-                      <div
-                        className="space-y-1.5 relative"
-                        id="field-category"
+                      {/* <div
+                        className={`space-y-1.5 outline-none rounded-xl p-1 -m-1 transition-all ${
+                          !audience
+                            ? "focus:ring-1 focus:p-3 focus:ring-red-500"
+                            : ""
+                        }`}
+                        id="field-audience"
                         tabIndex={-1}
                       >
-                        <FieldLabel label="Category" required />
-                        <div
-                          onClick={() => setIsCategoryOpen(!isCategoryOpen)}
-                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl cursor-pointer flex justify-between items-center text-sm focus-within:ring-1 focus-within:ring-primary transition-all"
-                        >
-                          <span
-                            className={
-                              category ? "text-text" : "text-text-muted"
-                            }
-                          >
-                            {category || "Select a category"}
-                          </span>
-                          <svg
-                            className={`w-4 h-4 text-text transition-transform ${isCategoryOpen ? "rotate-180" : ""}`}
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M19 9l-7 7-7-7"
-                            />
-                          </svg>
-                        </div>
-                        {isCategoryOpen && (
-                          <div className="absolute top-full mt-2 w-full bg-bg border border-border rounded-2xl shadow-lg z-50 overflow-hidden max-h-60 overflow-y-auto">
-                            {[
-                              "crypto x AI",
-                              "Launchpad",
-                              "Prediction Market",
-                              "DeFi",
-                              "Stablecoin & Payments",
-                              "Utility",
-                              "SocialFi",
-                            ].map((cat) => (
-                              <div
-                                key={cat}
-                                onClick={() => {
-                                  setCategory(cat);
-                                  setIsCategoryOpen(false);
-                                }}
-                                className="px-4 py-3 hover:bg-bg-secondary cursor-pointer text-sm text-text"
-                              >
-                                {cat}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                      <div className="space-y-1.5">
-                        <FieldLabel label="App URL" required />
-                        <input
-                          id="field-appUrl"
-                          type="url"
-                          placeholder="https://yourapp.com"
-                          value={appUrl}
-                          onChange={(e) => setAppUrl(e.target.value)}
-                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
-                        />
-                      </div>
-                    </>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between">
-                      <FieldLabel label="Description" required />
-                      <span
-                        className={`text-[10px] font-bold ${getWordCount(appIdea) > 25 ? "text-negative" : "text-text-muted"}`}
-                      >
-                        {getWordCount(appIdea)}/25 words
-                      </span>
-                    </div>
-                    <textarea
-                      id="field-appIdea"
-                      placeholder={appType === "Describe your idea"
-                        ? "A short description shown on your token page (e.g., 'Track your runs, set goals, and compete with friends')"
-                        : "Describe your app"
-                      }
-                      value={appIdea}
-                      onChange={(e) => setAppIdea(e.target.value)}
-                      rows={2}
-                      className="w-full px-4 py-3 bg-bg-secondary border border-border focus:ring-1 focus:ring-primary rounded-2xl text-sm outline-none resize-none"
-                    />
-                    <p className="text-xs text-text-muted/50 mt-1">
-                      A short description shown on your token page. Tells visitors what your app does.
-                    </p>
-                  </div>
-
-                  <div
-                    className={`space-y-1.5 outline-none rounded-xl p-1 -m-1 transition-all ${
-                      !audience
-                        ? "focus:ring-1 focus:p-3 focus:ring-red-500"
-                        : ""
-                    }`}
-                    id="field-audience"
-                    tabIndex={-1}
-                  >
-                    <FieldLabel label="Audience" required />
-                    <div className="flex flex-wrap gap-2">
-                      {["Agents & Humans", "Agents Only"].map((aud) => (
-                        <button
-                          key={aud}
-                          onClick={() => setAudience(aud)}
-                          className={`flex items-center justify-center px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
-                            audience === aud
-                              ? "bg-[#34C759]/10 border-primary text-primary"
-                              : "bg-bg-secondary border-border text-text-muted"
-                          }`}
-                        >
-                          {aud}
-                        </button>
-                      ))}
-                      <p className="text-xs text-text-muted/50 mt-1">
-                        Who — or what — will be using your app? This shapes how
-                        the experience is built.
-                      </p>
-                    </div>
-                  </div>
-
-                  {appType === "Start from scratch" && (
-                    <div className="space-y-6">
-                      <div className="space-y-1.5">
-                        <FieldLabel label="VIBE" required />
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                          {[
-                            { id: "minidev-sunset", label: "Sunset" },
-                            { id: "cyberpunk-neon", label: "Degen" },
-                            {
-                              id: "minimalist-modern",
-                              label: "Minimalist",
-                            },
-                            { id: "trusted-blue", label: "Trusted" },
-                            { id: "neo-brutalism", label: "Bold & Raw" },
-                            // { id: "emerald-abyss", label: "Emerald Abyss" },
-                          ].map((theme) => (
+                        <FieldLabel label="Audience" required />
+                        <div className="flex flex-wrap gap-2">
+                          {["Agents & Humans", "Agents Only"].map((aud) => (
                             <button
-                              key={theme.id}
-                              onClick={() => setSelectedTheme(theme.id)}
-                              className={`px-4 py-3.5 text-sm font-medium rounded-full border transition-all ${
-                                selectedTheme === theme.id
+                              key={aud}
+                              onClick={() => setAudience(aud)}
+                              className={`flex items-center justify-center px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
+                                audience === aud
                                   ? "bg-[#34C759]/10 border-primary text-primary"
                                   : "bg-bg-secondary border-border text-text-muted"
                               }`}
                             >
-                              {theme.label}
+                              {aud}
                             </button>
                           ))}
+                          <p className="text-xs text-text-muted/50 mt-1">
+                            Who — or what — will be using your app? This shapes
+                            how the experience is built.
+                          </p>
                         </div>
-                        <p className="text-xs text-text-muted/50 mt-1">
-                          Set the visual tone. This is how your app will feel
-                          when people land on it.
-                        </p>
-                      </div>
+                      </div> */}
 
-                      {selectedTheme && THEME_DETAILS[selectedTheme] && (
-                        <div className="flex flex-col sm:flex-row gap-6 p-5 bg-bg-secondary border border-border rounded-2xl items-start sm:items-center">
-                          <div className="flex-1 w-full">
-                            <span className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3 block">
-                              Color Palette
-                            </span>
-                            <div className="flex w-full h-12 rounded-xl overflow-hidden border border-border shadow-sm">
-                              <div
-                                className="flex-1 relative group"
-                                style={{
-                                  backgroundColor:
-                                    THEME_DETAILS[selectedTheme].colors.bg,
-                                }}
-                              >
-                                <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
-                                  BG
+                      {appType === "Build it for me" &&
+                        buildMethod === "template" && (
+                          <div className="space-y-6">
+                            <div className="space-y-1.5">
+                              <FieldLabel label="VIBE" required />
+                              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                                {[
+                                  { id: "minidev-sunset", label: "Sunset" },
+                                  { id: "cyberpunk-neon", label: "Degen" },
+                                  {
+                                    id: "minimalist-modern",
+                                    label: "Minimalist",
+                                  },
+                                  { id: "trusted-blue", label: "Trusted" },
+                                  { id: "neo-brutalism", label: "Bold & Raw" },
+                                ].map((theme) => (
+                                  <button
+                                    key={theme.id}
+                                    onClick={() => setSelectedTheme(theme.id)}
+                                    className={`px-4 py-3.5 text-sm font-medium rounded-full border transition-all ${
+                                      selectedTheme === theme.id
+                                        ? "bg-[#34C759]/10 border-primary text-primary"
+                                        : "bg-bg-secondary border-border text-text-muted"
+                                    }`}
+                                  >
+                                    {theme.label}
+                                  </button>
+                                ))}
+                              </div>
+                              <p className="text-xs text-text-muted/50 mt-1">
+                                Set the visual tone. This is how your app will
+                                feel when people land on it.
+                              </p>
+                            </div>
+
+                            {selectedTheme && THEME_DETAILS[selectedTheme] && (
+                              <div className="flex flex-col sm:flex-row gap-6 p-5 bg-bg-secondary border border-border rounded-2xl items-start sm:items-center">
+                                <div className="flex-1 w-full">
+                                  <span className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3 block">
+                                    Color Palette
+                                  </span>
+                                  <div className="flex w-full h-12 rounded-xl overflow-hidden border border-border shadow-sm">
+                                    <div
+                                      className="flex-1 relative group"
+                                      style={{
+                                        backgroundColor:
+                                          THEME_DETAILS[selectedTheme].colors
+                                            .bg,
+                                      }}
+                                    >
+                                      <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
+                                        BG
+                                      </div>
+                                    </div>
+                                    <div
+                                      className="flex-1 relative group"
+                                      style={{
+                                        backgroundColor:
+                                          THEME_DETAILS[selectedTheme].colors
+                                            .fg,
+                                      }}
+                                    >
+                                      <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
+                                        FG
+                                      </div>
+                                    </div>
+                                    <div
+                                      className="flex-1 relative group"
+                                      style={{
+                                        backgroundColor:
+                                          THEME_DETAILS[selectedTheme].colors
+                                            .primary,
+                                      }}
+                                    >
+                                      <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
+                                        PRI
+                                      </div>
+                                    </div>
+                                    <div
+                                      className="flex-1 relative group"
+                                      style={{
+                                        backgroundColor:
+                                          THEME_DETAILS[selectedTheme].colors
+                                            .secondary,
+                                      }}
+                                    >
+                                      <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
+                                        SEC
+                                      </div>
+                                    </div>
+                                    <div
+                                      className="flex-1 relative group"
+                                      style={{
+                                        backgroundColor:
+                                          THEME_DETAILS[selectedTheme].colors
+                                            .border,
+                                      }}
+                                    >
+                                      <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
+                                        BRD
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="w-full sm:w-1/3 border-t sm:border-t-0 sm:border-l border-border pt-4 sm:pt-0 sm:pl-6">
+                                  <span className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3 block">
+                                    Font Family
+                                  </span>
+                                  <div className="h-12 flex items-center px-4 bg-bg border border-border rounded-xl shadow-sm overflow-hidden">
+                                    <span
+                                      className="text-sm font-medium text-text truncate"
+                                      style={{
+                                        fontFamily:
+                                          THEME_DETAILS[
+                                            selectedTheme
+                                          ].font.split(" / ")[0],
+                                      }}
+                                    >
+                                      {THEME_DETAILS[selectedTheme].font}
+                                    </span>
+                                  </div>
                                 </div>
                               </div>
-                              <div
-                                className="flex-1 relative group"
-                                style={{
-                                  backgroundColor:
-                                    THEME_DETAILS[selectedTheme].colors.fg,
-                                }}
-                              >
-                                <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
-                                  FG
-                                </div>
+                            )}
+
+                            <div className="space-y-1.5">
+                              <FieldLabel label="Custom Slug" optional />
+                              <div className="relative">
+                                <input
+                                  type="text"
+                                  placeholder="my-app"
+                                  value={customSlug}
+                                  onChange={(e) => {
+                                    setSlugAvailable(null);
+                                    setCustomSlug(
+                                      e.target.value
+                                        .toLowerCase()
+                                        .replace(/[^a-z0-9-]/g, ""),
+                                    );
+                                  }}
+                                  maxLength={30}
+                                  className={`w-full px-4 py-3 bg-bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all pr-10 ${
+                                    customSlug.trim() && slugAvailable === false
+                                      ? "border-red-400"
+                                      : customSlug.trim() &&
+                                          slugAvailable === true
+                                        ? "border-green-400"
+                                        : "border-border"
+                                  }`}
+                                />
+                                {slugChecking && (
+                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted text-xs">
+                                    …
+                                  </span>
+                                )}
+                                {!slugChecking &&
+                                  customSlug.trim() &&
+                                  slugAvailable === true && (
+                                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-green-400 text-xs">
+                                      ✓
+                                    </span>
+                                  )}
                               </div>
-                              <div
-                                className="flex-1 relative group"
-                                style={{
-                                  backgroundColor:
-                                    THEME_DETAILS[selectedTheme].colors.primary,
-                                }}
-                              >
-                                <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
-                                  PRI
-                                </div>
-                              </div>
-                              <div
-                                className="flex-1 relative group"
-                                style={{
-                                  backgroundColor:
-                                    THEME_DETAILS[selectedTheme].colors
-                                      .secondary,
-                                }}
-                              >
-                                <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
-                                  SEC
-                                </div>
-                              </div>
-                              <div
-                                className="flex-1 relative group"
-                                style={{
-                                  backgroundColor:
-                                    THEME_DETAILS[selectedTheme].colors.border,
-                                }}
-                              >
-                                <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
-                                  BRD
-                                </div>
+                              {customSlug.trim() && slugAvailable === false && (
+                                <p className="text-xs text-red-400 mt-1">
+                                  {!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(
+                                    customSlug.trim(),
+                                  )
+                                    ? "Only lowercase letters, numbers, and hyphens. Min 3 chars."
+                                    : "This slug is already taken."}
+                                </p>
+                              )}
+                              {customSlug.trim() && slugAvailable !== false && (
+                                <p className="text-xs text-text-muted/70 mt-1">
+                                  Your app URL:{" "}
+                                  <span className="text-text font-medium">
+                                    {customSlug.trim()}.minidev.fun
+                                  </span>
+                                </p>
+                              )}
+                              {!customSlug.trim() && (
+                                <p className="text-xs text-text-muted/50 mt-1">
+                                  Leave blank to use the default URL. Must be
+                                  unique if set.
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="p-5 bg-info-50 border border-info-100 rounded-2xl flex items-start gap-4 text-info-700">
+                              <IoInformationCircle className="w-6 h-6 mt-0.5 shrink-0 text-info-500" />
+                              <div className="text-xs leading-relaxed font-medium">
+                                <p className="mb-2">
+                                  We&apos;ll build and launch your app for you,
+                                  automatically and for free. Our AI is designed
+                                  to build onchain apps with monetisation built
+                                  in.
+                                </p>
+                                <p>
+                                  Once your app preview is live, you'll connect
+                                  Privy (for login) and Supabase (for storage)
+                                  to go fully live.
+                                </p>
                               </div>
                             </div>
                           </div>
-                          <div className="w-full sm:w-1/3 border-t sm:border-t-0 sm:border-l border-border pt-4 sm:pt-0 sm:pl-6">
-                            <span className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3 block">
-                              Font Family
-                            </span>
-                            <div className="h-12 flex items-center px-4 bg-bg border border-border rounded-xl shadow-sm overflow-hidden">
-                              <span
-                                className="text-sm font-medium text-text truncate"
-                                style={{
-                                  fontFamily:
-                                    THEME_DETAILS[selectedTheme].font.split(
-                                      " / ",
-                                    )[0],
-                                }}
-                              >
-                                {THEME_DETAILS[selectedTheme].font}
-                              </span>
+                        )}
+
+                      {appType === "Build it for me" &&
+                        buildMethod === "prompt" && (
+                          <div className="p-5 bg-info-50 border border-info-100 rounded-2xl flex items-start gap-4 text-info-700">
+                            <IoInformationCircle className="w-6 h-6 mt-0.5 shrink-0 text-info-500" />
+                            <div className="text-xs leading-relaxed font-medium">
+                              <p className="mb-2">
+                                We&apos;ll build your app the moment your token
+                                hits $10k in trading volume.
+                              </p>
+                              <p>
+                                Once live, you'll connect your own auth and
+                                database to keep it running, then export to
+                                GitHub and make it yours.
+                              </p>
                             </div>
                           </div>
-                        </div>
-                      )}
-
-                      <div className="p-5 bg-info-50 border border-info-100 rounded-2xl flex items-start gap-4 text-info-700">
-                        <IoInformationCircle className="w-6 h-6 mt-0.5 shrink-0 text-info-500" />
-                        <div className="text-xs leading-relaxed font-medium">
-                          <p className="mb-2">
-                            We&apos;ll build and launch your app for you,
-                            automatically and for free. Our AI is designed to
-                            build onchain apps with monetisation built in.
-                          </p>
-                          <p>
-                            Once your app preview is live, you'll connect Privy
-                            (for login) and Supabase (for storage) to go fully
-                            live.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
+                        )}
+                    </>
                   )}
                 </div>
               )}
@@ -1678,7 +1821,7 @@ export default function CreateSection({
                     </p>
                   </div>
 
-                  {appType === "Start from scratch" ? (
+                  {appType === "Build it for me" ? (
                     <>
                       <div className="space-y-1.5">
                         <FieldLabel label="Fee Recipient" />
@@ -1698,50 +1841,81 @@ export default function CreateSection({
                         </p>
                         <div className="space-y-2">
                           <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">Creator (you)</span>
-                            <span className="text-sm font-bold text-text">{referrerWallet ? "80%" : "85%"}</span>
+                            <span className="text-xs text-text-muted">
+                              Creator (you)
+                            </span>
+                            <span className="text-sm font-bold text-text">
+                              {referrerWallet ? "80%" : "85%"}
+                            </span>
                           </div>
                           <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">MINI Buyback</span>
-                            <span className="text-sm font-bold text-text">10%</span>
+                            <span className="text-xs text-text-muted">
+                              MINI Buyback
+                            </span>
+                            <span className="text-sm font-bold text-text">
+                              10%
+                            </span>
                           </div>
                           {referrerWallet && (
                             <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-text-muted">Referrer</span>
-                              <span className="text-sm font-bold text-text">5%</span>
+                              <span className="text-xs text-text-muted">
+                                Referrer
+                              </span>
+                              <span className="text-sm font-bold text-text">
+                                5%
+                              </span>
                             </div>
                           )}
                           <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">Doppler Protocol</span>
-                            <span className="text-sm font-bold text-text">5%</span>
+                            <span className="text-xs text-text-muted">
+                              Doppler Protocol
+                            </span>
+                            <span className="text-sm font-bold text-text">
+                              5%
+                            </span>
                           </div>
                         </div>
                         <p className="text-xs text-text-muted/50 mt-1">
-                          Fee splits are set on-chain at deployment and cannot be changed.
+                          Fee splits are set on-chain at deployment and cannot
+                          be changed.
                         </p>
                       </div>
 
                       <div className="space-y-1.5">
                         <FieldLabel label="App Revenue" />
                         <p className="text-xs text-text-muted mb-2">
-                          Revenue splits for tokens launched within your launchpad.
+                          Revenue splits for tokens launched within your
+                          launchpad.
                         </p>
                         <div className="space-y-2">
                           <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">Token Creator</span>
-                            <span className="text-sm font-bold text-text">50%</span>
+                            <span className="text-xs text-text-muted">
+                              Token Creator
+                            </span>
+                            <span className="text-sm font-bold text-text">
+                              50%
+                            </span>
                           </div>
                           <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">Launchpad Owner (you)</span>
-                            <span className="text-sm font-bold text-text">45%</span>
+                            <span className="text-xs text-text-muted">
+                              Launchpad Owner (you)
+                            </span>
+                            <span className="text-sm font-bold text-text">
+                              45%
+                            </span>
                           </div>
                           <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">Doppler Protocol</span>
-                            <span className="text-sm font-bold text-text">5%</span>
+                            <span className="text-xs text-text-muted">
+                              Doppler Protocol
+                            </span>
+                            <span className="text-sm font-bold text-text">
+                              5%
+                            </span>
                           </div>
                         </div>
                         <p className="text-xs text-text-muted/50 mt-1">
-                          These splits apply to all tokens launched within your launchpad.
+                          These splits apply to all tokens launched within your
+                          launchpad.
                         </p>
                       </div>
                     </>
@@ -2020,7 +2194,9 @@ export default function CreateSection({
                       <div className="space-y-4 pt-1 animate-in fade-in slide-in-from-top-2">
                         <div className="grid grid-cols-3 gap-3">
                           <div className="space-y-1">
-                            <label className="text-xs text-text-muted">% of Supply</label>
+                            <label className="text-xs text-text-muted">
+                              % of Supply
+                            </label>
                             <input
                               type="number"
                               min={1}
@@ -2028,14 +2204,18 @@ export default function CreateSection({
                               placeholder="e.g., 20"
                               value={vaultPercentage || ""}
                               onChange={(e) => {
-                                setVaultPercentage(parseInt(e.target.value) || 0);
+                                setVaultPercentage(
+                                  parseInt(e.target.value) || 0,
+                                );
                                 setEnableVault(true);
                               }}
                               className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm placeholder:text-text-muted"
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="text-xs text-text-muted">Cliff (days)</label>
+                            <label className="text-xs text-text-muted">
+                              Cliff (days)
+                            </label>
                             <input
                               type="number"
                               min={1}
@@ -2043,14 +2223,18 @@ export default function CreateSection({
                               placeholder="e.g., 30"
                               value={vaultLockupDays || ""}
                               onChange={(e) => {
-                                setVaultLockupDays(parseInt(e.target.value) || 0);
+                                setVaultLockupDays(
+                                  parseInt(e.target.value) || 0,
+                                );
                                 setEnableVault(true);
                               }}
                               className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm placeholder:text-text-muted"
                             />
                           </div>
                           <div className="space-y-1">
-                            <label className="text-xs text-text-muted">Vesting (days)</label>
+                            <label className="text-xs text-text-muted">
+                              Vesting (days)
+                            </label>
                             <input
                               type="number"
                               min={0}
@@ -2058,7 +2242,9 @@ export default function CreateSection({
                               placeholder="0"
                               value={vaultVestingDays || ""}
                               onChange={(e) => {
-                                setVaultVestingDays(parseInt(e.target.value) || 0);
+                                setVaultVestingDays(
+                                  parseInt(e.target.value) || 0,
+                                );
                                 setEnableVault(true);
                               }}
                               className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm placeholder:text-text-muted"
@@ -2066,11 +2252,16 @@ export default function CreateSection({
                           </div>
                         </div>
                         <p className="text-xs text-text-muted/50">
-                          Tokens are locked during the cliff period, then unlock linearly over the vesting period.
+                          Tokens are locked during the cliff period, then unlock
+                          linearly over the vesting period.
                           {vaultPercentage > 0 && vaultLockupDays > 0 && (
                             <span className="block mt-1 text-text-muted">
-                              {vaultPercentage}% of supply locked for {vaultLockupDays} day cliff
-                              {vaultVestingDays > 0 ? ` + ${vaultVestingDays} day linear vest` : ""}.
+                              {vaultPercentage}% of supply locked for{" "}
+                              {vaultLockupDays} day cliff
+                              {vaultVestingDays > 0
+                                ? ` + ${vaultVestingDays} day linear vest`
+                                : ""}
+                              .
                             </span>
                           )}
                         </p>
@@ -2078,14 +2269,24 @@ export default function CreateSection({
                         {/* Vesting Recipients */}
                         <div className="space-y-2">
                           <div className="flex items-center justify-between">
-                            <label className="text-xs font-medium text-text">Recipients</label>
+                            <label className="text-xs font-medium text-text">
+                              Recipients
+                            </label>
                             <button
                               type="button"
                               onClick={() => {
                                 if (vestingRecipients.length === 0) {
-                                  setVestingRecipients([{ address: creatorWallet, percentage: vaultPercentage || 0 }]);
+                                  setVestingRecipients([
+                                    {
+                                      address: creatorWallet,
+                                      percentage: vaultPercentage || 0,
+                                    },
+                                  ]);
                                 } else {
-                                  setVestingRecipients([...vestingRecipients, { address: "", percentage: 0 }]);
+                                  setVestingRecipients([
+                                    ...vestingRecipients,
+                                    { address: "", percentage: 0 },
+                                  ]);
                                 }
                               }}
                               className="text-xs text-primary hover:underline"
@@ -2099,7 +2300,9 @@ export default function CreateSection({
                               <span className="text-xs text-text-muted font-mono truncate max-w-[60%]">
                                 {creatorWallet || "Your wallet"}
                               </span>
-                              <span className="text-sm font-bold text-text">{vaultPercentage || 0}%</span>
+                              <span className="text-sm font-bold text-text">
+                                {vaultPercentage || 0}%
+                              </span>
                             </div>
                           )}
 
@@ -2111,7 +2314,10 @@ export default function CreateSection({
                                 value={r.address}
                                 onChange={(e) => {
                                   const updated = [...vestingRecipients];
-                                  updated[i] = { ...updated[i], address: e.target.value };
+                                  updated[i] = {
+                                    ...updated[i],
+                                    address: e.target.value,
+                                  };
                                   setVestingRecipients(updated);
                                 }}
                                 className="flex-1 px-3 py-2.5 bg-bg-secondary border border-border rounded-xl text-xs font-mono placeholder:text-text-muted"
@@ -2125,17 +2331,25 @@ export default function CreateSection({
                                   value={r.percentage || ""}
                                   onChange={(e) => {
                                     const updated = [...vestingRecipients];
-                                    updated[i] = { ...updated[i], percentage: parseFloat(e.target.value) || 0 };
+                                    updated[i] = {
+                                      ...updated[i],
+                                      percentage:
+                                        parseFloat(e.target.value) || 0,
+                                    };
                                     setVestingRecipients(updated);
                                   }}
                                   className="w-20 px-3 py-2.5 bg-bg-secondary border border-border rounded-xl text-sm text-center placeholder:text-text-muted"
                                 />
-                                <span className="text-xs text-text-muted">%</span>
+                                <span className="text-xs text-text-muted">
+                                  %
+                                </span>
                               </div>
                               <button
                                 type="button"
                                 onClick={() => {
-                                  const updated = vestingRecipients.filter((_, idx) => idx !== i);
+                                  const updated = vestingRecipients.filter(
+                                    (_, idx) => idx !== i,
+                                  );
                                   setVestingRecipients(updated);
                                 }}
                                 className="text-text-muted hover:text-red-400 text-xs px-1"
@@ -2148,16 +2362,30 @@ export default function CreateSection({
                           {vestingRecipients.length > 0 && (
                             <div className="flex items-center justify-between text-xs">
                               <span className="text-text-muted">
-                                Total: {vestingRecipients.reduce((s, r) => s + r.percentage, 0)}% of supply
+                                Total:{" "}
+                                {vestingRecipients.reduce(
+                                  (s, r) => s + r.percentage,
+                                  0,
+                                )}
+                                % of supply
                               </span>
-                              {Math.abs(vestingRecipients.reduce((s, r) => s + r.percentage, 0) - (vaultPercentage || 0)) > 0.5 && (
-                                <span className="text-red-400">Must sum to {vaultPercentage || 0}%</span>
+                              {Math.abs(
+                                vestingRecipients.reduce(
+                                  (s, r) => s + r.percentage,
+                                  0,
+                                ) - (vaultPercentage || 0),
+                              ) > 0.5 && (
+                                <span className="text-red-400">
+                                  Must sum to {vaultPercentage || 0}%
+                                </span>
                               )}
                             </div>
                           )}
 
                           <p className="text-xs text-text-muted/50">
-                            Each recipient&apos;s share is a % of total supply. Must sum to {vaultPercentage || 0}%. Defaults to your wallet if no recipients are added.
+                            Each recipient&apos;s share is a % of total supply.
+                            Must sum to {vaultPercentage || 0}%. Defaults to
+                            your wallet if no recipients are added.
                           </p>
                         </div>
                       </div>
@@ -2183,6 +2411,22 @@ export default function CreateSection({
                         </p>
                       </div>
                     )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <FieldLabel label="Email" required />
+                    <input
+                      type="email"
+                      id="field-creatorEmail"
+                      placeholder="you@example.com"
+                      value={creatorEmail}
+                      onChange={(e) => setCreatorEmail(e.target.value)}
+                      className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
+                    />
+                    <p className="text-xs text-text-muted/50 mt-1">
+                      We&apos;ll send you updates about your app and token
+                      activity.
+                    </p>
                   </div>
 
                   <div className="pt-6 border-t border-border-light">
@@ -2313,7 +2557,8 @@ export default function CreateSection({
                         !creatorEmail ||
                         !isCorrectNetwork ||
                         (!farcasterAccount && !twitterAccount) ||
-                        (appType === "Start from scratch" &&
+                        (appType === "Build it for me" &&
+                          buildMethod === "template" &&
                           (!appPrompt || !template || !audience)) ||
                         (appType === "Import existing app" && !appUrl)
                           ? "opacity-50"
