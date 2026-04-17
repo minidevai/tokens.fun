@@ -30,6 +30,27 @@ export async function POST(request: NextRequest) {
   // Override identity with verified data
   body.creatorWallet = verifiedUser.walletAddress;
 
+  // Enrich with creator social handles from the deployed token (used by the generated app's Footer)
+  if (body.tokenAddress && typeof body.tokenAddress === "string") {
+    try {
+      const [tokenRow] = await db
+        .select({
+          creatorFarcasterUsername: deployedTokens.creatorFarcasterUsername,
+          creatorTwitterHandle: deployedTokens.creatorTwitterHandle,
+        })
+        .from(deployedTokens)
+        .where(eq(deployedTokens.tokenAddress, body.tokenAddress.toLowerCase()));
+      if (tokenRow?.creatorFarcasterUsername && !body.creatorFarcaster) {
+        body.creatorFarcaster = tokenRow.creatorFarcasterUsername;
+      }
+      if (tokenRow?.creatorTwitterHandle && !body.creatorTwitter) {
+        body.creatorTwitter = tokenRow.creatorTwitterHandle;
+      }
+    } catch (lookupErr) {
+      console.error("[save-idea] failed to look up creator socials:", lookupErr);
+    }
+  }
+
   Sentry.setContext("idea", {
     tokenAddress: body.tokenAddress,
     tokenName: body.tokenName,
