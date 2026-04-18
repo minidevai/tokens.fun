@@ -4,6 +4,12 @@ import React, { useEffect, useState } from "react";
 import { PrivyProvider } from "@privy-io/react-auth";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TwitterLinker } from "./TwitterLinker";
+import { useSessionTracking } from "@/hooks/useSessionTracking";
+
+function SessionTracker() {
+  useSessionTracking();
+  return null;
+}
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
@@ -175,6 +181,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           }}
         >
           <TwitterLinker />
+          <SessionTracker />
           {children}
         </PrivyProvider>
       </QueryClientProvider>
