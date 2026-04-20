@@ -44,15 +44,25 @@ export default function Header() {
             <p className="my-4 lg:my-5 px-1 text-sm md:text-lg text-text-muted">
               Describe your idea. We build the app and launch the token.
             </p>
-            <button
-              onClick={() => router.push("/create")}
-              className="
-                bg-primary text-bg font-semibold text-lg rounded-full 
+            <div className="w-full flex justify-center items-center gap-4">
+              <button
+                onClick={() => router.push("/create")}
+                className="
+                bg-primary border border-primary text-bg font-semibold text-lg rounded-full 
                 py-3 md:py-4 px-8 md:px-10
               "
-            >
-              Launch
-            </button>
+              >
+                Launch
+              </button>
+              <button
+                className="
+                bg-bg text-text border border-border hover:border-gray-400 font-semibold text-lg rounded-full 
+                py-3 md:py-4 px-8 md:px-10
+              "
+              >
+                Import my app
+              </button>
+            </div>
           </div>
         </div>
       </div>
