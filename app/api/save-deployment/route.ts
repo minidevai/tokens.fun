@@ -508,7 +508,10 @@ export async function POST(request: NextRequest) {
         devBuyRecipient: body.devBuyRecipient || null,
 
         // Context & tracking
-        contextInterface: body.contextInterface || "tokens.fun",
+        contextInterface: body.contextInterface || (() => {
+          const ua = request.headers.get('user-agent') ?? '';
+          return /mobile|android|iphone|ipad|ipod/i.test(ua) ? 'mobile' : 'desktop';
+        })(),
         contextPlatform: body.contextPlatform || "web",
         contextId: body.contextId || null,
 
