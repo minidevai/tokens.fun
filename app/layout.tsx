@@ -11,6 +11,7 @@ import { ReactNode } from "react";
 import { Providers } from "./providers/providers";
 import { ModalProvider } from "./providers/ModalProvider";
 import localFont from "next/font/local";
+import Script from "next/script";
 
 const funnelDisplay = Funnel_Display({
   variable: "--font-funnel-display",
@@ -134,6 +135,18 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <meta name="apple-mobile-web-app-title" content="Tokens.fun" />
       </head>
+      <Script
+        src="https://www.googletagmanager.com/gtag/js?id=G-82B1MX4KS6"
+        strategy="afterInteractive"
+      />
+      <Script id="google-analytics" strategy="afterInteractive">
+        {`
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-82B1MX4KS6');
+        `}
+      </Script>
       <body
         className={`${funnelDisplay.variable} ${spaceGrotesk.variable}  ${jetBrains.variable} ${awesomeSerif.variable} ${instrumentSerif.variable} ${inter.variable} font-title antialiased selection:text-bg selection:bg-text`}
       >
