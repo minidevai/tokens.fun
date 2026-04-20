@@ -134,7 +134,7 @@ export default React.memo(function Card({
 
           <div className="flex flex-col justify-center min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-text truncate">
+              <h2 className="text-2xl font-bold text-text truncate">
                 {appName}
               </h2>
               {symbol && (
@@ -143,6 +143,9 @@ export default React.memo(function Card({
                 </span>
               )}
             </div>
+            {/* <h2 className="text-sm font-bold text-text-muted truncate">
+              {appName}
+            </h2> */}
 
             {/* Description Styled like MyAppsCard */}
             {description && (
@@ -186,7 +189,7 @@ export default React.memo(function Card({
         <hr className="border-border mb-5" />
 
         {/* Stats and Builder Section */}
-        <div className="grid grid-cols-5 gap-4 mb-7">
+        <div className="grid grid-cols-5 gap-3 mb-7">
           {/* The 4 Stats Columns */}
           {stats.map((stat) => (
             <div key={stat.id} className="flex flex-col min-w-0">
