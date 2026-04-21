@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ ref?: string }>;
+  searchParams: Promise<{ ref?: string; mode?: string }>;
 }) {
   const params = await searchParams;
 
@@ -30,7 +30,7 @@ export default async function Home({
     <div className="">
       <NavBar />
       <main className="mb-32">
-        <CreateSection referralCode={params.ref} />
+        <CreateSection referralCode={params.ref} mode={params.mode} />
       </main>
       <Footer />
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "./create/FieldBits";
@@ -89,8 +90,10 @@ const THEME_DETAILS: Record<string, { colors: any; font: string }> = {
 
 export default function CreateSection({
   referralCode,
+  mode,
 }: {
   referralCode?: string;
+  mode?: string;
 }) {
   const {
     authenticated,
@@ -113,12 +116,15 @@ export default function CreateSection({
     useEnsureBaseNetwork();
 
   // Navigation state (Wizard layout)
+  const router = useRouter();
+  const isImportMode = mode === "import";
   const [activeSection, setActiveSection] = useState<
     "none" | "app" | "socials" | "revenue" | "token"
-  >("none");
+  >(isImportMode ? "app" : "none");
   const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   useEffect(() => {
+    if (isImportMode) return; // already set via initial state
     const section = localStorage.getItem("privy_oauth_return_section");
     if (section) {
       localStorage.removeItem("privy_oauth_return_section");
@@ -126,7 +132,7 @@ export default function CreateSection({
         section as "none" | "app" | "socials" | "revenue" | "token",
       );
     }
-  }, []);
+  }, [isImportMode]);
 
   useEffect(() => {
     window.scrollTo({
@@ -136,7 +142,9 @@ export default function CreateSection({
   }, [activeSection]);
 
   // App Section State
-  const [appType, setAppType] = useState("Build it for me");
+  const [appType, setAppType] = useState(
+    isImportMode ? "Import existing app" : "Build it for me",
+  );
   const [buildMethod, setBuildMethod] = useState<"prompt" | "template" | "">(
     "",
   );
@@ -207,7 +215,7 @@ export default function CreateSection({
       const saved = localStorage.getItem(DRAFT_KEY);
       if (!saved) return;
       const draft = JSON.parse(saved);
-      if (draft.appType) setAppType(draft.appType);
+      if (draft.appType && !isImportMode) setAppType(draft.appType);
       // if (draft.buildMethod) setBuildMethod(draft.buildMethod);
       if (draft.appName) setAppName(draft.appName);
       if (draft.appIdea) setAppIdea(draft.appIdea);
@@ -575,6 +583,9 @@ export default function CreateSection({
     const currentIndex = SECTIONS.findIndex((s) => s.id === activeSection);
     if (currentIndex > 0) {
       setActiveSection(SECTIONS[currentIndex - 1].id as any);
+    } else if (isImportMode) {
+      // No selection screen to go back to — return to home
+      router.push("/");
     } else {
       setActiveSection("none");
     }

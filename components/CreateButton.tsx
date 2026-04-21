@@ -11,7 +11,7 @@ export default function CreateButton() {
   // const { ref, open, toggle, setOpen } = useDropdown<HTMLDivElement>();
 
   const goToCreate = () => {
-    router.push("/create");
+    router.push("/create?mode=import");
   };
 
   // const goToBot = () => {

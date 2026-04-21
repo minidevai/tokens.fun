@@ -45,7 +45,7 @@ export default function Header() {
               Describe your idea. We build the app and launch the token.
             </p>
             <button
-              onClick={() => router.push("/create")}
+              onClick={() => router.push("/create?mode=import")}
               className="
                 bg-primary text-bg font-semibold text-lg rounded-full 
                 py-3 md:py-4 px-8 md:px-10
