@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { Leaderboard } from "@/types/leaderboard";
 import { TokenSortOption } from "@/app/lib/api";
 import { IoChevronBack, IoChevronForward } from "react-icons/io5";
@@ -162,6 +163,10 @@ export default function LeaderboardClient({
     router.push(`/coin/${tokenId}`);
   };
 
+  const handleTokenHover = (tokenId: string) => {
+    router.prefetch(`/coin/${tokenId}`);
+  };
+
   const getPageNumbers = () => {
     const pages: (number | string)[] = [];
     for (let i = 1; i <= totalPages; i++) {
@@ -230,6 +235,7 @@ export default function LeaderboardClient({
                   <tr
                     key={token.id}
                     onClick={() => handleTokenClick(token.id)}
+                    onMouseEnter={() => handleTokenHover(token.id)}
                     className={`transition-all duration-150 group cursor-pointer relative select-none ${
                       loadingTokenId === token.id
                         ? "bg-primary/5 opacity-75"
@@ -241,23 +247,11 @@ export default function LeaderboardClient({
                         {loadingTokenId === token.id ? (
                           <FiLoader className="w-4 h-4 animate-spin text-primary" />
                         ) : position === 1 ? (
-                          <img
-                            src="/images/gold.png"
-                            alt="1"
-                            className="w-6 h-6 object-contain"
-                          />
+                          <Image src="/images/gold.png"   alt="1st place" width={24} height={24} />
                         ) : position === 2 ? (
-                          <img
-                            src="/images/silver.png"
-                            alt="2"
-                            className="w-6 h-6 object-contain"
-                          />
+                          <Image src="/images/silver.png" alt="2nd place" width={24} height={24} />
                         ) : position === 3 ? (
-                          <img
-                            src="/images/bronze.png"
-                            alt="3"
-                            className="w-6 h-6 object-contain"
-                          />
+                          <Image src="/images/bronze.png" alt="3rd place" width={24} height={24} />
                         ) : (
                           <span className="font-mono text-sm text-text-muted">
                             {position}

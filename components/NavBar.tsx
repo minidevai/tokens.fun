@@ -3,17 +3,38 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { HiOutlineBars2 } from "react-icons/hi2";
+import dynamic from "next/dynamic";
+import Image from "next/image";
+import Link from "next/link";
+
+// These are visible on first paint — keep as eager imports
 import CreateButton from "./CreateButton";
 import ConnectWalletButton from "./ConnectWallet";
-import Link from "next/link";
-import SearchBar from "./SearchBar";
-import { HowItWorksButton } from "./HowItWorksButton";
-import { ReferButton } from "./ReferButton";
-import FoundersButton from "./FoundersButton";
-import AboutButton from "./AboutButton";
-import { SocialsButton } from "./SocialsButton";
-import { SkillButton } from "./SkillButton";
-import BotButton from "./BotButton";
+
+// These are desktop-only or inside the mobile drawer — lazy load them
+// Default exports: short form works fine
+const SearchBar      = dynamic(() => import("./SearchBar"),      { ssr: false });
+const FoundersButton = dynamic(() => import("./FoundersButton"), { ssr: false });
+const AboutButton    = dynamic(() => import("./AboutButton"),    { ssr: false });
+const BotButton      = dynamic(() => import("./BotButton"),      { ssr: false });
+
+// Named exports: must re-export as default so next/dynamic can resolve them
+const HowItWorksButton = dynamic(
+  () => import("./HowItWorksButton").then((m) => ({ default: m.HowItWorksButton })),
+  { ssr: false }
+);
+const ReferButton = dynamic(
+  () => import("./ReferButton").then((m) => ({ default: m.ReferButton })),
+  { ssr: false }
+);
+const SkillButton = dynamic(
+  () => import("./SkillButton").then((m) => ({ default: m.SkillButton })),
+  { ssr: false }
+);
+const SocialsButton = dynamic(
+  () => import("./SocialsButton").then((m) => ({ default: m.SocialsButton })),
+  { ssr: false }
+);
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -28,17 +49,23 @@ export default function Navbar() {
           <div className="relative lg:mb-1.5 flex-shrink-0">
             <Link href={"/"}>
               <div className="hidden md:flex cursor-pointer gap-2 px-2 items-center">
-                <img
-                  src={"/images/token_logo.png"}
-                  className="h-6 lg:h-8"
-                  alt="Logo"
+                <Image
+                  src="/images/token_logo.png"
+                  width={140}
+                  height={32}
+                  alt="Tokens.fun logo"
+                  priority
+                  className="h-6 lg:h-8 w-auto"
                 />
               </div>
               <div className="flex md:hidden cursor-pointer gap-2 px-1 items-center">
-                <img
-                  src={"/images/token_mobile_logo.png"}
-                  className="h-7"
-                  alt="Logo"
+                <Image
+                  src="/images/token_mobile_logo.png"
+                  width={80}
+                  height={28}
+                  alt="Tokens.fun logo"
+                  priority
+                  className="h-7 w-auto"
                 />
               </div>
             </Link>

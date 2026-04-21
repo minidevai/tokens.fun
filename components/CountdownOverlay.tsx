@@ -2,11 +2,21 @@
 
 import React, { useState, useEffect } from "react";
 
+const TARGET_DATE = new Date("2026-03-25T21:30:00").getTime();
+
 export default function CountdownOverlay({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Target date is already past — skip all timer logic and render children directly
+  if (Date.now() > TARGET_DATE) {
+    return (
+      <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-bg shadow-sm overflow-hidden">
+        <div className="p-4 sm:p-8">{children}</div>
+      </div>
+    );
+  }
   const [timeLeft, setTimeLeft] = useState<{
     days: number;
     hours: number;
@@ -16,11 +26,9 @@ export default function CountdownOverlay({
   const [isLocked, setIsLocked] = useState(true);
 
   useEffect(() => {
-    const targetDate = new Date("2026-03-25T21:30:00").getTime();
-
     const timer = setInterval(() => {
-      const now = new Date().getTime();
-      const distance = targetDate - now;
+      const now = Date.now();
+      const distance = TARGET_DATE - now;
 
       if (distance < 0) {
         setIsLocked(false);

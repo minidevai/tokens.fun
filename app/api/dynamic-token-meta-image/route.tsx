@@ -9,13 +9,13 @@ const fontPromise = fetch(
 
 const bgImagePromise = fetch(
   new URL(
-    "../../../public/Dynamic_Token_Background_image.png",
+    "../../../public/Dynamic_Token_Background_image.webp",
     import.meta.url,
   ),
 )
   .then((res) => res.arrayBuffer())
   .then(
-    (buf) => `data:image/png;base64,${Buffer.from(buf).toString("base64")}`,
+    (buf) => `data:image/webp;base64,${Buffer.from(buf).toString("base64")}`,
   );
 
 export async function GET(request: Request) {

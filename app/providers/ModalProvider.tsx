@@ -1,8 +1,17 @@
 "use client";
 
 import React, { createContext, useContext, useState } from "react";
-import { SwapModal } from "@/components/SwapModel";
-import { ClankerTokenModal } from "@/components/ClankerTokenModal";
+import dynamic from "next/dynamic";
+
+const SwapModal = dynamic(
+  () => import("@/components/SwapModel").then((m) => ({ default: m.SwapModal })),
+  { ssr: false }
+);
+
+const ClankerTokenModal = dynamic(
+  () => import("@/components/ClankerTokenModal").then((m) => ({ default: m.ClankerTokenModal })),
+  { ssr: false }
+);
 
 export interface SwapTokenInfo {
   address: string;

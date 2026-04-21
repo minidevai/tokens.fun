@@ -104,7 +104,7 @@ async function fetchOurToken(address: string): Promise<OurTokenData | null> {
   try {
     const res = await fetch(
       `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/our-token?contractAddress=${address}`,
-      { next: { revalidate: 60 } },
+      { next: { revalidate: 120 } },
     );
     if (!res.ok) return null;
     const json = await res.json();
@@ -126,10 +126,10 @@ interface MarketData {
 
 async function fetchMarketData(address: string): Promise<MarketData | null> {
   try {
-    // Fetch live data (no cache) for token details page
+    // 30s cache — fresh enough for a token detail page, avoids blocking every navigation
     const res = await fetch(
       `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/market-data?tokenAddress=${address}&live=true`,
-      { cache: "no-store" },
+      { next: { revalidate: 30 } },
     );
     if (!res.ok) return null;
     const json = await res.json();
@@ -257,10 +257,6 @@ export default async function CoinPage({ params }: Props) {
     resolveRevenueUsd(token),
   ]);
 
-  console.log("[CoinPage] Token data:", token);
-  console.log("[CoinPage] Market data:", marketData);
-  console.log("[CoinPage] Social profile:", socialProfile);
-
   const formatNumber = (num: number) => {
     if (num >= 1_000_000) return `$${(num / 1_000_000).toFixed(2)}M`;
     if (num >= 1_000) return `$${(num / 1_000).toFixed(2)}k`;
@@ -338,8 +334,6 @@ export default async function CoinPage({ params }: Props) {
     locker: token.locker,
     feeType: token.feeType,
   };
-
-  console.log("[CoinPage] tokenDetails:", tokenDetails);
 
   return (
     <div className="min-h-screen lg:h-screen w-full flex flex-col overflow-auto lg:overflow-hidden">
