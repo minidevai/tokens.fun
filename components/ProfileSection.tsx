@@ -271,14 +271,25 @@ function ProfileHeader({ profile }: { profile: SocialProfile | null }) {
             </div>
 
             {/* Socials Button */}
-            <div className="pb-1">
-              <button
-                onClick={() => setModalOpen(true)}
-                className="bg-text text-bg px-5 py-2.5 rounded-full font-bold text-sm hover:bg-text-muted transition-colors active:scale-95"
-              >
-                Socials
-              </button>
-            </div>
+            {hasSocials ? (
+              <div className="pb-1">
+                <button
+                  onClick={() => setModalOpen(true)}
+                  className="bg-text text-bg px-5 py-2.5 rounded-full font-bold text-sm hover:bg-text-muted transition-colors active:scale-95"
+                >
+                  Disconnect
+                </button>
+              </div>
+            ) : (
+              <div className="pb-1">
+                <button
+                  onClick={() => setModalOpen(true)}
+                  className="bg-text text-bg px-5 py-2.5 rounded-full font-bold text-sm hover:bg-text-muted transition-colors active:scale-95"
+                >
+                  Connect
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

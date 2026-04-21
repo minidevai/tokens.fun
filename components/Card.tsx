@@ -138,7 +138,16 @@ export default React.memo(function Card({
                 {appName}
               </h2>
               {symbol && (
-                <span className="bg-gray-100 uppercase text-gray-600 border border-gray-200 px-2 py-0.5 text-xs font-bold rounded-full">
+                <span className="flex gap-1 bg-gray-100 uppercase text-gray-600 border border-gray-200 px-2 py-1 text-xs font-bold rounded-full">
+                  {tokenImage ? (
+                    <img
+                      src={tokenImage}
+                      alt={appName}
+                      className="w-4 h-4 rounded-md object-cover"
+                    />
+                  ) : (
+                    <div className="h-4 w-auto bg-gradient-to-br from-gray-100 to-gray-200" />
+                  )}
                   {symbol}
                 </span>
               )}
@@ -155,7 +164,7 @@ export default React.memo(function Card({
             )}
 
             {/* Base Logo + Contract Address row */}
-            <div className="flex items-center gap-2 mt-2">
+            <div className="flex items-center gap-2 mt-1.5">
               <div title="Chain: Base" className="shrink-0">
                 <svg viewBox="0 0 15 14" fill="none" className="w-4 h-4">
                   <path

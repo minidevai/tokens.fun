@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { FiCopy } from "react-icons/fi";
 import { IoCheckmarkOutline } from "react-icons/io5";
 import AppCard, { AppCardData } from "./AppCard";
+import CTAButton from "./CTAButton";
 
 export interface TokenCardData {
   tokenAddress: string;
@@ -146,6 +147,7 @@ export default function TokenCard({ data, className = "" }: Props) {
 
   const stats = [
     { label: "Market Cap", value: marketCap ?? "--" },
+    { label: "Volume", value: volume24h ?? "--" },
     {
       label: "24h Change",
       value: priceChange24h ?? "--",
@@ -180,17 +182,17 @@ export default function TokenCard({ data, className = "" }: Props) {
             </div>
 
             <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 md:gap-3">
                 <span className="text-text font-bold text-2xl leading-none">
                   {tokenName}
                 </span>
                 {tokenSymbol && (
-                  <span className="bg-bg-tertiary text-text-subtle text-xs font-bold uppercase px-2 py-0.5 rounded-full border border-border">
+                  <span className="bg-bg-tertiary text-text-subtle text-xs font-bold uppercase px-3 h-[38px] flex items-center justify-center rounded-full border border-border">
                     {tokenSymbol}
                   </span>
                 )}
                 {/* Address */}
-                <div className="flex border border-border bg-bg p-2 rounded-full items-center gap-1">
+                <div className="flex border border-border bg-bg px-3 h-[38px] rounded-full items-center justify-center gap-1.5">
                   {/* Base Chain Icon */}
                   <svg
                     viewBox="0 0 15 14"
@@ -208,7 +210,7 @@ export default function TokenCard({ data, className = "" }: Props) {
                   </svg>
                   <button
                     onClick={copyAddress}
-                    className="flex items-center gap-1 text-[11px] text-text-muted hover:text-primary transition-colors"
+                    className="flex items-center gap-1 text-xs text-text-muted hover:text-primary transition-colors"
                   >
                     {shortAddress}
                     {copied ? (
@@ -239,6 +241,10 @@ export default function TokenCard({ data, className = "" }: Props) {
                 </span>
               </div>
             ))}
+            {/* Trade Button - Overridden padding and height to match ticker/address */}
+            <CTAButton className="!px-6 !py-0 h-[38px] !text-sm flex items-center justify-center">
+              Trade
+            </CTAButton>
           </div>
         </div>
       </div>
@@ -312,13 +318,6 @@ export default function TokenCard({ data, className = "" }: Props) {
           </div>
         </div>
       )}
-
-      {/* Trade Button */}
-      <div className="px-6 pb-6 mt-2">
-        <button className="w-full py-4 bg-primary hover:bg-primary/90 transition-colors rounded-full text-white font-bold text-base">
-          Trade
-        </button>
-      </div>
     </div>
   );
 }
