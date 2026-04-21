@@ -494,7 +494,7 @@ export default function CreateSection({
             return false;
         }
       } else {
-        if (!appName || !appIdea || !audience || !category || !appUrl)
+        if (!appName || !appIdea || !category || !appUrl)
           return false;
       }
     }
