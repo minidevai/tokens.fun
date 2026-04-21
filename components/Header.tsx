@@ -42,7 +42,7 @@ export default function Header() {
               Launch your onchain startup
             </h1>
             <p className="my-4 lg:my-5 px-1 text-sm md:text-lg text-text-muted">
-              Describe your idea. We build the app and launch the token.
+              Launch a token for your app.
             </p>
             <button
               onClick={() => router.push("/create?mode=import")}

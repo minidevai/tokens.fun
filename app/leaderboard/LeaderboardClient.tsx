@@ -230,16 +230,17 @@ export default function LeaderboardClient({
                   <tr
                     key={token.id}
                     onClick={() => handleTokenClick(token.id)}
-                    className="hover:bg-bg-secondary/40 transition-colors group cursor-pointer relative"
+                    className={`transition-all duration-150 group cursor-pointer relative select-none ${
+                      loadingTokenId === token.id
+                        ? "bg-primary/5 opacity-75"
+                        : "hover:bg-bg-secondary/40 active:bg-bg-secondary/70 active:scale-[0.998]"
+                    }`}
                   >
                     <td className="py-4 text-center">
                       <div className="flex justify-center items-center relative">
-                        {loadingTokenId === token.id && (
-                          <div className="absolute inset-0 flex items-center justify-center z-10">
-                            {/* <FiLoader className="w-5 h-5 animate-spin text-primary" /> */}
-                          </div>
-                        )}
-                        {position === 1 ? (
+                        {loadingTokenId === token.id ? (
+                          <FiLoader className="w-4 h-4 animate-spin text-primary" />
+                        ) : position === 1 ? (
                           <img
                             src="/images/gold.png"
                             alt="1"
@@ -278,7 +279,7 @@ export default function LeaderboardClient({
                           </div>
                         )}
                         <div className="truncate">
-                          <div className="font-bold text-sm truncate">
+                          <div className={`font-bold text-sm truncate transition-colors ${loadingTokenId === token.id ? "text-primary" : ""}`}>
                             {token.name}
                           </div>
                           <div className="text-xs text-text-subtle uppercase truncate">
