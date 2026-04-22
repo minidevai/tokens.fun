@@ -207,10 +207,14 @@ async function getLeaderboardTokens(
         const mcap    = parseFloat(row.token.cachedMarketCap     || "0");
         const vol     = parseFloat(row.token.cachedVolume24h     || "0");
         const change  = parseFloat(row.token.cachedPriceChange24h || "0");
+        const miniAddress = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
+        const isMini = row.token.tokenAddress.toLowerCase() === miniAddress;
         const liveRev = row.token.tokenAdmin
           ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0)
           : 0;
-        const revenue = liveRev || parseFloat(row.token.duneRevenueCached || "0");
+        const revenue = isMini
+          ? (liveRev || parseFloat(row.token.duneRevenueCached || "0"))
+          : parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
 
         const avatar =
           social?.farcaster?.avatarUrl ||
@@ -248,8 +252,6 @@ async function getLeaderboardTokens(
 export default async function Home() {
   const miniAddress = "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07";
 
-  // Fetch revenue map + total platform revenue + leaderboard rows concurrently.
-  // getLeaderboardTokens() reads only from DB — no external social API calls.
   let revenueMap: Map<string, number> | undefined;
   try {
     revenueMap = await getRevenueByWallet();
