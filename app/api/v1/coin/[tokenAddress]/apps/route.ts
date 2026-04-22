@@ -274,6 +274,7 @@ export async function POST(
     });
 
     const data = (await res.json().catch(() => ({}))) as {
+      ideaId?: string;
       projectId?: string;
       jobId?: string;
       error?: string;
@@ -291,7 +292,13 @@ export async function POST(
       );
     }
 
-    minidevProjectId = data.projectId;
+    // minidev-backend has historically returned both `ideaId` and `projectId`
+    // depending on code path. save-idea handles both; match that here so the
+    // webhook (which keys updates by minidev_project_id) can always find
+    // this row. Without this fallback, a response carrying only `ideaId`
+    // would leave minidev_project_id null and the build would stay
+    // `building` forever.
+    minidevProjectId = data.projectId ?? data.ideaId;
     minidevJobId = data.jobId;
   } catch (err) {
     console.error("[POST /apps minidev] fetch to minidev-backend failed:", err);
