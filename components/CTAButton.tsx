@@ -1,31 +1,51 @@
 "use client";
 
-import React from "react";
-import { useModal, type SwapTokenInfo } from "@/app/providers/ModalProvider";
+import React, { useState } from "react";
+import dynamic from "next/dynamic";
+import type { SwapTokenInfo } from "@/types/trade";
+
+const TradeModalClient = dynamic(() => import("./TradeModalClient"), {
+  ssr: false,
+});
 
 type CTAButtonProps = {
   children: React.ReactNode;
   className?: string;
   tokenInfo?: SwapTokenInfo;
+  providerMode?: "context" | "isolated";
 };
 
 export default function CTAButton({
   children,
   className = "",
   tokenInfo,
+  providerMode = "isolated",
 }: CTAButtonProps) {
-  const { openSwap } = useModal();
+  const [isOpen, setIsOpen] = useState(false);
+  const [shouldLoadModal, setShouldLoadModal] = useState(false);
 
   return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        openSwap(tokenInfo);
-      }}
-      className={`inline-flex items-center justify-center px-8 py-3 md:py-3.5 rounded-full font-semibold font-title bg-primary text-white hover:bg-[#28a84d] ${className}`}
-    >
-      {children}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setShouldLoadModal(true);
+          setIsOpen(true);
+        }}
+        className={`inline-flex items-center justify-center px-8 py-3 md:py-3.5 rounded-full font-semibold font-title bg-primary text-white hover:bg-[#28a84d] ${className}`}
+      >
+        {children}
+      </button>
+
+      {shouldLoadModal ? (
+        <TradeModalClient
+          open={isOpen}
+          onClose={() => setIsOpen(false)}
+          tokenInfo={tokenInfo}
+          providerMode={providerMode}
+        />
+      ) : null}
+    </>
   );
 }

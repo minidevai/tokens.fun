@@ -28,7 +28,7 @@ export default async function Home({
 
   return (
     <div className="">
-      <NavBar />
+      <NavBar authMode="context" />
       <main className="mb-32">
         <CreateSection referralCode={params.ref} mode={params.mode} />
       </main>
