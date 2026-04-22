@@ -5,11 +5,17 @@ import Navbar from "@/components/NavBar";
 import { notFound } from "next/navigation";
 import { FiArrowUpRight } from "react-icons/fi";
 import TokenViewSection from "@/components/TokenViewSection";
+import TokenAppsGallery, {
+  type TokenAppSummary,
+} from "@/components/TokenAppsGallery";
 import type { TokenDetails } from "@/components/CoinDetailsPage";
 import { Metadata } from "next";
 import { getRevenueByWallet } from "@/lib/dune-revenue";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 import { getRevenueSnapshot } from "@/lib/revenue-snapshot";
+import { db } from "@/db";
+import { tokenApps } from "@/db/schema";
+import { sql } from "drizzle-orm";
 
 const formatMoney = (n: number) => {
   if (n >= 1e6) return `$${(n / 1e6).toFixed(2)}m`;
@@ -122,6 +128,47 @@ interface MarketData {
   volume: { h1: number; h6: number; h24: number };
   priceChange: { h1: number; h6: number; h24: number };
   liquidity: number | null;
+}
+
+/**
+ * Load the multi-app list for a token. Returns [] for tokens that have no
+ * token_apps rows yet — and also returns [] (silently) if the token_apps table
+ * doesn't exist yet (migration 0012 not applied). Coin pages must keep
+ * rendering through the transition; the legacy single-app render in
+ * TokenViewSection covers the empty case.
+ *
+ * When 2+ apps exist, TokenAppsGallery renders the secondaries beneath the
+ * hero. When 0 or 1 apps, the gallery renders null and the page looks
+ * identical to pre-multi-app.
+ */
+async function fetchTokenApps(address: string): Promise<TokenAppSummary[]> {
+  try {
+    const rows = await db
+      .select({
+        id: tokenApps.id,
+        source: tokenApps.source,
+        name: tokenApps.name,
+        description: tokenApps.description,
+        imageUrl: tokenApps.imageUrl,
+        url: tokenApps.url,
+        minidevBuildStatus: tokenApps.minidevBuildStatus,
+        isPrimary: tokenApps.isPrimary,
+        sortOrder: tokenApps.sortOrder,
+      })
+      .from(tokenApps)
+      .where(sql`lower(${tokenApps.tokenAddress}) = ${address.toLowerCase()}`)
+      .orderBy(
+        sql`${tokenApps.isPrimary} DESC`,
+        sql`${tokenApps.sortOrder} ASC`,
+        sql`${tokenApps.createdAt} ASC`,
+      );
+    return rows;
+  } catch (error) {
+    // Graceful degrade: table may not exist yet during migration rollout.
+    // Silent fail keeps coin pages rendering via the legacy TokenViewSection.
+    console.warn("[coin page] token_apps query failed (migration not run?):", error);
+    return [];
+  }
 }
 
 async function fetchMarketData(address: string): Promise<MarketData | null> {
@@ -248,14 +295,28 @@ export default async function CoinPage({ params }: Props) {
   const token = await fetchOurToken(id);
   if (!token) notFound();
 
-  const [marketData, socialProfile, revenueUsd] = await Promise.all([
+  const [marketData, socialProfile, revenueUsd, apps] = await Promise.all([
     fetchMarketData(id),
     fetchSocialProfile(
       token.creatorFarcasterUsername,
       token.creatorTwitterHandle,
     ),
     resolveRevenueUsd(token),
+    fetchTokenApps(id),
   ]);
+
+  // Resolve the primary app to drive TokenViewSection. We prefer token_apps'
+  // primary row (post-migration state) and fall back to the legacy 1:1 fields
+  // on deployed_tokens for any token without a row yet. This keeps every coin
+  // page visually identical during the rollout window.
+  const primaryApp = apps.find((a) => a.isPrimary) ?? null;
+  const heroAppUrl = primaryApp?.url || token.appUrl || undefined;
+  const heroPreviewUrl =
+    primaryApp?.minidevBuildStatus === "building"
+      ? undefined
+      : primaryApp?.url ?? token.minidevPreviewUrl ?? undefined;
+  const heroBuildStatus =
+    primaryApp?.minidevBuildStatus || token.minidevBuildStatus || undefined;
 
   const formatNumber = (num: number) => {
     if (num >= 1_000_000) return `$${(num / 1_000_000).toFixed(2)}M`;
@@ -364,14 +425,17 @@ export default async function CoinPage({ params }: Props) {
             poolAddress={token.poolId || null}
             chainId={8453}
             contractAddress={token.tokenAddress}
-            appUrl={token.appUrl || undefined}
+            appUrl={heroAppUrl}
             minidevIdeaId={token.minidevIdeaId || undefined}
-            minidevBuildStatus={token.minidevBuildStatus || undefined}
-            minidevPreviewUrl={token.minidevPreviewUrl || undefined}
+            minidevBuildStatus={heroBuildStatus}
+            minidevPreviewUrl={heroPreviewUrl}
             tokenSource={token.tokenSource}
             tokenAdmin={token.tokenAdmin}
             volume24h={volume24h}
           />
+          {/* Renders null when fewer than 2 apps exist — single-app tokens
+              look identical to today. */}
+          <TokenAppsGallery apps={apps} tokenAddress={token.tokenAddress} />
         </section>
       </main>
     </div>
