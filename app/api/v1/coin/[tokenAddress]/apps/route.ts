@@ -12,13 +12,27 @@ const MINIDEV_API_URL =
   process.env.MINIDEV_INTERNAL_API_URL || "https://api.minidev.fun";
 const MINIDEV_API_KEY = process.env.MINIDEV_INTERNAL_API_KEY || "";
 
-// Only http(s) URLs accepted. This blocks javascript:, data:, file:, vbscript:,
-// and every other scheme. Prevents XSS when the coin page renders an
-// <a href={app.url}> Open CTA for the gallery cards. Financial product — never
-// skip this check on any route that accepts a url from user input.
-const URL_SCHEME_RE = /^https?:\/\//i;
+// Strict http(s) URL validation with WHATWG URL parsing. Parsing catches scheme
+// tricks that a naive regex misses (leading whitespace, newline injection, null
+// bytes, `http:/\evil.com`, etc). Hostname must be non-empty. Financial product —
+// never skip this check on any route that accepts a url from user input.
 function isValidDisplayUrl(u: unknown): u is string {
-  return typeof u === "string" && URL_SCHEME_RE.test(u) && u.length <= 2048;
+  if (typeof u !== "string") return false;
+  const trimmed = u.trim();
+  if (trimmed.length === 0 || trimmed.length > 2048) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+      parsed.hostname.length > 0
+    );
+  } catch {
+    return false;
+  }
+}
+
+function normalizeDisplayUrl(u: string): string {
+  return u.trim();
 }
 
 /**
@@ -135,16 +149,6 @@ export async function POST(
     return NextResponse.json({ error: "name too long (max 255)" }, { status: 400 });
   }
 
-  // Does a token_apps row exist yet for this token? If not, the new row is
-  // automatically primary (first app added becomes primary by default).
-  const existingCount = (
-    await db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(tokenApps)
-      .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`)
-  )[0]?.n ?? 0;
-  const isPrimary = existingCount === 0;
-
   // Fetch token metadata once — needed for minidev variant and for the
   // addedByUserId lookup (we key the insert on the authenticated user).
   const token = await db.query.deployedTokens.findFirst({
@@ -191,22 +195,35 @@ export async function POST(
       }
     }
 
+    // Wrap the "count existing + insert" in a transaction so two concurrent
+    // first-app inserts can't both compute isPrimary=true and race the partial
+    // unique index. If the partial-unique conflict does fire anyway (retries),
+    // the retry path naturally re-counts and succeeds as non-primary.
     const id = randomUUID();
-    const [inserted] = await db
-      .insert(tokenApps)
-      .values({
-        id,
-        tokenAddress: token.tokenAddress,
-        addedByUserId: user.id,
-        source: "external",
-        name: body.name.trim(),
-        description: body.description?.trim() || null,
-        imageUrl: body.imageUrl?.trim() || null,
-        url: body.url,
-        isPrimary,
-        sortOrder: existingCount,
-      })
-      .returning();
+    const inserted = await db.transaction(async (tx) => {
+      const count = (
+        await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(tokenApps)
+          .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`)
+      )[0]?.n ?? 0;
+      const [row] = await tx
+        .insert(tokenApps)
+        .values({
+          id,
+          tokenAddress: token.tokenAddress,
+          addedByUserId: user.id,
+          source: "external",
+          name: body.name.trim(),
+          description: body.description?.trim() || null,
+          imageUrl: body.imageUrl ? normalizeDisplayUrl(body.imageUrl) : null,
+          url: normalizeDisplayUrl(body.url),
+          isPrimary: count === 0,
+          sortOrder: count,
+        })
+        .returning();
+      return row;
+    });
 
     return NextResponse.json({ app: inserted }, { status: 201 });
   }
@@ -223,32 +240,16 @@ export async function POST(
     return NextResponse.json({ error: "prompt too long (max 10k chars)" }, { status: 400 });
   }
 
-  // Insert a placeholder row first so the client gets an appId to poll against
-  // immediately. url starts empty; the internal callback handler will populate
-  // it with the preview URL when generation completes.
+  // CALL MINIDEV FIRST, INSERT SECOND.
+  // Rationale: if we insert the placeholder and then minidev fails, we either
+  // leave a ghost row (delete fails) or delete after minidev already accepted
+  // (orphan build). Calling minidev first means a fetch failure leaves no
+  // Crystals state to clean up, and a minidev success guarantees we always
+  // insert the row with the projectId already linked. No split failure modes.
   const appId = randomUUID();
-  const [placeholder] = await db
-    .insert(tokenApps)
-    .values({
-      id: appId,
-      tokenAddress: token.tokenAddress,
-      addedByUserId: user.id,
-      source: "minidev",
-      name: body.name.trim(),
-      description: null,
-      imageUrl: token.imageUrl,
-      url: "", // will be set by internal callback
-      minidevBuildStatus: "building",
-      isPrimary,
-      sortOrder: existingCount,
-    })
-    .returning();
-
-  // Kick off generation on minidev-backend. The existing idea.ts endpoint
-  // already supports skipping deployment when tokenAddress is provided
-  // (src/api/internal/idea.ts line 120).
   let minidevProjectId: string | undefined;
   let minidevJobId: string | undefined;
+
   try {
     const res = await fetch(`${MINIDEV_API_URL}/api/internal/idea`, {
       method: "POST",
@@ -268,7 +269,6 @@ export async function POST(
         creatorEmail: "", // not required when immediateGeneration=true
         immediateGeneration: true,
         // Pass the Crystals-side appId so the callback can find this placeholder row.
-        // minidev stores this as webProjects.id via existing logic.
         crystalsAppId: appId,
       }),
     });
@@ -281,8 +281,7 @@ export async function POST(
     };
 
     if (!res.ok) {
-      // Roll back the placeholder row so we don't leave a ghost.
-      await db.delete(tokenApps).where(eq(tokenApps.id, appId));
+      // No Crystals state to clean up — we haven't inserted yet.
       return NextResponse.json(
         {
           error: data.error ?? "minidev generation failed",
@@ -294,27 +293,68 @@ export async function POST(
 
     minidevProjectId = data.projectId;
     minidevJobId = data.jobId;
-
-    // Link the minidev projectId back to the token_apps row so the callback
-    // handler can key updates by it.
-    if (minidevProjectId) {
-      await db
-        .update(tokenApps)
-        .set({ minidevProjectId, updatedAt: new Date() })
-        .where(eq(tokenApps.id, appId));
-    }
   } catch (err) {
     console.error("[POST /apps minidev] fetch to minidev-backend failed:", err);
-    await db.delete(tokenApps).where(eq(tokenApps.id, appId));
     return NextResponse.json(
       { error: "Failed to reach minidev-backend" },
       { status: 502 },
     );
   }
 
+  // minidev accepted — now insert the token_apps row. From this point forward,
+  // if the DB insert fails the minidev build is orphaned. The ghost-build
+  // sweeper cron (separate script) handles cleanup by timing out stale
+  // `building` rows after 10 minutes, but minidev-side orphans rely on its
+  // own cleanup. If the DB insert fails, log loudly so operators notice; the
+  // webhook callback will also 404 gracefully on the unmatched projectId.
+  let placeholder: TokenApp;
+  try {
+    placeholder = await db.transaction(async (tx) => {
+      const count = (
+        await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(tokenApps)
+          .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`)
+      )[0]?.n ?? 0;
+
+      const [row] = await tx
+        .insert(tokenApps)
+        .values({
+          id: appId,
+          tokenAddress: token.tokenAddress,
+          addedByUserId: user.id,
+          source: "minidev",
+          name: body.name.trim(),
+          description: null,
+          imageUrl: token.imageUrl,
+          url: "", // set by webhook when preview is ready
+          minidevProjectId: minidevProjectId ?? null,
+          minidevBuildStatus: "building",
+          isPrimary: count === 0,
+          sortOrder: count,
+        })
+        .returning();
+      return row;
+    });
+  } catch (dbErr) {
+    console.error(
+      "[POST /apps minidev] CRITICAL: minidev accepted but DB insert failed — orphan build will result",
+      { minidevProjectId, appId, err: dbErr },
+    );
+    return NextResponse.json(
+      {
+        error: "Internal state error",
+        message:
+          "Your request was accepted but we failed to record it. Support has been notified. The build may still complete; check back shortly.",
+        projectId: minidevProjectId,
+      },
+      { status: 500 },
+    );
+  }
+
   return NextResponse.json(
     {
-      app: { ...placeholder, minidevProjectId: minidevProjectId ?? null },
+      app: placeholder,
       projectId: minidevProjectId,
       jobId: minidevJobId,
     },

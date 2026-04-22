@@ -20,11 +20,15 @@
  *      AND no token_apps row yet, insert one token_apps row marked as primary.
  *
  * Safety:
- *   - Everything inside ONE transaction. Partial failure rolls back.
  *   - Dry-run by default — requires `--apply` to write.
  *   - Idempotent: the insert is guarded by a NOT EXISTS clause keyed by
- *     (tokenAddress) with isPrimary = true, which the partial unique index
- *     also enforces at the DB level.
+ *     tokenAddress, and the partial unique index enforces it at the DB level.
+ *   - NOTE: the neon http driver does not support multi-statement transactions.
+ *     This script runs statements sequentially with an idempotent design so
+ *     re-running after partial failure is safe — the pre-check + NOT EXISTS
+ *     guard ensures no duplicate inserts. For true atomic apply, run against a
+ *     direct-pg client; this is the shape to use if the script ever grows
+ *     beyond a one-off.
  */
 
 import { neon } from "@neondatabase/serverless";
@@ -48,12 +52,23 @@ async function main() {
   const mode = APPLY ? "APPLY" : "DRY-RUN";
   console.log(`[backfill-token-apps] Running in ${mode} mode`);
 
-  // 1. Pre-check: orphan userIds.
+  // 1. Pre-check: orphan userIds, narrowed to rows that WOULD be inserted.
+  //    Rows with no app fields populated don't trigger an insert, so an orphan
+  //    user_id on those rows should not block the migration.
   const orphans = (await sql`
     SELECT dt.id, dt.token_address
     FROM deployed_tokens dt
     LEFT JOIN users u ON dt.user_id = u.id
     WHERE u.id IS NULL
+      AND (
+        dt.app_url IS NOT NULL
+        OR dt.minidev_idea_id IS NOT NULL
+        OR dt.minidev_preview_url IS NOT NULL
+        OR dt.custom_slug IS NOT NULL
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM token_apps ta WHERE ta.token_address = dt.token_address
+      )
   `) as Array<{ id: string; token_address: string }>;
 
   if (orphans.length > 0) {
@@ -153,6 +168,8 @@ async function main() {
 
   console.log(`[backfill-token-apps] Inserting ${rowsToInsert.length} token_apps rows...`);
   let inserted = 0;
+  let skippedNoUrl = 0;
+  let skippedConflict = 0;
   for (const r of rowsToInsert) {
     // Skip rows that ended up with an empty url — nothing to display. These are
     // historical junk rows; leave them for manual cleanup.
@@ -160,9 +177,12 @@ async function main() {
       console.warn(
         `[backfill-token-apps] SKIP ${r.token_address}: no displayable url (app_url and minidev_preview_url both null)`,
       );
+      skippedNoUrl += 1;
       continue;
     }
-    await sql`
+    // Use RETURNING so ON CONFLICT DO NOTHING gives us an accurate count
+    // instead of a lie-by-counter.
+    const result = (await sql`
       INSERT INTO token_apps (
         id, token_address, added_by_user_id, source, name, description, image_url, url,
         minidev_project_id, minidev_preview_url, minidev_build_status, minidev_setup_url,
@@ -174,10 +194,17 @@ async function main() {
         ${r.custom_slug}, false, true, 0
       )
       ON CONFLICT DO NOTHING
-    `;
-    inserted += 1;
+      RETURNING id
+    `) as Array<{ id: string }>;
+    if (result.length > 0) {
+      inserted += 1;
+    } else {
+      skippedConflict += 1;
+    }
   }
-  console.log(`[backfill-token-apps] Inserted ${inserted} rows`);
+  console.log(
+    `[backfill-token-apps] Done. inserted=${inserted} skipped_no_url=${skippedNoUrl} skipped_conflict=${skippedConflict}`,
+  );
   console.log("[backfill-token-apps] DONE");
 }
 
