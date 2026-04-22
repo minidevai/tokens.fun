@@ -7,47 +7,43 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 
-// These are visible on first paint — keep as eager imports
 import CreateButton from "./CreateButton";
-import ConnectWalletButton from "./ConnectWallet";
+import AboutButton from "./AboutButton";
+import FoundersButton from "./FoundersButton";
 
-// These are desktop-only or inside the mobile drawer — lazy load them
-// Default exports: short form works fine
-const SearchBar      = dynamic(() => import("./SearchBar"),      { ssr: false });
-const FoundersButton = dynamic(() => import("./FoundersButton"), { ssr: false });
-const AboutButton    = dynamic(() => import("./AboutButton"),    { ssr: false });
-const BotButton      = dynamic(() => import("./BotButton"),      { ssr: false });
-
-// Named exports: must re-export as default so next/dynamic can resolve them
+const SearchBar = dynamic(() => import("./SearchBar"), { ssr: false });
+const NavConnectWalletButton = dynamic(
+  () => import("./NavConnectWalletButton"),
+  {
+    ssr: false,
+  },
+);
+const NavAuthControls = dynamic(() => import("./NavAuthControls"), {
+  ssr: false,
+});
 const HowItWorksButton = dynamic(
-  () => import("./HowItWorksButton").then((m) => ({ default: m.HowItWorksButton })),
-  { ssr: false }
-);
-const ReferButton = dynamic(
-  () => import("./ReferButton").then((m) => ({ default: m.ReferButton })),
-  { ssr: false }
-);
-const SkillButton = dynamic(
-  () => import("./SkillButton").then((m) => ({ default: m.SkillButton })),
-  { ssr: false }
-);
-const SocialsButton = dynamic(
-  () => import("./SocialsButton").then((m) => ({ default: m.SocialsButton })),
-  { ssr: false }
+  () =>
+    import("./HowItWorksButton").then((m) => ({
+      default: m.HowItWorksButton,
+    })),
+  { ssr: false },
 );
 
-export default function Navbar() {
+type NavbarProps = {
+  authMode?: "context" | "isolated";
+};
+
+export default function Navbar({ authMode = "isolated" }: NavbarProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
+  const toggleMenu = () => setIsMenuOpen((open) => !open);
 
   return (
     <nav className="sticky bg-bg border-b top-0 z-40">
       <div className="w-full mx-auto px-2 sm:px-4 lg:px-4">
         <div className="flex items-center h-16 lg:h-[12vh] justify-between">
-          {/* Logo Section */}
           <div className="relative lg:mb-1.5 flex-shrink-0">
-            <Link href={"/"}>
+            <Link href="/">
               <div className="hidden md:flex cursor-pointer gap-2 px-2 items-center">
                 <Image
                   src="/images/token_logo.png"
@@ -71,29 +67,24 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* LEFT SIDE: DESKTOP (lg and up) - Unchanged */}
           <div className="hidden pl-2 lg:flex items-center gap-2 lg:gap-2.5">
             <AboutButton />
             <FoundersButton />
             <SearchBar />
           </div>
 
-          {/* Updated RIGHT SIDE: DESKTOP */}
           <div className="hidden lg:flex items-center justify-end flex-1 gap-2 lg:gap-3">
             <div className="flex items-center gap-2 lg:gap-2.5 mr-2">
-              {/* <BotButton /> */}
-              <ReferButton />
-              <SkillButton />
+              <NavAuthControls authMode={authMode} />
               <HowItWorksButton />
               <CreateButton />
-              <ConnectWalletButton />
+              <NavConnectWalletButton authMode={authMode} />
             </div>
           </div>
 
-          {/* RIGHT SIDE: MOBILE/SM - Updated Layout */}
           <div className="flex lg:hidden items-center gap-2">
             <CreateButton />
-            <ConnectWalletButton />
+            <NavConnectWalletButton authMode={authMode} />
             <button
               onClick={toggleMenu}
               className="p-1 text-foreground hover:bg-accent rounded-lg transition-colors"
@@ -105,8 +96,6 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* MOBILE MENU OVERLAY & DRAWER */}
-      {/* Background Dimmer */}
       <div
         className={`fixed inset-0 bg-black/40 backdrop-blur-sm z-50 transition-opacity duration-300 lg:hidden ${
           isMenuOpen ? "opacity-100" : "opacity-0 pointer-events-none"
@@ -114,14 +103,12 @@ export default function Navbar() {
         onClick={toggleMenu}
       />
 
-      {/* Slide-out Panel (65% Width) */}
       <div
         className={`fixed top-0 right-0 h-full w-[100%] bg-bg border-l z-50 transform transition-transform duration-300 ease-in-out lg:hidden shadow-2xl ${
           isMenuOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
         <div className="flex flex-col h-full p-4">
-          {/* Close Button Area */}
           <div className="flex justify-end mb-6">
             <button
               onClick={toggleMenu}
@@ -131,13 +118,12 @@ export default function Navbar() {
             </button>
           </div>
 
-          {/* Menu Items */}
           <div className="flex flex-col items-center gap-5">
             <div className="w-full pb-4 mb-10 items-center border-b">
               <SearchBar />
             </div>
           </div>
-          {/* Apply w-full to the wrapper to normalize the flex children */}
+
           <div className="flex flex-col items-center gap-3 w-full">
             <div className="flex justify-center">
               <AboutButton />
@@ -145,19 +131,10 @@ export default function Navbar() {
             <div className="flex justify-center">
               <FoundersButton />
             </div>
-            {/* <div className="flex justify-center">
-              <BotButton />
-            </div> */}
-            <div className="flex justify-center">
-              <ReferButton />
-            </div>
-            <div className="flex justify-center">
-              <SkillButton />
-            </div>
+            <NavAuthControls authMode={authMode} mobile />
             <div className="flex justify-center">
               <HowItWorksButton />
             </div>
-            <SocialsButton />
           </div>
         </div>
       </div>

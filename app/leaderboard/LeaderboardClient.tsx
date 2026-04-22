@@ -104,16 +104,25 @@ function CustomSelect({
 }
 
 export default function LeaderboardClient({
-  initialData,
+  tokensByVolume,
+  tokensByMarketCap,
+  tokensByRevenue,
 }: {
-  initialData: Record<string, Leaderboard[]>;
+  tokensByVolume: Leaderboard[];
+  tokensByMarketCap: Leaderboard[];
+  tokensByRevenue: Leaderboard[];
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<TokenSortOption>("tx-h24");
   const [currentPage, setCurrentPage] = useState(1);
   const [loadingTokenId, setLoadingTokenId] = useState<string | null>(null);
 
-  const allTokens = initialData[activeTab] || [];
+  const allTokens =
+    activeTab === "market-cap"
+      ? tokensByMarketCap
+      : activeTab === "deployed-at"
+        ? tokensByRevenue
+        : tokensByVolume;
   const totalPages = Math.ceil(allTokens.length / ITEMS_PER_PAGE);
 
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;

@@ -1,16 +1,12 @@
 import type { Metadata } from "next";
 import {
   Funnel_Display,
-  Inter,
   Instrument_Serif,
   JetBrains_Mono,
-  Space_Grotesk,
 } from "next/font/google";
 import "./globals.css";
 import { ReactNode } from "react";
 import { Providers } from "./providers/providers";
-import { ModalProvider } from "./providers/ModalProvider";
-import localFont from "next/font/local";
 import Script from "next/script";
 
 const funnelDisplay = Funnel_Display({
@@ -26,30 +22,10 @@ const instrumentSerif = Instrument_Serif({
   display: "swap",
 });
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  weight: "400",
-  display: "swap",
-});
-
 const jetBrains = JetBrains_Mono({
   variable: "--font-jetBrains-mono",
   subsets: ["latin"],
   weight: "400",
-  display: "swap",
-});
-
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
-  subsets: ["latin"],
-  weight: "400",
-  display: "swap",
-});
-
-const awesomeSerif = localFont({
-  src: "../public/fonts/Awesome-serif-VAR-VF.ttf",
-  variable: "--font-awesome-serif",
   display: "swap",
 });
 
@@ -153,11 +129,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         `}
       </Script>
       <body
-        className={`${funnelDisplay.variable} ${spaceGrotesk.variable}  ${jetBrains.variable} ${awesomeSerif.variable} ${instrumentSerif.variable} ${inter.variable} font-title antialiased selection:text-bg selection:bg-text`}
+        className={`${funnelDisplay.variable} ${jetBrains.variable} ${instrumentSerif.variable} font-title antialiased selection:text-bg selection:bg-text`}
       >
-        <Providers>
-          <ModalProvider>{children}</ModalProvider>
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

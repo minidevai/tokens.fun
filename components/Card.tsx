@@ -261,14 +261,30 @@ export default React.memo(function Card({
                   {hasFarcaster ? (
                     <div className="w-64 p-2 bg-bg border-2 border-border rounded-[1.5rem]">
                       <div className="flex flex-col gap-2">
-                        <div className="relative rounded-xl border border-border aspect-[4/3] w-full overflow-hidden bg-zinc-900">
-                          <iframe
-                            src={`https://warpcast.com/${creatorFarcasterUsername}`}
-                            title="Farcaster Profile"
-                            scrolling="no"
-                            loading="lazy"
-                            className="w-[500%] h-[500%] border-none scale-[0.36] origin-top-left"
-                          />
+                        <div className="flex items-center gap-3 p-3 rounded-xl border border-border bg-bg-secondary">
+                          <div className="h-12 w-12 overflow-hidden rounded-full border border-border">
+                            {displayAvatar ? (
+                              <img
+                                src={displayAvatar}
+                                className="h-full w-full object-cover"
+                                alt="creator avatar"
+                              />
+                            ) : (
+                              <div
+                                className={`h-full w-full rounded-full ${authorGradient} flex items-center justify-center text-sm text-white font-bold`}
+                              >
+                                {authorFirstLetter}
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-text truncate">
+                              @{creatorFarcasterUsername}
+                            </p>
+                            <p className="text-[10px] text-purple-500 font-semibold uppercase tracking-wider">
+                              Farcaster Profile
+                            </p>
+                          </div>
                         </div>
                         <div className="flex flex-col items-center text-center px-1">
                           <p className="text-xs font-bold text-text">

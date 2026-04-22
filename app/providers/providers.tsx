@@ -15,84 +15,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
 
   useEffect(() => {
-    // After Privy OAuth redirects back to the app (usually to the root "/"),
-    // restore the page the user was on before the OAuth flow started.
     const returnPath = localStorage.getItem("privy_oauth_return");
     if (returnPath && window.location.pathname !== returnPath) {
       localStorage.removeItem("privy_oauth_return");
       window.location.replace(returnPath);
     }
-  }, []);
-
-  useEffect(() => {
-    console.log("Privy App ID:", process.env.NEXT_PUBLIC_PRIVY_APP_ID);
-    console.log("Privy App ID exists:", !!process.env.NEXT_PUBLIC_PRIVY_APP_ID);
-    const origConsoleError = console.error;
-
-    console.error = (...args: any[]) => {
-      let msg = "";
-      try {
-        const first = args[0];
-        msg =
-          typeof first === "string"
-            ? first
-            : first && typeof first.toString === "function"
-              ? String(first)
-              : "";
-      } catch {
-        // If we couldn't stringify the arg, fall through and forward (safer)
-        try {
-          origConsoleError.apply(console, args);
-        } catch {
-          // swallow
-        }
-        return;
-      }
-
-      // Suppress React list-key warning (as before)
-      if (
-        msg.includes('Each child in a list should have a unique "key" prop.')
-      ) {
-        return;
-      }
-
-      // SUPPRESS: Turbopack / source-map noisy messages
-      if (
-        msg.includes("Invalid source map") ||
-        msg.includes("sourceMapURL could not be parsed") ||
-        msg.includes("sourceMappingURL could not be parsed")
-      ) {
-        // Intentionally do NOT call origConsoleError to avoid re-triggering the parsing.
-        // If you want a tiny dev marker, use console.debug (less likely to trigger stack parsing).
-        try {
-          // console.debug is optional — remove this line if you want complete silence.
-          console.debug?.("[dev] suppressed invalid source map message");
-        } catch {
-          // swallow
-        }
-        return;
-      }
-
-      // For everything else, forward to the original console.error safely
-      try {
-        origConsoleError.apply(console, args);
-      } catch (applyErr) {
-        // If the original console.error itself throws, fallback to console.log
-        try {
-          console.log(
-            "[dev] console.error forwarding failed:",
-            applyErr,
-            ...args,
-          );
-        } catch {
-          // last resort: swallow
-        }
-      }
-    };
-
-    return () => {
-      console.error = origConsoleError;
-    };
   }, []);
 
   const privyAppId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
@@ -117,17 +44,40 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <React.Fragment key="privy-root">
-      <QueryClientProvider client={queryClient}>
-        <PrivyProvider
-          appId={privyAppId}
-          config={{
-            appearance: {
-              theme: "light",
+    <QueryClientProvider client={queryClient}>
+      <PrivyProvider
+        appId={privyAppId}
+        config={{
+          appearance: {
+            theme: "light",
+          },
+          loginMethods: ["wallet"],
+          defaultChain: {
+            id: 8453,
+            name: "Base",
+            network: "base",
+            nativeCurrency: {
+              name: "Ether",
+              symbol: "ETH",
+              decimals: 18,
             },
-            loginMethods: ["wallet"],
-            // Configure Base as the default network
-            defaultChain: {
+            rpcUrls: {
+              default: {
+                http: ["https://mainnet.base.org"],
+              },
+              public: {
+                http: ["https://mainnet.base.org"],
+              },
+            },
+            blockExplorers: {
+              default: {
+                name: "BaseScan",
+                url: "https://basescan.org",
+              },
+            },
+          },
+          supportedChains: [
+            {
               id: 8453,
               name: "Base",
               network: "base",
@@ -151,40 +101,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
                 },
               },
             },
-            // Supported chains
-            supportedChains: [
-              {
-                id: 8453,
-                name: "Base",
-                network: "base",
-                nativeCurrency: {
-                  name: "Ether",
-                  symbol: "ETH",
-                  decimals: 18,
-                },
-                rpcUrls: {
-                  default: {
-                    http: ["https://mainnet.base.org"],
-                  },
-                  public: {
-                    http: ["https://mainnet.base.org"],
-                  },
-                },
-                blockExplorers: {
-                  default: {
-                    name: "BaseScan",
-                    url: "https://basescan.org",
-                  },
-                },
-              },
-            ],
-          }}
-        >
-          <TwitterLinker />
-          <SessionTracker />
-          {children}
-        </PrivyProvider>
-      </QueryClientProvider>
-    </React.Fragment>
+          ],
+        }}
+      >
+        <TwitterLinker />
+        <SessionTracker />
+        {children}
+      </PrivyProvider>
+    </QueryClientProvider>
   );
 }

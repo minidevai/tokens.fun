@@ -58,6 +58,9 @@ export interface TokenDetails {
   // Admin and Creator from fee recipients
   adminAddress?: string | null;
   creatorAddress?: string | null;
+  poolHook?: string | null;
+  locker?: string | null;
+  feeType?: string | null;
 }
 
 interface CoinDetailsPageProps {
@@ -84,19 +87,6 @@ function buildDetailsFromToken(token: TokenDetails): Details {
   const creatorDisplay =
     token.user?.username ??
     `${deployerAddr.slice(0, 6)}...${deployerAddr.slice(-4)}`;
-
-  console.log(
-    "[buildDetailsFromToken] token.deployerAddress:",
-    token.deployerAddress,
-  );
-  console.log(
-    "[buildDetailsFromToken] token.adminAddress:",
-    token.adminAddress,
-  );
-  console.log(
-    "[buildDetailsFromToken] token.creatorAddress:",
-    token.creatorAddress,
-  );
 
   return {
     interface: "Clanker",
@@ -448,7 +438,7 @@ export default function CoinDetailsPage({
   // Helper function to find social links by name
   const findSocialLink = (name: string): string | undefined => {
     return tokenDetails.socialLinks?.find(
-      (link) => link.name.toLowerCase() === name.toLowerCase(),
+      (link) => link.name?.toLowerCase() === name.toLowerCase(),
     )?.link;
   };
 
@@ -472,6 +462,7 @@ export default function CoinDetailsPage({
     data.creatorTwitterHandle ||
     data.authorHandle;
   const firstLetter = (creatorName || "U").charAt(0).toUpperCase();
+  const tokenLetter = (data.appName || data.symbol || "T").charAt(0).toUpperCase();
 
   // Gradient based on first character
   const gradientClass =
@@ -522,21 +513,32 @@ export default function CoinDetailsPage({
                         {/* Farcaster Hover Card Content */}
                         <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-72 p-3 bg-bg border border-border rounded-[2rem] shadow-2xl transition-all duration-300 z-50 overflow-hidden">
                           <div className="flex flex-col gap-3">
-                            {/* Iframe Container: Force a 4:3 Aspect Ratio */}
-                            <div className="relative rounded-2xl border border-border aspect-[4/3] w-full overflow-hidden bg-zinc-900 shadow-inner">
-                              <div className="w-full h-full pointer-events-none">
-                                <iframe
-                                  src={`https://warpcast.com/${data.creatorFarcasterUsername}`}
-                                  title="Farcaster Profile"
-                                  scrolling="no"
-                                  loading="lazy"
-                                  className="w-[400%] h-[400%] border-none scale-[0.399] origin-top-left transition-transform duration-500"
-                                  style={{ overflow: "hidden" }}
-                                />
+                            <div className="flex items-center gap-3 p-4 rounded-2xl border border-border bg-bg-secondary">
+                              <div className="h-14 w-14 overflow-hidden rounded-full border border-border bg-gray-300">
+                                {farcasterAvatar ? (
+                                  <img
+                                    src={farcasterAvatar}
+                                    alt={data.creatorFarcasterUsername}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <div
+                                    className={`h-full w-full ${gradientClass} flex items-center justify-center text-white text-sm font-bold`}
+                                  >
+                                    {(data.creatorFarcasterUsername || "U")
+                                      .charAt(0)
+                                      .toUpperCase()}
+                                  </div>
+                                )}
                               </div>
-
-                              {/* Subtle Gradient Overlay to make text above it pop */}
-                              <div className="absolute inset-0 pointer-events-none shadow-[inset_0_0_40px_rgba(0,0,0,0.1)]" />
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-text truncate">
+                                  @{data.creatorFarcasterUsername}
+                                </p>
+                                <p className="text-[10px] text-purple-500 font-semibold uppercase tracking-wider">
+                                  Farcaster Profile
+                                </p>
+                              </div>
                             </div>
 
                             {/* User Details */}
@@ -637,10 +639,30 @@ export default function CoinDetailsPage({
               {data.category && <AppCategoryPill label={data.category} />}
             </div>
 
-            <h1 className="text-3xl font-title leading-tight break-words">
-              {data.appName}{" "}
-              <span className="text-2xl text-text-muted">({data.symbol})</span>
-            </h1>
+            <div className="flex items-center gap-4 mb-1 min-w-0">
+              <div className="h-16 w-16 md:h-20 md:w-20 overflow-hidden rounded-[1.5rem] border border-border bg-bg-secondary flex-shrink-0">
+                {data.tokenImage ? (
+                  <img
+                    src={data.tokenImage}
+                    alt={`${data.appName} token logo`}
+                    className="h-full w-full object-cover"
+                    loading="eager"
+                    decoding="async"
+                  />
+                ) : (
+                  <div
+                    className={`${gradientClass} h-full w-full flex items-center justify-center text-white text-2xl font-bold`}
+                  >
+                    {tokenLetter}
+                  </div>
+                )}
+              </div>
+
+              <h1 className="text-3xl font-title leading-tight break-words min-w-0">
+                {data.appName}{" "}
+                <span className="text-2xl text-text-muted">({data.symbol})</span>
+              </h1>
+            </div>
 
             {/* Social Links Row */}
             {(websiteUrl ||
@@ -927,7 +949,11 @@ export default function CoinDetailsPage({
 
       {/* Sticky CTA */}
       <div className="sticky bottom-0 pt-6 backdrop-blur-lg bg-bg">
-        <CTAButton className="w-full font-body truncate" tokenInfo={tokenInfo}>
+        <CTAButton
+          className="w-full font-body truncate"
+          tokenInfo={tokenInfo}
+          providerMode="context"
+        >
           Trade
         </CTAButton>
       </div>

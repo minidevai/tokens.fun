@@ -13,6 +13,7 @@ import {
   getTotalPlatformRevenue,
 } from "@/lib/dune-revenue";
 import CountdownOverlay from "@/components/CountdownOverlay";
+import { getSocialProfile } from "@/lib/social-profile";
 
 // ISR: revalidate every 60 seconds — home page reads from cached DB columns so
 // data is already bounded-stale by design. Full CDN caching benefit applies.
@@ -63,7 +64,7 @@ async function getOurTokens(
     // Use cached market data — no per-token DexScreener calls
     const tokensWithSocial = await Promise.all(
       tokens.map(async (row) => {
-        const social = await fetchSocialProfile(
+        const social = await getSocialProfile(
           row.token.creatorFarcasterUsername,
           row.token.creatorTwitterHandle,
         );
@@ -170,15 +171,21 @@ function toLeaderboard(cards: CardData[]): Leaderboard[] {
 async function getLeaderboardTokens(
   limit: number = 100,
   revenueMap?: Map<string, number>,
+  sortBy: "volume" | "marketCap" | "revenue" = "volume",
 ): Promise<Leaderboard[]> {
   try {
+    const orderByExpr =
+      sortBy === "marketCap"
+        ? desc(sql`COALESCE(${deployedTokens.cachedMarketCap}::numeric, 0)`)
+        : sortBy === "revenue"
+          ? desc(sql`COALESCE(${deployedTokens.duneRevenueCached}::numeric, 0)`)
+          : desc(sql`COALESCE(${deployedTokens.cachedVolume24h}::numeric, 0)`);
+
     const rows = await db
       .select({ token: deployedTokens, user: users })
       .from(deployedTokens)
       .leftJoin(users, eq(deployedTokens.userId, users.id))
-      .orderBy(
-        desc(sql`COALESCE(${deployedTokens.cachedVolume24h}::numeric, 0)`),
-      )
+      .orderBy(orderByExpr)
       .limit(limit);
 
     // Deduplicate social fetches across the 100 tokens
@@ -186,7 +193,7 @@ async function getLeaderboardTokens(
     const getSocial = (fc: string | null | undefined, tw: string | null | undefined) => {
       const key = `${fc || ""}|${tw || ""}`;
       if (key === "|") return Promise.resolve(null);
-      if (!socialCache.has(key)) socialCache.set(key, fetchSocialProfile(fc, tw));
+      if (!socialCache.has(key)) socialCache.set(key, getSocialProfile(fc, tw));
       return socialCache.get(key);
     };
 
@@ -242,29 +249,6 @@ async function getLeaderboardTokens(
   }
 }
 
-async function fetchSocialProfile(
-  farcasterUsername?: string | null,
-  twitterHandle?: string | null,
-) {
-  if (!farcasterUsername && !twitterHandle) return null;
-  try {
-    const params = new URLSearchParams();
-    if (farcasterUsername) params.set("farcasterUsername", farcasterUsername);
-    if (twitterHandle) params.set("twitterHandle", twitterHandle);
-
-    const res = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/social-profile?${params.toString()}`,
-      { next: { revalidate: 3600 } },
-    );
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json.success ? json.data : null;
-  } catch (error) {
-    console.error("Social fetch error:", error);
-    return null;
-  }
-}
-
 export default async function Home() {
   const miniAddress = "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07";
 
@@ -275,23 +259,24 @@ export default async function Home() {
     console.error("[Home] Failed to fetch Dune revenue map:", err);
   }
 
-  const [leaderboardRows, totalPlatformRevenue] = await Promise.all([
-    getLeaderboardTokens(100, revenueMap),
-    getTotalPlatformRevenue(),
-  ]);
+  const [rowsByVolume, rowsByMarketCap, rowsByRevenue, totalPlatformRevenue] =
+    await Promise.all([
+      getLeaderboardTokens(100, revenueMap, "volume"),
+      getLeaderboardTokens(100, revenueMap, "marketCap"),
+      getLeaderboardTokens(100, revenueMap, "revenue"),
+      getTotalPlatformRevenue(),
+    ]);
 
-  // Apply MINI revenue override on the leaderboard rows
-  const baseLeaderboard = leaderboardRows.map((token) =>
-    token.id.toLowerCase() === miniAddress.toLowerCase() && totalPlatformRevenue > 0
-      ? { ...token, revenue: totalPlatformRevenue }
-      : token,
-  );
+  const applyMiniOverride = (rows: Leaderboard[]) =>
+    rows.map((token) =>
+      token.id.toLowerCase() === miniAddress.toLowerCase() && totalPlatformRevenue > 0
+        ? { ...token, revenue: totalPlatformRevenue }
+        : token,
+    );
 
-  const initialData = {
-    "tx-h24":      [...baseLeaderboard].sort((a, b) => b.volume    - a.volume),
-    "market-cap":  [...baseLeaderboard].sort((a, b) => b.marketCap - a.marketCap),
-    "deployed-at": [...baseLeaderboard].sort((a, b) => b.revenue   - a.revenue),
-  };
+  const tokensByVolume = applyMiniOverride(rowsByVolume);
+  const tokensByMarketCap = applyMiniOverride(rowsByMarketCap);
+  const tokensByRevenue = applyMiniOverride(rowsByRevenue);
 
   // ----- Featured section (social fetches only for these ~8 tokens) ----------
   // Fetch featured rows from DB, then enrich with social profiles.
@@ -306,7 +291,7 @@ export default async function Home() {
   // Enrich featured tokens with social profiles in parallel
   const featuredCards: CardData[] = await Promise.all(
     featuredRows.map(async (row) => {
-      const social = await fetchSocialProfile(
+      const social = await getSocialProfile(
         row.token.creatorFarcasterUsername,
         row.token.creatorTwitterHandle,
       );
@@ -397,7 +382,11 @@ export default async function Home() {
         /> */}
         <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
           <CountdownOverlay>
-            <LeaderboardClient initialData={initialData} />
+            <LeaderboardClient
+                tokensByVolume={tokensByVolume}
+                tokensByMarketCap={tokensByMarketCap}
+                tokensByRevenue={tokensByRevenue}
+              />
           </CountdownOverlay>
         </div>
       </main>
