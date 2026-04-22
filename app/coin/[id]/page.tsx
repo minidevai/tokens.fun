@@ -5,6 +5,7 @@ import Navbar from "@/components/NavBar";
 import { notFound } from "next/navigation";
 import { FiArrowUpRight } from "react-icons/fi";
 import TokenViewSection from "@/components/TokenViewSection";
+import { type TokenAppSummary } from "@/components/TokenAppsGallery";
 import type { TokenDetails } from "@/components/CoinDetailsPage";
 import { Metadata } from "next";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
@@ -14,8 +15,49 @@ import {
   getCachedRevenueUsd,
   getTokenWithUserByAddress,
 } from "@/lib/server/token-read-model";
+import { db } from "@/db";
+import { tokenApps } from "@/db/schema";
+import { sql } from "drizzle-orm";
 
 export const revalidate = 60;
+
+/**
+ * Load the multi-app list for a token. Returns [] for tokens that have no
+ * token_apps rows yet, and also returns [] silently if the table doesn't
+ * exist (e.g. during a failed migration rollout). Coin pages must keep
+ * rendering through either case; the legacy single-app render path in
+ * TokenViewSection covers the empty-apps case.
+ */
+async function fetchTokenApps(address: string): Promise<TokenAppSummary[]> {
+  try {
+    const rows = await db
+      .select({
+        id: tokenApps.id,
+        source: tokenApps.source,
+        name: tokenApps.name,
+        description: tokenApps.description,
+        imageUrl: tokenApps.imageUrl,
+        url: tokenApps.url,
+        minidevBuildStatus: tokenApps.minidevBuildStatus,
+        isPrimary: tokenApps.isPrimary,
+        sortOrder: tokenApps.sortOrder,
+      })
+      .from(tokenApps)
+      .where(sql`lower(${tokenApps.tokenAddress}) = ${address.toLowerCase()}`)
+      .orderBy(
+        sql`${tokenApps.isPrimary} DESC`,
+        sql`${tokenApps.sortOrder} ASC`,
+        sql`${tokenApps.createdAt} ASC`,
+      );
+    return rows;
+  } catch (error) {
+    console.warn(
+      "[coin page] token_apps query failed (table missing?):",
+      error,
+    );
+    return [];
+  }
+}
 
 const formatMoney = (n: number) => {
   if (n >= 1e6) return `$${(n / 1e6).toFixed(2)}m`;
@@ -76,10 +118,27 @@ export default async function CoinPage({ params }: Props) {
   const { token, user } = row;
   const market = getCachedMarketSnapshot(token);
   const revenueUsd = getCachedRevenueUsd(token);
-  const social = await getSocialProfile(
-    token.creatorFarcasterUsername,
-    token.creatorTwitterHandle,
-  );
+  const [social, apps] = await Promise.all([
+    getSocialProfile(
+      token.creatorFarcasterUsername,
+      token.creatorTwitterHandle,
+    ),
+    fetchTokenApps(id),
+  ]);
+
+  // Resolve the primary app to drive TokenViewSection's hero iframe. When a
+  // token has a token_apps row marked primary, its url/status override the
+  // legacy 1:1 fields on deployed_tokens. When there's no row yet, we fall
+  // back to the legacy fields so every coin page without multi-app data
+  // renders identically to before.
+  const primaryApp = apps.find((a) => a.isPrimary) ?? null;
+  const heroAppUrl = primaryApp?.url || token.appUrl || undefined;
+  const heroPreviewUrl =
+    primaryApp?.minidevBuildStatus === "building"
+      ? undefined
+      : primaryApp?.url ?? token.minidevPreviewUrl ?? undefined;
+  const heroBuildStatus =
+    primaryApp?.minidevBuildStatus || token.minidevBuildStatus || undefined;
 
   const formatNumber = (num: number) => {
     if (num >= 1_000_000) return `$${(num / 1_000_000).toFixed(2)}M`;
@@ -218,13 +277,14 @@ export default async function CoinPage({ params }: Props) {
             poolAddress={token.poolId || null}
             chainId={8453}
             contractAddress={token.tokenAddress}
-            appUrl={token.appUrl || undefined}
+            appUrl={heroAppUrl}
             minidevIdeaId={token.minidevIdeaId || undefined}
-            minidevBuildStatus={token.minidevBuildStatus || undefined}
-            minidevPreviewUrl={token.minidevPreviewUrl || undefined}
+            minidevBuildStatus={heroBuildStatus}
+            minidevPreviewUrl={heroPreviewUrl}
             tokenSource={token.tokenSource}
             tokenAdmin={token.tokenAdmin}
             volume24h={market.volume24h}
+            apps={apps}
           />
         </section>
       </main>

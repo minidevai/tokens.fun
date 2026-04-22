@@ -1,9 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { usePrivy } from "@privy-io/react-auth";
+import { Safari } from "@/components/ui/safari";
 import { ChevronDown } from "lucide-react";
+import type { TokenAppSummary } from "@/components/TokenAppsGallery";
 
 const panelLoadingClass =
   "h-[70vh] flex items-center justify-center rounded-[2.25rem] border border-border bg-bg text-sm text-text-muted";
@@ -31,6 +33,11 @@ interface TokenViewSectionProps {
   tokenSource?: string | null;
   tokenAdmin?: string | null;
   volume24h: number;
+  // When 2+ apps are attached to this token, pass them here. The component
+  // renders a chip bar above the preview iframe; clicking a chip swaps the
+  // iframe source. Omit or pass [] for single-app tokens — behaviour is
+  // then identical to the pre-multi-app era.
+  apps?: TokenAppSummary[];
 }
 
 export default function TokenViewSection({
@@ -44,7 +51,19 @@ export default function TokenViewSection({
   tokenSource,
   tokenAdmin,
   volume24h: initialVolume24h,
+  apps,
 }: TokenViewSectionProps) {
+  const hasMultipleApps = (apps?.length ?? 0) >= 2;
+  // The chip bar drives which app's iframe is shown. Default to primary
+  // (apps are server-sorted with isPrimary first) so the hero matches the
+  // pre-multi-app experience for this token.
+  const [selectedAppId, setSelectedAppId] = useState<string | null>(
+    apps && apps.length > 0 ? apps[0].id : null,
+  );
+  const selectedApp = useMemo(
+    () => apps?.find((a) => a.id === selectedAppId) ?? apps?.[0] ?? null,
+    [apps, selectedAppId],
+  );
   const { user, authenticated, getAccessToken } = usePrivy();
   const connectedWallet = user?.wallet?.address?.toLowerCase();
 
@@ -189,8 +208,58 @@ export default function TokenViewSection({
         </div>
       )}
 
-      {/* Tabs / Select Container */}
-      <div className="flex justify-end pr-4 md:pr-12 -mb-[21px] z-20">
+      {/* Tabs / Select Container — also hosts the multi-app chip bar on the
+          left side so the two pill rows share one visual line instead of
+          stacking. */}
+      <div className="flex items-center justify-between gap-3 pl-4 md:pl-12 pr-4 md:pr-12 -mb-[21px] z-20">
+        {/* Multi-app chips — left side. Renders only when 2+ apps exist AND
+            the App Preview tab is active; they're irrelevant when showing the
+            GeckoTerminal chart. */}
+        {hasMultipleApps && apps && activeTab === "preview" ? (
+          <div
+            role="tablist"
+            aria-label="Apps attached to this token"
+            className="flex gap-2 overflow-x-auto scrollbar-hide min-w-0"
+          >
+            {apps.map((app) => {
+              const active = selectedApp?.id === app.id;
+              return (
+                <button
+                  key={app.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSelectedAppId(app.id)}
+                  className={[
+                    "shrink-0 inline-flex items-center gap-2 pl-1 pr-4 py-1 rounded-full border transition-all duration-150 shadow-sm",
+                    active
+                      ? "bg-text text-bg border-text"
+                      : "bg-bg text-text border-border hover:border-gray-400",
+                  ].join(" ")}
+                >
+                  <span className="relative w-7 h-7 rounded-full overflow-hidden bg-white shrink-0">
+                    {app.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={app.imageUrl}
+                        alt=""
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="block w-full h-full bg-gradient-to-br from-gray-200 to-gray-300" />
+                    )}
+                  </span>
+                  <span className="text-sm font-medium whitespace-nowrap">
+                    {app.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <span />
+        )}
+
         {/* MOBILE: Custom Select (Visible below 'md') */}
         <div className="relative md:hidden w-48">
           <button
@@ -308,15 +377,55 @@ export default function TokenViewSection({
             </div>
           </div>
         ) : (
-          /* ── AppPreview: minidev build or external URL set ── */
+          /* ── Preview area: primary uses AppPreview (with build-status
+                 machinery), secondary uses a bare Safari-wrapped iframe. The
+                 outer container and inner wrapper MUST match AppPreview's
+                 structure exactly so switching chips doesn't change the
+                 Safari frame's vertical position. See AppPreview.tsx line 106
+                 for the source of the p-4 / max-w-5xl / rounded-border
+                 pattern we're mirroring here. ── */
           <div className="rounded-[2.25rem] h-[70vh] overflow-hidden bg-bg">
-            <AppPreview
-              url={localAppUrl || ""}
-              contractAddress={contractAddress}
-              minidevIdeaId={minidevIdeaId}
-              volume24h={volume24h}
-              tokenAdmin={tokenAdmin}
-            />
+            {selectedApp && !selectedApp.isPrimary ? (
+              <div className="w-full h-full p-4 rounded-[2.25rem] border overflow-hidden flex items-center justify-center bg-bg/50">
+                <div className="w-full max-w-5xl">
+                  <div className="w-full">
+                    {selectedApp.url ? (
+                      <Safari url={selectedApp.url} className="w-full mt-2">
+                        <div className="relative w-full h-full bg-white">
+                          <iframe
+                            // key forces remount when switching apps; avoids
+                            // stale state in the iframe from the previous one.
+                            key={selectedApp.id}
+                            title={selectedApp.name}
+                            src={selectedApp.url}
+                            className="w-full h-full border-none"
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                          />
+                        </div>
+                      </Safari>
+                    ) : (
+                      <Safari url="" className="w-full mt-2">
+                        <div className="flex items-center justify-center w-full h-full bg-bg text-text-muted text-sm">
+                          {selectedApp.minidevBuildStatus === "building"
+                            ? "Building…"
+                            : "No preview available yet"}
+                        </div>
+                      </Safari>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <AppPreview
+                url={selectedApp?.url || localAppUrl || ""}
+                contractAddress={contractAddress}
+                minidevIdeaId={minidevIdeaId}
+                volume24h={volume24h}
+                tokenAdmin={tokenAdmin}
+              />
+            )}
           </div>
         )}
       </div>

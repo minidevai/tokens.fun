@@ -1,5 +1,5 @@
-import { pgTable, text, timestamp, varchar, jsonb, boolean, integer, bigint } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { pgTable, text, timestamp, varchar, jsonb, boolean, integer, bigint, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
 
 // Users table - stores Privy authenticated users
 export const users = pgTable("users", {
@@ -194,6 +194,90 @@ export const deployedTokens = pgTable("deployed_tokens", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+// Token apps table - stores 0..N apps linked to a deployed token.
+// Introduced by the multi-app feature. During the rollback window the legacy
+// 1:1 app fields on `deployed_tokens` (appUrl, minidevIdeaId, minidevPreviewUrl,
+// customSlug, minidevBuildStatus, minidevSetupUrl) are kept in sync; once this
+// table is the authoritative source, a follow-up migration drops them.
+export const tokenApps = pgTable(
+  "token_apps",
+  {
+    id: text("id").primaryKey(), // uuid, generated server-side
+
+    // Cascade from the token. If a deployed_tokens row is hard-deleted (rare;
+    // Crystals prefers isActive soft-delete) every associated app row is dropped.
+    tokenAddress: varchar("token_address", { length: 42 })
+      .notNull()
+      .references(() => deployedTokens.tokenAddress, { onDelete: "cascade" }),
+
+    // Whichever user added this app. RESTRICT: do not allow a user delete to
+    // silently drop app rows. The backfill uses deployedTokens.userId for
+    // historical rows; future adds use the authenticated Privy wallet's userId.
+    addedByUserId: text("added_by_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+
+    // How this app was linked. "minidev" = generated via minidev-backend;
+    // "external" = creator pasted a URL to an app they built elsewhere.
+    source: varchar("source", { length: 20 }).notNull(),
+
+    // Display fields (shown on coin page and apps dashboard)
+    name: varchar("name", { length: 255 }).notNull(),
+    description: text("description"),
+    imageUrl: text("image_url"),
+
+    // Current displayable URL. Invariant: this is always the URL to show the
+    // user RIGHT NOW. For external apps it's the creator-provided URL. For
+    // minidev apps it's the preview URL during build, then the production URL
+    // after go-live. Matches the semantic of deployed_tokens.appUrl today.
+    url: text("url").notNull(),
+
+    // Minidev-specific (null for external apps). minidevProjectId is unique
+    // because the internal callback from minidev-backend keys updates by it;
+    // non-unique would make the write ambiguous if two rows ever collided.
+    minidevProjectId: text("minidev_project_id").unique(),
+    minidevPreviewUrl: text("minidev_preview_url"),
+    minidevBuildStatus: varchar("minidev_build_status", { length: 20 }),
+    minidevSetupUrl: text("minidev_setup_url"),
+    customSlug: text("custom_slug").unique(),
+
+    // Per-app go-live state (v1 ships per-app go-live — each app has its own
+    // production environment and API keys). isLive mirrors minidev-backend's
+    // webProjects.isLive for this specific app.
+    isLive: boolean("is_live").default(false).notNull(),
+
+    // Ordering. Display order is (isPrimary DESC, sortOrder ASC, createdAt ASC).
+    // Primary app = hero iframe on coin page; others render as image cards.
+    // NOTE: name is `isPrimary` (NOT `isFeatured`) to avoid collision with
+    // deployed_tokens.isFeatured which means "agent token vs app token."
+    isPrimary: boolean("is_primary").default(false).notNull(),
+    sortOrder: integer("sort_order").default(0).notNull(),
+
+    // Per-app Dune revenue tracking. Complements token-level tracking on
+    // deployed_tokens; creators can attribute revenue per app.
+    duneQueryIds: jsonb("dune_query_ids").$type<string[]>(),
+    duneRevenueColumn: text("dune_revenue_column"),
+    cachedRevenueUsd: text("cached_revenue_usd"),
+    duneLastFetchedAt: timestamp("dune_last_fetched_at"),
+
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    // Coin page read: list all apps for a token, primary first.
+    tokenAddressSortIdx: index("token_apps_token_address_sort_idx").on(
+      t.tokenAddress,
+      t.sortOrder,
+    ),
+    // Enforce one primary app per token. Partial index so non-primary rows
+    // never conflict. Must NOT be DEFERRABLE — the PATCH isPrimary flip is a
+    // two-step transaction that relies on statement-boundary enforcement.
+    onePrimaryPerTokenIdx: uniqueIndex("one_primary_per_token")
+      .on(t.tokenAddress)
+      .where(sql`is_primary = true`),
+  }),
+);
+
 // Referral codes table - stores user referral codes for fee sharing
 export const referralCodes = pgTable("referral_codes", {
   id: text("id").primaryKey(),
@@ -209,9 +293,21 @@ export const usersRelations = relations(users, ({ many, one }) => ({
   referralCode: one(referralCodes),
 }));
 
-export const deployedTokensRelations = relations(deployedTokens, ({ one }) => ({
+export const deployedTokensRelations = relations(deployedTokens, ({ one, many }) => ({
   user: one(users, {
     fields: [deployedTokens.userId],
+    references: [users.id],
+  }),
+  tokenApps: many(tokenApps),
+}));
+
+export const tokenAppsRelations = relations(tokenApps, ({ one }) => ({
+  token: one(deployedTokens, {
+    fields: [tokenApps.tokenAddress],
+    references: [deployedTokens.tokenAddress],
+  }),
+  addedBy: one(users, {
+    fields: [tokenApps.addedByUserId],
     references: [users.id],
   }),
 }));
@@ -228,5 +324,7 @@ export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type DeployedToken = typeof deployedTokens.$inferSelect;
 export type NewDeployedToken = typeof deployedTokens.$inferInsert;
+export type TokenApp = typeof tokenApps.$inferSelect;
+export type NewTokenApp = typeof tokenApps.$inferInsert;
 export type ReferralCode = typeof referralCodes.$inferSelect;
 export type NewReferralCode = typeof referralCodes.$inferInsert;

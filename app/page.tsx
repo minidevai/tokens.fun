@@ -6,8 +6,8 @@ import LeaderboardClient from "./leaderboard/LeaderboardClient";
 import { CardData } from "@/types/card";
 import { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
-import { deployedTokens, users } from "@/db/schema";
-import { desc, eq, and, or, isNull, sql } from "drizzle-orm";
+import { deployedTokens, tokenApps, users } from "@/db/schema";
+import { desc, eq, and, or, isNull, inArray, sql } from "drizzle-orm";
 import {
   getRevenueByWallet,
   getTotalPlatformRevenue,
@@ -147,6 +147,12 @@ function toLeaderboard(cards: CardData[]): Leaderboard[] {
     name: t.appName,
     symbol: t.symbol || "???",
     image: t.tokenImage,
+    token: {
+      address: t.tokenAddress || t.id,
+      symbol: t.symbol || "???",
+      name: t.appName,
+      image: t.tokenImage,
+    },
     creator: {
       handle: t.authorHandle || "anon",
       avatar: t.creatorAvatar || t.authorAvatar,
@@ -188,6 +194,58 @@ async function getLeaderboardTokens(
       .orderBy(orderByExpr)
       .limit(limit);
 
+    // Batch-load token_apps for all tokens in the result so we can fan each
+    // token out into one leaderboard row per attached app. Fallback to a
+    // single legacy-synthetic row when a token has no token_apps rows yet.
+    const tokenAddressesLower = rows.map((r) =>
+      r.token.tokenAddress.toLowerCase(),
+    );
+    const appsByTokenLower = new Map<
+      string,
+      Array<{
+        id: string;
+        name: string;
+        imageUrl: string | null;
+        isPrimary: boolean;
+        sortOrder: number;
+      }>
+    >();
+    if (tokenAddressesLower.length > 0) {
+      try {
+        const appRows = await db
+          .select({
+            id: tokenApps.id,
+            name: tokenApps.name,
+            imageUrl: tokenApps.imageUrl,
+            isPrimary: tokenApps.isPrimary,
+            sortOrder: tokenApps.sortOrder,
+            tokenAddressLower: sql<string>`lower(${tokenApps.tokenAddress})`,
+          })
+          .from(tokenApps)
+          .where(
+            inArray(
+              sql`lower(${tokenApps.tokenAddress})`,
+              tokenAddressesLower,
+            ),
+          )
+          .orderBy(
+            sql`${tokenApps.isPrimary} DESC`,
+            sql`${tokenApps.sortOrder} ASC`,
+            sql`${tokenApps.createdAt} ASC`,
+          );
+        for (const a of appRows) {
+          const list = appsByTokenLower.get(a.tokenAddressLower) ?? [];
+          list.push(a);
+          appsByTokenLower.set(a.tokenAddressLower, list);
+        }
+      } catch (appErr) {
+        console.warn(
+          "[homepage leaderboard] token_apps query failed — falling back to per-token rows:",
+          appErr,
+        );
+      }
+    }
+
     // Deduplicate social fetches across the 100 tokens
     const socialCache = new Map<string, Promise<any>>();
     const getSocial = (fc: string | null | undefined, tw: string | null | undefined) => {
@@ -222,27 +280,57 @@ async function getLeaderboardTokens(
           row.user?.avatarUrl ||
           undefined;
 
-        return {
-          id:     row.token.tokenAddress,
-          name:   row.token.name   || "Unknown Token",
+        const tokenInfo = {
+          address: row.token.tokenAddress,
           symbol: row.token.symbol || "TOKEN",
-          image:  row.token.imageUrl || undefined,
-          creator: {
-            handle:  row.token.creatorFarcasterUsername ||
-                     row.token.creatorTwitterHandle     || "anon",
-            // The restored full avatar fallback
-            avatar:  avatar,
-            address: row.token.tokenAdmin || row.token.tokenAddress || "",
-          },
+          name: row.token.name || "Unknown Token",
+          image: row.token.imageUrl || undefined,
+        };
+        const creator = {
+          handle:
+            row.token.creatorFarcasterUsername ||
+            row.token.creatorTwitterHandle ||
+            "anon",
+          avatar,
+          address: row.token.tokenAdmin || row.token.tokenAddress || "",
+        };
+        const metrics = {
           priceChange: { h1: 0, h6: 0, h24: change },
-          volume:    vol,
+          volume: vol,
           marketCap: mcap,
           revenue,
-        } as Leaderboard;
+        };
+
+        const apps = appsByTokenLower.get(
+          row.token.tokenAddress.toLowerCase(),
+        ) ?? [];
+
+        if (apps.length === 0) {
+          return [
+            {
+              id: row.token.tokenAddress,
+              name: tokenInfo.name,
+              symbol: tokenInfo.symbol,
+              image: tokenInfo.image,
+              token: tokenInfo,
+              creator,
+              ...metrics,
+            } satisfies Leaderboard,
+          ];
+        }
+        return apps.map<Leaderboard>((app) => ({
+          id: app.id,
+          name: app.name,
+          symbol: tokenInfo.symbol,
+          image: app.imageUrl ?? tokenInfo.image,
+          token: tokenInfo,
+          creator,
+          ...metrics,
+        }));
       })
     );
 
-    return leaderboardRows;
+    return leaderboardRows.flat();
   } catch (error) {
     console.error("Error fetching leaderboard tokens:", error);
     return [];

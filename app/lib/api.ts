@@ -1,5 +1,8 @@
 import type { CardData } from "@/types/card";
 import type { Leaderboard } from "@/types/leaderboard";
+import { db } from "@/db";
+import { tokenApps } from "@/db/schema";
+import { inArray, sql } from "drizzle-orm";
 
 /* -------------------------------------------------------------------------- */
 /*                              Type Definitions                               */
@@ -70,6 +73,12 @@ export function mapToLeaderboard(t: RawClankerToken): Leaderboard {
     name: t.name || "Unknown",
     symbol: t.symbol || "???",
     image: t.img_url || undefined,
+    token: {
+      address: t.contract_address,
+      symbol: t.symbol || "???",
+      name: t.name || "Unknown",
+      image: t.img_url || undefined,
+    },
     creator: {
       handle: user?.username || "anon",
       avatar: user?.pfp_url || undefined,
@@ -261,26 +270,121 @@ export async function getLeaderboardData(
     sortBy === "deployed-at" ? "revenue" :
     "volume";
   const tokens = await getOurTokens(100, isAgentFilter, dbSortBy);
-  return tokens.map((t: any) => ({
-    id: t.id,
-    name: t.appName,
-    symbol: t.symbol || "???",
-    image: t.tokenImage,
-    creator: {
+
+  // Fan out each token into one row per attached app. A token with 2+ apps
+  // produces 2+ leaderboard rows sharing the same token-level stats (token
+  // economics are shared across its apps in v1; per-app revenue attribution
+  // is a follow-up). Tokens with 0 rows in token_apps get a single synthetic
+  // row derived from their legacy 1:1 fields so they still appear on the
+  // board during the rollout window.
+  const tokenAddresses = tokens
+    .map((t: any) => (t.tokenAddress as string | undefined)?.toLowerCase())
+    .filter((a): a is string => Boolean(a));
+
+  let appsByTokenLower = new Map<
+    string,
+    Array<{
+      id: string;
+      name: string;
+      imageUrl: string | null;
+      isPrimary: boolean;
+      sortOrder: number;
+    }>
+  >();
+  if (tokenAddresses.length > 0) {
+    try {
+      const rows = await db
+        .select({
+          id: tokenApps.id,
+          name: tokenApps.name,
+          imageUrl: tokenApps.imageUrl,
+          isPrimary: tokenApps.isPrimary,
+          sortOrder: tokenApps.sortOrder,
+          tokenAddressLower: sql<string>`lower(${tokenApps.tokenAddress})`,
+        })
+        .from(tokenApps)
+        .where(
+          inArray(
+            sql`lower(${tokenApps.tokenAddress})`,
+            tokenAddresses,
+          ),
+        )
+        .orderBy(
+          sql`${tokenApps.isPrimary} DESC`,
+          sql`${tokenApps.sortOrder} ASC`,
+          sql`${tokenApps.createdAt} ASC`,
+        );
+      for (const r of rows) {
+        const list = appsByTokenLower.get(r.tokenAddressLower) ?? [];
+        list.push(r);
+        appsByTokenLower.set(r.tokenAddressLower, list);
+      }
+    } catch (err) {
+      // If the table is missing or the query errors, fall back to
+      // legacy-synthetic rows only. Leaderboard must not break.
+      console.warn(
+        "[leaderboard] token_apps batch query failed — falling back to per-token rows:",
+        err,
+      );
+      appsByTokenLower = new Map();
+    }
+  }
+
+  const out: Leaderboard[] = [];
+  for (const t of tokens as any[]) {
+    const tokenAddrLower = (t.tokenAddress as string | undefined)?.toLowerCase();
+    const apps = tokenAddrLower
+      ? appsByTokenLower.get(tokenAddrLower) ?? []
+      : [];
+
+    const baseTokenInfo = {
+      address: t.tokenAddress,
+      symbol: t.symbol || "???",
+      name: t.appName,
+      image: t.tokenImage as string | undefined,
+    };
+    const baseCreator = {
       handle: t.authorHandle || "anon",
       avatar: t.creatorAvatar || t.authorAvatar,
-      // Use tokenAdmin (creator/fee recipient) as the address
       address: t.tokenAdmin || t.tokenAddress || "",
-    },
-    priceChange: {
-      h1: t.marketData?.priceChange?.h1 || 0,
-      h6: t.marketData?.priceChange?.h6 || 0,
-      h24: t.marketData?.priceChange?.h24 || 0,
-    },
-    volume: t.marketData?.volume?.h24 || 0,
-    marketCap: t.marketData?.marketCap || 0,
-    revenue: t.revenue || 0,
-  }));
+    };
+    const baseMetrics = {
+      priceChange: {
+        h1: t.marketData?.priceChange?.h1 || 0,
+        h6: t.marketData?.priceChange?.h6 || 0,
+        h24: t.marketData?.priceChange?.h24 || 0,
+      },
+      volume: t.marketData?.volume?.h24 || 0,
+      marketCap: t.marketData?.marketCap || 0,
+      revenue: t.revenue || 0,
+    };
+
+    if (apps.length === 0) {
+      // Legacy synthetic row: the token IS the app for now.
+      out.push({
+        id: t.id,
+        name: t.appName,
+        symbol: t.symbol || "???",
+        image: t.tokenImage,
+        token: baseTokenInfo,
+        creator: baseCreator,
+        ...baseMetrics,
+      });
+    } else {
+      for (const app of apps) {
+        out.push({
+          id: app.id,
+          name: app.name,
+          symbol: baseTokenInfo.symbol,
+          image: app.imageUrl ?? t.tokenImage,
+          token: baseTokenInfo,
+          creator: baseCreator,
+          ...baseMetrics,
+        });
+      }
+    }
+  }
+  return out;
 }
 
 export async function getTokenByAddress(

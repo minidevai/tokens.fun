@@ -243,17 +243,17 @@ export default function LeaderboardClient({
                 return (
                   <tr
                     key={token.id}
-                    onClick={() => handleTokenClick(token.id)}
-                    onMouseEnter={() => handleTokenHover(token.id)}
+                    onClick={() => handleTokenClick(token.token.address)}
+                    onMouseEnter={() => handleTokenHover(token.token.address)}
                     className={`transition-all duration-150 group cursor-pointer relative select-none ${
-                      loadingTokenId === token.id
+                      loadingTokenId === token.token.address
                         ? "bg-primary/5 opacity-75"
                         : "hover:bg-bg-secondary/40 active:bg-bg-secondary/70 active:scale-[0.998]"
                     }`}
                   >
                     <td className="py-4 text-center">
                       <div className="flex justify-center items-center relative">
-                        {loadingTokenId === token.id ? (
+                        {loadingTokenId === token.token.address ? (
                           <FiLoader className="w-4 h-4 animate-spin text-primary" />
                         ) : position === 1 ? (
                           <Image src="/images/gold.png"   alt="1st place" width={24} height={24} />
@@ -282,11 +282,31 @@ export default function LeaderboardClient({
                           </div>
                         )}
                         <div className="truncate">
-                          <div className={`font-bold text-sm truncate transition-colors ${loadingTokenId === token.id ? "text-primary" : ""}`}>
+                          <div className={`font-bold text-sm truncate transition-colors ${loadingTokenId === token.token.address ? "text-primary" : ""}`}>
                             {token.name}
                           </div>
-                          <div className="text-xs text-text-subtle uppercase truncate">
-                            {token.symbol}
+                          {/* Linked-token pill: shows which coin this app is
+                              attached to. When the app name matches the token
+                              name (legacy synthetic rows), just show the
+                              ticker; when they differ (multi-app tokens),
+                              show the full "on TICKER" label so it's clear
+                              which coin the app is anchored to. */}
+                          <div className="text-xs text-text-subtle uppercase truncate flex items-center gap-1">
+                            {token.name === token.token.name ? (
+                              <span>{token.symbol}</span>
+                            ) : (
+                              <>
+                                <span className="opacity-60 lowercase tracking-normal">on</span>
+                                {token.token.image ? (
+                                  <img
+                                    src={token.token.image}
+                                    className="w-3 h-3 rounded-full object-cover"
+                                    alt=""
+                                  />
+                                ) : null}
+                                <span>{token.token.symbol}</span>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
