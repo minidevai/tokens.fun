@@ -1,21 +1,16 @@
 import Navbar from "@/components/NavBar";
 import Footer from "@/components/Footer";
 import LeaderboardClient from "./LeaderboardClient";
-import { getLeaderboardData } from "@/app/lib/api";
+import { getLeaderboardTokens } from "@/lib/server/leaderboard-read-model";
+
+export const revalidate = 60;
 
 export default async function LeaderboardPage() {
-  // Fetch all data on the server using getLeaderboardData
-  const [volData, mcapData, recentData] = await Promise.all([
-    getLeaderboardData("tx-h24"),
-    getLeaderboardData("market-cap"),
-    getLeaderboardData("deployed-at"),
+  const [tokensByVolume, tokensByMarketCap, tokensByRevenue] = await Promise.all([
+    getLeaderboardTokens({ limit: 100, isAgentToken: false, sortBy: "volume" }),
+    getLeaderboardTokens({ limit: 100, isAgentToken: false, sortBy: "marketCap" }),
+    getLeaderboardTokens({ limit: 100, isAgentToken: false, sortBy: "revenue" }),
   ]);
-
-  const initialData = {
-    "tx-h24": volData,
-    "market-cap": mcapData,
-    "deployed-at": recentData,
-  };
 
   return (
     <div className="min-h-screen w-full bg-bg">
@@ -27,7 +22,11 @@ export default async function LeaderboardPage() {
 
         <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-bg shadow-sm overflow-hidden">
           <div className="p-4 sm:p-8">
-            <LeaderboardClient initialData={initialData} />
+            <LeaderboardClient
+              tokensByVolume={tokensByVolume}
+              tokensByMarketCap={tokensByMarketCap}
+              tokensByRevenue={tokensByRevenue}
+            />
           </div>
         </div>
       </main>

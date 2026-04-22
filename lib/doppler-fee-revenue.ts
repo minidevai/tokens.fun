@@ -392,16 +392,34 @@ export async function getGrossPendingPoolFees({
   }
 }
 
+async function getEthPriceUsdForRefresh(): Promise<number> {
+  try {
+    const res = await fetch(
+      "https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd",
+      { next: { revalidate: 300 } },
+    );
+    if (!res.ok) return 0;
+    const data = await res.json();
+    return Number(data?.ethereum?.usd) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 export async function refreshDopplerFeeRevenue() {
   const tokens = await db
     .select({
       id: deployedTokens.id,
+      tokenAddress: deployedTokens.tokenAddress,
+      pairedToken: deployedTokens.pairedToken,
       poolId: deployedTokens.poolId,
       blockNumber: deployedTokens.blockNumber,
+      cachedPriceUsd: deployedTokens.cachedPriceUsd,
     })
     .from(deployedTokens)
     .where(isNotNull(deployedTokens.poolId));
 
+  const ethPriceUsd = await getEthPriceUsdForRefresh();
   const fetchedAt = new Date();
   let updated = 0;
   let zeroed = 0;
@@ -412,12 +430,24 @@ export async function refreshDopplerFeeRevenue() {
       fromBlock: token.blockNumber ?? null,
     });
 
+    const fees = mapPoolFeesToTokenSides({
+      tokenAddress: token.tokenAddress,
+      pairedToken: token.pairedToken,
+      fees0Raw: collected.collectedFees0Raw,
+      fees1Raw: collected.collectedFees1Raw,
+    });
+
+    const tokenPriceUsd = Number(token.cachedPriceUsd || "0");
+    const tokenFees = Number(BigInt(fees.tokenFeesRaw)) / 1e18;
+    const wethFees = Number(BigInt(fees.wethFeesRaw)) / 1e18;
+    const revenueUsd = tokenFees * tokenPriceUsd + wethFees * ethPriceUsd;
+
     await db
       .update(deployedTokens)
       .set({
         dopplerCollectedFees0Raw: collected.collectedFees0Raw,
         dopplerCollectedFees1Raw: collected.collectedFees1Raw,
-        dopplerCollectedRevenueUsd: null,
+        dopplerCollectedRevenueUsd: revenueUsd > 0 ? revenueUsd.toString() : null,
         dopplerCollectCount: collected.collectCount,
         dopplerLastCollectedAt: collected.lastCollectAt,
         dopplerFeeLastFetchedAt: fetchedAt,

@@ -12,7 +12,7 @@ import {
 } from "react-icons/fi";
 import { IoChevronDown, IoChevronUp, IoWallet } from "react-icons/io5";
 import { executeBaseSwap, getBaseQuote } from "@/app/lib/uniswap/baseSwap";
-import type { SwapTokenInfo } from "@/app/providers/ModalProvider";
+import type { SwapTokenInfo } from "@/types/trade";
 import { ethers } from "ethers";
 import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 import { ReportIssueModal } from "./ReportIssueModal";

@@ -1,12 +1,24 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState, useEffect, useMemo } from "react";
 import { usePrivy } from "@privy-io/react-auth";
-import GeckoTerminal from "@/components/GeckoTerminal";
-import AppPreview from "@/components/AppPreview";
 import { Safari } from "@/components/ui/safari";
 import { ChevronDown } from "lucide-react";
 import type { TokenAppSummary } from "@/components/TokenAppsGallery";
+
+const panelLoadingClass =
+  "h-[70vh] flex items-center justify-center rounded-[2.25rem] border border-border bg-bg text-sm text-text-muted";
+
+const GeckoTerminal = dynamic(() => import("@/components/GeckoTerminal"), {
+  ssr: false,
+  loading: () => <div className={panelLoadingClass}>Loading chart...</div>,
+});
+
+const AppPreview = dynamic(() => import("@/components/AppPreview"), {
+  ssr: false,
+  loading: () => <div className={panelLoadingClass}>Loading preview...</div>,
+});
 
 const VOLUME_REFRESH_MS = 2 * 60 * 1000;
 
