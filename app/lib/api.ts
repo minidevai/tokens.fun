@@ -161,10 +161,14 @@ export async function getSocialProfile(farcasterUsername?: string, twitterHandle
   }
 }
 
-export async function getOurTokens(limit: number = 20, isAgentToken?: boolean): Promise<CardData[]> {
+export async function getOurTokens(
+  limit: number = 20,
+  isAgentToken?: boolean,
+  sortBy: "volume" | "marketCap" | "revenue" | "recent" = "recent",
+): Promise<CardData[]> {
   try {
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
-    const params = new URLSearchParams({ limit: String(limit) });
+    const params = new URLSearchParams({ limit: String(limit), sortBy });
     if (isAgentToken !== undefined) {
       params.set('isAgentToken', String(isAgentToken));
     }
@@ -221,6 +225,7 @@ export async function getOurTokens(limit: number = 20, isAgentToken?: boolean): 
           marketData: market,
           // Include tokenAdmin for leaderboard creator address
           tokenAdmin: t.tokenAdmin,
+          revenue: t.revenue || 0,
           // Creator social fields
           creatorFarcasterUsername: t.creatorFarcasterUsername,
           creatorTwitterHandle: t.creatorTwitterHandle,
@@ -249,10 +254,13 @@ export async function getTokens(
 export async function getLeaderboardData(
   sortBy: TokenSortOption
 ): Promise<Leaderboard[]> {
-  // Filter by isAgentToken based on sortBy
-  const isAgentFilter = sortBy === "tx-h24-agents" ? true : 
+  const isAgentFilter = sortBy === "tx-h24-agents" ? true :
                         sortBy === "tx-h24" ? false : undefined;
-  const tokens = await getOurTokens(20, isAgentFilter);
+  const dbSortBy =
+    sortBy === "market-cap" ? "marketCap" :
+    sortBy === "deployed-at" ? "revenue" :
+    "volume";
+  const tokens = await getOurTokens(100, isAgentFilter, dbSortBy);
   return tokens.map((t: any) => ({
     id: t.id,
     name: t.appName,
