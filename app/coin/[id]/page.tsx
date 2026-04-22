@@ -5,9 +5,7 @@ import Navbar from "@/components/NavBar";
 import { notFound } from "next/navigation";
 import { FiArrowUpRight } from "react-icons/fi";
 import TokenViewSection from "@/components/TokenViewSection";
-import TokenAppsGallery, {
-  type TokenAppSummary,
-} from "@/components/TokenAppsGallery";
+import { type TokenAppSummary } from "@/components/TokenAppsGallery";
 import type { TokenDetails } from "@/components/CoinDetailsPage";
 import { Metadata } from "next";
 import { getRevenueByWallet } from "@/lib/dune-revenue";
@@ -432,10 +430,8 @@ export default async function CoinPage({ params }: Props) {
             tokenSource={token.tokenSource}
             tokenAdmin={token.tokenAdmin}
             volume24h={volume24h}
+            apps={apps}
           />
-          {/* Renders null when fewer than 2 apps exist — single-app tokens
-              look identical to today. */}
-          <TokenAppsGallery apps={apps} tokenAddress={token.tokenAddress} />
         </section>
       </main>
     </div>
