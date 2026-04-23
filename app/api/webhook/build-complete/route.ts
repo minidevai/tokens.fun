@@ -105,9 +105,19 @@ export async function POST(request: NextRequest) {
     if (existingApp) {
       const currentRank = STATUS_RANK[existingApp.minidevBuildStatus ?? "pending"] ?? 0;
       const incomingRank = STATUS_RANK[status] ?? 0;
-      const isTerminalFail = status === "failed";
+      // `failed` can only apply to apps that haven't yet reached a finished
+      // state. Once an app is `completed` or `live`, a late `failed` webhook
+      // (retry from minidev, out-of-order delivery) must be dropped — otherwise
+      // a live app regresses to minidevBuildStatus='failed' and the admin UI
+      // hides it as broken. The forward-only rank check already handles
+      // non-failed transitions; here we gate `failed` explicitly.
+      const currentIsFinished =
+        existingApp.minidevBuildStatus === "completed" ||
+        existingApp.minidevBuildStatus === "live";
       const canAdvance =
-        isTerminalFail || incomingRank >= currentRank;
+        status === "failed"
+          ? !currentIsFinished
+          : incomingRank >= currentRank;
 
       if (!canAdvance) {
         console.warn(
@@ -127,7 +137,13 @@ export async function POST(request: NextRequest) {
         if (appUrl) appUpdate.url = appUrl;
         else if (previewUrl && !existingApp.url) appUpdate.url = previewUrl;
 
-        if (status === "live" || status === "completed") appUpdate.isLive = true;
+        // Only treat `live` as the creator-owned production state. `completed`
+        // is a pre-live finished-build state — the existing token flow at
+        // /coin/[id]/go-live treats it the same way. Flipping isLive on
+        // `completed` would hide the admin's Go Live button while the app is
+        // still on platform keys, and the AppGoLiveForm polling would
+        // redirect the creator too early.
+        if (status === "live") appUpdate.isLive = true;
 
         appResult = await db
           .update(tokenApps)

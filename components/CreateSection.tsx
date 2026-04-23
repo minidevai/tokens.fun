@@ -123,6 +123,42 @@ export default function CreateSection({
   >(isImportMode ? "app" : "none");
   const [agreedToTerms, setAgreedToTerms] = useState(false);
 
+  // Load the signed-in user's tokens when the Import flow activates and
+  // they start considering "attach to existing" as a target. Cheap enough
+  // to fetch eagerly — one indexed query for ≤50 tokens. Guarded by
+  // authenticated so we don't hammer the endpoint for anonymous viewers.
+  useEffect(() => {
+    if (!isImportMode || !authenticated) return;
+    let cancelled = false;
+    setLoadingMyTokens(true);
+    (async () => {
+      try {
+        const token = await getAccessToken();
+        const res = await fetch("/api/v1/users/me/tokens", {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          tokens?: Array<{
+            tokenAddress: string;
+            name: string;
+            symbol: string;
+            imageUrl: string | null;
+          }>;
+        };
+        if (!cancelled) setMyTokens(data.tokens ?? []);
+      } catch {
+        /* surface only via empty dropdown */
+      } finally {
+        if (!cancelled) setLoadingMyTokens(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isImportMode, authenticated, getAccessToken]);
+
   useEffect(() => {
     if (isImportMode) return; // already set via initial state
     const section = localStorage.getItem("privy_oauth_return_section");
@@ -142,15 +178,56 @@ export default function CreateSection({
   }, [activeSection]);
 
   // App Section State
+  // Initial value for import mode was renamed to "Import my app" in PR #44
+  // (lamak's profile/header refactor); everywhere else in this file now
+  // compares against "Import my app". Left as the old string, the import
+  // flow silently falls into the generic validation branch and Next stays
+  // disabled.
   const [appType, setAppType] = useState(
-    isImportMode ? "Import existing app" : "Build it for me",
+    isImportMode ? "Import my app" : "Build it for me",
   );
+  // Import-flow target. Three paths:
+  //   "new"       — launch a fresh token alongside the app (default).
+  //   "existing"  — attach the app to one of the user's previously-
+  //                 deployed tokens on tokens.fun (dropdown).
+  //   "external"  — import any Base-chain token by contract address
+  //                 (Clanker, doppler, etc — same model as MINI), then
+  //                 attach the app to that newly-imported row.
+  const [importTarget, setImportTarget] = useState<
+    "new" | "existing" | "external"
+  >("new");
+  const [selectedExistingToken, setSelectedExistingToken] = useState<string>("");
+  const [myTokens, setMyTokens] = useState<
+    Array<{
+      tokenAddress: string;
+      name: string;
+      symbol: string;
+      imageUrl: string | null;
+    }>
+  >([]);
+  const [loadingMyTokens, setLoadingMyTokens] = useState(false);
+  // External token import by address (Clanker / doppler / any Base token).
+  const [externalAddressInput, setExternalAddressInput] = useState("");
+  const [externalPreview, setExternalPreview] = useState<{
+    tokenAddress: string;
+    name: string;
+    symbol: string;
+    imageUrl: string | null;
+  } | null>(null);
+  const [externalLoading, setExternalLoading] = useState(false);
+  const [externalError, setExternalError] = useState<string | null>(null);
   const [buildMethod, setBuildMethod] = useState<"prompt" | "template" | "">(
     "",
   );
   const [appName, setAppName] = useState("");
   const [appIdea, setAppIdea] = useState("");
-  const [audience, setAudience] = useState("");
+  // The "Audience" selector (Agents & Humans / Agents Only) was removed
+  // from the UI but the downstream payload and canProceed() validation
+  // still reference this value. Default to a sensible preset so Next can
+  // unlock and minidev-backend receives a non-empty audience in the
+  // generation request. When the Audience UI is reintroduced, swap this
+  // back to "".
+  const [audience, setAudience] = useState("Agents & Humans");
 
   // App Section: Scratch (Template)
   const [template, setTemplate] = useState("");
@@ -502,8 +579,20 @@ export default function CreateSection({
             return false;
         }
       } else {
-        if (!appName || !appIdea || !category || !appUrl)
-          return false;
+        // Import my app. Three sub-paths:
+        //   - "new":      launch a fresh token → need the token-level
+        //                 fields (category, etc) as before.
+        //   - "existing": attach to an existing tokens.fun coin → require
+        //                 the creator to have picked one.
+        //   - "external": import any Base token by address → the Fetch
+        //                 button seeds selectedExistingToken; we require
+        //                 it to be populated before proceeding.
+        if (!appName || !appIdea || !appUrl) return false;
+        if (importTarget === "existing" || importTarget === "external") {
+          if (!selectedExistingToken) return false;
+        } else {
+          if (!category) return false;
+        }
       }
     }
     if (activeSection === "app") {
@@ -518,7 +607,7 @@ export default function CreateSection({
     if (activeSection === "revenue") {
       // If a Dune query ID is provided, the column name is required
       if (
-        appType === "Import existing app" &&
+        appType === "Import my app" &&
         duneQueryIds.trim() &&
         !duneRevenueColumn.trim()
       ) {
@@ -591,9 +680,99 @@ export default function CreateSection({
     }
   };
 
+  /**
+   * Attach-to-existing-token path for the Import flow. Skips token
+   * deployment entirely and writes a single token_apps row via the
+   * creator-gated POST endpoint we already built. Returns the user to the
+   * target coin page, where the new app appears as a chip in the hero.
+   */
+  const handleAttachToExisting = async () => {
+    if (!authenticated || !wallets.length) {
+      login();
+      return;
+    }
+    if (!selectedExistingToken) {
+      focusFirstEmptyField();
+      return;
+    }
+    if (!appName || !appUrl) {
+      focusFirstEmptyField();
+      return;
+    }
+
+    setLaunching(true);
+    setLaunchError(null);
+
+    try {
+      const authToken = await getAccessToken();
+      const res = await fetch(
+        `/api/v1/coin/${selectedExistingToken}/apps`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
+          body: JSON.stringify({
+            type: "external",
+            name: appName.trim(),
+            url: appUrl.trim(),
+            imageUrl: appIconUrl || undefined,
+            description: appIdea?.trim() || undefined,
+          }),
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLaunchError(
+          data.error || `Failed to attach app (HTTP ${res.status})`,
+        );
+        setLaunching(false);
+        return;
+      }
+      // Clear the local draft so subsequent visits don't pre-fill with
+      // the just-attached app's data.
+      try {
+        clearDraft();
+      } catch {
+        /* ignore */
+      }
+      router.push(`/coin/${selectedExistingToken}`);
+    } catch (err) {
+      setLaunchError(
+        err instanceof Error ? err.message : "Failed to attach app",
+      );
+      setLaunching(false);
+    }
+  };
+
   const handleLaunch = async () => {
     if (!authenticated || !wallets.length) {
       login();
+      return;
+    }
+
+    // Attach-to-existing and attach-to-external short-circuit the full
+    // token-deploy flow. These paths pass through the same wizard (app,
+    // socials, revenue, token summary) so creators review what they're
+    // attaching, but no on-chain deploy happens; handleAttachToExisting
+    // writes a token_apps row against the existing / just-imported token.
+    if (
+      appType === "Import my app" &&
+      (importTarget === "existing" || importTarget === "external")
+    ) {
+      if (!agreedToTerms) {
+        focusFirstEmptyField();
+        return;
+      }
+      if (!farcasterAccount && !twitterAccount) {
+        setLaunchError(
+          "Connect Farcaster or X on the Socials step before launching.",
+        );
+        setActiveSection("socials");
+        return;
+      }
+      await handleAttachToExisting();
       return;
     }
 
@@ -607,7 +786,7 @@ export default function CreateSection({
       (appType === "Build it for me" &&
         buildMethod === "template" &&
         (!appPrompt || !template || !audience)) ||
-      (appType === "Import existing app" && !appUrl) ||
+      (appType === "Import my app" && !appUrl) ||
       (appType === "Build it for me" &&
         buildMethod === "prompt" &&
         (!appIdea || !appPrompt))
@@ -708,7 +887,7 @@ export default function CreateSection({
       if (tokenFarcaster) socialUrls.push(tokenFarcaster);
 
       const parsedDuneQueryIds =
-        appType === "Import existing app" && duneQueryIds.trim()
+        appType === "Import my app" && duneQueryIds.trim()
           ? [duneQueryIds.trim()]
           : undefined;
 
@@ -776,14 +955,14 @@ export default function CreateSection({
         creatorTwitterHandle: twitterAccount?.username || undefined,
         creatorTwitterUserId: twitterAccount?.subject || undefined,
         category: category || template || undefined,
-        tokenSource: appType === "Import existing app" ? "external" : "minidev",
+        tokenSource: appType === "Import my app" ? "external" : "minidev",
         appUrl:
-          appType === "Import existing app" && appUrl.trim()
+          appType === "Import my app" && appUrl.trim()
             ? appUrl.trim()
             : undefined,
         duneQueryIds: parsedDuneQueryIds,
         duneRevenueColumn:
-          appType === "Import existing app" && duneRevenueColumn.trim()
+          appType === "Import my app" && duneRevenueColumn.trim()
             ? duneRevenueColumn.trim()
             : undefined,
         customSlug:
@@ -872,7 +1051,10 @@ export default function CreateSection({
       setAppIconPreview("");
       setAppIconUrl("");
       setTemplate("");
-      setAudience("");
+      // Keep audience at its default (see useState init). Resetting to ""
+      // would re-lock Next when the form is cleared, because the UI no
+      // longer collects audience but canProceed still checks it.
+      setAudience("Agents & Humans");
       setAppUrl("");
       setCategory("");
       setDuneQueryIds("");
@@ -976,7 +1158,7 @@ export default function CreateSection({
 
                 <button
                   onClick={() => {
-                    setAppType("Import existing app");
+                    setAppType("Import my app");
                     setActiveSection("app");
                   }}
                   className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-bg-secondary hover:border-gray-400 transition-all duration-300"
@@ -984,13 +1166,13 @@ export default function CreateSection({
                   <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-bg border border-border">
                     <img
                       src="/images/import_icon.png"
-                      alt="Import existing app"
+                      alt="Import my app"
                       className="w-8 h-8"
                     />
                   </div>
                   <div className="max-w-[280px]">
                     <h4 className="font-bold text-xl text-text">
-                      Import existing app
+                      Import my app
                     </h4>
                     <p className="text-sm text-text-muted mt-3 leading-relaxed">
                       Bring your live app, landing page, or demo and turn it
@@ -1384,8 +1566,263 @@ export default function CreateSection({
                           </>
                         )}
 
-                      {appType === "Import existing app" && (
+                      {appType === "Import my app" && (
                         <>
+                          {/* Import target selector. Three paths:
+                              - new: launch a fresh coin alongside the app.
+                              - existing: attach to one of your tokens.fun
+                                coins (dropdown from GET /users/me/tokens).
+                              - external: import ANY Base-chain token by
+                                contract address (Clanker / doppler / etc)
+                                via POST /tokens/import, then attach. */}
+                          <div className="space-y-1.5">
+                            <FieldLabel label="Where should this app live?" required />
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setImportTarget("new");
+                                  setExternalPreview(null);
+                                  setExternalError(null);
+                                }}
+                                className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
+                                  importTarget === "new"
+                                    ? "bg-[#34C759]/10 border-primary text-primary"
+                                    : "bg-bg-secondary border-border text-text-muted hover:border-gray-400"
+                                }`}
+                              >
+                                <div className="font-semibold">Launch a new token</div>
+                                <div className="text-[11px] opacity-80 mt-0.5">
+                                  Deploy a fresh coin.
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setImportTarget("existing");
+                                  setExternalPreview(null);
+                                  setExternalError(null);
+                                }}
+                                className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
+                                  importTarget === "existing"
+                                    ? "bg-[#34C759]/10 border-primary text-primary"
+                                    : "bg-bg-secondary border-border text-text-muted hover:border-gray-400"
+                                }`}
+                              >
+                                <div className="font-semibold">Your tokens.fun token</div>
+                                <div className="text-[11px] opacity-80 mt-0.5">
+                                  Pick one you&apos;ve launched here.
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setImportTarget("external");
+                                  setSelectedExistingToken("");
+                                }}
+                                className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
+                                  importTarget === "external"
+                                    ? "bg-[#34C759]/10 border-primary text-primary"
+                                    : "bg-bg-secondary border-border text-text-muted hover:border-gray-400"
+                                }`}
+                              >
+                                <div className="font-semibold">Import by address</div>
+                                <div className="text-[11px] opacity-80 mt-0.5">
+                                  Clanker, doppler — any Base token.
+                                </div>
+                              </button>
+                            </div>
+                          </div>
+
+                          {importTarget === "existing" && (
+                            <div className="space-y-1.5">
+                              <FieldLabel label="Your tokens" required />
+                              {loadingMyTokens ? (
+                                <div className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-sm text-text-muted">
+                                  Loading your tokens…
+                                </div>
+                              ) : myTokens.length === 0 ? (
+                                <div className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-sm text-text-muted">
+                                  You haven&apos;t launched any tokens yet. Switch to
+                                  &quot;Launch a new token&quot; or &quot;Import by
+                                  address&quot;.
+                                </div>
+                              ) : (
+                                <select
+                                  value={selectedExistingToken}
+                                  onChange={(e) => setSelectedExistingToken(e.target.value)}
+                                  className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-sm text-text focus:outline-none focus:border-gray-400"
+                                >
+                                  <option value="">Pick a token…</option>
+                                  {myTokens.map((t) => (
+                                    <option key={t.tokenAddress} value={t.tokenAddress}>
+                                      {t.name} ({t.symbol})
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                              <p className="text-xs text-text-muted/50 mt-1">
+                                The app will be added under this token and show up
+                                on its coin page alongside any existing apps.
+                              </p>
+                            </div>
+                          )}
+
+                          {importTarget === "external" && (
+                            <div className="space-y-1.5">
+                              <FieldLabel label="Token contract address" required />
+                              <div className="flex gap-2">
+                                <input
+                                  type="text"
+                                  placeholder="0x..."
+                                  value={externalAddressInput}
+                                  onChange={(e) => {
+                                    const next = e.target.value.trim();
+                                    setExternalAddressInput(next);
+                                    setExternalError(null);
+                                    // If the user edits the address after a
+                                    // prior successful fetch, the old
+                                    // selectedExistingToken no longer matches
+                                    // what's in the field. Clearing it here
+                                    // prevents a silent wrong-token attach if
+                                    // the user never re-fetches (or a
+                                    // re-fetch fails) — canProceed() will
+                                    // block Next until a new Fetch succeeds.
+                                    if (
+                                      externalPreview &&
+                                      next.toLowerCase() !==
+                                        externalPreview.tokenAddress.toLowerCase()
+                                    ) {
+                                      setExternalPreview(null);
+                                      setSelectedExistingToken("");
+                                    }
+                                  }}
+                                  className="flex-1 px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all font-mono"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={
+                                    externalLoading ||
+                                    !/^0x[0-9a-fA-F]{40}$/.test(externalAddressInput)
+                                  }
+                                  onClick={async () => {
+                                    setExternalLoading(true);
+                                    setExternalError(null);
+                                    // Drop any prior fetch result before
+                                    // kicking off a new one. If this fetch
+                                    // fails, we must not leave a stale
+                                    // selectedExistingToken from the
+                                    // previous success — that would silently
+                                    // attach the app to the wrong token.
+                                    setExternalPreview(null);
+                                    setSelectedExistingToken("");
+                                    try {
+                                      const authToken = await getAccessToken();
+                                      const res = await fetch(
+                                        "/api/v1/tokens/import",
+                                        {
+                                          method: "POST",
+                                          headers: {
+                                            "Content-Type": "application/json",
+                                            ...(authToken
+                                              ? {
+                                                  Authorization: `Bearer ${authToken}`,
+                                                }
+                                              : {}),
+                                          },
+                                          body: JSON.stringify({
+                                            tokenAddress: externalAddressInput,
+                                          }),
+                                        },
+                                      );
+                                      const data = await res.json().catch(() => ({}));
+                                      if (!res.ok) {
+                                        // 403 = caller's wallet isn't the on-chain
+                                        // deployer. Short, plain message — the
+                                        // deployer address is logged server-side
+                                        // (advanced users can check a block
+                                        // explorer if they need it).
+                                        if (res.status === 403) {
+                                          const label =
+                                            typeof data.name === "string" && data.name
+                                              ? typeof data.symbol === "string" && data.symbol
+                                                ? `${data.name} (${data.symbol})`
+                                                : data.name
+                                              : "this token";
+                                          setExternalError(
+                                            `This wallet didn't deploy ${label}. Only the deployer can attach apps to it — switch wallets and try again.`,
+                                          );
+                                        } else {
+                                          setExternalError(
+                                            data.error ||
+                                              `Failed to import token (HTTP ${res.status})`,
+                                          );
+                                        }
+                                        return;
+                                      }
+                                      // Success: seed the preview + wire
+                                      // the existing attach flow by setting
+                                      // selectedExistingToken to the newly-
+                                      // imported address.
+                                      setExternalPreview({
+                                        tokenAddress: data.tokenAddress,
+                                        name: data.name,
+                                        symbol: data.symbol,
+                                        imageUrl: data.imageUrl ?? null,
+                                      });
+                                      setSelectedExistingToken(data.tokenAddress);
+                                    } catch (err) {
+                                      setExternalError(
+                                        err instanceof Error
+                                          ? err.message
+                                          : "Failed to import token",
+                                      );
+                                    } finally {
+                                      setExternalLoading(false);
+                                    }
+                                  }}
+                                  className="px-5 py-3 rounded-2xl bg-text text-bg text-sm font-semibold disabled:opacity-50 transition-opacity"
+                                >
+                                  {externalLoading ? "Fetching…" : "Fetch"}
+                                </button>
+                              </div>
+                              {externalError ? (
+                                <p className="text-xs text-red-500">{externalError}</p>
+                              ) : null}
+                              {externalPreview ? (
+                                <div className="mt-2 flex items-center gap-3 p-3 rounded-2xl border border-primary/40 bg-[#34C759]/5">
+                                  <div className="relative w-10 h-10 rounded-xl overflow-hidden border border-border bg-white shrink-0">
+                                    {externalPreview.imageUrl ? (
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      <img
+                                        src={externalPreview.imageUrl}
+                                        alt={externalPreview.name}
+                                        className="w-full h-full object-cover"
+                                      />
+                                    ) : (
+                                      <div className="w-full h-full bg-gradient-to-br from-gray-100 to-gray-200" />
+                                    )}
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-sm font-semibold text-text truncate">
+                                      {externalPreview.name}
+                                    </div>
+                                    <div className="text-xs text-text-muted truncate">
+                                      {externalPreview.symbol} · imported
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : null}
+                              <p className="text-xs text-text-muted/50 mt-1">
+                                We&apos;ll fetch the token&apos;s name, ticker and
+                                image from on-chain data (via DexScreener).
+                              </p>
+                            </div>
+                          )}
+
+                          {/* Category only applies when launching a new token — for
+                              an attach, the existing token's category is reused. */}
+                          {importTarget === "new" && (
                           <div
                             className="space-y-1.5 relative"
                             id="field-category"
@@ -1442,6 +1879,7 @@ export default function CreateSection({
                               </div>
                             )}
                           </div>
+                          )}
                           <div className="space-y-1.5">
                             <FieldLabel label="App URL" required />
                             <input
@@ -1983,7 +2421,167 @@ export default function CreateSection({
                 </div>
               )}
 
-              {activeSection === "token" && (
+              {activeSection === "token" &&
+                appType === "Import my app" &&
+                (importTarget === "existing" || importTarget === "external") && (
+                  <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
+                    <div className="mb-8">
+                      <h2 className="text-3xl font-bold mb-2 text-text">
+                        Token
+                      </h2>
+                      <p className="text-sm text-text-muted">
+                        {importTarget === "existing"
+                          ? "You're attaching this app to a token you already launched on tokens.fun — no new token will be deployed."
+                          : "You're attaching this app to the imported token below. Details are pulled on-chain and read-only."}
+                      </p>
+                    </div>
+
+                    {(() => {
+                      const picked =
+                        importTarget === "existing"
+                          ? myTokens.find(
+                              (t) =>
+                                t.tokenAddress.toLowerCase() ===
+                                selectedExistingToken.toLowerCase(),
+                            )
+                          : externalPreview;
+                      if (!picked) {
+                        return (
+                          <div className="p-4 rounded-2xl border border-border bg-bg-secondary/40 text-sm text-text-muted">
+                            Go back to the App step and pick a token to attach
+                            to.
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="space-y-4">
+                          <div className="flex items-center gap-4 p-4 rounded-2xl border border-border bg-bg-secondary/40">
+                            {picked.imageUrl ? (
+                              <img
+                                src={picked.imageUrl}
+                                alt={picked.name}
+                                className="w-16 h-16 rounded-xl object-cover border border-border"
+                              />
+                            ) : (
+                              <div className="w-16 h-16 rounded-xl bg-bg-tertiary border border-border flex items-center justify-center text-xs text-text-muted">
+                                No image
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-bold uppercase tracking-widest text-text-muted">
+                                Token
+                              </p>
+                              <p className="text-sm font-bold text-text truncate">
+                                {picked.name}{" "}
+                                <span className="text-text-muted font-medium">
+                                  ({picked.symbol})
+                                </span>
+                              </p>
+                              <p className="text-[11px] font-mono text-text-muted truncate">
+                                {picked.tokenAddress}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                              <FieldLabel label="Token Name" />
+                              <input
+                                type="text"
+                                value={picked.name}
+                                readOnly
+                                className="w-full px-4 py-3 bg-bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-text-subtle cursor-not-allowed"
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <FieldLabel label="Ticker" />
+                              <input
+                                type="text"
+                                value={picked.symbol}
+                                readOnly
+                                className="w-full px-4 py-3 bg-bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-text-subtle cursor-not-allowed"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {launchError && (
+                      <div className="p-4 rounded-2xl border border-red-400/60 bg-red-400/10 text-sm text-red-500">
+                        {launchError}
+                      </div>
+                    )}
+
+                    <div className="p-6 rounded-[2rem] border border-[#34C759] space-y-4">
+                      <p className="text-sm text-text leading-relaxed">
+                        <span className="font-bold">
+                          <FaDiscord className="inline-block align-middle mb-0.5 mr-1" />{" "}
+                          Have any questions or need help?
+                        </span>{" "}
+                        Join our builder community on Discord — get support,
+                        share feedback, and connect with other token creators.{" "}
+                        <a
+                          href="https://community.tokens.fun"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="Discord community"
+                          className="inline-flex items-center font-bold underline underline-offset-2 decoration-1"
+                        >
+                          Join the community
+                          <TiArrowRightThick className="inline-block ml-1" />
+                        </a>
+                      </p>
+                    </div>
+
+                    <div className="flex items-start gap-3 text-left w-full mt-4">
+                      <input
+                        id="field-agreedToTerms"
+                        type="checkbox"
+                        checked={agreedToTerms}
+                        onChange={(e) => setAgreedToTerms(e.target.checked)}
+                        className="mt-1 h-4 w-4 accent-primary cursor-pointer shrink-0"
+                      />
+                      <label
+                        htmlFor="field-agreedToTerms"
+                        className="text-xs text-text-muted leading-relaxed cursor-pointer"
+                      >
+                        I have read and agree to the{" "}
+                        <a
+                          href="/token-creator-agreement"
+                          target="_blank"
+                          className="text-primary hover:underline"
+                        >
+                          Token Creator Agreement
+                        </a>{" "}
+                        and{" "}
+                        <a
+                          href="/risk-disclosure"
+                          target="_blank"
+                          className="text-primary hover:underline"
+                        >
+                          Risk Disclosure
+                        </a>
+                        .
+                      </label>
+                    </div>
+
+                    <button
+                      onClick={handleLaunch}
+                      disabled={launching || !agreedToTerms}
+                      className={`w-full mt-4 py-4 text-xl bg-primary text-white rounded-full font-bold shadow-lg transition-all hover:bg-primary-hover active:scale-[0.98] ${
+                        !agreedToTerms || launching ? "opacity-50" : ""
+                      }`}
+                    >
+                      {launching ? "Attaching…" : "Attach app"}
+                    </button>
+                  </div>
+                )}
+
+              {activeSection === "token" &&
+                !(
+                  appType === "Import my app" &&
+                  (importTarget === "existing" || importTarget === "external")
+                ) && (
                 <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                   <div className="mb-8">
                     <h2 className="text-3xl font-bold mb-2 text-text">Token</h2>
@@ -2571,7 +3169,7 @@ export default function CreateSection({
                         (appType === "Build it for me" &&
                           buildMethod === "template" &&
                           (!appPrompt || !template || !audience)) ||
-                        (appType === "Import existing app" && !appUrl)
+                        (appType === "Import my app" && !appUrl)
                           ? "opacity-50"
                           : ""
                       }`}

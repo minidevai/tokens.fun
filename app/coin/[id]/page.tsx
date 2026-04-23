@@ -14,6 +14,7 @@ import {
   getCachedMarketSnapshot,
   getCachedRevenueUsd,
   getTokenWithUserByAddress,
+  resolveDisplayRevenueUsd,
 } from "@/lib/server/token-read-model";
 import { db } from "@/db";
 import { tokenApps } from "@/db/schema";
@@ -117,8 +118,11 @@ export default async function CoinPage({ params }: Props) {
 
   const { token, user } = row;
   const market = getCachedMarketSnapshot(token);
-  const revenueUsd = getCachedRevenueUsd(token);
-  const [social, apps] = await Promise.all([
+  // Use resolveDisplayRevenueUsd (async) so MINI gets the platform-total
+  // Dune value instead of $0 from the per-row cache. Fires in parallel with
+  // the social + apps fetches to keep page TTFB flat.
+  const [revenueUsd, social, apps] = await Promise.all([
+    resolveDisplayRevenueUsd(token),
     getSocialProfile(
       token.creatorFarcasterUsername,
       token.creatorTwitterHandle,

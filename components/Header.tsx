@@ -35,15 +35,30 @@ export default function Header() {
             <p className="my-4 lg:my-5 px-1 text-sm md:text-lg text-text-muted">
               Launch a token for your app.
             </p>
-            <Link
-              href="/create?mode=import"
-              className="
-                inline-flex bg-primary text-bg font-semibold text-lg rounded-full 
-                py-3 md:py-4 px-8 md:px-10
-              "
-            >
-              Launch
-            </Link>
+            <div className="w-full flex justify-center items-center gap-4">
+              {/* Launch → the "build it for me" path (default /create flow). */}
+              <Link
+                href="/create"
+                className="
+                  inline-flex bg-primary border border-primary text-bg font-semibold text-lg rounded-full
+                  py-3 md:py-4 px-8 md:px-10
+                "
+              >
+                Launch
+              </Link>
+              {/* Import my app → the "I already have one" path. /create?mode=import
+                  is the existing query param Main wired up; using it so Header
+                  stays a server component (no router/onClick needed). */}
+              <Link
+                href="/create?mode=import"
+                className="
+                  inline-flex bg-bg text-text border border-border hover:border-gray-400 font-semibold text-lg rounded-full
+                  py-3 md:py-4 px-8 md:px-10
+                "
+              >
+                Import my app
+              </Link>
+            </div>
           </div>
         </div>
       </div>

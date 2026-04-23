@@ -39,6 +39,9 @@ export default React.memo(function Card({
     creatorAvatar,
     farcasterAvatarUrl,
     twitterAvatarUrl,
+    href,
+    builderHref,
+    linkedTokenImage,
   } = data ?? {};
 
   // Determine if we have social handles
@@ -77,7 +80,9 @@ export default React.memo(function Card({
       : "bg-gradient-to-br from-orange-400 to-orange-600";
 
   const navigate = () => {
-    router.push(`/coin/${id}`);
+    // href override lets app-centric cards route to /app/[appId] instead of
+    // /coin/[tokenAddress]. Fallback preserves the legacy per-token path.
+    router.push(href ?? `/coin/${id}`);
   };
 
   const copyToClipboard = async (text: string) => {
@@ -134,15 +139,32 @@ export default React.memo(function Card({
 
           <div className="flex flex-col justify-center min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-text truncate">
+              <h2 className="text-2xl font-bold text-text truncate">
                 {appName}
               </h2>
               {symbol && (
-                <span className="bg-gray-100 uppercase text-gray-600 border border-gray-200 px-2 py-0.5 text-xs font-bold rounded-full">
+                <span className="flex gap-1 bg-gray-100 uppercase text-gray-600 border border-gray-200 px-2 py-1 text-xs font-bold rounded-full">
+                  {/* Ticker pill shows the LINKED TOKEN's own image (which
+                      is fixed regardless of the app being displayed) so
+                      viewers can identify the backing coin visually.
+                      Falls back to tokenImage when linkedTokenImage is
+                      absent (legacy token-centric cards). */}
+                  {(linkedTokenImage ?? tokenImage) ? (
+                    <img
+                      src={linkedTokenImage ?? tokenImage}
+                      alt={symbol}
+                      className="w-4 h-4 rounded-md object-cover"
+                    />
+                  ) : (
+                    <div className="h-4 w-auto bg-gradient-to-br from-gray-100 to-gray-200" />
+                  )}
                   {symbol}
                 </span>
               )}
             </div>
+            {/* <h2 className="text-sm font-bold text-text-muted truncate">
+              {appName}
+            </h2> */}
 
             {/* Description Styled like MyAppsCard */}
             {description && (
@@ -152,7 +174,7 @@ export default React.memo(function Card({
             )}
 
             {/* Base Logo + Contract Address row */}
-            <div className="flex items-center gap-2 mt-2">
+            <div className="flex items-center gap-2 mt-1.5">
               <div title="Chain: Base" className="shrink-0">
                 <svg viewBox="0 0 15 14" fill="none" className="w-4 h-4">
                   <path
@@ -186,7 +208,7 @@ export default React.memo(function Card({
         <hr className="border-border mb-5" />
 
         {/* Stats and Builder Section */}
-        <div className="grid grid-cols-5 gap-4 mb-7">
+        <div className="grid grid-cols-5 gap-3 mb-7">
           {/* The 4 Stats Columns */}
           {stats.map((stat) => (
             <div key={stat.id} className="flex flex-col min-w-0">
@@ -219,114 +241,139 @@ export default React.memo(function Card({
               builder
             </div>
 
-            {(hasFarcaster || hasTwitter) && (
-              <div className="group/creator relative flex items-center justify-end w-full">
-                <div className="flex items-center gap-1.5 cursor-pointer min-h-[28px]">
-                  {/* Avatar kept at h-7 w-7 */}
-                  <div className="relative h-7 w-7 shrink-0 rounded-full border border-border">
-                    {displayAvatar ? (
-                      <img
-                        src={displayAvatar}
-                        alt="pfp"
-                        className="h-full w-full object-cover rounded-full"
-                      />
-                    ) : (
-                      <div
-                        className={`h-full w-full rounded-full ${authorGradient} flex items-center justify-center text-[10px] text-white font-bold`}
-                      >
-                        {authorFirstLetter}
-                      </div>
-                    )}
-                    {/* Social Badge */}
-                    <div className="absolute -top-1 -right-1 z-10">
-                      {hasFarcaster ? (
-                        <SiFarcaster className="w-3.5 h-3.5 bg-white border-2 border-purple-700 text-purple-700 rounded-full" />
+            {(hasFarcaster || hasTwitter || builderHref) && (
+              <div className="relative flex items-center justify-end w-full">
+                {builderHref ? (
+                  /* Internal builder profile path. The builder is a
+                     first-class entity on tokens.fun, so the avatar links
+                     directly to our own /profile/[wallet] page — no
+                     Farcaster/X social badge, no hover popover, no external
+                     link. Cleaner UX, matches the user's mental model that
+                     clicking the builder opens the builder's page here. */
+                  <a
+                    href={builderHref}
+                    onClick={(e) => e.stopPropagation()}
+                    title="View builder profile"
+                    className="flex items-center gap-1.5 min-h-[28px] rounded-full hover:opacity-80 transition-opacity"
+                  >
+                    <div className="relative h-7 w-7 shrink-0 rounded-full border border-border overflow-hidden">
+                      {displayAvatar ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={displayAvatar}
+                          alt="builder"
+                          className="h-full w-full object-cover"
+                        />
                       ) : (
-                        <FaXTwitter className="w-3.5 h-3.5 bg-black border-2 border-black text-white rounded-full" />
+                        <div
+                          className={`h-full w-full rounded-full ${authorGradient} flex items-center justify-center text-[10px] text-white font-bold`}
+                        >
+                          {authorFirstLetter}
+                        </div>
                       )}
                     </div>
-                  </div>
+                  </a>
+                ) : (
+                  /* Legacy path — no internal builder page available, so
+                     the hover popover offers a link out to Farcaster / X. */
+                  <div className="group/creator relative flex items-center justify-end w-full">
+                    <div className="flex items-center gap-1.5 cursor-pointer min-h-[28px]">
+                      <div className="relative h-7 w-7 shrink-0 rounded-full border border-border">
+                        {displayAvatar ? (
+                          <img
+                            src={displayAvatar}
+                            alt="pfp"
+                            className="h-full w-full object-cover rounded-full"
+                          />
+                        ) : (
+                          <div
+                            className={`h-full w-full rounded-full ${authorGradient} flex items-center justify-center text-[10px] text-white font-bold`}
+                          >
+                            {authorFirstLetter}
+                          </div>
+                        )}
+                        <div className="absolute -top-1 -right-1 z-10">
+                          {hasFarcaster ? (
+                            <SiFarcaster className="w-3.5 h-3.5 bg-white border-2 border-purple-700 text-purple-700 rounded-full" />
+                          ) : (
+                            <FaXTwitter className="w-3.5 h-3.5 bg-black border-2 border-black text-white rounded-full" />
+                          )}
+                        </div>
+                      </div>
+                    </div>
 
-                  {/* Username */}
-                  {/* <span className="text-xs font-bold text-text truncate max-w-[60px]">
-                    @
-                    {hasFarcaster
-                      ? creatorFarcasterUsername
-                      : creatorTwitterHandle}
-                  </span> */}
-                </div>
-
-                {/* Hover Card Content */}
-                <div className="invisible opacity-0 group-hover/creator:visible group-hover/creator:opacity-100 absolute -bottom-16 right-full pr-2 mb-2 z-10 transition-all duration-300">
-                  {hasFarcaster ? (
-                    <div className="w-64 p-2 bg-bg border-2 border-border rounded-[1.5rem]">
-                      <div className="flex flex-col gap-2">
-                        <div className="flex items-center gap-3 p-3 rounded-xl border border-border bg-bg-secondary">
-                          <div className="h-12 w-12 overflow-hidden rounded-full border border-border">
-                            {displayAvatar ? (
+                    <div className="invisible opacity-0 group-hover/creator:visible group-hover/creator:opacity-100 absolute -bottom-16 right-full pr-2 mb-2 z-10 transition-all duration-300">
+                      {hasFarcaster ? (
+                        <div className="w-64 p-2 bg-bg border-2 border-border rounded-[1.5rem]">
+                          <div className="flex flex-col gap-2">
+                            <div className="flex items-center gap-3 p-3 rounded-xl border border-border bg-bg-secondary">
+                              <div className="h-12 w-12 overflow-hidden rounded-full border border-border">
+                                {displayAvatar ? (
+                                  <img
+                                    src={displayAvatar}
+                                    className="h-full w-full object-cover"
+                                    alt="creator avatar"
+                                  />
+                                ) : (
+                                  <div
+                                    className={`h-full w-full rounded-full ${authorGradient} flex items-center justify-center text-sm text-white font-bold`}
+                                  >
+                                    {authorFirstLetter}
+                                  </div>
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-text truncate">
+                                  @{creatorFarcasterUsername}
+                                </p>
+                                <p className="text-[10px] text-purple-500 font-semibold uppercase tracking-wider">
+                                  Farcaster Profile
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex flex-col items-center text-center px-1">
+                              <p className="text-xs font-bold text-text">
+                                @{creatorFarcasterUsername}
+                              </p>
+                              <a
+                                href={`https://warpcast.com/${creatorFarcasterUsername}`}
+                                target="_blank"
+                                rel="noopener"
+                                className="w-full mt-1 py-2.5 bg-purple-700 text-white text-[10px] rounded-full font-bold"
+                              >
+                                View Profile
+                              </a>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="w-48 p-4 bg-bg border-2 border-border rounded-xl">
+                          <div className="flex flex-col items-center text-center gap-1.5">
+                            <div className="h-10 w-10 overflow-hidden rounded-full border border-border">
                               <img
                                 src={displayAvatar}
                                 className="h-full w-full object-cover"
-                                alt="creator avatar"
+                                alt="pfp"
                               />
-                            ) : (
-                              <div
-                                className={`h-full w-full rounded-full ${authorGradient} flex items-center justify-center text-sm text-white font-bold`}
-                              >
-                                {authorFirstLetter}
-                              </div>
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-text truncate">
-                              @{creatorFarcasterUsername}
+                            </div>
+                            <p className="text-xs font-bold text-text">
+                              @{creatorTwitterHandle}
                             </p>
-                            <p className="text-[10px] text-purple-500 font-semibold uppercase tracking-wider">
-                              Farcaster Profile
-                            </p>
+                            <a
+                              href={`https://x.com/${creatorTwitterHandle}`}
+                              target="_blank"
+                              rel="noopener"
+                              className="w-full py-2.5 bg-text text-bg text-[10px] rounded-full font-bold"
+                            >
+                              View Profile
+                            </a>
                           </div>
                         </div>
-                        <div className="flex flex-col items-center text-center px-1">
-                          <p className="text-xs font-bold text-text">
-                            @{creatorFarcasterUsername}
-                          </p>
-                          <a
-                            href={`https://warpcast.com/${creatorFarcasterUsername}`}
-                            target="_blank"
-                            rel="noopener"
-                            className="w-full mt-1 py-2.5 bg-purple-700 text-white text-[10px] rounded-full font-bold"
-                          >
-                            View Profile
-                          </a>
-                        </div>
-                      </div>
+                      )}
+                      <div className="absolute bottom-16 right-1 w-2 h-2 bg-bg border-t-2 border-r-2 border-border rotate-45"></div>
                     </div>
-                  ) : (
-                    <div className="w-48 p-4 bg-bg border-2 border-border rounded-xl">
-                      <div className="flex flex-col items-center text-center gap-1.5">
-                        <div className="h-10 w-10 overflow-hidden rounded-full border border-border">
-                          <img
-                            src={displayAvatar}
-                            className="h-full w-full object-cover"
-                            alt="pfp"
-                          />
-                        </div>
-                        <p className="text-xs font-bold text-text">
-                          @{creatorTwitterHandle}
-                        </p>
-                        <a
-                          href={`https://x.com/${creatorTwitterHandle}`}
-                          target="_blank"
-                          rel="noopener"
-                          className="w-full py-2.5 bg-text text-bg text-[10px] rounded-full font-bold"
-                        >
-                          View Profile
-                        </a>
-                      </div>
-                    </div>
-                  )}
-                  <div className="absolute bottom-16 right-1 w-2 h-2 bg-bg border-t-2 border-r-2 border-border rotate-45"></div>
-                </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

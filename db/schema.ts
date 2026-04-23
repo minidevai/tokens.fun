@@ -13,6 +13,10 @@ export const users = pgTable("users", {
   // User info
   displayName: varchar("display_name", { length: 255 }),
   avatarUrl: text("avatar_url"),
+  // Free-form builder bio / vision. Rendered on /profile/[walletAddress].
+  // Set via PATCH /api/v1/users/me/bio by the signed-in user; max 500 chars
+  // enforced at the API layer.
+  bio: text("bio"),
 
   // Linked social accounts
   twitterHandle: varchar("twitter_handle", { length: 255 }),
