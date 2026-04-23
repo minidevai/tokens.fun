@@ -2572,7 +2572,7 @@ export default function CreateSection({
                         !agreedToTerms || launching ? "opacity-50" : ""
                       }`}
                     >
-                      {launching ? "Attaching…" : "Attach app"}
+                      {launching ? "Launching…" : "Launch"}
                     </button>
                   </div>
                 )}
