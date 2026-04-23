@@ -142,15 +142,26 @@ export default function CreateSection({
   }, [activeSection]);
 
   // App Section State
+  // Initial value for import mode was renamed to "Import my app" in PR #44
+  // (lamak's profile/header refactor); everywhere else in this file now
+  // compares against "Import my app". Left as the old string, the import
+  // flow silently falls into the generic validation branch and Next stays
+  // disabled.
   const [appType, setAppType] = useState(
-    isImportMode ? "Import existing app" : "Build it for me",
+    isImportMode ? "Import my app" : "Build it for me",
   );
   const [buildMethod, setBuildMethod] = useState<"prompt" | "template" | "">(
     "",
   );
   const [appName, setAppName] = useState("");
   const [appIdea, setAppIdea] = useState("");
-  const [audience, setAudience] = useState("");
+  // The "Audience" selector (Agents & Humans / Agents Only) was removed
+  // from the UI but the downstream payload and canProceed() validation
+  // still reference this value. Default to a sensible preset so Next can
+  // unlock and minidev-backend receives a non-empty audience in the
+  // generation request. When the Audience UI is reintroduced, swap this
+  // back to "".
+  const [audience, setAudience] = useState("Agents & Humans");
 
   // App Section: Scratch (Template)
   const [template, setTemplate] = useState("");
@@ -872,7 +883,10 @@ export default function CreateSection({
       setAppIconPreview("");
       setAppIconUrl("");
       setTemplate("");
-      setAudience("");
+      // Keep audience at its default (see useState init). Resetting to ""
+      // would re-lock Next when the form is cleared, because the UI no
+      // longer collects audience but canProceed still checks it.
+      setAudience("Agents & Humans");
       setAppUrl("");
       setCategory("");
       setDuneQueryIds("");
