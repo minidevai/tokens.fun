@@ -186,11 +186,16 @@ export default function CreateSection({
   const [appType, setAppType] = useState(
     isImportMode ? "Import my app" : "Build it for me",
   );
-  // Import-flow target: "new" = launch a fresh token alongside the app
-  // (current behavior), "existing" = attach the app to one of the user's
-  // previously-deployed tokens (multi-app — skips token deployment and
-  // just writes a token_apps row via POST /api/v1/coin/[addr]/apps).
-  const [importTarget, setImportTarget] = useState<"new" | "existing">("new");
+  // Import-flow target. Three paths:
+  //   "new"       — launch a fresh token alongside the app (default).
+  //   "existing"  — attach the app to one of the user's previously-
+  //                 deployed tokens on tokens.fun (dropdown).
+  //   "external"  — import any Base-chain token by contract address
+  //                 (Clanker, doppler, etc — same model as MINI), then
+  //                 attach the app to that newly-imported row.
+  const [importTarget, setImportTarget] = useState<
+    "new" | "existing" | "external"
+  >("new");
   const [selectedExistingToken, setSelectedExistingToken] = useState<string>("");
   const [myTokens, setMyTokens] = useState<
     Array<{
@@ -201,6 +206,16 @@ export default function CreateSection({
     }>
   >([]);
   const [loadingMyTokens, setLoadingMyTokens] = useState(false);
+  // External token import by address (Clanker / doppler / any Base token).
+  const [externalAddressInput, setExternalAddressInput] = useState("");
+  const [externalPreview, setExternalPreview] = useState<{
+    tokenAddress: string;
+    name: string;
+    symbol: string;
+    imageUrl: string | null;
+  } | null>(null);
+  const [externalLoading, setExternalLoading] = useState(false);
+  const [externalError, setExternalError] = useState<string | null>(null);
   const [buildMethod, setBuildMethod] = useState<"prompt" | "template" | "">(
     "",
   );
@@ -564,14 +579,16 @@ export default function CreateSection({
             return false;
         }
       } else {
-        // Import my app. Two sub-paths:
-        //   - importTarget === "new":     launch a fresh token → need
-        //     the token-level fields (category, etc) as before.
-        //   - importTarget === "existing": attach to an existing coin →
-        //     token-level fields skipped since the token is already
-        //     live; require the creator to have picked one.
+        // Import my app. Three sub-paths:
+        //   - "new":      launch a fresh token → need the token-level
+        //                 fields (category, etc) as before.
+        //   - "existing": attach to an existing tokens.fun coin → require
+        //                 the creator to have picked one.
+        //   - "external": import any Base token by address → the Fetch
+        //                 button seeds selectedExistingToken; we require
+        //                 it to be populated before proceeding.
         if (!appName || !appIdea || !appUrl) return false;
-        if (importTarget === "existing") {
+        if (importTarget === "existing" || importTarget === "external") {
           if (!selectedExistingToken) return false;
         } else {
           if (!category) return false;
@@ -1527,21 +1544,23 @@ export default function CreateSection({
 
                       {appType === "Import my app" && (
                         <>
-                          {/* Import target selector — "launch a new token"
-                              vs "attach to an existing token you own".
-                              Shown at the top so users understand the
-                              choice before filling app metadata. When
-                              attaching to an existing token, most token-
-                              level fields (Category, token-creation
-                              section) are skipped since the token already
-                              exists; submit routes to POST /apps instead
-                              of the full deploy flow. */}
+                          {/* Import target selector. Three paths:
+                              - new: launch a fresh coin alongside the app.
+                              - existing: attach to one of your tokens.fun
+                                coins (dropdown from GET /users/me/tokens).
+                              - external: import ANY Base-chain token by
+                                contract address (Clanker / doppler / etc)
+                                via POST /tokens/import, then attach. */}
                           <div className="space-y-1.5">
                             <FieldLabel label="Where should this app live?" required />
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                               <button
                                 type="button"
-                                onClick={() => setImportTarget("new")}
+                                onClick={() => {
+                                  setImportTarget("new");
+                                  setExternalPreview(null);
+                                  setExternalError(null);
+                                }}
                                 className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
                                   importTarget === "new"
                                     ? "bg-[#34C759]/10 border-primary text-primary"
@@ -1550,21 +1569,42 @@ export default function CreateSection({
                               >
                                 <div className="font-semibold">Launch a new token</div>
                                 <div className="text-[11px] opacity-80 mt-0.5">
-                                  Deploy a fresh coin for this app.
+                                  Deploy a fresh coin.
                                 </div>
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setImportTarget("existing")}
+                                onClick={() => {
+                                  setImportTarget("existing");
+                                  setExternalPreview(null);
+                                  setExternalError(null);
+                                }}
                                 className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
                                   importTarget === "existing"
                                     ? "bg-[#34C759]/10 border-primary text-primary"
                                     : "bg-bg-secondary border-border text-text-muted hover:border-gray-400"
                                 }`}
                               >
-                                <div className="font-semibold">Attach to an existing token</div>
+                                <div className="font-semibold">Your tokens.fun token</div>
                                 <div className="text-[11px] opacity-80 mt-0.5">
-                                  Add this app alongside one you already launched.
+                                  Pick one you&apos;ve launched here.
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setImportTarget("external");
+                                  setSelectedExistingToken("");
+                                }}
+                                className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
+                                  importTarget === "external"
+                                    ? "bg-[#34C759]/10 border-primary text-primary"
+                                    : "bg-bg-secondary border-border text-text-muted hover:border-gray-400"
+                                }`}
+                              >
+                                <div className="font-semibold">Import by address</div>
+                                <div className="text-[11px] opacity-80 mt-0.5">
+                                  Clanker, doppler — any Base token.
                                 </div>
                               </button>
                             </div>
@@ -1580,7 +1620,8 @@ export default function CreateSection({
                               ) : myTokens.length === 0 ? (
                                 <div className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-sm text-text-muted">
                                   You haven&apos;t launched any tokens yet. Switch to
-                                  &quot;Launch a new token&quot; to deploy one.
+                                  &quot;Launch a new token&quot; or &quot;Import by
+                                  address&quot;.
                                 </div>
                               ) : (
                                 <select
@@ -1599,6 +1640,117 @@ export default function CreateSection({
                               <p className="text-xs text-text-muted/50 mt-1">
                                 The app will be added under this token and show up
                                 on its coin page alongside any existing apps.
+                              </p>
+                            </div>
+                          )}
+
+                          {importTarget === "external" && (
+                            <div className="space-y-1.5">
+                              <FieldLabel label="Token contract address" required />
+                              <div className="flex gap-2">
+                                <input
+                                  type="text"
+                                  placeholder="0x..."
+                                  value={externalAddressInput}
+                                  onChange={(e) => {
+                                    setExternalAddressInput(e.target.value.trim());
+                                    setExternalError(null);
+                                  }}
+                                  className="flex-1 px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all font-mono"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={
+                                    externalLoading ||
+                                    !/^0x[0-9a-fA-F]{40}$/.test(externalAddressInput)
+                                  }
+                                  onClick={async () => {
+                                    setExternalLoading(true);
+                                    setExternalError(null);
+                                    setExternalPreview(null);
+                                    try {
+                                      const authToken = await getAccessToken();
+                                      const res = await fetch(
+                                        "/api/v1/tokens/import",
+                                        {
+                                          method: "POST",
+                                          headers: {
+                                            "Content-Type": "application/json",
+                                            ...(authToken
+                                              ? {
+                                                  Authorization: `Bearer ${authToken}`,
+                                                }
+                                              : {}),
+                                          },
+                                          body: JSON.stringify({
+                                            tokenAddress: externalAddressInput,
+                                          }),
+                                        },
+                                      );
+                                      const data = await res.json().catch(() => ({}));
+                                      if (!res.ok) {
+                                        setExternalError(
+                                          data.error ||
+                                            `Failed to import token (HTTP ${res.status})`,
+                                        );
+                                        return;
+                                      }
+                                      // Success: seed the preview + wire
+                                      // the existing attach flow by setting
+                                      // selectedExistingToken to the newly-
+                                      // imported address.
+                                      setExternalPreview({
+                                        tokenAddress: data.tokenAddress,
+                                        name: data.name,
+                                        symbol: data.symbol,
+                                        imageUrl: data.imageUrl ?? null,
+                                      });
+                                      setSelectedExistingToken(data.tokenAddress);
+                                    } catch (err) {
+                                      setExternalError(
+                                        err instanceof Error
+                                          ? err.message
+                                          : "Failed to import token",
+                                      );
+                                    } finally {
+                                      setExternalLoading(false);
+                                    }
+                                  }}
+                                  className="px-5 py-3 rounded-2xl bg-text text-bg text-sm font-semibold disabled:opacity-50 transition-opacity"
+                                >
+                                  {externalLoading ? "Fetching…" : "Fetch"}
+                                </button>
+                              </div>
+                              {externalError ? (
+                                <p className="text-xs text-red-500">{externalError}</p>
+                              ) : null}
+                              {externalPreview ? (
+                                <div className="mt-2 flex items-center gap-3 p-3 rounded-2xl border border-primary/40 bg-[#34C759]/5">
+                                  <div className="relative w-10 h-10 rounded-xl overflow-hidden border border-border bg-white shrink-0">
+                                    {externalPreview.imageUrl ? (
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      <img
+                                        src={externalPreview.imageUrl}
+                                        alt={externalPreview.name}
+                                        className="w-full h-full object-cover"
+                                      />
+                                    ) : (
+                                      <div className="w-full h-full bg-gradient-to-br from-gray-100 to-gray-200" />
+                                    )}
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-sm font-semibold text-text truncate">
+                                      {externalPreview.name}
+                                    </div>
+                                    <div className="text-xs text-text-muted truncate">
+                                      {externalPreview.symbol} · imported
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : null}
+                              <p className="text-xs text-text-muted/50 mt-1">
+                                We&apos;ll fetch the token&apos;s name, ticker and
+                                image from on-chain data (via DexScreener).
                               </p>
                             </div>
                           )}
@@ -2840,7 +2992,8 @@ export default function CreateSection({
                   // (per-app Dune attribution is a follow-up).
                   activeSection === "app" &&
                   appType === "Import my app" &&
-                  importTarget === "existing" ? (
+                  (importTarget === "existing" ||
+                    importTarget === "external") ? (
                     <button
                       onClick={handleAttachToExisting}
                       disabled={launching || !canProceed()}
