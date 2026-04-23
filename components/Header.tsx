@@ -37,8 +37,13 @@ export default function Header() {
             </p>
             <div className="w-full flex justify-center items-center gap-4">
               {/* Launch → the "build it for me" path (default /create flow). */}
+              {/* Landing-hero Launch → points to the Add-my-app flow for now.
+                  The new-token launch path is still password-gated while we
+                  iterate, so the primary CTA routes everyone through the
+                  already-usable /create?mode=import entry. Swap back to
+                  plain /create once the token-launch flow opens up. */}
               <Link
-                href="/create"
+                href="/create?mode=import"
                 className="
                   inline-flex bg-primary border border-primary text-bg font-semibold text-lg rounded-full
                   py-3 md:py-4 px-8 md:px-10
@@ -46,7 +51,7 @@ export default function Header() {
               >
                 Launch
               </Link>
-              {/* Import my app → the "I already have one" path. /create?mode=import
+              {/* Add my app → the "I already have one" path. /create?mode=import
                   is the existing query param Main wired up; using it so Header
                   stays a server component (no router/onClick needed). */}
               <Link
@@ -56,7 +61,7 @@ export default function Header() {
                   py-3 md:py-4 px-8 md:px-10
                 "
               >
-                Import my app
+                + Add my app
               </Link>
             </div>
           </div>

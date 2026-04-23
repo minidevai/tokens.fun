@@ -1166,13 +1166,13 @@ export default function CreateSection({
                   <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-bg border border-border">
                     <img
                       src="/images/import_icon.png"
-                      alt="Import my app"
+                      alt="Add my app"
                       className="w-8 h-8"
                     />
                   </div>
                   <div className="max-w-[280px]">
                     <h4 className="font-bold text-xl text-text">
-                      Import my app
+                      + Add my app
                     </h4>
                     <p className="text-sm text-text-muted mt-3 leading-relaxed">
                       Bring your live app, landing page, or demo and turn it
