@@ -312,24 +312,53 @@ export default function LeaderboardClient({
                       </div>
                     </td>
                     <td className="py-4 truncate text-sm">
-                      <div className="flex items-center gap-2 truncate">
-                        {token.creator.avatar ? (
-                          <img
-                            src={token.creator.avatar}
-                            className="w-5 h-5 rounded-full shrink-0 object-cover"
-                            alt=""
-                          />
-                        ) : (
-                          <div
-                            className={`w-5 h-5 rounded-full ${creatorGradient} shrink-0 flex items-center justify-center text-white text-[10px] font-semibold`}
-                          >
-                            {creatorFirstLetter}
-                          </div>
-                        )}
-                        <span className="truncate text-text-muted group-hover:text-text transition-colors">
-                          @{token.creator.handle}
-                        </span>
-                      </div>
+                      {/* Builder link → /profile/[walletAddress]. stopPropagation
+                          keeps the row's token-navigation click from firing when
+                          a user clicks the builder. Falls back to a plain span
+                          when the creator row has no wallet (legacy rows). */}
+                      {token.creator.address ? (
+                        <a
+                          href={`/profile/${token.creator.address}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex items-center gap-2 truncate hover:text-primary transition-colors"
+                        >
+                          {token.creator.avatar ? (
+                            <img
+                              src={token.creator.avatar}
+                              className="w-5 h-5 rounded-full shrink-0 object-cover"
+                              alt=""
+                            />
+                          ) : (
+                            <div
+                              className={`w-5 h-5 rounded-full ${creatorGradient} shrink-0 flex items-center justify-center text-white text-[10px] font-semibold`}
+                            >
+                              {creatorFirstLetter}
+                            </div>
+                          )}
+                          <span className="truncate text-text-muted group-hover:text-text transition-colors">
+                            @{token.creator.handle}
+                          </span>
+                        </a>
+                      ) : (
+                        <div className="flex items-center gap-2 truncate">
+                          {token.creator.avatar ? (
+                            <img
+                              src={token.creator.avatar}
+                              className="w-5 h-5 rounded-full shrink-0 object-cover"
+                              alt=""
+                            />
+                          ) : (
+                            <div
+                              className={`w-5 h-5 rounded-full ${creatorGradient} shrink-0 flex items-center justify-center text-white text-[10px] font-semibold`}
+                            >
+                              {creatorFirstLetter}
+                            </div>
+                          )}
+                          <span className="truncate text-text-muted group-hover:text-text transition-colors">
+                            @{token.creator.handle}
+                          </span>
+                        </div>
+                      )}
                     </td>
                     <td className="py-4 text-right font-mono text-sm font-semibold text-text">
                       {formatRevenue(token.revenue)}
