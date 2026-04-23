@@ -1891,6 +1891,93 @@ export default function CreateSection({
                               className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
                             />
                           </div>
+
+                          {/* App image — optional, lands on token_apps.image_url.
+                              Shown inline on app cards and the coin-page chip.
+                              Reuses the existing appIconUrl state + Cloudinary
+                              upload handler, which handleAttachToExisting
+                              already forwards as imageUrl. */}
+                          <div className="space-y-2">
+                            <FieldLabel label="App Image" optional />
+                            <div className="flex items-start gap-4 p-4 bg-bg-secondary/40 border border-border border-dashed rounded-2xl">
+                              {appIconPreview ? (
+                                <div className="relative flex flex-col items-center gap-1.5 p-1">
+                                  <img
+                                    src={appIconPreview}
+                                    alt="App icon preview"
+                                    className="w-20 h-20 rounded-xl object-cover border border-border shadow-sm"
+                                  />
+                                  <span className="text-[10px] font-bold text-text-muted uppercase">
+                                    Preview
+                                  </span>
+                                </div>
+                              ) : null}
+                              <div className="flex flex-col items-center gap-1.5">
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={handleImageChange}
+                                  className="hidden"
+                                  id="app-image-upload-import"
+                                />
+                                <label
+                                  htmlFor="app-image-upload-import"
+                                  className="w-20 h-20 flex items-center justify-center bg-bg border-2 border-dashed border-border rounded-xl hover:border-primary hover:bg-bg-tertiary transition-colors cursor-pointer"
+                                >
+                                  <svg
+                                    className="w-5 h-5 text-text-muted"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                  >
+                                    <path
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth={2}
+                                      d="M12 4v16m8-8H4"
+                                    />
+                                  </svg>
+                                </label>
+                                <span className="text-[10px] font-bold text-text-muted uppercase">
+                                  Upload
+                                </span>
+                              </div>
+                            </div>
+                            {imageUploading ? (
+                              <span className="text-[10px] text-text-muted animate-pulse">
+                                Uploading...
+                              </span>
+                            ) : null}
+                            {appIconPreview ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAppIconPreview("");
+                                  setAppIconUrl("");
+                                  try {
+                                    const saved = localStorage.getItem(DRAFT_KEY);
+                                    if (saved) {
+                                      const draft = JSON.parse(saved);
+                                      delete draft.appIconUrl;
+                                      localStorage.setItem(
+                                        DRAFT_KEY,
+                                        JSON.stringify(draft),
+                                      );
+                                    }
+                                  } catch {
+                                    /* ignore */
+                                  }
+                                }}
+                                className="text-negative text-[10px] font-bold uppercase tracking-widest"
+                              >
+                                Remove image
+                              </button>
+                            ) : null}
+                            <p className="text-xs text-text-muted/50">
+                              Square images look best. We&apos;ll use this as
+                              the app icon on cards.
+                            </p>
+                          </div>
                         </>
                       )}
 
