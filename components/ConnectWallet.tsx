@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { IoChevronDown } from "react-icons/io5";
 import { SiFarcaster } from "react-icons/si";
+import Link from "next/link";
 
 export default function ConnectWalletButton() {
   const {
@@ -130,12 +131,26 @@ export default function ConnectWalletButton() {
             </p>
           </div>
 
+          {/* MY ACCOUNT SECTION */}
+          <div className="px-4 py-2 border-b border-border">
+            <p className="text-xs font-semibold text-gray-400 uppercase">
+              My Account
+            </p>
+            <Link
+              href="/profile"
+              onClick={() => setShowDropdown(false)}
+              className="flex items-center py-2"
+            >
+              <span className="text-sm font-medium">Profile</span>
+            </Link>
+          </div>
+
           {/* SOCIALS SECTION */}
-          <div className="p-4 border-b border-border">
+          <div className="px-4 py-2 border-b border-border">
             <p className="text-xs font-semibold text-gray-400 mb-2 uppercase">
               Socials
             </p>
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
               {/* X */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">

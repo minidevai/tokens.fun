@@ -134,15 +134,27 @@ export default React.memo(function Card({
 
           <div className="flex flex-col justify-center min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-text truncate">
+              <h2 className="text-2xl font-bold text-text truncate">
                 {appName}
               </h2>
               {symbol && (
-                <span className="bg-gray-100 uppercase text-gray-600 border border-gray-200 px-2 py-0.5 text-xs font-bold rounded-full">
+                <span className="flex gap-1 bg-gray-100 uppercase text-gray-600 border border-gray-200 px-2 py-1 text-xs font-bold rounded-full">
+                  {tokenImage ? (
+                    <img
+                      src={tokenImage}
+                      alt={appName}
+                      className="w-4 h-4 rounded-md object-cover"
+                    />
+                  ) : (
+                    <div className="h-4 w-auto bg-gradient-to-br from-gray-100 to-gray-200" />
+                  )}
                   {symbol}
                 </span>
               )}
             </div>
+            {/* <h2 className="text-sm font-bold text-text-muted truncate">
+              {appName}
+            </h2> */}
 
             {/* Description Styled like MyAppsCard */}
             {description && (
@@ -152,7 +164,7 @@ export default React.memo(function Card({
             )}
 
             {/* Base Logo + Contract Address row */}
-            <div className="flex items-center gap-2 mt-2">
+            <div className="flex items-center gap-2 mt-1.5">
               <div title="Chain: Base" className="shrink-0">
                 <svg viewBox="0 0 15 14" fill="none" className="w-4 h-4">
                   <path
@@ -186,7 +198,7 @@ export default React.memo(function Card({
         <hr className="border-border mb-5" />
 
         {/* Stats and Builder Section */}
-        <div className="grid grid-cols-5 gap-4 mb-7">
+        <div className="grid grid-cols-5 gap-3 mb-7">
           {/* The 4 Stats Columns */}
           {stats.map((stat) => (
             <div key={stat.id} className="flex flex-col min-w-0">

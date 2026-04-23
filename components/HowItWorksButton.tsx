@@ -107,7 +107,7 @@ export function HowItWorksButton() {
               {/* Step image */}
               <div className="px-6">
                 <div
-                  className="w-full h-[300px] rounded-[2rem] bg-cover bg-center bg-no-repeat"
+                  className="w-full h-[220px] md:h-[300px] rounded-[2rem] bg-cover bg-center bg-no-repeat"
                   style={{
                     backgroundImage: `url(${currentStepData.image})`,
                   }}
@@ -121,18 +121,18 @@ export function HowItWorksButton() {
 
               <p className="text-sm text-text leading-relaxed">
                 <span className="font-bold">Liquidity Fees:</span> Trading fees
-                are distributed to LP position holders. As the creator, you
-                earn 85% of liquidity fees (80% with a referral). 10% goes to
-                MINI buyback, and 5% to the Doppler Protocol. These fee splits
-                are set on-chain at deployment and cannot be changed.
+                are distributed to LP position holders. As the creator, you earn
+                85% of liquidity fees (80% with a referral). 10% goes to MINI
+                buyback, and 5% to the Doppler Protocol. These fee splits are
+                set on-chain at deployment and cannot be changed.
               </p>
 
               <p className="text-sm text-text leading-relaxed">
                 <span className="font-bold">App Revenue:</span> Revenue
                 generated from your launchpad is distributed across all
                 participants. Token creators receive 50%, you as the launchpad
-                owner receive 45%, and 5% goes to the Doppler Protocol.
-                These splits apply to all tokens launched within your launchpad.
+                owner receive 45%, and 5% goes to the Doppler Protocol. These
+                splits apply to all tokens launched within your launchpad.
               </p>
             </div>
           )}

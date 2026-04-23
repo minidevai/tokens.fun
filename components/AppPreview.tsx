@@ -37,6 +37,13 @@ export default function AppPreview({
   const [setupUrl, setSetupUrl] = useState("");
   const [isDeploying, setIsDeploying] = useState(false);
 
+  // Track if we are fetching the initial API status
+  const [isFetchingStatus, setIsFetchingStatus] = useState(
+    !url && !!minidevIdeaId,
+  );
+  // Track iframe internal loading
+  const [iframeLoading, setIframeLoading] = useState(true);
+
   const DEPLOYING_KEY = `go_live_deploying_${contractAddress}`;
 
   // Read deploying flag (set by go-live page after successful submit)
@@ -58,8 +65,14 @@ export default function AppPreview({
   const activeUrl = finalUrl || previewUrl;
 
   useEffect(() => {
-    if (finalUrl) return;
-    if (!minidevIdeaId) return;
+    if (finalUrl) {
+      setIsFetchingStatus(false);
+      return;
+    }
+    if (!minidevIdeaId) {
+      setIsFetchingStatus(false);
+      return;
+    }
 
     const poll = async () => {
       try {
@@ -90,13 +103,16 @@ export default function AppPreview({
         }
       } catch (err) {
         console.error("[AppPreview] poll error:", err);
+      } finally {
+        // Once the first fetch resolves (whether it found a URL or not), disable the API loader
+        setIsFetchingStatus(false);
       }
     };
 
     poll();
     const interval = setInterval(poll, 8000);
     return () => clearInterval(interval);
-  }, [contractAddress, minidevIdeaId, finalUrl]);
+  }, [contractAddress, minidevIdeaId, finalUrl, previewUrl, setupUrl]);
 
   function handleGoLive() {
     router.push(`/coin/${contractAddress}/go-live`);
@@ -105,43 +121,55 @@ export default function AppPreview({
   return (
     <div className="w-full h-full p-4 rounded-[2.25rem] border overflow-hidden flex items-center justify-center bg-bg/50">
       <div className="w-full max-w-5xl">
-        {activeUrl ? (
-          <div className="w-full">
-            {/* Go Live banner — only for owner, only until final deployment */}
-            {!isCompleted && isOwner && minidevIdeaId && (
-              <div className="flex items-center justify-between px-4 py-2.5 mb-3 bg-bg border border-border rounded-2xl">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                  <span className="text-xs font-medium text-text">
-                    {isDeploying
-                      ? "Deploying your app…"
-                      : "Preview is live — ready to deploy"}
-                  </span>
-                </div>
-                {!isDeploying && (
-                  <button
-                    onClick={handleGoLive}
-                    className="px-3 py-1 text-[11px] font-bold uppercase tracking-wide bg-primary text-white rounded-full hover:bg-primary/90 transition-colors"
-                  >
-                    Go Live
-                  </button>
-                )}
-              </div>
+        {/* Go Live banner — Moved outside Safari so it renders properly when activeUrl exists */}
+        {activeUrl && !isCompleted && isOwner && minidevIdeaId && (
+          <div className="flex items-center justify-between px-4 py-2.5 mb-3 bg-bg border border-border rounded-2xl">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+              <span className="text-xs font-medium text-text">
+                {isDeploying
+                  ? "Deploying your app…"
+                  : "Preview is live — ready to deploy"}
+              </span>
+            </div>
+            {!isDeploying && (
+              <button
+                onClick={handleGoLive}
+                className="px-3 py-1 text-[11px] font-bold uppercase tracking-wide bg-primary text-white rounded-full hover:bg-primary/90 transition-colors"
+              >
+                Go Live
+              </button>
             )}
-            <Safari url={activeUrl} className="w-full mt-2">
-              <div className="relative w-full h-full bg-white">
-                <iframe
-                  id="app-preview"
-                  title="App Preview"
-                  src={activeUrl}
-                  className="w-full h-full border-none"
-                  sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-                />
-              </div>
-            </Safari>
           </div>
-        ) : (
-          <Safari url={activeUrl} className="w-full mt-2">
+        )}
+
+        <Safari url={activeUrl} className="w-full mt-2">
+          {isFetchingStatus ? (
+            /* 1. Condition: Fetching Initial API Data */
+            <div className="flex relative items-center justify-center h-full w-full bg-bg py-20">
+              <div className="flex flex-col items-center justify-center">
+                <div className="w-16 h-16 border-4 border-border border-t-primary rounded-full animate-spin mb-4" />
+              </div>
+            </div>
+          ) : activeUrl ? (
+            /* 2. Condition: URL Exists (Show App) */
+            <div className="relative w-full h-full bg-white flex items-center justify-center">
+              {iframeLoading && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-bg z-10">
+                  <div className="w-16 h-16 border-4 border-border border-t-primary rounded-full animate-spin mb-4" />
+                </div>
+              )}
+              <iframe
+                id="app-preview"
+                title="App Preview"
+                src={activeUrl}
+                onLoad={() => setIframeLoading(false)}
+                className="w-full h-full min-h-[500px] border-none"
+                sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+              />
+            </div>
+          ) : (
+            /* 3. Condition: Fallback to Logs */
             <div className="flex relative items-center justify-center h-full w-full bg-bg">
               <AppPreviewLogs
                 volume24h={volume24h}
@@ -156,8 +184,8 @@ export default function AppPreview({
                 isDeploying={isDeploying}
               />
             </div>
-          </Safari>
-        )}
+          )}
+        </Safari>
       </div>
     </div>
   );

@@ -518,7 +518,7 @@ export default function CreateSection({
     if (activeSection === "revenue") {
       // If a Dune query ID is provided, the column name is required
       if (
-        appType === "Import existing app" &&
+        appType === "Import my app" &&
         duneQueryIds.trim() &&
         !duneRevenueColumn.trim()
       ) {
@@ -607,7 +607,7 @@ export default function CreateSection({
       (appType === "Build it for me" &&
         buildMethod === "template" &&
         (!appPrompt || !template || !audience)) ||
-      (appType === "Import existing app" && !appUrl) ||
+      (appType === "Import my app" && !appUrl) ||
       (appType === "Build it for me" &&
         buildMethod === "prompt" &&
         (!appIdea || !appPrompt))
@@ -708,7 +708,7 @@ export default function CreateSection({
       if (tokenFarcaster) socialUrls.push(tokenFarcaster);
 
       const parsedDuneQueryIds =
-        appType === "Import existing app" && duneQueryIds.trim()
+        appType === "Import my app" && duneQueryIds.trim()
           ? [duneQueryIds.trim()]
           : undefined;
 
@@ -776,14 +776,14 @@ export default function CreateSection({
         creatorTwitterHandle: twitterAccount?.username || undefined,
         creatorTwitterUserId: twitterAccount?.subject || undefined,
         category: category || template || undefined,
-        tokenSource: appType === "Import existing app" ? "external" : "minidev",
+        tokenSource: appType === "Import my app" ? "external" : "minidev",
         appUrl:
-          appType === "Import existing app" && appUrl.trim()
+          appType === "Import my app" && appUrl.trim()
             ? appUrl.trim()
             : undefined,
         duneQueryIds: parsedDuneQueryIds,
         duneRevenueColumn:
-          appType === "Import existing app" && duneRevenueColumn.trim()
+          appType === "Import my app" && duneRevenueColumn.trim()
             ? duneRevenueColumn.trim()
             : undefined,
         customSlug:
@@ -976,7 +976,7 @@ export default function CreateSection({
 
                 <button
                   onClick={() => {
-                    setAppType("Import existing app");
+                    setAppType("Import my app");
                     setActiveSection("app");
                   }}
                   className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-bg-secondary hover:border-gray-400 transition-all duration-300"
@@ -984,13 +984,13 @@ export default function CreateSection({
                   <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-bg border border-border">
                     <img
                       src="/images/import_icon.png"
-                      alt="Import existing app"
+                      alt="Import my app"
                       className="w-8 h-8"
                     />
                   </div>
                   <div className="max-w-[280px]">
                     <h4 className="font-bold text-xl text-text">
-                      Import existing app
+                      Import my app
                     </h4>
                     <p className="text-sm text-text-muted mt-3 leading-relaxed">
                       Bring your live app, landing page, or demo and turn it
@@ -1384,7 +1384,7 @@ export default function CreateSection({
                           </>
                         )}
 
-                      {appType === "Import existing app" && (
+                      {appType === "Import my app" && (
                         <>
                           <div
                             className="space-y-1.5 relative"
@@ -2571,7 +2571,7 @@ export default function CreateSection({
                         (appType === "Build it for me" &&
                           buildMethod === "template" &&
                           (!appPrompt || !template || !audience)) ||
-                        (appType === "Import existing app" && !appUrl)
+                        (appType === "Import my app" && !appUrl)
                           ? "opacity-50"
                           : ""
                       }`}
