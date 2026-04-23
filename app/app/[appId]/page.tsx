@@ -169,8 +169,13 @@ export default async function AppFocusPage({ params }: Props) {
     // App-centric: the name shown in the sidebar is the app's name.
     appName: app.name,
     symbol: token.symbol,
-    // Image prefers the app's own image; falls back to the token's.
-    tokenImage: app.imageUrl || token.imageUrl || undefined,
+    // The sidebar on /app/[appId] represents the linked TOKEN (trade
+    // widget, contract address, ticker). Use the token's image as the
+    // token's identity — the app's own image already appears on the app
+    // card/chip and in the hero iframe. Using the app image here would
+    // make the token logo appear to change when viewing different apps
+    // on the same coin, which is not the product intent.
+    tokenImage: token.imageUrl || undefined,
     authorHandle: displayHandle,
     authorAvatar: creatorAvatar,
     category: token.category || undefined,

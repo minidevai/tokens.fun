@@ -9,6 +9,7 @@ import { db } from "@/db";
 import { deployedTokens, tokenApps, users } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { getSocialProfile } from "@/lib/social-profile";
+import { resolveDisplayRevenueUsd } from "@/lib/server/token-read-model";
 import type { CardData } from "@/types/card";
 
 export const revalidate = 60;
@@ -124,16 +125,20 @@ export default async function BuilderProfilePage({ params }: Props) {
   // fan-out pattern so the same visual component can be reused).
   const cardNests: CardData[][] = await Promise.all(
     tokens.map(async (token) => {
-      const social = await getSocialProfile(
-        token.creatorFarcasterUsername,
-        token.creatorTwitterHandle,
-      );
+      // social + MINI-aware revenue fetched in parallel. Using
+      // resolveDisplayRevenueUsd so MINI apps on builder profile pages
+      // show the platform total instead of $0 — matches the homepage
+      // Featured and coin page behavior.
+      const [social, revenue] = await Promise.all([
+        getSocialProfile(
+          token.creatorFarcasterUsername,
+          token.creatorTwitterHandle,
+        ),
+        resolveDisplayRevenueUsd(token),
+      ]);
       const mcap = parseFloat(token.cachedMarketCap || "0");
       const vol = parseFloat(token.cachedVolume24h || "0");
       const change = parseFloat(token.cachedPriceChange24h || "0");
-      const revenue = parseFloat(
-        token.dopplerCollectedRevenueUsd || token.duneRevenueCached || "0",
-      );
       const creatorAvatar =
         social?.farcaster?.avatarUrl ||
         social?.twitter?.avatarUrl ||
