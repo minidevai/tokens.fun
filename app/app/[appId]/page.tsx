@@ -222,12 +222,18 @@ export default async function AppFocusPage({ params }: Props) {
     },
   };
 
-  // Synthesize a one-element apps list so TokenViewSection renders the
-  // correct iframe via its multi-app code path (using the app's url, not
-  // the token's legacy appUrl), but doesn't render a chip switcher since
-  // length === 1. If we passed more than one app here, chips would appear
-  // — which is deliberately not what we want on /app/[appId]. The token
-  // overview at /coin/[tokenAddress] is where the full chip switcher lives.
+  // Synthesize a one-element apps list for TokenViewSection. Critically we
+  // mark this app as `isPrimary: false` so the render branch uses the
+  // plain-iframe-in-Safari path, NOT the AppPreview component.
+  //
+  // Why: AppPreview owns the token-primary build-status polling
+  // (/api/build-status?contractAddress=...) AND the Go Live handler
+  // (/coin/[token]/go-live) — both contract-address keyed. On a per-app
+  // page for a secondary minidev app, those would fire against the wrong
+  // project. Skipping AppPreview entirely on /app/[appId] avoids the
+  // wrong-project polling class of bugs at the source. The creator manages
+  // their app's build state from /coin/[id]/admin (ManageAppsSection);
+  // this page is the public-facing focus view.
   const apps: TokenAppSummary[] = [
     {
       id: app.id,
@@ -237,16 +243,15 @@ export default async function AppFocusPage({ params }: Props) {
       imageUrl: app.imageUrl,
       url: app.url,
       minidevBuildStatus: app.minidevBuildStatus,
-      isPrimary: true,
+      isPrimary: false,
       sortOrder: app.sortOrder,
     },
   ];
 
-  const heroBuildStatus = app.minidevBuildStatus || undefined;
-  const heroPreviewUrl =
-    heroBuildStatus === "building"
-      ? undefined
-      : app.url || token.minidevPreviewUrl || undefined;
+  // Pass minidevIdeaId=undefined to TokenViewSection so its own token-
+  // scoped polling against /api/our-token short-circuits for this page.
+  // Build status / Go Live for this specific app live on the admin page.
+  const heroPreviewUrl = app.url || undefined;
 
   return (
     <div className="min-h-screen lg:h-screen w-full flex flex-col overflow-auto lg:overflow-hidden">
@@ -281,20 +286,26 @@ export default async function AppFocusPage({ params }: Props) {
             chainId={8453}
             contractAddress={token.tokenAddress}
             appUrl={app.url || undefined}
-            // Wire the APP's own minidev project id here, not the token's
-            // primary. If we passed token.minidevIdeaId, the build-status
-            // polling + preview-mode banner would fire against the wrong
-            // project and the Go Live CTA would send creators to the
-            // token-primary go-live flow rather than this app's.
-            minidevIdeaId={app.minidevProjectId || undefined}
-            minidevBuildStatus={heroBuildStatus}
+            // minidevIdeaId is DELIBERATELY undefined on /app/[appId]:
+            // TokenViewSection's internal /api/our-token polling is
+            // token-primary scoped. Passing a value here (even the app's
+            // own projectId) would still refresh against the token's
+            // primary state on that polling path, because /api/our-token
+            // looks up by contract address and returns deployed_tokens'
+            // primary fields. Build-state management for this specific
+            // app lives on /coin/[id]/admin.
+            minidevIdeaId={undefined}
+            minidevBuildStatus={undefined}
             minidevPreviewUrl={heroPreviewUrl}
             tokenSource={token.tokenSource}
             tokenAdmin={token.tokenAdmin}
             volume24h={market.volume24h}
             apps={apps}
-            // Override the preview-mode banner's Go Live link so it routes
-            // to this app's go-live page, not the token-primary one.
+            // If a creator somehow lands here on a preview-state app, the
+            // banner (rendered by TokenViewSection only when minidevIdeaId
+            // is set — which isn't now, but kept for forward-compat) would
+            // route to this app's per-app go-live page, not the token-
+            // primary one.
             goLiveHref={`/app/${app.id}/go-live`}
           />
         </section>
