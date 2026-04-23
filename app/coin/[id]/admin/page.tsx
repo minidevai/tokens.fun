@@ -108,7 +108,46 @@ export default async function AdminPage({ params }: Props) {
         </button>
       </div>
 
-      <AdminPageClient tokenAddress={id} tokenData={tokenData} />
+      {/* External tokens (imported via /tokens/import, or seeded like
+          MINI) weren't deployed through the tokens.fun Clanker pipeline,
+          so they don't have poolHook / rewardRecipients / vault — the
+          Doppler admin UI rendered by AdminPageClient would just show
+          empty/broken state and push ManageAppsSection below the fold.
+          Render a trimmed admin for them: header + app management, with a
+          note that Clanker admin features aren't available here. Native
+          tokens.fun tokens get the full AdminPageClient. */}
+      {token.tokenSource === "external" ? (
+        <div className="w-full max-w-3xl mx-auto mt-10 px-4">
+          <div className="rounded-3xl border border-border bg-bg p-6 mb-4">
+            <div className="flex items-center gap-4">
+              {token.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={token.imageUrl}
+                  alt={token.name}
+                  className="w-14 h-14 rounded-2xl object-cover border border-border"
+                />
+              ) : null}
+              <div className="min-w-0">
+                <h1 className="text-xl font-bold text-text truncate">
+                  {token.name}{" "}
+                  <span className="text-sm text-text-muted font-medium">
+                    ({token.symbol})
+                  </span>
+                </h1>
+                <p className="text-xs text-text-muted mt-1">
+                  Imported external token — Clanker admin (fee claims,
+                  reward recipients, vault) is managed on the source
+                  platform, not here. You can add and manage apps under
+                  this token below.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <AdminPageClient tokenAddress={id} tokenData={tokenData} />
+      )}
 
       <ManageAppsSection tokenAddress={id} />
 
