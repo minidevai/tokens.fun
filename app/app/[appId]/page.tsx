@@ -13,6 +13,7 @@ import { getSocialProfile } from "@/lib/social-profile";
 import {
   getCachedMarketSnapshot,
   getCachedRevenueUsd,
+  resolveDisplayRevenueUsd,
 } from "@/lib/server/token-read-model";
 import { db } from "@/db";
 import { deployedTokens, tokenApps, users } from "@/db/schema";
@@ -109,11 +110,17 @@ export default async function AppFocusPage({ params }: Props) {
 
   const { app, token, user } = row;
   const market = getCachedMarketSnapshot(token);
-  const revenueUsd = getCachedRevenueUsd(token);
-  const social = await getSocialProfile(
-    token.creatorFarcasterUsername,
-    token.creatorTwitterHandle,
-  );
+  // MINI-aware revenue: resolveDisplayRevenueUsd substitutes the platform
+  // total for the MINI token and falls back to the cached per-row value
+  // for everything else. Matches the homepage Featured behavior so /app
+  // pages for MINI apps don't silently show $0.
+  const [revenueUsd, social] = await Promise.all([
+    resolveDisplayRevenueUsd(token),
+    getSocialProfile(
+      token.creatorFarcasterUsername,
+      token.creatorTwitterHandle,
+    ),
+  ]);
 
   const formatNumber = (num: number) => {
     if (num >= 1_000_000) return `$${(num / 1_000_000).toFixed(2)}M`;

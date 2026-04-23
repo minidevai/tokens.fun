@@ -355,11 +355,16 @@ export default async function Home() {
       getTotalPlatformRevenue(),
     ]);
 
+  // Post-fan-out: Leaderboard.id is the APP id (uuid), not the token
+  // address. Match on token.token.address so every app row on the MINI
+  // token gets the platform-total override, not zero. Also format the
+  // stats map value for consistency with the featured card's formatter.
   const applyMiniOverride = (rows: Leaderboard[]) =>
-    rows.map((token) =>
-      token.id.toLowerCase() === miniAddress.toLowerCase() && totalPlatformRevenue > 0
-        ? { ...token, revenue: totalPlatformRevenue }
-        : token,
+    rows.map((row) =>
+      row.token.address.toLowerCase() === miniAddress.toLowerCase() &&
+      totalPlatformRevenue > 0
+        ? { ...row, revenue: totalPlatformRevenue }
+        : row,
     );
 
   const tokensByVolume = applyMiniOverride(rowsByVolume);
