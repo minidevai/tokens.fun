@@ -278,6 +278,29 @@ export const tokenApps = pgTable(
   }),
 );
 
+// Token announcements table - social post links (Twitter/Farcaster) curated by token admin
+export const tokenAnnouncements = pgTable(
+  "token_announcements",
+  {
+    id: text("id").primaryKey(),
+    tokenAddress: varchar("token_address", { length: 42 })
+      .notNull()
+      .references(() => deployedTokens.tokenAddress, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    platform: varchar("platform", { length: 20 }).notNull(), // 'twitter' | 'farcaster'
+    addedByWallet: varchar("added_by_wallet", { length: 42 }).notNull(),
+    sortOrder: integer("sort_order").default(0).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    tokenAddressIdx: index("token_announcements_token_address_idx").on(
+      t.tokenAddress,
+      t.sortOrder,
+      t.createdAt,
+    ),
+  }),
+);
+
 // Referral codes table - stores user referral codes for fee sharing
 export const referralCodes = pgTable("referral_codes", {
   id: text("id").primaryKey(),
@@ -328,3 +351,5 @@ export type TokenApp = typeof tokenApps.$inferSelect;
 export type NewTokenApp = typeof tokenApps.$inferInsert;
 export type ReferralCode = typeof referralCodes.$inferSelect;
 export type NewReferralCode = typeof referralCodes.$inferInsert;
+export type TokenAnnouncement = typeof tokenAnnouncements.$inferSelect;
+export type NewTokenAnnouncement = typeof tokenAnnouncements.$inferInsert;

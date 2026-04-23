@@ -283,6 +283,7 @@ export default async function CoinPage({ params }: Props) {
             minidevPreviewUrl={heroPreviewUrl}
             tokenSource={token.tokenSource}
             tokenAdmin={token.tokenAdmin}
+            deployerAddress={token.deployerAddress}
             volume24h={market.volume24h}
             apps={apps}
           />

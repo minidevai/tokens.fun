@@ -6,6 +6,7 @@ import { usePrivy } from "@privy-io/react-auth";
 import { Safari } from "@/components/ui/safari";
 import { ChevronDown } from "lucide-react";
 import type { TokenAppSummary } from "@/components/TokenAppsGallery";
+import AnnouncementFeed from "@/components/AnnouncementFeed";
 
 const panelLoadingClass =
   "h-[70vh] flex items-center justify-center rounded-[2.25rem] border border-border bg-bg text-sm text-text-muted";
@@ -32,6 +33,7 @@ interface TokenViewSectionProps {
   minidevPreviewUrl?: string;
   tokenSource?: string | null;
   tokenAdmin?: string | null;
+  deployerAddress?: string | null;
   volume24h: number;
   // When 2+ apps are attached to this token, pass them here. The component
   // renders a chip bar above the preview iframe; clicking a chip swaps the
@@ -50,6 +52,7 @@ export default function TokenViewSection({
   minidevPreviewUrl,
   tokenSource,
   tokenAdmin,
+  deployerAddress,
   volume24h: initialVolume24h,
   apps,
 }: TokenViewSectionProps) {
@@ -186,7 +189,7 @@ export default function TokenViewSection({
   ] as const;
 
   return (
-    <section className="flex flex-col h-full">
+    <section className="flex flex-col">
       {/* Preview mode banner — above everything */}
       {isOwner && buildStatus === "preview_ready" && minidevIdeaId && (
         <div className="flex items-center justify-between px-5 py-3 mb-3 rounded-2xl border border-primary/20 bg-primary/5">
@@ -432,18 +435,11 @@ export default function TokenViewSection({
 
       {/* Preview Status + Go Live — intentionally empty here, moved ABOVE the content area */}
 
-      {/* Announcements */}
-      <div className="bg-bg rounded-[2.25rem] mt-6 border border-border/60 p-6">
-        <h3 className="font-semibold text-text mb-4">Announcements</h3>
-        <div className="min-h-[310px] flex flex-col items-center justify-center">
-          <p className="text-xs text-text-muted font-medium">
-            X feed placeholder
-          </p>
-          <span className="text-[10px] text-text-muted/50 mt-1">
-            Stay tuned for updates
-          </span>
-        </div>
-      </div>
+      <AnnouncementFeed
+        tokenAddress={contractAddress}
+        deployerAddress={deployerAddress}
+        tokenAdmin={tokenAdmin}
+      />
     </section>
   );
 }
