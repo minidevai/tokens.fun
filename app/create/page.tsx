@@ -1,6 +1,7 @@
 import NavBar from "@/components/NavBar";
 import CreateSection from "@/components/CreateSection";
 import Footer from "@/components/Footer";
+import LaunchPasswordGate from "@/components/LaunchPasswordGate";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -30,7 +31,9 @@ export default async function Home({
     <div className="">
       <NavBar authMode="context" />
       <main className="mb-32">
-        <CreateSection referralCode={params.ref} mode={params.mode} />
+        <LaunchPasswordGate>
+          <CreateSection referralCode={params.ref} mode={params.mode} />
+        </LaunchPasswordGate>
       </main>
       <Footer />
     </div>
