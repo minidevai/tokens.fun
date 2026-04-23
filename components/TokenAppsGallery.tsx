@@ -19,6 +19,9 @@ export interface TokenAppSummary {
   imageUrl: string | null;
   url: string;
   minidevBuildStatus: string | null;
+  // True once the minidev app has been deployed with the creator's own keys
+  // (post-go-live). Gates the "Go live" affordance in the admin UI.
+  isLive?: boolean;
   isPrimary: boolean;
   sortOrder: number;
 }

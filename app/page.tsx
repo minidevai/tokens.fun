@@ -370,14 +370,73 @@ export default async function Home() {
   // Fetch featured rows from DB, then enrich with social profiles.
   // This is intentionally separate and can afford the extra latency since
   // featured is a curated small set.
+  // Post multi-app: we fan out each featured token into one card per attached
+  // app. A token with 2+ apps produces 2+ featured cards; tokens without any
+  // token_apps rows fall back to a single synthetic card so they still show.
   const featuredRows = await db
     .select({ token: deployedTokens, user: users })
     .from(deployedTokens)
     .leftJoin(users, eq(deployedTokens.userId, users.id))
     .where(eq(deployedTokens.isFeatured, true));
 
-  // Enrich featured tokens with social profiles in parallel
-  const featuredCards: CardData[] = await Promise.all(
+  // Batch-load token_apps for all featured tokens. Done once up front so we
+  // don't N+1 per token.
+  const featuredAddressesLower = featuredRows.map((r) =>
+    r.token.tokenAddress.toLowerCase(),
+  );
+  const featuredAppsByTokenLower = new Map<
+    string,
+    Array<{
+      id: string;
+      name: string;
+      imageUrl: string | null;
+      description: string | null;
+      url: string;
+      isPrimary: boolean;
+      sortOrder: number;
+    }>
+  >();
+  if (featuredAddressesLower.length > 0) {
+    try {
+      const appRows = await db
+        .select({
+          id: tokenApps.id,
+          name: tokenApps.name,
+          imageUrl: tokenApps.imageUrl,
+          description: tokenApps.description,
+          url: tokenApps.url,
+          isPrimary: tokenApps.isPrimary,
+          sortOrder: tokenApps.sortOrder,
+          tokenAddressLower: sql<string>`lower(${tokenApps.tokenAddress})`,
+        })
+        .from(tokenApps)
+        .where(
+          inArray(
+            sql`lower(${tokenApps.tokenAddress})`,
+            featuredAddressesLower,
+          ),
+        )
+        .orderBy(
+          sql`${tokenApps.isPrimary} DESC`,
+          sql`${tokenApps.sortOrder} ASC`,
+          sql`${tokenApps.createdAt} ASC`,
+        );
+      for (const a of appRows) {
+        const list = featuredAppsByTokenLower.get(a.tokenAddressLower) ?? [];
+        list.push(a);
+        featuredAppsByTokenLower.set(a.tokenAddressLower, list);
+      }
+    } catch (err) {
+      console.warn(
+        "[homepage featured] token_apps fan-out failed — rendering per-token only:",
+        err,
+      );
+    }
+  }
+
+  // Enrich featured tokens with social profiles in parallel, then fan out
+  // each token into one or more app-centric cards.
+  const featuredCardsNested: CardData[][] = await Promise.all(
     featuredRows.map(async (row) => {
       const social = await getSocialProfile(
         row.token.creatorFarcasterUsername,
@@ -389,8 +448,13 @@ export default async function Home() {
       const liveRevenue = row.token.tokenAdmin
         ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0)
         : 0;
-      const revenue =
+      const isMini =
+        row.token.tokenAddress.toLowerCase() === miniAddress.toLowerCase();
+      const rawRevenue =
         liveRevenue || parseFloat(row.token.duneRevenueCached || "0");
+      const revenue =
+        isMini && totalPlatformRevenue > 0 ? totalPlatformRevenue : rawRevenue;
+
       const creatorAvatar =
         social?.farcaster?.avatarUrl ||
         social?.twitter?.avatarUrl   ||
@@ -400,17 +464,13 @@ export default async function Home() {
         row.token.creatorFarcasterUsername ||
         row.token.creatorTwitterHandle     || "";
 
-      let card: CardData = {
-        id:           row.token.tokenAddress,
+      const sharedFields = {
         position:     0,
-        appName:      row.token.name   || "Unknown Token",
         symbol:       row.token.symbol || "TOKEN",
         tokenAddress: row.token.tokenAddress,
         poolAddress:  row.token.poolId || undefined,
         authorHandle: displayHandle,
         authorAvatar: creatorAvatar,
-        tokenImage:   row.token.imageUrl || undefined,
-        description:  row.token.description || "Deployed with Minidev",
         stats: [
           { id: "mktcap",  label: "Market Cap",  value: formatMoney(mcap) },
           { id: "24h",     label: "Volume",       value: formatMoney(vol) },
@@ -422,34 +482,58 @@ export default async function Home() {
         creatorAvatar,
         farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
         twitterAvatarUrl:   social?.twitter?.avatarUrl   || creatorAvatar,
+        // Builder avatars on featured cards link to our own profile page,
+        // not to Farcaster/Twitter. Keyed by tokenAdmin so public profiles
+        // can be linked even when the builder hasn't connected socials.
+        builderHref: row.token.tokenAdmin
+          ? `/profile/${row.token.tokenAdmin}`
+          : undefined,
       };
 
-      // Override MINI revenue with total platform revenue
-      if (
-        row.token.tokenAddress.toLowerCase() === miniAddress.toLowerCase() &&
-        totalPlatformRevenue > 0
-      ) {
-        card = {
-          ...card,
-          stats: card.stats?.map((s) =>
-            s.id === "revenue"
-              ? { ...s, value: formatMoney(totalPlatformRevenue) }
-              : s,
-          ),
-        };
+      const apps = featuredAppsByTokenLower.get(
+        row.token.tokenAddress.toLowerCase(),
+      ) ?? [];
+
+      // No apps yet → render a single legacy-synthetic card keyed to the
+      // token. Click goes to /coin/[tokenAddress] (the token overview).
+      if (apps.length === 0) {
+        return [
+          {
+            ...sharedFields,
+            id:          row.token.tokenAddress,
+            appName:     row.token.name   || "Unknown Token",
+            tokenImage:  row.token.imageUrl || undefined,
+            description: row.token.description || "Deployed with Minidev",
+          } as CardData,
+        ];
       }
 
-      return card;
+      // Multi-app: one card per attached app. Click goes to /app/[appId],
+      // the app-focused page. Each card carries its own name, image, and
+      // description while sharing the token-level stats.
+      return apps.map<CardData>((app) => ({
+        ...sharedFields,
+        id:          app.id,
+        appName:     app.name,
+        tokenImage:  app.imageUrl || row.token.imageUrl || undefined,
+        description:
+          app.description ||
+          row.token.description ||
+          "Deployed with Minidev",
+        href: `/app/${app.id}`,
+      }));
     }),
   );
+  const featuredCards: CardData[] = featuredCardsNested.flat();
 
-  // Pin MINI first, then the rest of featured
-  const miniToken = featuredCards.find(
-    (t) => t.id?.toLowerCase() === miniAddress.toLowerCase(),
+  // Pin MINI's apps first (preserving their relative order), then the rest.
+  const miniCards = featuredCards.filter(
+    (c) => c.tokenAddress?.toLowerCase() === miniAddress.toLowerCase(),
   );
-  const featuredTokens = miniToken
-    ? [miniToken, ...featuredCards.filter((t) => t.id?.toLowerCase() !== miniAddress.toLowerCase())]
-    : featuredCards;
+  const otherCards = featuredCards.filter(
+    (c) => c.tokenAddress?.toLowerCase() !== miniAddress.toLowerCase(),
+  );
+  const featuredTokens = [...miniCards, ...otherCards];
 
 
   return (

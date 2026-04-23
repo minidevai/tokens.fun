@@ -39,6 +39,8 @@ export default React.memo(function Card({
     creatorAvatar,
     farcasterAvatarUrl,
     twitterAvatarUrl,
+    href,
+    builderHref,
   } = data ?? {};
 
   // Determine if we have social handles
@@ -77,7 +79,9 @@ export default React.memo(function Card({
       : "bg-gradient-to-br from-orange-400 to-orange-600";
 
   const navigate = () => {
-    router.push(`/coin/${id}`);
+    // href override lets app-centric cards route to /app/[appId] instead of
+    // /coin/[tokenAddress]. Fallback preserves the legacy per-token path.
+    router.push(href ?? `/coin/${id}`);
   };
 
   const copyToClipboard = async (text: string) => {
@@ -302,14 +306,26 @@ export default React.memo(function Card({
                           <p className="text-xs font-bold text-text">
                             @{creatorFarcasterUsername}
                           </p>
-                          <a
-                            href={`https://warpcast.com/${creatorFarcasterUsername}`}
-                            target="_blank"
-                            rel="noopener"
-                            className="w-full mt-1 py-2.5 bg-purple-700 text-white text-[10px] rounded-full font-bold"
-                          >
-                            View Profile
-                          </a>
+                          {/* builderHref (internal profile page) takes
+                              precedence over external Farcaster link so
+                              avatars flow to our own builder pages. */}
+                          {builderHref ? (
+                            <a
+                              href={builderHref}
+                              className="w-full mt-1 py-2.5 bg-purple-700 text-white text-[10px] rounded-full font-bold"
+                            >
+                              View Profile
+                            </a>
+                          ) : (
+                            <a
+                              href={`https://warpcast.com/${creatorFarcasterUsername}`}
+                              target="_blank"
+                              rel="noopener"
+                              className="w-full mt-1 py-2.5 bg-purple-700 text-white text-[10px] rounded-full font-bold"
+                            >
+                              View Profile
+                            </a>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -326,14 +342,23 @@ export default React.memo(function Card({
                         <p className="text-xs font-bold text-text">
                           @{creatorTwitterHandle}
                         </p>
-                        <a
-                          href={`https://x.com/${creatorTwitterHandle}`}
-                          target="_blank"
-                          rel="noopener"
-                          className="w-full py-2.5 bg-text text-bg text-[10px] rounded-full font-bold"
-                        >
-                          View Profile
-                        </a>
+                        {builderHref ? (
+                          <a
+                            href={builderHref}
+                            className="w-full py-2.5 bg-text text-bg text-[10px] rounded-full font-bold"
+                          >
+                            View Profile
+                          </a>
+                        ) : (
+                          <a
+                            href={`https://x.com/${creatorTwitterHandle}`}
+                            target="_blank"
+                            rel="noopener"
+                            className="w-full py-2.5 bg-text text-bg text-[10px] rounded-full font-bold"
+                          >
+                            View Profile
+                          </a>
+                        )}
                       </div>
                     </div>
                   )}

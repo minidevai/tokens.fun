@@ -22,7 +22,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
-import { FiPlus, FiExternalLink, FiStar, FiTrash2, FiEdit2 } from "react-icons/fi";
+import Link from "next/link";
+import { FiPlus, FiExternalLink, FiStar, FiTrash2, FiEdit2, FiZap } from "react-icons/fi";
 import type { TokenAppSummary } from "@/components/TokenAppsGallery";
 import AddAppModal from "@/components/admin/AddAppModal";
 import EditAppModal from "@/components/admin/EditAppModal";
@@ -220,6 +221,21 @@ export default function ManageAppsSection({ tokenAddress }: Props) {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                {/* Go Live — only for minidev apps not yet live and with a
+                    project id. External apps manage their own hosting so
+                    this doesn't apply. Links to /app/[appId]/go-live where
+                    the creator submits their own API keys. */}
+                {app.source === "minidev" &&
+                !app.isLive &&
+                app.minidevBuildStatus !== "building" ? (
+                  <Link
+                    href={`/app/${app.id}/go-live`}
+                    title="Submit your own API keys and go live"
+                    className="p-2 rounded-full border border-primary/30 text-primary hover:bg-primary/5 transition-colors"
+                  >
+                    <FiZap />
+                  </Link>
+                ) : null}
                 {!app.isPrimary ? (
                   <button
                     type="button"

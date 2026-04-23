@@ -25,6 +25,14 @@ export type CardData = {
   creatorAvatar?: string; // Primary avatar (Farcaster priority)
   farcasterAvatarUrl?: string; // Farcaster profile picture
   twitterAvatarUrl?: string; // Twitter/X profile picture
+  // Optional deep-link override. When present, Card.navigate goes here
+  // instead of /coin/${id}. Used by app-centric listings to route to
+  // /app/[appId].
+  href?: string;
+  // Optional internal builder profile link. When present, the builder
+  // avatar/handle on the card links here instead of external
+  // Farcaster/Twitter URLs.
+  builderHref?: string;
 };
 
 export const defaultCardData: CardData = {

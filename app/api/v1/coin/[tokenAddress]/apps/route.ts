@@ -64,6 +64,9 @@ export async function GET(
 
   const apps: TokenApp[] = await db.query.tokenApps.findMany({
     where: sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`,
+    // Explicit order ensures client can rely on primary-first + sortOrder.
+    // findMany returns full rows including isLive, minidevProjectId, etc.,
+    // which the admin UI uses to gate the go-live button.
     orderBy: (t, { desc, asc }) => [desc(t.isPrimary), asc(t.sortOrder), asc(t.createdAt)],
   });
 
