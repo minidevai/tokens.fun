@@ -281,13 +281,21 @@ export default async function AppFocusPage({ params }: Props) {
             chainId={8453}
             contractAddress={token.tokenAddress}
             appUrl={app.url || undefined}
-            minidevIdeaId={token.minidevIdeaId || undefined}
+            // Wire the APP's own minidev project id here, not the token's
+            // primary. If we passed token.minidevIdeaId, the build-status
+            // polling + preview-mode banner would fire against the wrong
+            // project and the Go Live CTA would send creators to the
+            // token-primary go-live flow rather than this app's.
+            minidevIdeaId={app.minidevProjectId || undefined}
             minidevBuildStatus={heroBuildStatus}
             minidevPreviewUrl={heroPreviewUrl}
             tokenSource={token.tokenSource}
             tokenAdmin={token.tokenAdmin}
             volume24h={market.volume24h}
             apps={apps}
+            // Override the preview-mode banner's Go Live link so it routes
+            // to this app's go-live page, not the token-primary one.
+            goLiveHref={`/app/${app.id}/go-live`}
           />
         </section>
       </main>

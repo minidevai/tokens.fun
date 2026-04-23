@@ -40,6 +40,11 @@ interface TokenViewSectionProps {
   // iframe source. Omit or pass [] for single-app tokens — behaviour is
   // then identical to the pre-multi-app era.
   apps?: TokenAppSummary[];
+  // Optional go-live URL override for the "Preview mode" banner. On
+  // /app/[appId] this is `/app/[appId]/go-live` so the creator lands on
+  // the per-app go-live flow instead of the token-primary one. Falls back
+  // to /coin/[contractAddress]/go-live.
+  goLiveHref?: string;
 }
 
 export default function TokenViewSection({
@@ -55,6 +60,7 @@ export default function TokenViewSection({
   deployerAddress,
   volume24h: initialVolume24h,
   apps,
+  goLiveHref,
 }: TokenViewSectionProps) {
   const hasMultipleApps = (apps?.length ?? 0) >= 2;
   // The chip bar drives which app's iframe is shown. Default to primary
@@ -197,7 +203,7 @@ export default function TokenViewSection({
             Preview mode <span className="text-text-muted font-normal">— using platform keys</span>
           </span>
           <a
-            href={`/coin/${contractAddress}/go-live`}
+            href={goLiveHref ?? `/coin/${contractAddress}/go-live`}
             className="px-5 py-2 bg-text text-bg text-sm font-semibold rounded-full hover:opacity-90 transition-opacity"
           >
             Go Live

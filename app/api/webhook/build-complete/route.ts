@@ -127,7 +127,13 @@ export async function POST(request: NextRequest) {
         if (appUrl) appUpdate.url = appUrl;
         else if (previewUrl && !existingApp.url) appUpdate.url = previewUrl;
 
-        if (status === "live" || status === "completed") appUpdate.isLive = true;
+        // Only treat `live` as the creator-owned production state. `completed`
+        // is a pre-live finished-build state — the existing token flow at
+        // /coin/[id]/go-live treats it the same way. Flipping isLive on
+        // `completed` would hide the admin's Go Live button while the app is
+        // still on platform keys, and the AppGoLiveForm polling would
+        // redirect the creator too early.
+        if (status === "live") appUpdate.isLive = true;
 
         appResult = await db
           .update(tokenApps)

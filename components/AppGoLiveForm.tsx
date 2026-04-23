@@ -154,11 +154,15 @@ export default function AppGoLiveForm({
             (a: { id: string; minidevBuildStatus?: string | null }) =>
               a.id === appId,
           );
-          if (
+          // Only treat `live` as success. `completed` is the pre-live
+          // finished-build state (matches the legacy token flow in
+          // /coin/[id]/go-live — see its polling loop). isLive=true OR
+          // status==="live" means minidev has flipped the deployment onto
+          // the creator's own keys.
+          const reachedLive =
             match &&
-            (match.minidevBuildStatus === "live" ||
-              match.minidevBuildStatus === "completed")
-          ) {
+            (match.minidevBuildStatus === "live" || match.isLive === true);
+          if (reachedLive) {
             setSuccess(true);
             setTimeout(() => {
               router.push(`/app/${appId}`);

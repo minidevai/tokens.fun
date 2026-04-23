@@ -95,6 +95,20 @@ export default async function AppGoLivePage({ params }: Props) {
               Back to app
             </Link>
           </div>
+        ) : isBuilding ? (
+          <div className="text-center max-w-sm">
+            <p className="text-sm text-text-muted mb-4">
+              {app.name} is still building. Wait for the preview to finish
+              before submitting keys — the Go Live form will unlock once the
+              build is ready.
+            </p>
+            <Link
+              href={`/app/${app.id}`}
+              className="text-sm underline text-text-muted hover:text-text"
+            >
+              Back to app
+            </Link>
+          </div>
         ) : (
           <AppGoLiveForm
             tokenAddress={token.tokenAddress}

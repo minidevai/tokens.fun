@@ -62,13 +62,36 @@ export async function GET(
     return NextResponse.json({ error: "Token not found" }, { status: 404 });
   }
 
-  const apps: TokenApp[] = await db.query.tokenApps.findMany({
-    where: sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`,
-    // Explicit order ensures client can rely on primary-first + sortOrder.
-    // findMany returns full rows including isLive, minidevProjectId, etc.,
-    // which the admin UI uses to gate the go-live button.
-    orderBy: (t, { desc, asc }) => [desc(t.isPrimary), asc(t.sortOrder), asc(t.createdAt)],
-  });
+  // Explicit column set — the public endpoint MUST NOT leak internal
+  // fields like minidev_project_id (used as the webhook join key) or
+  // minidev_setup_url (contains SDK setup instructions meant only for the
+  // creator). Consumers that need those (admin mutations, go-live flow)
+  // go through authenticated server routes that read the row directly.
+  const apps = await db
+    .select({
+      id: tokenApps.id,
+      tokenAddress: tokenApps.tokenAddress,
+      source: tokenApps.source,
+      name: tokenApps.name,
+      description: tokenApps.description,
+      imageUrl: tokenApps.imageUrl,
+      url: tokenApps.url,
+      minidevBuildStatus: tokenApps.minidevBuildStatus,
+      minidevPreviewUrl: tokenApps.minidevPreviewUrl,
+      customSlug: tokenApps.customSlug,
+      isLive: tokenApps.isLive,
+      isPrimary: tokenApps.isPrimary,
+      sortOrder: tokenApps.sortOrder,
+      createdAt: tokenApps.createdAt,
+      updatedAt: tokenApps.updatedAt,
+    })
+    .from(tokenApps)
+    .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`)
+    .orderBy(
+      sql`${tokenApps.isPrimary} DESC`,
+      sql`${tokenApps.sortOrder} ASC`,
+      sql`${tokenApps.createdAt} ASC`,
+    );
 
   // Best-effort creator check. Unauthenticated or invalid-JWT requests get
   // viewerIsCreator: false without erroring — public pages must still render
