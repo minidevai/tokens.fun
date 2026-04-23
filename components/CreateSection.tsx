@@ -123,6 +123,42 @@ export default function CreateSection({
   >(isImportMode ? "app" : "none");
   const [agreedToTerms, setAgreedToTerms] = useState(false);
 
+  // Load the signed-in user's tokens when the Import flow activates and
+  // they start considering "attach to existing" as a target. Cheap enough
+  // to fetch eagerly — one indexed query for ≤50 tokens. Guarded by
+  // authenticated so we don't hammer the endpoint for anonymous viewers.
+  useEffect(() => {
+    if (!isImportMode || !authenticated) return;
+    let cancelled = false;
+    setLoadingMyTokens(true);
+    (async () => {
+      try {
+        const token = await getAccessToken();
+        const res = await fetch("/api/v1/users/me/tokens", {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          tokens?: Array<{
+            tokenAddress: string;
+            name: string;
+            symbol: string;
+            imageUrl: string | null;
+          }>;
+        };
+        if (!cancelled) setMyTokens(data.tokens ?? []);
+      } catch {
+        /* surface only via empty dropdown */
+      } finally {
+        if (!cancelled) setLoadingMyTokens(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isImportMode, authenticated, getAccessToken]);
+
   useEffect(() => {
     if (isImportMode) return; // already set via initial state
     const section = localStorage.getItem("privy_oauth_return_section");
@@ -150,6 +186,21 @@ export default function CreateSection({
   const [appType, setAppType] = useState(
     isImportMode ? "Import my app" : "Build it for me",
   );
+  // Import-flow target: "new" = launch a fresh token alongside the app
+  // (current behavior), "existing" = attach the app to one of the user's
+  // previously-deployed tokens (multi-app — skips token deployment and
+  // just writes a token_apps row via POST /api/v1/coin/[addr]/apps).
+  const [importTarget, setImportTarget] = useState<"new" | "existing">("new");
+  const [selectedExistingToken, setSelectedExistingToken] = useState<string>("");
+  const [myTokens, setMyTokens] = useState<
+    Array<{
+      tokenAddress: string;
+      name: string;
+      symbol: string;
+      imageUrl: string | null;
+    }>
+  >([]);
+  const [loadingMyTokens, setLoadingMyTokens] = useState(false);
   const [buildMethod, setBuildMethod] = useState<"prompt" | "template" | "">(
     "",
   );
@@ -513,8 +564,18 @@ export default function CreateSection({
             return false;
         }
       } else {
-        if (!appName || !appIdea || !category || !appUrl)
-          return false;
+        // Import my app. Two sub-paths:
+        //   - importTarget === "new":     launch a fresh token → need
+        //     the token-level fields (category, etc) as before.
+        //   - importTarget === "existing": attach to an existing coin →
+        //     token-level fields skipped since the token is already
+        //     live; require the creator to have picked one.
+        if (!appName || !appIdea || !appUrl) return false;
+        if (importTarget === "existing") {
+          if (!selectedExistingToken) return false;
+        } else {
+          if (!category) return false;
+        }
       }
     }
     if (activeSection === "app") {
@@ -599,6 +660,72 @@ export default function CreateSection({
       router.push("/");
     } else {
       setActiveSection("none");
+    }
+  };
+
+  /**
+   * Attach-to-existing-token path for the Import flow. Skips token
+   * deployment entirely and writes a single token_apps row via the
+   * creator-gated POST endpoint we already built. Returns the user to the
+   * target coin page, where the new app appears as a chip in the hero.
+   */
+  const handleAttachToExisting = async () => {
+    if (!authenticated || !wallets.length) {
+      login();
+      return;
+    }
+    if (!selectedExistingToken) {
+      focusFirstEmptyField();
+      return;
+    }
+    if (!appName || !appUrl) {
+      focusFirstEmptyField();
+      return;
+    }
+
+    setLaunching(true);
+    setLaunchError(null);
+
+    try {
+      const authToken = await getAccessToken();
+      const res = await fetch(
+        `/api/v1/coin/${selectedExistingToken}/apps`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
+          body: JSON.stringify({
+            type: "external",
+            name: appName.trim(),
+            url: appUrl.trim(),
+            imageUrl: appIconUrl || undefined,
+            description: appIdea?.trim() || undefined,
+          }),
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLaunchError(
+          data.error || `Failed to attach app (HTTP ${res.status})`,
+        );
+        setLaunching(false);
+        return;
+      }
+      // Clear the local draft so subsequent visits don't pre-fill with
+      // the just-attached app's data.
+      try {
+        clearDraft();
+      } catch {
+        /* ignore */
+      }
+      router.push(`/coin/${selectedExistingToken}`);
+    } catch (err) {
+      setLaunchError(
+        err instanceof Error ? err.message : "Failed to attach app",
+      );
+      setLaunching(false);
     }
   };
 
@@ -1400,6 +1527,85 @@ export default function CreateSection({
 
                       {appType === "Import my app" && (
                         <>
+                          {/* Import target selector — "launch a new token"
+                              vs "attach to an existing token you own".
+                              Shown at the top so users understand the
+                              choice before filling app metadata. When
+                              attaching to an existing token, most token-
+                              level fields (Category, token-creation
+                              section) are skipped since the token already
+                              exists; submit routes to POST /apps instead
+                              of the full deploy flow. */}
+                          <div className="space-y-1.5">
+                            <FieldLabel label="Where should this app live?" required />
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setImportTarget("new")}
+                                className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
+                                  importTarget === "new"
+                                    ? "bg-[#34C759]/10 border-primary text-primary"
+                                    : "bg-bg-secondary border-border text-text-muted hover:border-gray-400"
+                                }`}
+                              >
+                                <div className="font-semibold">Launch a new token</div>
+                                <div className="text-[11px] opacity-80 mt-0.5">
+                                  Deploy a fresh coin for this app.
+                                </div>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setImportTarget("existing")}
+                                className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
+                                  importTarget === "existing"
+                                    ? "bg-[#34C759]/10 border-primary text-primary"
+                                    : "bg-bg-secondary border-border text-text-muted hover:border-gray-400"
+                                }`}
+                              >
+                                <div className="font-semibold">Attach to an existing token</div>
+                                <div className="text-[11px] opacity-80 mt-0.5">
+                                  Add this app alongside one you already launched.
+                                </div>
+                              </button>
+                            </div>
+                          </div>
+
+                          {importTarget === "existing" && (
+                            <div className="space-y-1.5">
+                              <FieldLabel label="Your tokens" required />
+                              {loadingMyTokens ? (
+                                <div className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-sm text-text-muted">
+                                  Loading your tokens…
+                                </div>
+                              ) : myTokens.length === 0 ? (
+                                <div className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-sm text-text-muted">
+                                  You haven&apos;t launched any tokens yet. Switch to
+                                  &quot;Launch a new token&quot; to deploy one.
+                                </div>
+                              ) : (
+                                <select
+                                  value={selectedExistingToken}
+                                  onChange={(e) => setSelectedExistingToken(e.target.value)}
+                                  className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-sm text-text focus:outline-none focus:border-gray-400"
+                                >
+                                  <option value="">Pick a token…</option>
+                                  {myTokens.map((t) => (
+                                    <option key={t.tokenAddress} value={t.tokenAddress}>
+                                      {t.name} ({t.symbol})
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                              <p className="text-xs text-text-muted/50 mt-1">
+                                The app will be added under this token and show up
+                                on its coin page alongside any existing apps.
+                              </p>
+                            </div>
+                          )}
+
+                          {/* Category only applies when launching a new token — for
+                              an attach, the existing token's category is reused. */}
+                          {importTarget === "new" && (
                           <div
                             className="space-y-1.5 relative"
                             id="field-category"
@@ -1456,6 +1662,7 @@ export default function CreateSection({
                               </div>
                             )}
                           </div>
+                          )}
                           <div className="space-y-1.5">
                             <FieldLabel label="App URL" required />
                             <input
@@ -2623,29 +2830,53 @@ export default function CreateSection({
                 </button>
 
                 {activeSection !== "token" && (
-                  <button
-                    onClick={handleNext}
-                    className={`flex items-center gap-2 transition-colors text-sm font-medium px-4 py-2 -mr-4 cursor-pointer ${
-                      !canProceed()
-                        ? "opacity-50 text-text hover:text-text"
-                        : "text-text hover:text-primary"
-                    }`}
-                  >
-                    Next
-                    <svg
-                      className="w-4 h-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
+                  // Import + attach-to-existing short-circuits the wizard:
+                  // the app doesn't need a new token, so instead of
+                  // advancing to the token section, the App-section Next
+                  // button becomes a direct "Attach app" action that hits
+                  // POST /apps and routes back to the coin page. Revenue
+                  // section is also skipped — token-level Dune tracking is
+                  // configured on the existing token, not per attached app
+                  // (per-app Dune attribution is a follow-up).
+                  activeSection === "app" &&
+                  appType === "Import my app" &&
+                  importTarget === "existing" ? (
+                    <button
+                      onClick={handleAttachToExisting}
+                      disabled={launching || !canProceed()}
+                      className={`flex items-center gap-2 transition-colors text-sm font-semibold px-6 py-3 -mr-4 rounded-full ${
+                        !canProceed() || launching
+                          ? "opacity-50 bg-text/20 text-text"
+                          : "bg-text text-bg hover:opacity-90 cursor-pointer"
+                      }`}
                     >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9 5l7 7-7 7"
-                      />
-                    </svg>
-                  </button>
+                      {launching ? "Attaching…" : "Attach app"}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleNext}
+                      className={`flex items-center gap-2 transition-colors text-sm font-medium px-4 py-2 -mr-4 cursor-pointer ${
+                        !canProceed()
+                          ? "opacity-50 text-text hover:text-text"
+                          : "text-text hover:text-primary"
+                      }`}
+                    >
+                      Next
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M9 5l7 7-7 7"
+                        />
+                      </svg>
+                    </button>
+                  )
                 )}
               </div>
             </main>
