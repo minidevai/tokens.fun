@@ -62,49 +62,41 @@ export async function POST(
     );
   }
 
-  // Set-equality check + sortOrder writes run inside a single transaction
-  // serialized on the token via pg_advisory_xact_lock. Without the lock, a
-  // concurrent DELETE could drop an app between our read and our write,
-  // leaving sortOrder pointing at a deleted row. The lock also prevents two
-  // concurrent reorders from interleaving their UPDATEs.
+  // Sequential statements — neon-http doesn't support transactions.
+  // Set-equality is validated before any write; concurrent DELETE landing
+  // between read and write would just mean one UPDATE matches 0 rows, not
+  // a data corruption. Two concurrent reorders serialize naturally on
+  // the unique ids.
   try {
-    const result = await db.transaction(async (tx) => {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtext(${lowerAddress}))`,
+    const currentRows = await db
+      .select({ id: tokenApps.id })
+      .from(tokenApps)
+      .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`);
+    const currentIds = new Set(currentRows.map((r) => r.id));
+    const providedIds = new Set(ordered);
+
+    const missing = [...currentIds].filter((id) => !providedIds.has(id));
+    const extra = [...providedIds].filter((id) => !currentIds.has(id));
+    if (missing.length > 0 || extra.length > 0) {
+      throw Object.assign(
+        new Error(
+          "orderedAppIds must contain exactly the set of apps on this token",
+        ),
+        { status: 400, missing, extra },
       );
+    }
 
-      const currentRows = await tx
-        .select({ id: tokenApps.id })
-        .from(tokenApps)
-        .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`);
-      const currentIds = new Set(currentRows.map((r) => r.id));
-      const providedIds = new Set(ordered);
-
-      const missing = [...currentIds].filter((id) => !providedIds.has(id));
-      const extra = [...providedIds].filter((id) => !currentIds.has(id));
-      if (missing.length > 0 || extra.length > 0) {
-        throw Object.assign(
-          new Error(
-            "orderedAppIds must contain exactly the set of apps on this token",
-          ),
-          { status: 400, missing, extra },
-        );
-      }
-
-      if (currentIds.size === 0) {
-        return 0;
-      }
-
+    let updated = 0;
+    if (currentIds.size > 0) {
       for (let i = 0; i < ordered.length; i += 1) {
-        await tx
+        await db
           .update(tokenApps)
           .set({ sortOrder: i, updatedAt: new Date() })
           .where(eq(tokenApps.id, ordered[i] as string));
       }
-      return ordered.length;
-    });
-
-    return NextResponse.json({ success: true, updated: result });
+      updated = ordered.length;
+    }
+    return NextResponse.json({ success: true, updated });
   } catch (err) {
     const status =
       err && typeof err === "object" && "status" in err

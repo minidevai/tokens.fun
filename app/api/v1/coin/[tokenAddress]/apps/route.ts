@@ -221,19 +221,22 @@ export async function POST(
       }
     }
 
-    // Wrap the "count existing + insert" in a transaction so two concurrent
-    // first-app inserts can't both compute isPrimary=true and race the partial
-    // unique index. If the partial-unique conflict does fire anyway (retries),
-    // the retry path naturally re-counts and succeeds as non-primary.
+    // Neon's http driver does not support transactions, so the classic
+    // "BEGIN; count; insert; COMMIT" is not available. Instead we compute
+    // isPrimary from a live count and rely on the partial unique index
+    // (one_primary_per_token WHERE is_primary = true) to catch the
+    // two-concurrent-first-inserts race at the DB level — then retry once
+    // with isPrimary=false.
     const id = randomUUID();
-    const inserted = await db.transaction(async (tx) => {
-      const count = (
-        await tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(tokenApps)
-          .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`)
-      )[0]?.n ?? 0;
-      const [row] = await tx
+    const doInsert = async (claimPrimary: boolean) => {
+      const count =
+        (
+          await db
+            .select({ n: sql<number>`count(*)::int` })
+            .from(tokenApps)
+            .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`)
+        )[0]?.n ?? 0;
+      const [row] = await db
         .insert(tokenApps)
         .values({
           id,
@@ -244,12 +247,26 @@ export async function POST(
           description: body.description?.trim() || null,
           imageUrl: body.imageUrl ? normalizeDisplayUrl(body.imageUrl) : null,
           url: normalizeDisplayUrl(body.url),
-          isPrimary: count === 0,
+          isPrimary: claimPrimary && count === 0,
           sortOrder: count,
         })
         .returning();
       return row;
-    });
+    };
+    let inserted;
+    try {
+      inserted = await doInsert(true);
+    } catch (err) {
+      // Postgres unique_violation on the partial unique index means
+      // another first-app insert landed between our count and our
+      // insert. Retry immediately as a secondary (isPrimary=false).
+      const code = (err as { code?: string } | null)?.code;
+      if (code === "23505") {
+        inserted = await doInsert(false);
+      } else {
+        throw err;
+      }
+    }
 
     return NextResponse.json({ app: inserted }, { status: 201 });
   }
@@ -341,34 +358,47 @@ export async function POST(
   // own cleanup. If the DB insert fails, log loudly so operators notice; the
   // webhook callback will also 404 gracefully on the unmatched projectId.
   let placeholder: TokenApp;
-  try {
-    placeholder = await db.transaction(async (tx) => {
-      const count = (
-        await tx
+  // Same neon-http-safe pattern as the external branch: compute from a
+  // fresh count, retry once if the partial unique index fires because
+  // another first-app insert landed between our count and our insert.
+  const doMinidevInsert = async (claimPrimary: boolean) => {
+    const count =
+      (
+        await db
           .select({ n: sql<number>`count(*)::int` })
           .from(tokenApps)
           .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`)
       )[0]?.n ?? 0;
-
-      const [row] = await tx
-        .insert(tokenApps)
-        .values({
-          id: appId,
-          tokenAddress: token.tokenAddress,
-          addedByUserId: user.id,
-          source: "minidev",
-          name: body.name.trim(),
-          description: null,
-          imageUrl: token.imageUrl,
-          url: "", // set by webhook when preview is ready
-          minidevProjectId: minidevProjectId ?? null,
-          minidevBuildStatus: "building",
-          isPrimary: count === 0,
-          sortOrder: count,
-        })
-        .returning();
-      return row;
-    });
+    const [row] = await db
+      .insert(tokenApps)
+      .values({
+        id: appId,
+        tokenAddress: token.tokenAddress,
+        addedByUserId: user.id,
+        source: "minidev",
+        name: body.name.trim(),
+        description: null,
+        imageUrl: token.imageUrl,
+        url: "", // set by webhook when preview is ready
+        minidevProjectId: minidevProjectId ?? null,
+        minidevBuildStatus: "building",
+        isPrimary: claimPrimary && count === 0,
+        sortOrder: count,
+      })
+      .returning();
+    return row;
+  };
+  try {
+    try {
+      placeholder = await doMinidevInsert(true);
+    } catch (err) {
+      const code = (err as { code?: string } | null)?.code;
+      if (code === "23505") {
+        placeholder = await doMinidevInsert(false);
+      } else {
+        throw err;
+      }
+    }
   } catch (dbErr) {
     console.error(
       "[POST /apps minidev] CRITICAL: minidev accepted but DB insert failed — orphan build will result",

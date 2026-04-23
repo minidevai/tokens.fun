@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
+import { fetchOnChainTokenInfo } from "@/lib/server/onchain-token-info";
 
 /**
  * POST /api/v1/tokens/import
@@ -125,10 +126,16 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  // Resolve on-chain metadata. If DexScreener has no Base-chain pair for
-  // this token we can't surface a useful preview so we refuse. We could
-  // fall back to an RPC eth_call for ERC20 name/symbol later.
-  const meta = await fetchDexScreenerMetadata(addr);
+  // Resolve metadata from two sources in parallel:
+  //   - DexScreener: name, symbol, image, poolId (needs at least one pool).
+  //   - Alchemy:     on-chain deployer, decimals, creation tx/block.
+  // DexScreener is still the gate — if there's no pool the token isn't
+  // tradeable and there's no useful preview. The Alchemy lookup is
+  // best-effort; nulls are acceptable on the row.
+  const [meta, onChain] = await Promise.all([
+    fetchDexScreenerMetadata(addr),
+    fetchOnChainTokenInfo(addr),
+  ]);
   if (!meta) {
     return NextResponse.json(
       {
@@ -159,10 +166,28 @@ export async function POST(request: NextRequest) {
     userRow = created;
   }
 
-  // Insert the deployed_tokens row. Minimum-viable field set — we don't
-  // have real on-chain deployment details (tx hash, block number), so
-  // those are synthesized. tokenSource='external' is the same marker
-  // MINI uses; downstream code already branches on it.
+  // tokenSource='external' is the same marker MINI uses; downstream code
+  // already branches on it. Fields sourced:
+  //   name/symbol/imageUrl/poolId  ← DexScreener
+  //   deployerAddress              ← real on-chain deployer. For direct
+  //                                   deploys, the signing EOA. For
+  //                                   ERC-4337 deploys, the UserOp
+  //                                   sender (smart account) — decoded
+  //                                   from the EntryPoint's
+  //                                   UserOperationEvent log, matching
+  //                                   what CoinGecko / Basescan show.
+  //                                   Falls back to the caller only if
+  //                                   the on-chain lookup fails entirely.
+  //   txHash                       ← real creation tx hash (synthetic
+  //                                   fallback).
+  //   blockNumber, decimals        ← on-chain (nullable).
+  //   tokenAdmin / originalAdmin   ← caller's wallet. Crystals-side
+  //                                   claim of "who can manage apps
+  //                                   under this token"; separate from
+  //                                   on-chain deployer and any
+  //                                   contract-specific admin role.
+  const resolvedDeployer = onChain.deployerAddress ?? walletLower;
+
   try {
     const [inserted] = await db
       .insert(deployedTokens)
@@ -172,9 +197,11 @@ export async function POST(request: NextRequest) {
         tokenAddress: addr,
         name: meta.name,
         symbol: meta.symbol,
+        decimals: onChain.decimals ?? 18,
         imageUrl: meta.imageUrl,
-        txHash: `imported:${addr.toLowerCase()}`,
-        deployerAddress: walletLower,
+        txHash: onChain.txHash ?? `imported:${addr.toLowerCase()}`,
+        blockNumber: onChain.blockNumber ?? null,
+        deployerAddress: resolvedDeployer,
         tokenAdmin: walletLower,
         originalAdmin: walletLower,
         poolId: meta.poolId,
@@ -188,7 +215,16 @@ export async function POST(request: NextRequest) {
         symbol: deployedTokens.symbol,
         imageUrl: deployedTokens.imageUrl,
       });
-    return NextResponse.json({ ...inserted, alreadyExisted: false });
+    return NextResponse.json({
+      ...inserted,
+      alreadyExisted: false,
+      onchain: {
+        deployer: onChain.deployerAddress,
+        isErc4337Bundler: onChain.isErc4337Bundler,
+        firstMintRecipient: onChain.firstMintRecipient,
+        decimals: onChain.decimals,
+      },
+    });
   } catch (err) {
     console.error("[tokens/import] insert failed:", err);
     return NextResponse.json(

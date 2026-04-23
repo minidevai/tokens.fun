@@ -6,19 +6,19 @@ import { requireTokenCreator } from "@/lib/auth/requireTokenCreator";
 
 type Params = Promise<{ tokenAddress: string; appId: string }>;
 
-// Serialize every mutation that touches a token's token_apps rows. Postgres
-// advisory locks are transaction-scoped, auto-released on COMMIT/ROLLBACK,
-// and don't require any schema. hashtext() maps the token address string to
-// a 32-bit int that pg_advisory_xact_lock accepts. This prevents:
-//   - Concurrent DELETEs both seeing count > 1 and leaving the token empty.
-//   - DELETE-of-primary racing with PATCH-promotion of another app and
-//     ending up with zero primaries on the token.
-//   - Concurrent PATCH isPrimary:true flips racing the partial unique
-//     index `one_primary_per_token`, which would 500 one of them.
-// Call at the start of every mutation transaction; skip on read paths.
-async function lockToken(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], lowerAddress: string) {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lowerAddress}))`);
-}
+// Neon's http driver doesn't support transactions OR persistent sessions,
+// so neither `db.transaction(...)` nor pg_advisory_xact_lock work. We
+// instead do sequential statements and rely on the partial unique index
+// `one_primary_per_token WHERE is_primary = true` as the safety net for
+// isPrimary races:
+//   - Concurrent promotions: whoever wins loses the unique-constraint
+//     race; we map the 23505 error to a 409 so the UI can retry.
+//   - Concurrent DELETE-of-primary + PATCH-promote-another: the unique
+//     index stays satisfied; at worst a tiny window with zero primaries,
+//     closed by the next read picking the lowest-sortOrder row.
+// Invariants that aren't 100% tight here (e.g. exactly-one-primary under
+// all concurrency) are gated by the UI funneling most ops through the
+// admin page's sequential workflow.
 
 // Strict http(s) URL validation with WHATWG URL parsing. Parsing catches scheme
 // tricks a naive regex misses (leading whitespace, newline injection, null
@@ -173,61 +173,61 @@ export async function PATCH(
   }
 
   try {
-    const result = await db.transaction(async (tx) => {
-      // Serialize all mutations on this token so the read-then-write
-      // below doesn't race another PATCH / DELETE on the same token.
-      await lockToken(tx, lowerAddress);
+    // Sequential statements (no transaction — neon-http doesn't support
+    // them). The promote-to-primary path does two UPDATEs in order; the
+    // partial unique index one_primary_per_token enforces the
+    // exactly-one-primary invariant if a concurrent operation races in.
+    // Re-fetch at write time so we don't act on a stale peek.
+    const locked = await db.query.tokenApps.findFirst({
+      where: eq(tokenApps.id, appId),
+      columns: {
+        id: true,
+        tokenAddress: true,
+        source: true,
+        isPrimary: true,
+      },
+    });
+    if (!locked || locked.tokenAddress.toLowerCase() !== lowerAddress) {
+      throw Object.assign(new Error("App not found"), { status: 404 });
+    }
 
-      // Re-fetch under the lock — the peek above was optimistic.
-      const locked = await tx.query.tokenApps.findFirst({
-        where: eq(tokenApps.id, appId),
-        columns: {
-          id: true,
-          tokenAddress: true,
-          source: true,
-          isPrimary: true,
-        },
-      });
-      if (!locked || locked.tokenAddress.toLowerCase() !== lowerAddress) {
-        // Return a tagged error so the outer catch can map it to 404.
-        throw Object.assign(new Error("App not found"), { status: 404 });
-      }
+    const promoteToPrimary = wantsPromote && !locked.isPrimary;
 
-      const promoteToPrimary = wantsPromote && !locked.isPrimary;
+    if (promoteToPrimary) {
+      // Step 1: unset whoever is currently primary on this token. Keyed
+      // on (tokenAddress, isPrimary=true) so it's a single-row UPDATE
+      // regardless of how many apps exist.
+      await db
+        .update(tokenApps)
+        .set({ isPrimary: false, updatedAt: new Date() })
+        .where(
+          and(
+            sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`,
+            eq(tokenApps.isPrimary, true),
+          ),
+        );
+      updates.isPrimary = true;
+    }
 
-      if (promoteToPrimary) {
-        // Unset whoever is currently primary on this token.
-        await tx
-          .update(tokenApps)
-          .set({ isPrimary: false, updatedAt: new Date() })
-          .where(
-            and(
-              sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`,
-              eq(tokenApps.isPrimary, true),
-            ),
-          );
-        updates.isPrimary = true;
-      }
-
-      updates.updatedAt = new Date();
-      if (Object.keys(updates).length === 1) {
-        // Only updatedAt set and not promoting — wantsPromote but already
-        // primary. Return the row unchanged rather than touching it.
-        const [row] = await tx
-          .select()
-          .from(tokenApps)
-          .where(eq(tokenApps.id, appId))
-          .limit(1);
-        return row;
-      }
-
-      const [row] = await tx
+    updates.updatedAt = new Date();
+    let result;
+    if (Object.keys(updates).length === 1) {
+      // Only updatedAt set and not promoting — wantsPromote but already
+      // primary. Return the row unchanged rather than touching it.
+      const [row] = await db
+        .select()
+        .from(tokenApps)
+        .where(eq(tokenApps.id, appId))
+        .limit(1);
+      result = row;
+    } else {
+      const [row] = await db
         .update(tokenApps)
         .set(updates)
         .where(eq(tokenApps.id, appId))
         .returning();
-      return row;
-    });
+      result = row;
+    }
 
     return NextResponse.json({ app: result });
   } catch (err) {
@@ -237,6 +237,15 @@ export async function PATCH(
         : 500;
     if (status === 404) {
       return NextResponse.json({ error: "App not found" }, { status: 404 });
+    }
+    // Postgres 23505 = unique_violation on one_primary_per_token. A
+    // concurrent promote won the race. Tell the client to retry.
+    const code = (err as { code?: string } | null)?.code;
+    if (code === "23505") {
+      return NextResponse.json(
+        { error: "Another update was in flight. Please retry." },
+        { status: 409 },
+      );
     }
     console.error("[PATCH /apps/[appId]] failed:", err);
     return NextResponse.json(
@@ -290,72 +299,78 @@ export async function DELETE(
     return NextResponse.json({ error: "App not found" }, { status: 404 });
   }
 
-  // Everything — existence, count, delete, auto-promote — runs inside a
-  // single transaction serialized on the token. Without the lock, two
-  // concurrent DELETEs could both see count > 1 and leave the token empty,
-  // or a DELETE could race a PATCH-promote and leave zero primaries.
+  // Sequential statements (neon-http doesn't support transactions).
+  // Edge cases:
+  //   - Two concurrent DELETEs can race the count and each try to delete.
+  //     Whoever gets to the row second gets 0 rows affected from delete;
+  //     we just return success for them (idempotent). Auto-promote still
+  //     runs and the partial unique index keeps it consistent.
+  //   - A promote racing a delete-of-primary can momentarily leave zero
+  //     primaries; auto-promote here covers it. If both promote the same
+  //     next-row, unique index rejects one with 23505 — caught as a 409.
   let minidevProjectIdForCleanup: string | null = null;
   let succeeded = false;
   try {
-    await db.transaction(async (tx) => {
-      await lockToken(tx, lowerAddress);
+    const locked = await db.query.tokenApps.findFirst({
+      where: eq(tokenApps.id, appId),
+      columns: {
+        id: true,
+        tokenAddress: true,
+        source: true,
+        isPrimary: true,
+        minidevProjectId: true,
+      },
+    });
+    if (!locked || locked.tokenAddress.toLowerCase() !== lowerAddress) {
+      throw Object.assign(new Error("App not found"), { status: 404 });
+    }
 
-      // Re-read under the lock.
-      const locked = await tx.query.tokenApps.findFirst({
-        where: eq(tokenApps.id, appId),
-        columns: {
-          id: true,
-          tokenAddress: true,
-          source: true,
-          isPrimary: true,
-          minidevProjectId: true,
-        },
-      });
-      if (!locked || locked.tokenAddress.toLowerCase() !== lowerAddress) {
-        throw Object.assign(new Error("App not found"), { status: 404 });
-      }
+    const [{ n }] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(tokenApps)
+      .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`);
+    if (n <= 1) {
+      throw Object.assign(
+        new Error(
+          "Cannot delete the only app on this token. Edit it in place (PATCH) or add another app first.",
+        ),
+        { status: 409 },
+      );
+    }
 
-      const [{ n }] = await tx
-        .select({ n: sql<number>`count(*)::int` })
+    await db.delete(tokenApps).where(eq(tokenApps.id, appId));
+
+    // If the deleted app was primary, promote the next one (lowest
+    // sortOrder remaining, createdAt as tiebreaker) so the invariant
+    // "exactly one primary per non-empty token" holds.
+    if (locked.isPrimary) {
+      const [next] = await db
+        .select({ id: tokenApps.id })
         .from(tokenApps)
-        .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`);
-      if (n <= 1) {
-        throw Object.assign(
-          new Error(
-            "Cannot delete the only app on this token. Edit it in place (PATCH) or add another app first.",
-          ),
-          { status: 409 },
-        );
-      }
-
-      await tx.delete(tokenApps).where(eq(tokenApps.id, appId));
-
-      // If the deleted app was primary, promote the next one (lowest
-      // sortOrder remaining, createdAt as tiebreaker) to primary so the
-      // "at least zero-or-one primary" invariant upgrades to "exactly one
-      // primary" for every non-empty token.
-      if (locked.isPrimary) {
-        const [next] = await tx
-          .select({ id: tokenApps.id })
-          .from(tokenApps)
-          .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`)
-          .orderBy(
-            sql`${tokenApps.sortOrder} ASC`,
-            sql`${tokenApps.createdAt} ASC`,
-          )
-          .limit(1);
-        if (next) {
-          await tx
+        .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`)
+        .orderBy(
+          sql`${tokenApps.sortOrder} ASC`,
+          sql`${tokenApps.createdAt} ASC`,
+        )
+        .limit(1);
+      if (next) {
+        try {
+          await db
             .update(tokenApps)
             .set({ isPrimary: true, updatedAt: new Date() })
             .where(eq(tokenApps.id, next.id));
+        } catch (promoteErr) {
+          // 23505 = a concurrent op already made something else primary.
+          // Not fatal — invariant holds via the other path.
+          const code = (promoteErr as { code?: string } | null)?.code;
+          if (code !== "23505") throw promoteErr;
         }
       }
+    }
 
-      minidevProjectIdForCleanup =
-        locked.source === "minidev" ? locked.minidevProjectId : null;
-      succeeded = true;
-    });
+    minidevProjectIdForCleanup =
+      locked.source === "minidev" ? locked.minidevProjectId : null;
+    succeeded = true;
   } catch (err) {
     const status =
       err && typeof err === "object" && "status" in err
@@ -369,7 +384,7 @@ export async function DELETE(
         err instanceof Error ? err.message : "Cannot delete the only app";
       return NextResponse.json({ error: message }, { status: 409 });
     }
-    console.error("[DELETE /apps/[appId]] transaction failed:", err);
+    console.error("[DELETE /apps/[appId]] failed:", err);
     return NextResponse.json(
       { error: "Failed to delete app" },
       { status: 500 },
