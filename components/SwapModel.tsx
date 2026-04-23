@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { Web3Provider } from "@ethersproject/providers";
 import {
@@ -519,6 +520,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   };
 
   if (!open) return null;
+  if (typeof window === "undefined") return null;
 
   const actionLabel = isBuyMode ? "Buy" : "Sell";
 
@@ -534,7 +536,11 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     }
   };
 
-  return (
+  // Portal to document.body so the fixed-position modal isn't trapped by
+  // any ancestor that creates a containing block (transform, filter,
+  // backdrop-filter, will-change). The coin page's sticky CTA uses
+  // backdrop-blur which would otherwise pin the modal inline.
+  return createPortal(
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
       <div
         ref={modalRef}
@@ -1039,6 +1045,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }
