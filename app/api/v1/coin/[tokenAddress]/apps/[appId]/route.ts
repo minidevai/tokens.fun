@@ -6,6 +6,20 @@ import { requireTokenCreator } from "@/lib/auth/requireTokenCreator";
 
 type Params = Promise<{ tokenAddress: string; appId: string }>;
 
+// Serialize every mutation that touches a token's token_apps rows. Postgres
+// advisory locks are transaction-scoped, auto-released on COMMIT/ROLLBACK,
+// and don't require any schema. hashtext() maps the token address string to
+// a 32-bit int that pg_advisory_xact_lock accepts. This prevents:
+//   - Concurrent DELETEs both seeing count > 1 and leaving the token empty.
+//   - DELETE-of-primary racing with PATCH-promotion of another app and
+//     ending up with zero primaries on the token.
+//   - Concurrent PATCH isPrimary:true flips racing the partial unique
+//     index `one_primary_per_token`, which would 500 one of them.
+// Call at the start of every mutation transaction; skip on read paths.
+async function lockToken(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], lowerAddress: string) {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lowerAddress}))`);
+}
+
 // Strict http(s) URL validation with WHATWG URL parsing. Parsing catches scheme
 // tricks a naive regex misses (leading whitespace, newline injection, null
 // bytes, `http:/\evil.com`, etc). Hostname must be non-empty. Financial
@@ -69,9 +83,10 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  // Verify the app belongs to this token. Done before any validation so a
-  // mismatch returns 404 instead of leaking what the valid field set is.
-  const existing = await db.query.tokenApps.findFirst({
+  // Optimistic existence check BEFORE taking the lock, so unrelated 404s
+  // don't serialize against a busy token. The authoritative check runs
+  // again inside the locked transaction.
+  const existingPeek = await db.query.tokenApps.findFirst({
     where: eq(tokenApps.id, appId),
     columns: {
       id: true,
@@ -80,7 +95,7 @@ export async function PATCH(
       isPrimary: true,
     },
   });
-  if (!existing || existing.tokenAddress.toLowerCase() !== lowerAddress) {
+  if (!existingPeek || existingPeek.tokenAddress.toLowerCase() !== lowerAddress) {
     return NextResponse.json({ error: "App not found" }, { status: 404 });
   }
 
@@ -121,7 +136,9 @@ export async function PATCH(
   }
 
   if (body.url !== undefined) {
-    if (existing.source !== "external") {
+    // Use the peek (pre-lock) view of the row for source — source never
+    // changes after row creation, so the peek is always correct here.
+    if (existingPeek.source !== "external") {
       return NextResponse.json(
         { error: "url is editable only for external apps (minidev apps are managed by the build pipeline)" },
         { status: 400 },
@@ -136,18 +153,19 @@ export async function PATCH(
     updates.url = body.url.trim();
   }
 
-  // isPrimary: only true is accepted. The atomic flip runs in a transaction
-  // so the partial unique index `one_primary_per_token` never sees a
-  // two-primaries intermediate state.
-  const promoteToPrimary = body.isPrimary === true && !existing.isPrimary;
+  // isPrimary: only true is accepted. Setting it to false directly is not
+  // allowed — promote another app instead. This guarantees at most one
+  // primary is ever unset at a time, and the partial unique index stays
+  // consistent.
   if (body.isPrimary === false) {
     return NextResponse.json(
       { error: "Cannot set isPrimary=false directly; promote another app instead" },
       { status: 400 },
     );
   }
+  const wantsPromote = body.isPrimary === true;
 
-  if (Object.keys(updates).length === 0 && !promoteToPrimary) {
+  if (Object.keys(updates).length === 0 && !wantsPromote) {
     return NextResponse.json(
       { error: "No editable fields provided" },
       { status: 400 },
@@ -156,7 +174,29 @@ export async function PATCH(
 
   try {
     const result = await db.transaction(async (tx) => {
+      // Serialize all mutations on this token so the read-then-write
+      // below doesn't race another PATCH / DELETE on the same token.
+      await lockToken(tx, lowerAddress);
+
+      // Re-fetch under the lock — the peek above was optimistic.
+      const locked = await tx.query.tokenApps.findFirst({
+        where: eq(tokenApps.id, appId),
+        columns: {
+          id: true,
+          tokenAddress: true,
+          source: true,
+          isPrimary: true,
+        },
+      });
+      if (!locked || locked.tokenAddress.toLowerCase() !== lowerAddress) {
+        // Return a tagged error so the outer catch can map it to 404.
+        throw Object.assign(new Error("App not found"), { status: 404 });
+      }
+
+      const promoteToPrimary = wantsPromote && !locked.isPrimary;
+
       if (promoteToPrimary) {
+        // Unset whoever is currently primary on this token.
         await tx
           .update(tokenApps)
           .set({ isPrimary: false, updatedAt: new Date() })
@@ -168,12 +208,19 @@ export async function PATCH(
           );
         updates.isPrimary = true;
       }
-      if (Object.keys(updates).length > 0) {
-        updates.updatedAt = new Date();
-      } else {
-        updates.isPrimary = true;
-        updates.updatedAt = new Date();
+
+      updates.updatedAt = new Date();
+      if (Object.keys(updates).length === 1) {
+        // Only updatedAt set and not promoting — wantsPromote but already
+        // primary. Return the row unchanged rather than touching it.
+        const [row] = await tx
+          .select()
+          .from(tokenApps)
+          .where(eq(tokenApps.id, appId))
+          .limit(1);
+        return row;
       }
+
       const [row] = await tx
         .update(tokenApps)
         .set(updates)
@@ -184,6 +231,13 @@ export async function PATCH(
 
     return NextResponse.json({ app: result });
   } catch (err) {
+    const status =
+      err && typeof err === "object" && "status" in err
+        ? (err as { status: number }).status
+        : 500;
+    if (status === 404) {
+      return NextResponse.json({ error: "App not found" }, { status: 404 });
+    }
     console.error("[PATCH /apps/[appId]] failed:", err);
     return NextResponse.json(
       { error: "Failed to update app" },
@@ -221,7 +275,8 @@ export async function DELETE(
   const auth = await requireTokenCreator(request, lowerAddress);
   if (auth instanceof NextResponse) return auth;
 
-  const existing = await db.query.tokenApps.findFirst({
+  // Optimistic peek — authoritative check runs under the lock below.
+  const existingPeek = await db.query.tokenApps.findFirst({
     where: eq(tokenApps.id, appId),
     columns: {
       id: true,
@@ -231,34 +286,55 @@ export async function DELETE(
       minidevProjectId: true,
     },
   });
-  if (!existing || existing.tokenAddress.toLowerCase() !== lowerAddress) {
+  if (!existingPeek || existingPeek.tokenAddress.toLowerCase() !== lowerAddress) {
     return NextResponse.json({ error: "App not found" }, { status: 404 });
   }
 
-  // Count apps for the token; if this is the last one, refuse.
-  const [{ n }] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(tokenApps)
-    .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`);
-  if (n <= 1) {
-    return NextResponse.json(
-      {
-        error:
-          "Cannot delete the only app on this token. Edit it in place (PATCH) or add another app first.",
-      },
-      { status: 409 },
-    );
-  }
-
+  // Everything — existence, count, delete, auto-promote — runs inside a
+  // single transaction serialized on the token. Without the lock, two
+  // concurrent DELETEs could both see count > 1 and leave the token empty,
+  // or a DELETE could race a PATCH-promote and leave zero primaries.
+  let minidevProjectIdForCleanup: string | null = null;
+  let succeeded = false;
   try {
     await db.transaction(async (tx) => {
+      await lockToken(tx, lowerAddress);
+
+      // Re-read under the lock.
+      const locked = await tx.query.tokenApps.findFirst({
+        where: eq(tokenApps.id, appId),
+        columns: {
+          id: true,
+          tokenAddress: true,
+          source: true,
+          isPrimary: true,
+          minidevProjectId: true,
+        },
+      });
+      if (!locked || locked.tokenAddress.toLowerCase() !== lowerAddress) {
+        throw Object.assign(new Error("App not found"), { status: 404 });
+      }
+
+      const [{ n }] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(tokenApps)
+        .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`);
+      if (n <= 1) {
+        throw Object.assign(
+          new Error(
+            "Cannot delete the only app on this token. Edit it in place (PATCH) or add another app first.",
+          ),
+          { status: 409 },
+        );
+      }
+
       await tx.delete(tokenApps).where(eq(tokenApps.id, appId));
 
       // If the deleted app was primary, promote the next one (lowest
-      // sortOrder remaining, createdAt as tiebreaker) to primary. Done
-      // inside the same transaction so the partial unique index
-      // `one_primary_per_token` is satisfied at every statement boundary.
-      if (existing.isPrimary) {
+      // sortOrder remaining, createdAt as tiebreaker) to primary so the
+      // "at least zero-or-one primary" invariant upgrades to "exactly one
+      // primary" for every non-empty token.
+      if (locked.isPrimary) {
         const [next] = await tx
           .select({ id: tokenApps.id })
           .from(tokenApps)
@@ -275,9 +351,32 @@ export async function DELETE(
             .where(eq(tokenApps.id, next.id));
         }
       }
+
+      minidevProjectIdForCleanup =
+        locked.source === "minidev" ? locked.minidevProjectId : null;
+      succeeded = true;
     });
   } catch (err) {
+    const status =
+      err && typeof err === "object" && "status" in err
+        ? (err as { status: number }).status
+        : 500;
+    if (status === 404) {
+      return NextResponse.json({ error: "App not found" }, { status: 404 });
+    }
+    if (status === 409) {
+      const message =
+        err instanceof Error ? err.message : "Cannot delete the only app";
+      return NextResponse.json({ error: message }, { status: 409 });
+    }
     console.error("[DELETE /apps/[appId]] transaction failed:", err);
+    return NextResponse.json(
+      { error: "Failed to delete app" },
+      { status: 500 },
+    );
+  }
+
+  if (!succeeded) {
     return NextResponse.json(
       { error: "Failed to delete app" },
       { status: 500 },
@@ -287,9 +386,9 @@ export async function DELETE(
   // Best-effort cleanup to minidev-backend for minidev-source apps. Fire and
   // forget — do not block the response on this call, and do not fail the
   // delete if it errors. Any orphans get cleaned up by a later sweeper.
-  if (existing.source === "minidev" && existing.minidevProjectId) {
+  if (minidevProjectIdForCleanup) {
     fetch(
-      `${MINIDEV_API_URL}/api/internal/project/${encodeURIComponent(existing.minidevProjectId)}`,
+      `${MINIDEV_API_URL}/api/internal/project/${encodeURIComponent(minidevProjectIdForCleanup)}`,
       {
         method: "DELETE",
         headers: { "x-internal-api-key": MINIDEV_API_KEY },

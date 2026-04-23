@@ -62,49 +62,73 @@ export async function POST(
     );
   }
 
-  // Load the current app set and validate equality.
-  const currentRows = await db
-    .select({ id: tokenApps.id })
-    .from(tokenApps)
-    .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`);
-  const currentIds = new Set(currentRows.map((r) => r.id));
-  const providedIds = new Set(ordered);
-
-  const missing = [...currentIds].filter((id) => !providedIds.has(id));
-  const extra = [...providedIds].filter((id) => !currentIds.has(id));
-  if (missing.length > 0 || extra.length > 0) {
-    return NextResponse.json(
-      {
-        error:
-          "orderedAppIds must contain exactly the set of apps on this token",
-        missing,
-        extra,
-      },
-      { status: 400 },
-    );
-  }
-
-  if (currentIds.size === 0) {
-    // Nothing to do; return success.
-    return NextResponse.json({ success: true, updated: 0 });
-  }
-
+  // Set-equality check + sortOrder writes run inside a single transaction
+  // serialized on the token via pg_advisory_xact_lock. Without the lock, a
+  // concurrent DELETE could drop an app between our read and our write,
+  // leaving sortOrder pointing at a deleted row. The lock also prevents two
+  // concurrent reorders from interleaving their UPDATEs.
   try {
-    await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${lowerAddress}))`,
+      );
+
+      const currentRows = await tx
+        .select({ id: tokenApps.id })
+        .from(tokenApps)
+        .where(sql`lower(${tokenApps.tokenAddress}) = ${lowerAddress}`);
+      const currentIds = new Set(currentRows.map((r) => r.id));
+      const providedIds = new Set(ordered);
+
+      const missing = [...currentIds].filter((id) => !providedIds.has(id));
+      const extra = [...providedIds].filter((id) => !currentIds.has(id));
+      if (missing.length > 0 || extra.length > 0) {
+        throw Object.assign(
+          new Error(
+            "orderedAppIds must contain exactly the set of apps on this token",
+          ),
+          { status: 400, missing, extra },
+        );
+      }
+
+      if (currentIds.size === 0) {
+        return 0;
+      }
+
       for (let i = 0; i < ordered.length; i += 1) {
         await tx
           .update(tokenApps)
           .set({ sortOrder: i, updatedAt: new Date() })
           .where(eq(tokenApps.id, ordered[i] as string));
       }
+      return ordered.length;
     });
+
+    return NextResponse.json({ success: true, updated: result });
   } catch (err) {
+    const status =
+      err && typeof err === "object" && "status" in err
+        ? (err as { status: number }).status
+        : 500;
+    if (status === 400 && err instanceof Error) {
+      const payload = err as unknown as {
+        message: string;
+        missing?: string[];
+        extra?: string[];
+      };
+      return NextResponse.json(
+        {
+          error: payload.message,
+          missing: payload.missing ?? [],
+          extra: payload.extra ?? [],
+        },
+        { status: 400 },
+      );
+    }
     console.error("[POST /apps/reorder] transaction failed:", err);
     return NextResponse.json(
       { error: "Failed to reorder apps" },
       { status: 500 },
     );
   }
-
-  return NextResponse.json({ success: true, updated: ordered.length });
 }
