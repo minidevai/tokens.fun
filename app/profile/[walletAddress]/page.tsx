@@ -11,6 +11,7 @@ import { eq, sql } from "drizzle-orm";
 import { getSocialProfile } from "@/lib/social-profile";
 import { resolveDisplayRevenueUsd } from "@/lib/server/token-read-model";
 import type { CardData } from "@/types/card";
+import BuilderBio from "@/components/profile/BuilderBio";
 
 export const revalidate = 60;
 
@@ -265,6 +266,13 @@ export default async function BuilderProfilePage({ params }: Props) {
                   ? "No apps yet"
                   : `${cards.length} app${cards.length === 1 ? "" : "s"} across ${tokens.length} token${tokens.length === 1 ? "" : "s"}`}
               </p>
+              {/* Builder's own vision / bio. Reads the current stored value
+                  server-side for SEO + fast paint; the owner-only edit
+                  affordance is hydrated client-side via Privy. */}
+              <BuilderBio
+                walletAddress={walletAddress}
+                initialBio={userRow?.bio ?? null}
+              />
             </div>
           </div>
         </section>
