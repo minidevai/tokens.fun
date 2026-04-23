@@ -5,6 +5,7 @@ import Navbar from "@/components/NavBar";
 import { notFound } from "next/navigation";
 import Footer from "@/components/Footer";
 import AdminPageClient from "@/components/AdminPageClient";
+import ManageAppsSection from "@/components/admin/ManageAppsSection";
 import { Metadata } from "next";
 import { getTokenWithUserByAddress } from "@/lib/server/token-read-model";
 import { getSocialProfile } from "@/lib/social-profile";
@@ -108,6 +109,8 @@ export default async function AdminPage({ params }: Props) {
       </div>
 
       <AdminPageClient tokenAddress={id} tokenData={tokenData} />
+
+      <ManageAppsSection tokenAddress={id} />
 
       <footer className="mt-5">
         <Footer />
