@@ -1677,8 +1677,25 @@ export default function CreateSection({
                                   placeholder="0x..."
                                   value={externalAddressInput}
                                   onChange={(e) => {
-                                    setExternalAddressInput(e.target.value.trim());
+                                    const next = e.target.value.trim();
+                                    setExternalAddressInput(next);
                                     setExternalError(null);
+                                    // If the user edits the address after a
+                                    // prior successful fetch, the old
+                                    // selectedExistingToken no longer matches
+                                    // what's in the field. Clearing it here
+                                    // prevents a silent wrong-token attach if
+                                    // the user never re-fetches (or a
+                                    // re-fetch fails) — canProceed() will
+                                    // block Next until a new Fetch succeeds.
+                                    if (
+                                      externalPreview &&
+                                      next.toLowerCase() !==
+                                        externalPreview.tokenAddress.toLowerCase()
+                                    ) {
+                                      setExternalPreview(null);
+                                      setSelectedExistingToken("");
+                                    }
                                   }}
                                   className="flex-1 px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all font-mono"
                                 />
@@ -1691,7 +1708,14 @@ export default function CreateSection({
                                   onClick={async () => {
                                     setExternalLoading(true);
                                     setExternalError(null);
+                                    // Drop any prior fetch result before
+                                    // kicking off a new one. If this fetch
+                                    // fails, we must not leave a stale
+                                    // selectedExistingToken from the
+                                    // previous success — that would silently
+                                    // attach the app to the wrong token.
                                     setExternalPreview(null);
+                                    setSelectedExistingToken("");
                                     try {
                                       const authToken = await getAccessToken();
                                       const res = await fetch(

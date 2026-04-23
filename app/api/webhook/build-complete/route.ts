@@ -105,9 +105,19 @@ export async function POST(request: NextRequest) {
     if (existingApp) {
       const currentRank = STATUS_RANK[existingApp.minidevBuildStatus ?? "pending"] ?? 0;
       const incomingRank = STATUS_RANK[status] ?? 0;
-      const isTerminalFail = status === "failed";
+      // `failed` can only apply to apps that haven't yet reached a finished
+      // state. Once an app is `completed` or `live`, a late `failed` webhook
+      // (retry from minidev, out-of-order delivery) must be dropped — otherwise
+      // a live app regresses to minidevBuildStatus='failed' and the admin UI
+      // hides it as broken. The forward-only rank check already handles
+      // non-failed transitions; here we gate `failed` explicitly.
+      const currentIsFinished =
+        existingApp.minidevBuildStatus === "completed" ||
+        existingApp.minidevBuildStatus === "live";
       const canAdvance =
-        isTerminalFail || incomingRank >= currentRank;
+        status === "failed"
+          ? !currentIsFinished
+          : incomingRank >= currentRank;
 
       if (!canAdvance) {
         console.warn(
