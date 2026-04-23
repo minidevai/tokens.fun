@@ -515,12 +515,16 @@ export default async function Home() {
 
       // Multi-app: one card per attached app. Click goes to /app/[appId],
       // the app-focused page. Each card carries its own name, image, and
-      // description while sharing the token-level stats.
+      // description while sharing the token-level stats. linkedTokenImage
+      // is the backing token's own image — shown small inside the ticker
+      // pill so the token's identity stays visible even though the large
+      // card icon is the app's image.
       return apps.map<CardData>((app) => ({
         ...sharedFields,
         id:          app.id,
         appName:     app.name,
         tokenImage:  app.imageUrl || row.token.imageUrl || undefined,
+        linkedTokenImage: row.token.imageUrl || undefined,
         description:
           app.description ||
           row.token.description ||

@@ -198,6 +198,9 @@ export default async function BuilderProfilePage({ params }: Props) {
         id: app.id,
         appName: app.name,
         tokenImage: app.imageUrl || token.imageUrl || undefined,
+        // Show the backing token's own image inside the ticker pill so
+        // multi-app cards don't use the app image for both slots.
+        linkedTokenImage: token.imageUrl || undefined,
         description:
           app.description || token.description || "Deployed with Minidev",
         href: `/app/${app.id}`,

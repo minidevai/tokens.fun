@@ -41,6 +41,7 @@ export default React.memo(function Card({
     twitterAvatarUrl,
     href,
     builderHref,
+    linkedTokenImage,
   } = data ?? {};
 
   // Determine if we have social handles
@@ -143,10 +144,15 @@ export default React.memo(function Card({
               </h2>
               {symbol && (
                 <span className="flex gap-1 bg-gray-100 uppercase text-gray-600 border border-gray-200 px-2 py-1 text-xs font-bold rounded-full">
-                  {tokenImage ? (
+                  {/* Ticker pill shows the LINKED TOKEN's own image (which
+                      is fixed regardless of the app being displayed) so
+                      viewers can identify the backing coin visually.
+                      Falls back to tokenImage when linkedTokenImage is
+                      absent (legacy token-centric cards). */}
+                  {(linkedTokenImage ?? tokenImage) ? (
                     <img
-                      src={tokenImage}
-                      alt={appName}
+                      src={linkedTokenImage ?? tokenImage}
+                      alt={symbol}
                       className="w-4 h-4 rounded-md object-cover"
                     />
                   ) : (

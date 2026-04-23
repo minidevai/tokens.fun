@@ -33,6 +33,13 @@ export type CardData = {
   // avatar/handle on the card links here instead of external
   // Farcaster/Twitter URLs.
   builderHref?: string;
+  // Optional linked-token image, used only in app-centric mode. The large
+  // card icon (tokenImage) shows the APP's image; this small image shows
+  // the LINKED TOKEN's own image (displayed inside the ticker pill) so
+  // viewers can visually identify which coin an app is backed by. When
+  // omitted, the pill falls back to tokenImage for legacy token-centric
+  // rendering.
+  linkedTokenImage?: string;
 };
 
 export const defaultCardData: CardData = {
