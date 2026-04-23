@@ -105,8 +105,11 @@ export async function POST(request: NextRequest) {
   const walletLower = privyUser.walletAddress.toLowerCase();
 
   // Idempotency — if the token is already imported, return the existing
-  // row without touching ownership. First-import-wins prevents a second
-  // caller from hijacking control.
+  // row. We still gate on ownership so the Fetch step fails loudly with a
+  // specific message instead of letting the user advance through the
+  // wizard and hit a generic "Forbidden" at the final attach. The
+  // authoritative claim is `tokenAdmin` — whoever first imported (or
+  // originally deployed) the token.
   const existing = await db.query.deployedTokens.findFirst({
     where: sql`lower(${deployedTokens.tokenAddress}) = ${addr.toLowerCase()}`,
     columns: {
@@ -114,9 +117,24 @@ export async function POST(request: NextRequest) {
       name: true,
       symbol: true,
       imageUrl: true,
+      tokenAdmin: true,
     },
   });
   if (existing) {
+    if (
+      existing.tokenAdmin &&
+      existing.tokenAdmin.toLowerCase() !== walletLower
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Only the wallet that deployed this token can import it. Connect the deployer wallet and try again.",
+          name: existing.name,
+          symbol: existing.symbol,
+        },
+        { status: 403 },
+      );
+    }
     return NextResponse.json({
       tokenAddress: existing.tokenAddress,
       name: existing.name,
@@ -146,6 +164,35 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Ownership gate. Only the on-chain deployer can import a token — without
+  // this check any Privy-authed user could claim `tokenAdmin` on any Base
+  // token and then attach apps under it. For ERC-4337 deploys, the
+  // `deployerAddress` we compare against is the UserOperation sender (the
+  // user's smart account), not the bundler EOA — matching what
+  // CoinGecko / Basescan show as "deployer".
+  if (!onChain.deployerAddress) {
+    return NextResponse.json(
+      {
+        error:
+          "Could not verify the on-chain deployer of this token. Try again in a moment.",
+      },
+      { status: 422 },
+    );
+  }
+  if (onChain.deployerAddress.toLowerCase() !== walletLower) {
+    return NextResponse.json(
+      {
+        error:
+          "Only the wallet that deployed this token can import it. Connect the deployer wallet and try again.",
+        deployer: onChain.deployerAddress,
+        isErc4337Bundler: onChain.isErc4337Bundler,
+        name: meta.name,
+        symbol: meta.symbol,
+      },
+      { status: 403 },
+    );
+  }
+
   // Resolve the users row for this wallet, creating a placeholder if the
   // caller has never deployed anything on Crystals before. The placeholder
   // shape matches what /api/internal/idea does for first-time creators.
@@ -169,24 +216,18 @@ export async function POST(request: NextRequest) {
   // tokenSource='external' is the same marker MINI uses; downstream code
   // already branches on it. Fields sourced:
   //   name/symbol/imageUrl/poolId  ← DexScreener
-  //   deployerAddress              ← real on-chain deployer. For direct
-  //                                   deploys, the signing EOA. For
-  //                                   ERC-4337 deploys, the UserOp
-  //                                   sender (smart account) — decoded
-  //                                   from the EntryPoint's
-  //                                   UserOperationEvent log, matching
-  //                                   what CoinGecko / Basescan show.
-  //                                   Falls back to the caller only if
-  //                                   the on-chain lookup fails entirely.
+  //   deployerAddress              ← verified on-chain deployer. For
+  //                                   direct deploys this is the signing
+  //                                   EOA; for ERC-4337 it's the
+  //                                   UserOperation sender decoded from
+  //                                   the EntryPoint's UserOperationEvent.
+  //                                   Guaranteed equal to walletLower by
+  //                                   the ownership gate above.
   //   txHash                       ← real creation tx hash (synthetic
-  //                                   fallback).
+  //                                   fallback if Alchemy was down).
   //   blockNumber, decimals        ← on-chain (nullable).
-  //   tokenAdmin / originalAdmin   ← caller's wallet. Crystals-side
-  //                                   claim of "who can manage apps
-  //                                   under this token"; separate from
-  //                                   on-chain deployer and any
-  //                                   contract-specific admin role.
-  const resolvedDeployer = onChain.deployerAddress ?? walletLower;
+  //   tokenAdmin / originalAdmin   ← caller's wallet == deployer.
+  const resolvedDeployer = onChain.deployerAddress;
 
   try {
     const [inserted] = await db
