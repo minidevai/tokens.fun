@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { sql, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { deployedTokens, tokenApps, type TokenApp } from "@/db/schema";
+import { deployedTokens, tokenApps, users, type TokenApp } from "@/db/schema";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 import { requireTokenCreator } from "@/lib/auth/requireTokenCreator";
 
@@ -193,16 +193,27 @@ export async function POST(
     return NextResponse.json({ error: "Token not found" }, { status: 404 });
   }
 
-  // Look up the user row for the authenticated wallet so we can set addedByUserId.
-  const user = await db.query.users.findFirst({
+  // Look up the user row for the authenticated wallet so we can set
+  // addedByUserId. Placeholder-on-demand: requireTokenCreator has already
+  // verified this wallet owns the token, but a users row might not exist
+  // yet if the caller has never deployed via Crystals (MINI's tokenAdmin
+  // is a good example — seeded directly, no users row). Mirror what
+  // /api/v1/tokens/import does: insert a stub keyed by wallet so the
+  // token_apps FK can resolve.
+  let user = await db.query.users.findFirst({
     where: sql`lower(wallet_address) = ${auth.walletAddress}`,
     columns: { id: true },
   });
   if (!user) {
-    return NextResponse.json(
-      { error: "User not found for wallet (missing Privy-linked user row)" },
-      { status: 404 },
-    );
+    const [created] = await db
+      .insert(users)
+      .values({
+        id: `wallet_${auth.walletAddress}`,
+        walletAddress: auth.walletAddress,
+        displayName: `${auth.walletAddress.slice(0, 8)}...`,
+      })
+      .returning({ id: users.id });
+    user = created;
   }
 
   if (body.type === "external") {
