@@ -106,7 +106,7 @@ export default function ConnectWalletButton({
   const walletAddress = user?.wallet?.address;
 
   return (
-    <div className="relative w-full">
+    <div className={`relative ${variant === "primary" ? "w-full" : ""}`}>
       {/* Main Button */}
       {!user ? (
         variant === "primary" ? (

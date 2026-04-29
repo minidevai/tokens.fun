@@ -675,7 +675,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
               )}
 
               {isDynamicFeePool && !quoting && outputAmount && (
-                <p className="mt-2 text-xs text-warningScale-600">
+                <p className="mt-2 text-xs text-warning-600">
                   Dynamic fee pool - output is estimated. Actual amount may
                   vary.
                 </p>
@@ -725,16 +725,16 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
             {/* Success Message */}
             {txHash && (
-              <div className="mt-4 p-4 rounded-2xl bg-successScale-50 border border-successScale-100">
+              <div className="mt-4 p-4 rounded-2xl bg-success-50 border border-success-100">
                 <div className="flex items-center gap-3">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-successScale-100 flex items-center justify-center">
-                    <FiCheckCircle className="w-6 h-6 text-successScale-600" />
+                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-success-100 flex items-center justify-center">
+                    <FiCheckCircle className="w-6 h-6 text-success-600" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-base font-semibold text-successScale-700">
+                    <p className="text-base font-semibold text-success-700">
                       Transaction Successful!
                     </p>
-                    <p className="text-xs text-successScale-600 mt-0.5">
+                    <p className="text-xs text-success-600 mt-0.5">
                       Your swap has been confirmed on Base
                     </p>
                   </div>
@@ -743,7 +743,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   href={`https://basescan.org/tx/${txHash}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 flex items-center justify-center gap-2 w-full py-2 rounded-xl bg-successScale-100 hover:opacity-80 transition-colors text-successScale-700 text-sm font-medium"
+                  className="mt-3 flex items-center justify-center gap-2 w-full py-2 rounded-xl bg-success-100 hover:opacity-80 transition-colors text-success-700 text-sm font-medium"
                 >
                   <span>View on BaseScan</span>
                   <FiExternalLink className="w-4 h-4" />
@@ -786,16 +786,16 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
             {/* Network Warning */}
             {authenticated && wallets.length > 0 && !isCorrectNetwork && (
-              <div className="mt-4 p-4 rounded-2xl bg-warningScale-50 border border-warningScale-100">
+              <div className="mt-4 p-4 rounded-2xl bg-warning-50 border border-warning-100">
                 <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-warningScale-100 flex items-center justify-center">
-                    <FiAlertCircle className="w-6 h-6 text-warningScale-600" />
+                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-warning-100 flex items-center justify-center">
+                    <FiAlertCircle className="w-6 h-6 text-warning-600" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-base font-semibold text-warningScale-700">
+                    <p className="text-base font-semibold text-warning-700">
                       Wrong Network
                     </p>
-                    <p className="text-xs text-warningScale-600 mt-0.5">
+                    <p className="text-xs text-warning-600 mt-0.5">
                       {isSwitching
                         ? "Switching to Base network..."
                         : switchError
@@ -808,7 +808,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   <button
                     onClick={retrySwitchNetwork}
                     disabled={isSwitching}
-                    className="mt-3 w-full py-2 rounded-xl bg-warningScale-100 hover:opacity-80 transition-colors text-warningScale-700 text-sm font-medium disabled:opacity-50"
+                    className="mt-3 w-full py-2 rounded-xl bg-warning-100 hover:opacity-80 transition-colors text-warning-700 text-sm font-medium disabled:opacity-50"
                   >
                     {isSwitching ? "Switching..." : "Retry Switch to Base"}
                   </button>
