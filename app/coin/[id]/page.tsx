@@ -258,13 +258,13 @@ export default async function CoinPage({ params }: Props) {
 
       <div className="flex justify-between px-2.5 md:px-5 pt-3 flex-shrink-0">
         <Link href="/">
-          <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-gray-400">
+          <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-border-hover">
             <IoArrowBack /> Back
           </button>
         </Link>
         {id.toLowerCase() !== DOPPLER_CONTRACTS.MINI.toLowerCase() && (
           <Link href={`/coin/${id}/admin`}>
-            <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400">
+            <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-border-hover">
               Admin <FiArrowUpRight />
             </button>
           </Link>

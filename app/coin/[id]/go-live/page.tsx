@@ -709,7 +709,7 @@ export default function GoLivePage({
       {/* Header */}
       <div className="px-5 pt-5 pb-4 border-b border-border flex items-center gap-4">
         <Link href={`/coin/${id}`}>
-          <button className="font-normal text-text bg-bg border rounded-full px-4 h-9 inline-flex items-center gap-1.5 hover:border-gray-400 transition-colors text-sm">
+          <button className="font-normal text-text bg-bg border rounded-full px-4 h-9 inline-flex items-center gap-1.5 hover:border-border-hover transition-colors text-sm">
             <IoArrowBack className="w-4 h-4" /> Back
           </button>
         </Link>

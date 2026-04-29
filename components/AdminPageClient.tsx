@@ -416,7 +416,7 @@ export default function AdminPageClient({
                     <button
                       onClick={handleCheckRevenue}
                       disabled={checkingRevenue}
-                      className="w-full px-6 py-3 mt-2 border border-gray-300 text-gray-700 font-semibold rounded-full text-sm hover:border-gray-400 hover:bg-gray-50 transition-colors disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+                      className="w-full px-6 py-3 mt-2 border border-gray-300 text-gray-700 font-semibold rounded-full text-sm hover:border-border-hover hover:bg-gray-50 transition-colors disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                     >
                       {checkingRevenue ? "Checking..." : "Check Revenue"}
                     </button>

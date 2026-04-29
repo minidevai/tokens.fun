@@ -16,6 +16,51 @@ body.modal-open {
 }
 
 :root {
+  /* shadcn-style design tokens */
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.21 0.006 285.885);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.006 285.885);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.006 285.885);
+
+  --border-hover: oklch(0.7137 0.0192 261.32);
+  --input: oklch(0 0 0 / 10%);
+  --ring: oklch(0.7175 0.2419 150.98 / 70%);
+
+  --primary-foreground: oklch(1 0 0);
+
+  --secondary: oklch(0.9761 0 180);
+  --secondary-foreground: oklch(0.21 0.006 285.885);
+
+  --muted: oklch(0 0 0 / 4%);
+  --muted-foreground: oklch(0.442 0.017 285.786);
+  --subtle-foreground: oklch(0.442 0.017 285.786 / 80%);
+
+  --accent: oklch(0 0 0 / 4%);
+  --accent-foreground: oklch(0.21 0.006 285.885);
+
+  --destructive: oklch(0.58 0.22 27);
+  --success: oklch(0.55 0.18 145);
+  --warning: oklch(0.65 0.18 65);
+  --info: oklch(0.55 0.18 230);
+
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.21 0.006 285.885);
+  --sidebar-primary: oklch(0.274 0.006 286.033);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0 0 0 / 4%);
+  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
+  --sidebar-border: oklch(0 0 0 / 10%);
+  --sidebar-ring: oklch(0.705 0.015 286.067);
+
   /* Brand Colors */
   --color-primary: #34C759;
 
@@ -37,7 +82,6 @@ body.modal-open {
 
   /* Font variables (from next/font) */
   --font-funnel-display: "";
-  --font-funnel-sans: "";
   --font-awesome-serif: "";
 
   /* Success Colors */

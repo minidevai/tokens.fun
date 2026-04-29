@@ -1136,7 +1136,7 @@ export default function CreateSection({
                     setAppType("Build it for me");
                     setActiveSection("app");
                   }}
-                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-bg-secondary hover:border-gray-400 transition-all duration-300"
+                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-bg-secondary hover:border-border-hover transition-all duration-300"
                 >
                   <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-bg border border-border">
                     <img
@@ -1161,7 +1161,7 @@ export default function CreateSection({
                     setAppType("Import my app");
                     setActiveSection("app");
                   }}
-                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-bg-secondary hover:border-gray-400 transition-all duration-300"
+                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-bg-secondary hover:border-border-hover transition-all duration-300"
                 >
                   <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-bg border border-border">
                     <img
@@ -1263,7 +1263,7 @@ export default function CreateSection({
                           className={`group relative h-[180px] flex flex-col items-center text-center gap-4 pt-8 pb-6 rounded-[2rem] select-none border-2 transition-all duration-300 ${
                             buildMethod === "prompt"
                               ? "border-[#34C759]/60 bg-[#34C759]/10"
-                              : "border-border bg-bg-secondary hover:border-gray-400"
+                              : "border-border bg-bg-secondary hover:border-border-hover"
                           }`}
                         >
                           <div className="w-12 h-12 flex items-center justify-center rounded-2xl bg-bg border border-border">
@@ -1284,7 +1284,7 @@ export default function CreateSection({
                           className={`group relative h-[180px] flex flex-col items-center text-center gap-4 pt-8 pb-6 rounded-[2rem] select-none border-2 transition-all duration-300 ${
                             buildMethod === "template"
                               ? "border-[#34C759]/60 bg-[#34C759]/10"
-                              : "border-border bg-bg-secondary hover:border-gray-400"
+                              : "border-border bg-bg-secondary hover:border-border-hover"
                           }`}
                         >
                           <div className="w-12 h-12 flex items-center justify-center rounded-2xl bg-bg border border-border">
@@ -1588,7 +1588,7 @@ export default function CreateSection({
                                 className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
                                   importTarget === "new"
                                     ? "bg-[#34C759]/10 border-primary text-primary"
-                                    : "bg-bg-secondary border-border text-text-muted hover:border-gray-400"
+                                    : "bg-bg-secondary border-border text-text-muted hover:border-border-hover"
                                 }`}
                               >
                                 <div className="font-semibold">Launch a new token</div>
@@ -1606,7 +1606,7 @@ export default function CreateSection({
                                 className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
                                   importTarget === "existing"
                                     ? "bg-[#34C759]/10 border-primary text-primary"
-                                    : "bg-bg-secondary border-border text-text-muted hover:border-gray-400"
+                                    : "bg-bg-secondary border-border text-text-muted hover:border-border-hover"
                                 }`}
                               >
                                 <div className="font-semibold">Your tokens.fun token</div>
@@ -1623,7 +1623,7 @@ export default function CreateSection({
                                 className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
                                   importTarget === "external"
                                     ? "bg-[#34C759]/10 border-primary text-primary"
-                                    : "bg-bg-secondary border-border text-text-muted hover:border-gray-400"
+                                    : "bg-bg-secondary border-border text-text-muted hover:border-border-hover"
                                 }`}
                               >
                                 <div className="font-semibold">Import by address</div>

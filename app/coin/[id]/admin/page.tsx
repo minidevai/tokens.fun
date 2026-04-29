@@ -94,7 +94,7 @@ export default async function AdminPage({ params }: Props) {
         <Link href={`/coin/${id}`}>
           <button
             className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh]
-        inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-gray-400"
+        inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-border-hover"
           >
             <IoArrowBack /> Back
           </button>
@@ -102,7 +102,7 @@ export default async function AdminPage({ params }: Props) {
 
         <button
           className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh]
-      inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400"
+      inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-border-hover"
         >
           Refresh <LuRefreshCw />
         </button>

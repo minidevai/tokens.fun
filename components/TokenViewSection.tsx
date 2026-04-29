@@ -243,7 +243,7 @@ export default function TokenViewSection({
                     "shrink-0 inline-flex items-center gap-2 pl-1 pr-4 py-1 rounded-full border transition-all duration-150 shadow-sm",
                     active
                       ? "bg-text text-bg border-text"
-                      : "bg-bg text-text border-border hover:border-gray-400",
+                      : "bg-bg text-text border-border hover:border-border-hover",
                   ].join(" ")}
                 >
                   <span className="relative w-7 h-7 rounded-full overflow-hidden bg-white shrink-0">

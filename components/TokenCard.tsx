@@ -257,7 +257,7 @@ export default function TokenCard({ data, className = "" }: Props) {
             <button
               onClick={() => scrollByCard("prev")}
               disabled={!canScrollPrev}
-              className="p-1.5 rounded-full border border-border hover:border-gray-400 text-text-muted transition disabled:opacity-60 disabled:cursor-not-allowed bg-bg"
+              className="p-1.5 rounded-full border border-border hover:border-border-hover text-text-muted transition disabled:opacity-60 disabled:cursor-not-allowed bg-bg"
               aria-label="Previous card"
             >
               <svg width="18" height="18" viewBox="0 0 24 24">
@@ -272,7 +272,7 @@ export default function TokenCard({ data, className = "" }: Props) {
             <button
               onClick={() => scrollByCard("next")}
               disabled={!canScrollNext}
-              className="p-1.5 rounded-full border border-border hover:border-gray-400 text-text-muted transition disabled:opacity-60 disabled:cursor-not-allowed bg-bg"
+              className="p-1.5 rounded-full border border-border hover:border-border-hover text-text-muted transition disabled:opacity-60 disabled:cursor-not-allowed bg-bg"
               aria-label="Next card"
             >
               <svg width="18" height="18" viewBox="0 0 24 24">

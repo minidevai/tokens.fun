@@ -236,7 +236,7 @@ export default async function BuilderProfilePage({ params }: Props) {
       <main className="w-full flex flex-col items-center pb-24">
         <div className="w-full max-w-7xl px-4 lg:px-6 pt-4">
           <Link href="/">
-            <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-gray-400">
+            <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-border-hover">
               <IoArrowBack /> Back
             </button>
           </Link>

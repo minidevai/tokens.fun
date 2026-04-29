@@ -49,11 +49,11 @@
     "react-icons": "^5.5.0",
     "react-twitter-embed": "^4.0.4",
     "react-use": "^17.6.0",
+    "tailwindcss": "^3.4.19",
     "use-debounce": "^10.1.0",
     "viem": "^2.41.2"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/node-cron": "^3.0.11",
     "@types/react": "^19",
@@ -61,11 +61,10 @@
     "@types/stylis": "^4.2.7",
     "@types/trusted-types": "^2.0.7",
     "@vitest/ui": "^2.1.9",
-    "autoprefixer": "^10.4.22",
+    "autoprefixer": "^10.4.27",
     "eslint": "^9",
     "eslint-config-next": "16.0.8",
-    "postcss": "^8.5.6",
-    "tailwindcss": "^3.4.1",
+    "postcss": "^8.5.8",
     "tsx": "^4.21.0",
     "typescript": "^5",
     "vitest": "^2.1.9"

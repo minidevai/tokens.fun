@@ -32,7 +32,7 @@ export default function AppCard({ data, className = "" }: Props) {
   return (
     <article
       className={clsx(
-        "group w-full bg-bg border border-border p-6 rounded-[3rem] transition-all duration-300 hover:border-gray-400 flex flex-col justify-between min-h-[220px]",
+        "group w-full bg-bg border border-border p-6 rounded-[3rem] transition-all duration-300 hover:border-border-hover flex flex-col justify-between min-h-[220px]",
         !isLocked && previewUrl ? "cursor-pointer" : "",
         className,
       )}

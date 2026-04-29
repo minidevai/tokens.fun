@@ -3,7 +3,7 @@ import Link from "next/link";
 export default function FoundersButton() {
   return (
     <Link href="/founders">
-      <span className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-gray-400 transition-all duration-200 md:text-sm font-medium items-center gap-2">
+      <span className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-border-hover transition-all duration-200 md:text-sm font-medium items-center gap-2">
         Founders
       </span>
       <span className="flex text-xl lg:hidden hover:text-text-muted">

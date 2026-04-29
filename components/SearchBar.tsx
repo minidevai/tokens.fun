@@ -127,7 +127,7 @@ export default function SearchBar() {
         >
           <DialogTrigger asChild>
             <div
-              className="flex items-center justify-center w-10 h-10 md:w-11 md:h-11 border border-border rounded-full hover:bg-accent hover:border-gray-400 transition-all duration-200"
+              className="flex items-center justify-center w-10 h-10 md:w-11 md:h-11 border border-border rounded-full hover:bg-accent hover:border-border-hover transition-all duration-200"
               aria-label="Search"
             >
               <Search className="w-5 h-5" />

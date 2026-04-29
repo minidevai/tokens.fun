@@ -5,6 +5,7 @@ import { FaRegCopy, FaCheck } from "react-icons/fa";
 import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
 import { usePrivy } from "@privy-io/react-auth";
 import { useDebouncedCallback } from "use-debounce";
+import ConnectWalletButton from "./ConnectWallet";
 
 export function ReferButton() {
   const { authenticated, user, login, getAccessToken } = usePrivy();
@@ -172,7 +173,7 @@ export function ReferButton() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <div className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-gray-400 transition-all duration-200 text-sm font-medium items-center gap-2">
+        <div className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-border-hover transition-all duration-200 text-sm font-medium items-center gap-2">
           <span>Refer</span>
         </div>
         <div className="flex text-xl lg:hidden hover:text-text-muted">
@@ -194,16 +195,11 @@ export function ReferButton() {
         <div className="p-8 overflow-y-auto scrollbar-hide flex-1 bg-bg space-y-6">
           {!authenticated ? (
             /* Not authenticated */
-            <div className="text-center space-y-4">
+            <div className="p-8 text-center space-y-4">
               <p className="text-text-muted leading-relaxed">
                 Connect your wallet to create a referral link.
               </p>
-              <button
-                onClick={() => login()}
-                className="w-full py-3 bg-primary text-bg rounded-full font-medium hover:bg-primary-hover transition-colors"
-              >
-                Connect Wallet
-              </button>
+              <ConnectWalletButton className="" variant="primary" />
             </div>
           ) : loading ? (
             /* Loading state */

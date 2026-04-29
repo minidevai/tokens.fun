@@ -450,7 +450,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
                     <button
                       onClick={() => fileInputRef.current?.click()}
                       disabled={uploadingImage}
-                      className="flex items-center gap-2 px-4 py-3 rounded-xl border border-dashed border-gray-300 hover:border-gray-400 transition-colors disabled:opacity-50"
+                      className="flex items-center gap-2 px-4 py-3 rounded-xl border border-dashed border-gray-300 hover:border-border-hover transition-colors disabled:opacity-50"
                     >
                       <FiUpload />
                       {uploadingImage ? "Uploading..." : "Upload Image"}

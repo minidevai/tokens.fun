@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { usePrivy } from "@privy-io/react-auth";
 import AppPreviewLogs from "./AppPreviewLogs";
 import { Safari } from "./ui/safari";
+import { Ipad } from "./ui/ipad";
 
 interface AppPreviewProps {
   url: string;
@@ -120,7 +121,7 @@ export default function AppPreview({
 
   return (
     <div className="w-full h-full p-4 rounded-[2.25rem] border overflow-hidden flex items-center justify-center bg-bg/50">
-      <div className="w-full max-w-5xl">
+      <div className="w-full max-w-[1444px]">
         {/* Go Live banner — Moved outside Safari so it renders properly when activeUrl exists */}
         {activeUrl && !isCompleted && isOwner && minidevIdeaId && (
           <div className="flex items-center justify-between px-4 py-2.5 mb-3 bg-bg border border-border rounded-2xl">
@@ -143,8 +144,8 @@ export default function AppPreview({
           </div>
         )}
 
-        <Safari url={activeUrl} className="w-full mt-2">
-          {isFetchingStatus ? (
+        {(() => {
+          const previewContent = isFetchingStatus ? (
             /* 1. Condition: Fetching Initial API Data */
             <div className="flex relative items-center justify-center h-full w-full bg-bg py-20">
               <div className="flex flex-col items-center justify-center">
@@ -184,8 +185,22 @@ export default function AppPreview({
                 isDeploying={isDeploying}
               />
             </div>
-          )}
-        </Safari>
+          );
+
+          return (
+            <>
+              <Safari url={activeUrl} className="hidden lg:block w-full mt-2">
+                {previewContent}
+              </Safari>
+              <Ipad
+                url={activeUrl}
+                className="lg:hidden block h-[60vh] mt-5"
+              >
+                {previewContent}
+              </Ipad>
+            </>
+          );
+        })()}
       </div>
     </div>
   );

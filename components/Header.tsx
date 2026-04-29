@@ -57,7 +57,7 @@ export default function Header() {
               <Link
                 href="/create?mode=import"
                 className="
-                  inline-flex bg-bg text-text border border-border hover:border-gray-400 font-semibold text-lg rounded-full
+                  inline-flex bg-bg text-text border border-border hover:border-border-hover font-semibold text-lg rounded-full
                   py-3 md:py-4 px-8 md:px-10
                 "
               >

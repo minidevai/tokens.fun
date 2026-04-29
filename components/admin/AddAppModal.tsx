@@ -154,7 +154,7 @@ export default function AddAppModal({
               className={`px-4 py-2 rounded-full border text-sm font-medium transition-colors ${
                 tab === "external"
                   ? "bg-text text-bg border-text"
-                  : "bg-bg text-text border-border hover:border-gray-400"
+                  : "bg-bg text-text border-border hover:border-border-hover"
               }`}
             >
               I already have an app
@@ -166,7 +166,7 @@ export default function AddAppModal({
               className={`px-4 py-2 rounded-full border text-sm font-medium transition-colors ${
                 tab === "minidev"
                   ? "bg-text text-bg border-text"
-                  : "bg-bg text-text border-border hover:border-gray-400"
+                  : "bg-bg text-text border-border hover:border-border-hover"
               }`}
             >
               Build with minidev

@@ -171,7 +171,7 @@ export default function ManageAppsSection({ tokenAddress }: Props) {
           {apps.map((app) => (
             <li
               key={app.id}
-              className="flex items-center gap-4 p-4 rounded-3xl border border-border bg-bg hover:border-gray-400 transition-colors"
+              className="flex items-center gap-4 p-4 rounded-3xl border border-border bg-bg hover:border-border-hover transition-colors"
             >
               <div className="relative w-12 h-12 shrink-0 rounded-2xl overflow-hidden bg-white border border-border">
                 {app.imageUrl ? (
@@ -242,7 +242,7 @@ export default function ManageAppsSection({ tokenAddress }: Props) {
                     disabled={mutating === app.id}
                     onClick={() => void promoteToPrimary(app.id)}
                     title="Set as primary app"
-                    className="p-2 rounded-full border border-border text-text-muted hover:text-text hover:border-gray-400 disabled:opacity-50 transition-colors"
+                    className="p-2 rounded-full border border-border text-text-muted hover:text-text hover:border-border-hover disabled:opacity-50 transition-colors"
                   >
                     <FiStar />
                   </button>
@@ -251,7 +251,7 @@ export default function ManageAppsSection({ tokenAddress }: Props) {
                   type="button"
                   onClick={() => setEditing(app)}
                   title="Edit"
-                  className="p-2 rounded-full border border-border text-text-muted hover:text-text hover:border-gray-400 transition-colors"
+                  className="p-2 rounded-full border border-border text-text-muted hover:text-text hover:border-border-hover transition-colors"
                 >
                   <FiEdit2 />
                 </button>
