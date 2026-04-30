@@ -348,7 +348,7 @@ function InfoBar({
   return (
     <div className="flex flex-wrap items-center gap-2 mb-4">
       {/* Chain Badge */}
-      <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary">
+      <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-secondary">
         {/* <img src={"/images/Base_square_blue.png"} className="h-4 w-4" /> */}
         <svg
           viewBox="0 0 15 14"
@@ -365,22 +365,22 @@ function InfoBar({
             fill="white"
           ></path>
         </svg>
-        <span className="text-sm font-medium text-text">{chainName}</span>
+        <span className="text-sm font-medium text-foreground">{chainName}</span>
       </div>
 
       {/* Contract Address Badge */}
       <button
         onClick={() => copyToClipboard(contractAddress, "contract")}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary hover:bg-bg-tertiary transition-colors group"
+        className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-secondary hover:bg-gray-100 transition-colors group"
         title="Click to copy contract address"
       >
-        <span className="text-sm font-medium text-text">
+        <span className="text-sm font-medium text-foreground cursor-pointer">
           {shortenAddress(contractAddress)}
         </span>
         {copiedContract ? (
           <IoCheckmarkOutline className="w-4 h-4 text-primary" />
         ) : (
-          <FiCopy className="w-4 h-4 text-text-muted group-hover:text-text" />
+          <FiCopy className="w-4 h-4 text-muted-foreground group-hover:text-foreground" />
         )}
       </button>
 
@@ -388,17 +388,17 @@ function InfoBar({
       {ownerAddress && (
         <button
           onClick={() => copyToClipboard(ownerAddress, "owner")}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-bg-secondary hover:bg-bg-tertiary transition-colors group"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-secondary hover:bg-gray-100 transition-colors group"
           title="Click to copy owner address"
         >
-          <span className="text-sm text-text-muted">by</span>
-          <span className="text-sm font-medium text-text">
+          <span className="text-sm text-muted-foreground">by</span>
+          <span className="text-sm font-medium text-foreground cursor-pointer">
             {shortenAddress(ownerAddress)}
           </span>
           {copiedOwner ? (
             <IoCheckmarkOutline className="w-4 h-4 text-primary" />
           ) : (
-            <FiCopy className="w-4 h-4 text-text-muted group-hover:text-text" />
+            <FiCopy className="w-4 h-4 text-muted-foreground group-hover:text-foreground" />
           )}
         </button>
       )}
@@ -462,7 +462,9 @@ export default function CoinDetailsPage({
     data.creatorTwitterHandle ||
     data.authorHandle;
   const firstLetter = (creatorName || "U").charAt(0).toUpperCase();
-  const tokenLetter = (data.appName || data.symbol || "T").charAt(0).toUpperCase();
+  const tokenLetter = (data.appName || data.symbol || "T")
+    .charAt(0)
+    .toUpperCase();
 
   // Gradient based on first character
   const gradientClass =
@@ -472,8 +474,8 @@ export default function CoinDetailsPage({
 
   return (
     <div>
-      <div className="rounded-[2.5rem] border overflow-hidden">
-        <div className="h-full flex flex-col bg-bg text-text rounded-2xl p-6">
+      <div className="rounded-[2.5rem] border border-border overflow-hidden">
+        <div className="h-full flex flex-col bg-background text-foreground rounded-2xl p-6">
           {/* Header */}
           <div className="mb-2 min-w-0">
             <div className="flex items-center gap-3 min-w-0 justify-between">
@@ -506,14 +508,14 @@ export default function CoinDetailsPage({
                             <SiFarcaster className="w-3.5 h-3.5 rounded-full text-purple-700" />
                           </div>
                         </div>
-                        <span className="hidden md:block text-sm font-medium text-text-muted truncate max-w-[120px]">
+                        <span className="hidden md:block text-sm font-medium text-muted-foreground truncate max-w-[120px]">
                           @{data.creatorFarcasterUsername}
                         </span>
 
                         {/* Farcaster Hover Card Content */}
-                        <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-72 p-3 bg-bg border border-border rounded-[2rem] shadow-2xl transition-all duration-300 z-50 overflow-hidden">
+                        <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-72 p-3 bg-background border border-border rounded-[2rem] shadow-2xl transition-all duration-300 z-50 overflow-hidden">
                           <div className="flex flex-col gap-3">
-                            <div className="flex items-center gap-3 p-4 rounded-2xl border border-border bg-bg-secondary">
+                            <div className="flex items-center gap-3 p-4 rounded-2xl border border-border bg-secondary">
                               <div className="h-14 w-14 overflow-hidden rounded-full border border-border bg-gray-300">
                                 {farcasterAvatar ? (
                                   <img
@@ -532,7 +534,7 @@ export default function CoinDetailsPage({
                                 )}
                               </div>
                               <div className="min-w-0">
-                                <p className="text-sm font-bold text-text truncate">
+                                <p className="text-sm font-bold text-foreground truncate">
                                   @{data.creatorFarcasterUsername}
                                 </p>
                                 <p className="text-[10px] text-purple-500 font-semibold uppercase tracking-wider">
@@ -543,7 +545,7 @@ export default function CoinDetailsPage({
 
                             {/* User Details */}
                             <div className="flex flex-col items-center text-center px-1">
-                              <p className="text-sm font-bold text-text">
+                              <p className="text-sm font-bold text-foreground">
                                 @{data.creatorFarcasterUsername}
                               </p>
                               <p className="text-[10px] text-purple-500 font-semibold uppercase tracking-wider mb-2">
@@ -562,7 +564,7 @@ export default function CoinDetailsPage({
                           </div>
 
                           {/* Tooltip Arrow */}
-                          <div className="absolute -top-1 left-6 w-3 h-3 bg-bg border-t border-l border-border rotate-45"></div>
+                          <div className="absolute -top-1 left-6 w-3 h-3 bg-background border-t border-l border-border rotate-45"></div>
                         </div>
                       </div>
                     )}
@@ -592,12 +594,12 @@ export default function CoinDetailsPage({
                             <FaXTwitter className="w-2.5 h-2.5 rounded-full text-white" />
                           </div>
                         </div>
-                        <span className="hidden md:block text-sm font-bold text-text-muted truncate max-w-[120px]">
+                        <span className="hidden md:block text-sm font-bold text-muted-foreground truncate max-w-[120px]">
                           @{data.creatorTwitterHandle}
                         </span>
 
                         {/* Hover Card Content */}
-                        <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-56 p-4 bg-bg border border-border rounded-2xl shadow-2xl transition-all duration-200 z-50">
+                        <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-56 p-4 bg-background border border-border rounded-2xl shadow-2xl transition-all duration-200 z-50">
                           <div className="flex flex-col items-center text-center gap-2">
                             <div className="h-16 w-16 overflow-hidden rounded-full border-2 border-white/20">
                               {twitterAvatar || creatorPfp ? (
@@ -611,10 +613,10 @@ export default function CoinDetailsPage({
                               )}
                             </div>
                             <div>
-                              <p className="text-sm font-bold text-text">
+                              <p className="text-sm font-bold text-foreground">
                                 @{data.creatorTwitterHandle}
                               </p>
-                              <p className="text-[10px] text-text-muted font-semibold uppercase tracking-wider">
+                              <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">
                                 X Creator
                               </p>
                             </div>
@@ -629,7 +631,7 @@ export default function CoinDetailsPage({
                             </a>
                           </div>
                           {/* Arrow moved to top */}
-                          <div className="absolute -top-1 left-4 w-2 h-2 bg-bg border-t border-l border-border rotate-45"></div>
+                          <div className="absolute -top-1 left-4 w-2 h-2 bg-background border-t border-l border-border rotate-45"></div>
                         </div>
                       </div>
                     )}
@@ -640,7 +642,7 @@ export default function CoinDetailsPage({
             </div>
 
             <div className="flex items-center gap-4 mb-1 min-w-0">
-              <div className="h-16 w-16 md:h-20 md:w-20 overflow-hidden rounded-[1.5rem] border border-border bg-bg-secondary flex-shrink-0">
+              <div className="h-16 w-16 md:h-20 md:w-20 overflow-hidden rounded-[1.5rem] border border-border bg-secondary flex-shrink-0">
                 {data.tokenImage ? (
                   <img
                     src={data.tokenImage}
@@ -660,7 +662,9 @@ export default function CoinDetailsPage({
 
               <h1 className="text-3xl font-title leading-tight break-words min-w-0">
                 {data.appName}{" "}
-                <span className="text-2xl text-text-muted">({data.symbol})</span>
+                <span className="text-2xl text-muted-foreground">
+                  ({data.symbol})
+                </span>
               </h1>
             </div>
 
@@ -670,13 +674,13 @@ export default function CoinDetailsPage({
               twitterUrl ||
               farcasterUrl ||
               telegramUrl) && (
-              <div className="flex items-center gap-3 mt-2 ml-1 min-w-0 flex-wrap">
+              <div className="flex items-center gap-2 mt-2 ml-1 min-w-0 flex-wrap">
                 {websiteUrl && (
                   <a
                     href={websiteUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary transition-colors"
+                    className="w-7 h-7 flex items-center justify-center rounded-full bg-gray-100 hover:bg-secondary transition-colors"
                     title="Website"
                   >
                     <IoGlobeOutline />
@@ -687,7 +691,7 @@ export default function CoinDetailsPage({
                     href={discordUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary transition-colors"
+                    className="w-7 h-7 flex items-center justify-center rounded-full bg-gray-100 hover:bg-secondary transition-colors"
                     title="Discord"
                   >
                     <FaDiscord />
@@ -698,7 +702,7 @@ export default function CoinDetailsPage({
                     href={twitterUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary transition-colors"
+                    className="w-7 h-7 flex items-center justify-center rounded-full bg-gray-100 hover:bg-secondary transition-colors"
                     title="Twitter/X"
                   >
                     <FaXTwitter />
@@ -709,7 +713,7 @@ export default function CoinDetailsPage({
                     href={farcasterUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary transition-colors"
+                    className="w-7 h-7 flex items-center justify-center rounded-full bg-gray-100 hover:bg-secondary transition-colors"
                     title="Farcaster"
                   >
                     <SiFarcaster />
@@ -720,7 +724,7 @@ export default function CoinDetailsPage({
                     href={telegramUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-7 h-7 flex items-center justify-center rounded-full bg-bg-tertiary hover:bg-bg-secondary transition-colors"
+                    className="w-7 h-7 flex items-center justify-center rounded-full bg-gray-100 hover:bg-secondary transition-colors"
                     title="Telegram"
                   >
                     <FaTelegram />
@@ -731,7 +735,7 @@ export default function CoinDetailsPage({
           </div>
 
           {/* Description */}
-          <p className="text-sm text-text-subtle mb-6 break-words line-clamp-3">
+          <p className="text-sm text-subtle-foreground mb-6 break-words line-clamp-3">
             {data.description}
           </p>
 
@@ -751,7 +755,7 @@ export default function CoinDetailsPage({
                   key={stat.id}
                   className="rounded-md p-3 bg-white/3 min-w-0 overflow-hidden"
                 >
-                  <div className="text-xs text-text-muted mb-1 truncate">
+                  <div className="text-xs text-muted-foreground mb-1 truncate">
                     {stat.label}
                   </div>
                   <div
@@ -762,9 +766,9 @@ export default function CoinDetailsPage({
 
                       stat.id === "24h△"
                         ? parseFloat(stat.value) >= 0
-                          ? "text-emerald-500"
-                          : "text-negative"
-                        : "text-text",
+                          ? "text-success"
+                          : "text-destructive"
+                        : "text-foreground",
                     )}
                     title={stat.value}
                   >
@@ -776,7 +780,7 @@ export default function CoinDetailsPage({
 
           {/* Tabs (scrollable on mobile) */}
           <div className="mb-3">
-            <nav className="flex gap-2 overflow-x-auto whitespace-nowrap border-b border-bg-tertiary pb-3 scrollbar-hide">
+            <nav className="flex gap-2 overflow-x-auto whitespace-nowrap border-b border-border/60 pb-3 scrollbar-hide">
               {[
                 { key: "activity", label: "Activity" },
                 { key: "holders", label: "Holders" },
@@ -799,8 +803,8 @@ export default function CoinDetailsPage({
                     className={clsx(
                       "flex-shrink-0 py-1.5 px-5 text-sm font-medium transition rounded-full truncate max-w-[140px]",
                       active
-                        ? "text-bg bg-primary border border-primary"
-                        : "text-text-muted hover:text-text",
+                        ? "text-primary-foreground bg-primary border border-primary"
+                        : "text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {t.label}
@@ -811,7 +815,7 @@ export default function CoinDetailsPage({
           </div>
 
           {/* Tab Content */}
-          <div className="flex-1 overflow-auto pr-2 text-sm text-text-muted break-words">
+          <div className="flex-1 overflow-auto pr-2 text-sm text-muted-foreground break-words">
             {activeTab === "activity" &&
               (activitiesLoading ? (
                 <div className="flex justify-center py-8">
@@ -820,7 +824,7 @@ export default function CoinDetailsPage({
               ) : activities.length > 0 ? (
                 <ActivitiesList items={activities} />
               ) : (
-                <div className="text-center py-8 text-text-muted">
+                <div className="text-center py-8 text-muted-foreground">
                   <p className="mb-2">Activity data not available yet</p>
                   <p className="text-xs">
                     This token may be too new or not indexed by data providers.
@@ -842,7 +846,7 @@ export default function CoinDetailsPage({
             {activeTab === "holders" &&
               (holderData && holderData.holders.length > 0 ? (
                 <div className="space-y-2">
-                  <div className="text-xs text-text-muted mb-3">
+                  <div className="text-xs text-muted-foreground mb-3">
                     {holderData.totalHolders} holders • Top 10:{" "}
                     {holderData.top10HoldersPercentage}%
                   </div>
@@ -852,7 +856,7 @@ export default function CoinDetailsPage({
                       className="flex items-center justify-between py-2 border-b border-bg-tertiary last:border-0"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-xs text-text-muted w-5">
+                        <span className="text-xs text-muted-foreground w-5">
                           {idx + 1}
                         </span>
                         <div className="min-w-0">
@@ -889,7 +893,7 @@ export default function CoinDetailsPage({
                       </div>
                     </div>
                   ))}
-                  <p className="text-xs text-text-muted mt-4 text-center">
+                  <p className="text-xs text-muted-foreground mt-4 text-center">
                     View all on{" "}
                     <a
                       href={`https://basescan.org/token/${tokenDetails.contractAddress}#balances`}
@@ -906,7 +910,7 @@ export default function CoinDetailsPage({
                   <div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full" />
                 </div>
               ) : (
-                <div className="text-center py-8 text-text-muted">
+                <div className="text-center py-8 text-muted-foreground">
                   <p>No holder data available</p>
                   <p className="text-xs mt-2">
                     View on{" "}
@@ -948,7 +952,7 @@ export default function CoinDetailsPage({
       </div>
 
       {/* Sticky CTA */}
-      <div className="sticky bottom-0 pt-6 backdrop-blur-lg bg-bg">
+      <div className="sticky bottom-0 pt-6 backdrop-blur-lg bg-background">
         <CTAButton
           className="w-full font-body truncate"
           tokenInfo={tokenInfo}

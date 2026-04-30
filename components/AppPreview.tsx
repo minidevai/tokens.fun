@@ -120,11 +120,11 @@ export default function AppPreview({
   }
 
   return (
-    <div className="w-full h-full p-4 rounded-[2.25rem] border overflow-hidden flex items-center justify-center bg-bg/50">
+    <div className="w-full h-full p-4 rounded-[2.25rem] border border-border overflow-hidden flex items-center justify-center bg-background">
       <div className="w-full max-w-[1444px]">
         {/* Go Live banner — Moved outside Safari so it renders properly when activeUrl exists */}
         {activeUrl && !isCompleted && isOwner && minidevIdeaId && (
-          <div className="flex items-center justify-between px-4 py-2.5 mb-3 bg-bg border border-border rounded-2xl">
+          <div className="flex items-center justify-between px-4 py-2.5 mb-3 bg-background border border-border rounded-2xl">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
               <span className="text-xs font-medium text-text">
@@ -147,7 +147,7 @@ export default function AppPreview({
         {(() => {
           const previewContent = isFetchingStatus ? (
             /* 1. Condition: Fetching Initial API Data */
-            <div className="flex relative items-center justify-center h-full w-full bg-bg py-20">
+            <div className="flex relative items-center justify-center h-full w-full bg-background py-20">
               <div className="flex flex-col items-center justify-center">
                 <div className="w-16 h-16 border-4 border-border border-t-primary rounded-full animate-spin mb-4" />
               </div>
@@ -156,7 +156,7 @@ export default function AppPreview({
             /* 2. Condition: URL Exists (Show App) */
             <div className="relative w-full h-full bg-white flex items-center justify-center">
               {iframeLoading && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-bg z-10">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-10">
                   <div className="w-16 h-16 border-4 border-border border-t-primary rounded-full animate-spin mb-4" />
                 </div>
               )}
@@ -171,7 +171,7 @@ export default function AppPreview({
             </div>
           ) : (
             /* 3. Condition: Fallback to Logs */
-            <div className="flex relative items-center justify-center h-full w-full bg-bg">
+            <div className="flex relative items-center justify-center h-full w-full bg-background">
               <AppPreviewLogs
                 volume24h={volume24h}
                 isCompleted={isCompleted}
@@ -189,15 +189,16 @@ export default function AppPreview({
 
           return (
             <>
-              <Safari url={activeUrl} className="hidden lg:block w-full mt-2">
-                {previewContent}
-              </Safari>
-              <Ipad
-                url={activeUrl}
-                className="lg:hidden block h-[60vh] mt-5"
-              >
-                {previewContent}
-              </Ipad>
+              <div className="hidden lg:block w-full mt-2">
+                <Safari url={activeUrl} className="hidden lg:block w-full">
+                  {previewContent}
+                </Safari>
+              </div>
+              <div className="lg:hidden block h-[60vh] mt-5">
+                <Ipad url={activeUrl} className="lg:hidden block h-[60vh]">
+                  {previewContent}
+                </Ipad>
+              </div>
             </>
           );
         })()}

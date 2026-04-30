@@ -7,9 +7,10 @@ import { Safari } from "@/components/ui/safari";
 import { ChevronDown } from "lucide-react";
 import type { TokenAppSummary } from "@/components/TokenAppsGallery";
 import AnnouncementFeed from "@/components/AnnouncementFeed";
+import { Ipad } from "./ui/ipad";
 
 const panelLoadingClass =
-  "h-[70vh] flex items-center justify-center rounded-[2.25rem] border border-border bg-bg text-sm text-muted-foreground ";
+  "h-[70vh] flex items-center justify-center rounded-[2.25rem] border border-border bg-background text-sm text-muted-foreground ";
 
 const GeckoTerminal = dynamic(() => import("@/components/GeckoTerminal"), {
   ssr: false,
@@ -180,6 +181,7 @@ export default function TokenViewSection({
   const [activeTab, setActiveTab] = useState<"gecko" | "preview">("preview");
   const [volume24h, setVolume24h] = useState(initialVolume24h);
   const [isSelectOpen, setIsSelectOpen] = useState(false);
+  const [isAppSelectOpen, setIsAppSelectOpen] = useState(false);
 
   useEffect(() => {
     const fetchVolume = async () => {
@@ -242,45 +244,72 @@ export default function TokenViewSection({
             the App Preview tab is active; they're irrelevant when showing the
             GeckoTerminal chart. */}
         {hasMultipleApps && apps && activeTab === "preview" ? (
-          <div
-            role="tablist"
-            aria-label="Apps attached to this token"
-            className="flex gap-2 overflow-x-auto scrollbar-hide min-w-0"
-          >
-            {apps.map((app) => {
-              const active = selectedApp?.id === app.id;
-              return (
-                <button
-                  key={app.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setSelectedAppId(app.id)}
-                  className={[
-                    "shrink-0 inline-flex items-center gap-2 pl-1 pr-4 py-1 rounded-full border transition-all duration-150 shadow-sm",
-                    active
-                      ? "bg-text text-bg border-text"
-                      : "bg-bg text-foreground border-border hover:border-border-hover",
-                  ].join(" ")}
-                >
-                  <span className="relative w-7 h-7 rounded-full overflow-hidden bg-white shrink-0">
-                    {app.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={app.imageUrl}
-                        alt=""
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span className="block w-full h-full bg-gradient-to-br from-gray-200 to-gray-300" />
-                    )}
-                  </span>
-                  <span className="text-sm font-medium whitespace-nowrap">
-                    {app.name}
-                  </span>
-                </button>
-              );
-            })}
+          <div className="relative w-48">
+            <button
+              onClick={() => setIsAppSelectOpen(!isAppSelectOpen)}
+              className="flex items-center justify-between w-full px-5 py-2.5 bg-background border border-border rounded-full text-sm font-medium text-foreground hover:border-border-hover transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2 truncate">
+                <span className="relative w-5 h-5 rounded-full overflow-hidden bg-white shrink-0 border border-border">
+                  {selectedApp?.imageUrl ? (
+                    <img
+                      src={selectedApp.imageUrl}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="block w-full h-full bg-gradient-to-br from-gray-200 to-gray-300" />
+                  )}
+                </span>
+                <span className="truncate">
+                  {selectedApp?.name || "Select App"}
+                </span>
+              </div>
+              <ChevronDown
+                className={`w-4 h-4 ml-2 shrink-0 transition-transform ${isAppSelectOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+
+            {isAppSelectOpen && (
+              <>
+                {/* Invisible overlay to close menu when clicking outside */}
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setIsAppSelectOpen(false)}
+                />
+                <div className="absolute top-full left-0 mt-2 w-full bg-background border border-border rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-200 z-50">
+                  <div className="max-h-60 overflow-y-auto scrollbar-hide">
+                    {apps.map((app) => (
+                      <button
+                        key={app.id}
+                        className={`w-full text-left px-5 py-3 text-sm transition-colors hover:bg-accent flex items-center gap-3 cursor-pointer ${
+                          selectedApp?.id === app.id
+                            ? "text-foreground font-bold bg-accent/50"
+                            : "text-muted-foreground"
+                        }`}
+                        onClick={() => {
+                          setSelectedAppId(app.id);
+                          setIsAppSelectOpen(false);
+                        }}
+                      >
+                        <span className="relative w-6 h-6 rounded-full overflow-hidden bg-white shrink-0 border border-border">
+                          {app.imageUrl ? (
+                            <img
+                              src={app.imageUrl}
+                              alt=""
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="block w-full h-full bg-gradient-to-br from-gray-200 to-gray-300" />
+                          )}
+                        </span>
+                        <span className="truncate">{app.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <span />
@@ -290,35 +319,46 @@ export default function TokenViewSection({
         <div className="relative md:hidden w-48">
           <button
             onClick={() => setIsSelectOpen(!isSelectOpen)}
-            className="flex items-center text-nowrap justify-between w-full px-5 py-2.5 bg-bg border border-border rounded-full text-sm font-medium text-foreground"
+            className="flex items-center justify-between w-full px-5 py-2.5 bg-background border border-border rounded-full text-sm font-medium text-foreground hover:border-border-hover transition-colors cursor-pointer"
           >
-            {tabs.find((t) => t.id === activeTab)?.label}
+            <span className="truncate">
+              {tabs.find((t) => t.id === activeTab)?.label}
+            </span>
             <ChevronDown
-              className={`w-4 h-4 transition-transform ${isSelectOpen ? "rotate-180" : ""}`}
+              className={`w-4 h-4 ml-2 shrink-0 transition-transform ${isSelectOpen ? "rotate-180" : ""}`}
             />
           </button>
 
           {isSelectOpen && (
-            <div className="absolute top-full mt-2 w-full bg-background border border-border rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in duration-200">
-              {tabs
-                .filter((tab) => tab.id === "gecko" || hasAppPreview)
-                .map((tab) => (
-                  <button
-                    key={tab.id}
-                    className={`w-full text-left px-5 py-3 text-sm transition-colors hover:bg-accent ${
-                      activeTab === tab.id
-                        ? "text-foreground font-bold"
-                        : "text-muted-subtle"
-                    }`}
-                    onClick={() => {
-                      setActiveTab(tab.id);
-                      setIsSelectOpen(false);
-                    }}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-            </div>
+            <>
+              {/* Invisible overlay to close menu when clicking outside */}
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setIsSelectOpen(false)}
+              />
+              <div className="absolute top-full left-0 mt-2 w-full bg-background border border-border rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in duration-200 z-50">
+                <div className="max-h-60 overflow-y-auto scrollbar-hide">
+                  {tabs
+                    .filter((tab) => tab.id === "gecko" || hasAppPreview)
+                    .map((tab) => (
+                      <button
+                        key={tab.id}
+                        className={`w-full text-left px-5 py-3 text-sm transition-colors hover:bg-accent flex items-center cursor-pointer ${
+                          activeTab === tab.id
+                            ? "text-foreground font-bold bg-accent/50"
+                            : "text-muted-foreground"
+                        }`}
+                        onClick={() => {
+                          setActiveTab(tab.id);
+                          setIsSelectOpen(false);
+                        }}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            </>
           )}
         </div>
 
@@ -330,10 +370,10 @@ export default function TokenViewSection({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center text-nowrap px-6 py-2 rounded-full border text-sm font-medium transition-all shadow-sm ${
+                className={`flex items-center text-nowrap px-6 py-2.5 rounded-full border text-sm font-medium transition-all cursor-pointer ${
                   activeTab === tab.id
                     ? "bg-background border-border text-foreground"
-                    : "bg-bg-tertiary border-border text-gray-400 hover:bg-gray-200"
+                    : "bg-gray-100 border-border text-gray-400 hover:bg-gray-200"
                 }`}
               >
                 {tab.label}
@@ -375,7 +415,7 @@ export default function TokenViewSection({
                     setErrorMsg("");
                   }}
                   placeholder="https://myapp.example.com"
-                  className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:border-border-hover"
+                  className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:border-border-hover"
                   autoFocus
                 />
                 {errorMsg && <p className="text-xs text-red-500">{errorMsg}</p>}
@@ -412,33 +452,69 @@ export default function TokenViewSection({
                  pattern we're mirroring here. ── */
           <div className="rounded-[2.25rem] h-[70vh] overflow-hidden bg-background">
             {selectedApp && !selectedApp.isPrimary ? (
-              <div className="w-full h-full p-4 rounded-[2.25rem] border overflow-hidden flex items-center justify-center bg-background/50">
+              <div className="w-full h-full p-4 rounded-[2.25rem] border border-border overflow-hidden flex items-center justify-center bg-background/50">
                 <div className="w-full max-w-5xl">
                   <div className="w-full">
                     {selectedApp.url ? (
-                      <Safari url={selectedApp.url} className="w-full mt-2">
-                        <div className="relative w-full h-full bg-white">
-                          <iframe
-                            // key forces remount when switching apps; avoids
-                            // stale state in the iframe from the previous one.
-                            key={selectedApp.id}
-                            title={selectedApp.name}
-                            src={selectedApp.url}
-                            className="w-full h-full border-none"
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                            sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-                          />
+                      <>
+                        <div className="hidden lg:block w-full mt-2">
+                          <Safari
+                            url={selectedApp.url}
+                            className="hidden lg:block w-full"
+                          >
+                            <div className="relative w-full h-full bg-white">
+                              <iframe
+                                // key forces remount when switching apps; avoids
+                                // stale state in the iframe from the previous one.
+                                key={selectedApp.id}
+                                title={selectedApp.name}
+                                src={selectedApp.url}
+                                className="w-full h-full border-none"
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                                sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                              />
+                            </div>
+                          </Safari>
                         </div>
-                      </Safari>
+                        <div className="lg:hidden block h-[60vh] mt-5">
+                          <Ipad
+                            url={selectedApp.url}
+                            className="lg:hidden block h-[60vh]"
+                          >
+                            <div className="relative w-full h-full bg-white">
+                              <iframe
+                                // key forces remount when switching apps; avoids
+                                // stale state in the iframe from the previous one.
+                                key={selectedApp.id}
+                                title={selectedApp.name}
+                                src={selectedApp.url}
+                                className="w-full h-full border-none"
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                                sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                              />
+                            </div>
+                          </Ipad>
+                        </div>
+                      </>
                     ) : (
-                      <Safari url="" className="w-full mt-2">
-                        <div className="flex items-center justify-center w-full h-full bg-background text-muted-foreground text-sm">
-                          {selectedApp.minidevBuildStatus === "building"
-                            ? "Building…"
-                            : "No preview available yet"}
-                        </div>
-                      </Safari>
+                      <>
+                        <Safari url="" className="hidden lg:block w-full mt-2">
+                          <div className="flex items-center justify-center w-full h-full bg-background text-muted-foreground text-sm">
+                            {selectedApp.minidevBuildStatus === "building"
+                              ? "Building…"
+                              : "No preview available yet"}
+                          </div>
+                        </Safari>
+                        <Ipad url="" className="lg:hidden block h-[60vh] mt-5">
+                          <div className="flex items-center justify-center w-full h-full bg-background text-muted-foreground text-sm">
+                            {selectedApp.minidevBuildStatus === "building"
+                              ? "Building…"
+                              : "No preview available yet"}
+                          </div>
+                        </Ipad>
+                      </>
                     )}
                   </div>
                 </div>
