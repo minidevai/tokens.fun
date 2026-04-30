@@ -7,7 +7,7 @@ import {
   type HolderData,
   type DevBuyData,
 } from "@/hooks/useTokenData";
-import CTAButton from "./CTAButton";
+import CTAButton from "../ui/CTAButton";
 import clsx from "clsx";
 import { IoGlobeOutline, IoCheckmarkOutline } from "react-icons/io5";
 import { FiCopy } from "react-icons/fi";

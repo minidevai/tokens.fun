@@ -1,6 +1,6 @@
-import NavBar from "@/components/NavBar";
-import Footer from "@/components/Footer";
-import Card from "@/components/Card";
+import NavBar from "@/components/layout/NavBar";
+import Footer from "@/components/layout/Footer";
+import Card from "@/components/home/Card";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";

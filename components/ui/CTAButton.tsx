@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import dynamic from "next/dynamic";
 import type { SwapTokenInfo } from "@/types/trade";
 
-const TradeModalClient = dynamic(() => import("./TradeModalClient"), {
+const TradeModalClient = dynamic(() => import("../TradeModalClient"), {
   ssr: false,
 });
 

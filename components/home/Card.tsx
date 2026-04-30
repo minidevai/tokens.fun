@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import CTAButton from "./CTAButton";
+import CTAButton from "../ui/CTAButton";
 import type { CardData } from "@/types/card";
 import { IoCheckmarkOutline } from "react-icons/io5";
 import { FiCopy } from "react-icons/fi";

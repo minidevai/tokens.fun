@@ -48,7 +48,7 @@ function CustomSelect({
     <div className="relative" ref={containerRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center w-full gap-2 px-4 py-2 md:px-5 md:py-3 rounded-full text-xs md:text-sm font-medium transition-all border outline-none
+        className={`flex items-center w-full gap-2 px-4 py-2 md:px-5 md:py-3 rounded-full text-xs md:text-sm font-medium transition-all border outline-none cursor-pointer
     ${
       isOpen
         ? "border-primary bg-background shadow-sm"
@@ -85,7 +85,7 @@ function CustomSelect({
                   onChange(opt.id);
                   setIsOpen(false);
                 }}
-                className={`w-full text-left px-4 py-3 text-sm transition-colors
+                className={`w-full text-left px-4 py-3 text-sm transition-colors cursor-pointer
                   ${
                     value === opt.id
                       ? "bg-primary text-white"
@@ -247,7 +247,7 @@ export default function LeaderboardClient({
                     onMouseEnter={() => handleTokenHover(token.token.address)}
                     className={`transition-all duration-150 group cursor-pointer relative select-none ${
                       loadingTokenId === token.token.address
-                        ? "bg-primary/5 opacity-75"
+                        ? ""
                         : "hover:bg-background/20 active:bg-background/70"
                     }`}
                   >
@@ -405,7 +405,7 @@ export default function LeaderboardClient({
           <button
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             disabled={currentPage === 1}
-            className="p-2 rounded-lg hover:bg-background/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            className="p-2 rounded-lg hover:bg-background/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <IoChevronBack className="w-4 h-4" />
           </button>
@@ -422,7 +422,7 @@ export default function LeaderboardClient({
               <button
                 key={page}
                 onClick={() => setCurrentPage(page as number)}
-                className={`w-8 h-8 rounded-lg text-sm font-medium transition-all ${
+                className={`w-8 h-8 rounded-lg text-sm font-medium transition-all cursor-pointer ${
                   currentPage === page
                     ? "bg-primary text-white shadow-md shadow-primary/20"
                     : "hover:bg-background/40 text-muted-foreground"
@@ -436,7 +436,7 @@ export default function LeaderboardClient({
           <button
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             disabled={currentPage === totalPages}
-            className="p-2 rounded-lg hover:bg-background/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            className="p-2 rounded-lg hover:bg-background/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             <IoChevronForward className="w-4 h-4" />
           </button>

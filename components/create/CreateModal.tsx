@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Dialog, DialogContent } from "./ui/dialog";
+import { Dialog, DialogContent } from "../ui/dialog";
 import { usePrivy } from "@privy-io/react-auth";
 import { IoIosWarning } from "react-icons/io";
-import { FieldLabel, SectionHeader } from "./create/FieldBits";
+import { FieldLabel, SectionHeader } from "../ui/FieldBits";
 
 interface CreateModalProps {
   isOpen: boolean;
@@ -80,7 +80,9 @@ export function CreateModal({ isOpen, onClose }: CreateModalProps) {
     setUseGeneratedImage(true);
     setAgreedToTerms(false);
     // Reset file input
-    const fileInput = document.getElementById("app-icon-upload") as HTMLInputElement;
+    const fileInput = document.getElementById(
+      "app-icon-upload",
+    ) as HTMLInputElement;
     if (fileInput) fileInput.value = "";
     onClose();
   };

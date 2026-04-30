@@ -1,6 +1,6 @@
 import type { CardData } from "@/types/card";
-import type { TokenCardData } from "@/components/TokenCard";
-import type { AppCardData } from "@/components/AppCard";
+import type { TokenCardData } from "@/components/profile/TokenCard";
+import type { AppCardData } from "@/components/profile/AppCard";
 
 /**
  * Each token can have multiple apps (projects).

@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useRef } from "react";
-import Card from "@/components/Card";
+import Card from "@/components/home/Card";
 import type { CardData } from "@/types/card";
-import Carousel from "../Carousel";
+import Carousel from "./Carousel";
 
 interface SectionProps {
   title: React.ReactNode;

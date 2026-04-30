@@ -3,8 +3,8 @@
 import React, { useState, useCallback } from "react";
 import { FaRegCopy, FaCheck, FaTrash } from "react-icons/fa";
 import { usePrivy } from "@privy-io/react-auth";
-import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
-import ConnectWalletButton from "./ConnectWallet";
+import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog";
+import ConnectWalletButton from "../ConnectWallet";
 
 const GITHUB_LINK = "https://github.com/minidevai/minidev-skills";
 

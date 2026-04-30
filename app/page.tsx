@@ -1,8 +1,7 @@
-import Footer from "@/components/Footer";
-import Header from "@/components/Header";
-import Navbar from "@/components/NavBar";
-import Section from "@/components/sections/Section";
-import LeaderboardClient from "./leaderboard/LeaderboardClient";
+import Footer from "@/components/layout/Footer";
+import Header from "@/components/home/Header";
+import Navbar from "@/components/layout/NavBar";
+import Section from "@/components/home/Section";
 import { CardData } from "@/types/card";
 import { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
@@ -12,8 +11,9 @@ import {
   getRevenueByWallet,
   getTotalPlatformRevenue,
 } from "@/lib/dune-revenue";
-import CountdownOverlay from "@/components/CountdownOverlay";
+import CountdownOverlay from "@/components/home/CountdownOverlay";
 import { getSocialProfile } from "@/lib/social-profile";
+import LeaderboardClient from "@/components/home/LeaderboardClient";
 
 // ISR: revalidate every 60 seconds — home page reads from cached DB columns so
 // data is already bounded-stale by design. Full CDN caching benefit applies.

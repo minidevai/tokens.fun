@@ -1,11 +1,11 @@
 "use client";
 
 import { IoIosWarning, IoMdClose } from "react-icons/io";
-import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
+import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog";
 import { usePrivy } from "@privy-io/react-auth";
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import ConnectWalletButton from "./ConnectWallet";
+import ConnectWalletButton from "../ConnectWallet";
 
 function SocialsButtonInner() {
   const [open, onOpenChange] = useState(false);

@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { FaRegCopy, FaCheck } from "react-icons/fa";
-import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
+import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog";
 import { usePrivy } from "@privy-io/react-auth";
 import { useDebouncedCallback } from "use-debounce";
-import ConnectWalletButton from "./ConnectWallet";
+import ConnectWalletButton from "../ConnectWallet";
 
 export function ReferButton() {
   const { authenticated, user, login, getAccessToken } = usePrivy();

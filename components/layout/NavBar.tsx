@@ -6,23 +6,23 @@ import { HiOutlineBars2 } from "react-icons/hi2";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import CreateButton from "./CreateButton";
-import AboutButton from "./AboutButton";
-import FoundersButton from "./FoundersButton";
+import CreateButton from "../navbar/CreateButton";
+import AboutButton from "../navbar/AboutButton";
+import FoundersButton from "../navbar/FoundersButton";
 
-const SearchBar = dynamic(() => import("./SearchBar"), { ssr: false });
+const SearchBar = dynamic(() => import("../navbar/SearchBar"), { ssr: false });
 const NavConnectWalletButton = dynamic(
-  () => import("./NavConnectWalletButton"),
+  () => import("../NavConnectWalletButton"),
   {
     ssr: false,
   },
 );
-const NavAuthControls = dynamic(() => import("./NavAuthControls"), {
+const NavAuthControls = dynamic(() => import("../NavAuthControls"), {
   ssr: false,
 });
 const HowItWorksButton = dynamic(
   () =>
-    import("./HowItWorksButton").then((m) => ({
+    import("../navbar/HowItWorksButton").then((m) => ({
       default: m.HowItWorksButton,
     })),
   { ssr: false },
@@ -41,7 +41,7 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
     <nav className="sticky bg-background border-b border-border top-0 z-40">
       <div className="w-full mx-auto px-2 sm:px-4 lg:px-4">
         <div className="flex items-center h-16 lg:h-[12vh] justify-between">
-          <div className="relative lg:mb-1.5 flex-shrink-0">
+          <div className="relative lg:mb-1.5 flex-shrink-0 select-none">
             <Link href="/">
               <div className="hidden md:flex cursor-pointer gap-2 px-2 items-center">
                 <Image

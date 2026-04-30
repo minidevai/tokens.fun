@@ -4,8 +4,8 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { usePrivy } from "@privy-io/react-auth";
 import AppPreviewLogs from "./AppPreviewLogs";
-import { Safari } from "./ui/safari";
-import { Ipad } from "./ui/ipad";
+import { Safari } from "../ui/safari";
+import { Ipad } from "../ui/ipad";
 
 interface AppPreviewProps {
   url: string;
@@ -189,12 +189,12 @@ export default function AppPreview({
 
           return (
             <>
-              <div className="hidden lg:block w-full mt-2">
+              <div className="hidden lg:block w-full mt-2 select-none">
                 <Safari url={activeUrl} className="hidden lg:block w-full">
                   {previewContent}
                 </Safari>
               </div>
-              <div className="lg:hidden block h-[60vh] mt-5">
+              <div className="lg:hidden block h-[60vh] mt-5 select-none">
                 <Ipad url={activeUrl} className="lg:hidden block h-[60vh]">
                   {previewContent}
                 </Ipad>

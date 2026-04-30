@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AiOutlineQuestionCircle } from "react-icons/ai";
-import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
+import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog";
 import { useRouter } from "next/navigation";
 
 type StepKey = 1 | 2 | 3 | 4 | "fee";
@@ -142,7 +142,7 @@ export function HowItWorksButton() {
         <div className="px-8 pb-5 flex items-center">
           <button
             onClick={handleFooterBtn}
-            className="w-full py-3 bg-primary text-primary-foreground rounded-full font-medium hover:bg-primary-hover transition-colors disabled:opacity-20 flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-4 bg-primary text-primary-foreground rounded-full font-medium hover:bg-primary-hover transition-colors disabled:opacity-20 flex items-center justify-center gap-2 cursor-pointer"
           >
             {footerLabel}
           </button>

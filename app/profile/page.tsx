@@ -1,7 +1,7 @@
-import NavBar from "@/components/NavBar";
-import Footer from "@/components/Footer";
+import NavBar from "@/components/layout/NavBar";
+import Footer from "@/components/layout/Footer";
 import { Metadata } from "next";
-import ProfileSection from "@/components/ProfileSection";
+import ProfileSection from "@/components/profile/ProfileSection";
 import { getOurTokens } from "../lib/api";
 import { mapCardDataListToTokenCards } from "../lib/mappers/profileMappers";
 

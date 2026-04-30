@@ -4,14 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { IoIosWarning } from "react-icons/io";
-import { FieldLabel, SectionHeader } from "./create/FieldBits";
+import { FieldLabel, SectionHeader } from "../ui/FieldBits";
 import { IoCheckmarkOutline, IoInformationCircle } from "react-icons/io5";
 import { useTokenDeployment } from "@/hooks/useTokenDeployment";
 import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
-import { ToastContainer } from "./ToastContainer";
+import { ToastContainer } from "../ui/ToastContainer";
 import { TiArrowRightThick } from "react-icons/ti";
 import { FaDiscord } from "react-icons/fa";
-import ConnectWalletButton from "./ConnectWallet";
+import ConnectWalletButton from "../ConnectWallet";
 
 const SECTIONS = [
   {
@@ -3292,7 +3292,7 @@ export default function CreateSection({
                       <button
                         onClick={handleLaunch}
                         disabled={launching}
-                        className={`w-full mt-4 py-4 text-xl bg-primary text-primary-foreground rounded-full font-bold transition-all cursor-pointer ${
+                        className={`w-full mt-4 py-4 text-xl bg-primary text-primary-foreground rounded-full font-bold disabled:cursor-not-allowed transition-all ${
                           !appName ||
                           !tokenSymbol ||
                           !appIdea ||
@@ -3305,8 +3305,8 @@ export default function CreateSection({
                             buildMethod === "template" &&
                             (!appPrompt || !template || !audience)) ||
                           (appType === "Import my app" && !appUrl)
-                            ? "opacity-50"
-                            : ""
+                            ? "opacity-50 cursor-not-allowed"
+                            : "cursor-pointer"
                         }`}
                       >
                         {launching
@@ -3344,10 +3344,10 @@ export default function CreateSection({
                 {activeSection !== "token" && (
                   <button
                     onClick={handleNext}
-                    className={`flex items-center gap-2 transition-colors text-sm font-medium px-4 py-2 -mr-4 cursor-pointer ${
+                    className={`flex items-center gap-2 transition-colors text-sm font-medium px-4 py-2 -mr-4 ${
                       !canProceed()
-                        ? "opacity-50 text-foreground hover:text-foreground"
-                        : "text-foreground hover:text-primary"
+                        ? "opacity-50 text-foreground hover:text-foreground cursor-not-allowed"
+                        : "text-foreground hover:text-primary cursor-pointer"
                     }`}
                   >
                     Next

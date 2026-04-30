@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { FiCopy } from "react-icons/fi";
 import { IoCheckmarkOutline } from "react-icons/io5";
 import AppCard, { AppCardData } from "./AppCard";
-import CTAButton from "./CTAButton";
+import CTAButton from "../ui/CTAButton";
 
 export interface TokenCardData {
   tokenAddress: string;

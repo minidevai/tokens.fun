@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { FiUpload, FiX, FiChevronDown, FiAlertCircle } from "react-icons/fi";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useTokenDeployment } from "@/hooks/useTokenDeployment";
-import { FieldLabel, SectionHeader } from "@/components/create/FieldBits";
-import { CustomSelect } from "./create/CustomSelect";
+import { FieldLabel, SectionHeader } from "@/components/ui/FieldBits";
+import { CustomSelect } from "../ui/CustomSelect";
 import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 
 interface Props {
@@ -94,7 +94,8 @@ export function ClankerTokenModal({ open, onClose }: Props) {
     error: deployError,
     clearError,
   } = useTokenDeployment();
-  const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } = useEnsureBaseNetwork();
+  const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } =
+    useEnsureBaseNetwork();
 
   // Read referral from URL ?ref= param
   const [referrerWallet, setReferrerWallet] = useState<string | null>(null);
@@ -105,8 +106,8 @@ export function ClankerTokenModal({ open, onClose }: Props) {
     if (refCode) {
       setReferralCode(refCode);
       fetch(`/api/referral/lookup?code=${encodeURIComponent(refCode)}`)
-        .then(r => r.ok ? r.json() : null)
-        .then(data => {
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
           if (data?.walletAddress) setReferrerWallet(data.walletAddress);
         })
         .catch(() => {});
@@ -156,7 +157,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
 
   const updateField = <K extends keyof TokenFormData>(
     field: K,
-    value: TokenFormData[K]
+    value: TokenFormData[K],
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
@@ -218,7 +219,9 @@ export function ClankerTokenModal({ open, onClose }: Props) {
       const modalAuthToken = await getAccessToken();
       const response = await fetch("/api/upload-image", {
         method: "POST",
-        headers: modalAuthToken ? { Authorization: `Bearer ${modalAuthToken}` } : {},
+        headers: modalAuthToken
+          ? { Authorization: `Bearer ${modalAuthToken}` }
+          : {},
         body: formDataUpload,
       });
 
@@ -306,7 +309,9 @@ export function ClankerTokenModal({ open, onClose }: Props) {
         ? {
             vaultAmount: parseFloat(formData.vaultAmount),
             lockupDays: parseInt(formData.lockupDays),
-            ...(formData.vestingDays && { vestingDays: parseInt(formData.vestingDays) }),
+            ...(formData.vestingDays && {
+              vestingDays: parseInt(formData.vestingDays),
+            }),
           }
         : undefined,
     });
@@ -760,7 +765,8 @@ export function ClankerTokenModal({ open, onClose }: Props) {
                           className="w-full rounded-xl p-4 text-sm outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
                         />
                         <p className="mt-2 text-xs text-gray-500">
-                          Number of days tokens are completely locked (minimum 7)
+                          Number of days tokens are completely locked (minimum
+                          7)
                         </p>
                       </div>
 
@@ -778,7 +784,8 @@ export function ClankerTokenModal({ open, onClose }: Props) {
                           className="w-full rounded-xl p-4 text-sm outline-none transition border border-gray-200 focus:border-gray-600 focus:ring-1 focus:ring-gray-600"
                         />
                         <p className="mt-2 text-xs text-gray-500">
-                          Linear vesting period after lockup ends (leave empty for immediate unlock)
+                          Linear vesting period after lockup ends (leave empty
+                          for immediate unlock)
                         </p>
                       </div>
                     </>
@@ -809,7 +816,8 @@ export function ClankerTokenModal({ open, onClose }: Props) {
                   <li>
                     <strong>Vault:</strong> {formData.vaultAmount}% locked for{" "}
                     {formData.lockupDays} days
-                    {formData.vestingDays && `, ${formData.vestingDays} days vesting`}
+                    {formData.vestingDays &&
+                      `, ${formData.vestingDays} days vesting`}
                   </li>
                 )}
               </ul>
@@ -847,10 +855,10 @@ export function ClankerTokenModal({ open, onClose }: Props) {
                       Wrong Network
                     </p>
                     <p className="text-xs text-orange-600 mt-0.5">
-                      {isSwitching 
-                        ? "Switching to Base network..." 
-                        : switchError 
-                          ? switchError 
+                      {isSwitching
+                        ? "Switching to Base network..."
+                        : switchError
+                          ? switchError
                           : "Please switch to Base network to deploy"}
                     </p>
                   </div>
@@ -870,18 +878,22 @@ export function ClankerTokenModal({ open, onClose }: Props) {
             {/* Deploy Button */}
             <button
               onClick={handleDeploy}
-              disabled={deploying || (!isCorrectNetwork && authenticated && wallets.length > 0) || isSwitching}
+              disabled={
+                deploying ||
+                (!isCorrectNetwork && authenticated && wallets.length > 0) ||
+                isSwitching
+              }
               className="w-full rounded-full bg-primary py-3 text-bg font-medium disabled:opacity-50 hover:bg-[#28a84d] transition-all"
             >
               {!authenticated || !wallets.length
                 ? "Connect Wallet to Deploy"
                 : !isCorrectNetwork
-                ? "Switch to Base Network"
-                : isSwitching
-                ? "Switching Network..."
-                : deploying
-                ? "Deploying Token..."
-                : "Deploy Token"}
+                  ? "Switch to Base Network"
+                  : isSwitching
+                    ? "Switching Network..."
+                    : deploying
+                      ? "Deploying Token..."
+                      : "Deploy Token"}
             </button>
           </div>
         </div>

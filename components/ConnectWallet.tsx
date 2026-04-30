@@ -197,14 +197,14 @@ export default function ConnectWalletButton({
                       user.twitter?.subject &&
                       unlinkTwitter(user.twitter.subject)
                     }
-                    className="text-xs font-medium text-error-500 hover:text-error-600 transition-colors px-3 py-1.5 rounded-full hover:bg-error-50"
+                    className="text-xs font-medium text-error-500 hover:text-error-600 transition-colors px-3 py-1.5 rounded-full hover:bg-error-50 cursor-pointer"
                   >
                     Disconnect
                   </button>
                 ) : (
                   <button
                     onClick={linkTwitter}
-                    className="text-xs font-medium text-foreground transition-colors px-3 py-1.5 rounded-full hover:bg-muted"
+                    className="text-xs font-medium text-foreground transition-colors px-3 py-1.5 rounded-full hover:bg-muted cursor-pointer"
                   >
                     Connect
                   </button>
@@ -224,14 +224,14 @@ export default function ConnectWalletButton({
                     onClick={() =>
                       user.farcaster?.fid && unlinkFarcaster(user.farcaster.fid)
                     }
-                    className="text-xs font-medium text-error-500 hover:text-error-600 transition-colors px-3 py-1.5 rounded-full hover:bg-error-50"
+                    className="text-xs font-medium text-error-500 hover:text-error-600 transition-colors px-3 py-1.5 rounded-full hover:bg-error-50 cursor-pointer"
                   >
                     Disconnect
                   </button>
                 ) : (
                   <button
                     onClick={linkFarcaster}
-                    className="text-xs font-medium text-[#7351b3] transition-colors px-3 py-1.5 rounded-full hover:bg-[#8a63d2]/10"
+                    className="text-xs font-medium text-[#7351b3] transition-colors px-3 py-1.5 rounded-full hover:bg-[#8a63d2]/10 cursor-pointer"
                   >
                     Connect
                   </button>
@@ -243,7 +243,7 @@ export default function ConnectWalletButton({
           {/* LOGOUT */}
           <button
             onClick={() => setShowConfirm(true)}
-            className="w-full text-left px-4 py-3 text-sm text-error-500 hover:bg-error-50 transition-colors font-medium"
+            className="w-full text-left px-4 py-3 text-sm text-error-500 hover:bg-error-50 transition-colors font-medium cursor-pointer"
           >
             Disconnect
           </button>
@@ -300,7 +300,7 @@ export default function ConnectWalletButton({
                   setShowTermsModal(false);
                   setAgreed(false);
                 }}
-                className="px-8 py-4 text-muted-foreground text-sm font-medium hover:text-destructive transition-colors"
+                className="px-8 py-4 text-muted-foreground text-sm font-medium hover:text-destructive transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -330,13 +330,13 @@ export default function ConnectWalletButton({
             <div className="flex gap-3 justify-center">
               <button
                 onClick={confirmLogout}
-                className="flex-1 px-4 py-2.5 bg-error-500 text-white font-medium rounded-full hover:bg-error-600 transition-colors shadow-lg shadow-error-500/20"
+                className="flex-1 px-4 py-2.5 bg-error-500 text-white font-medium rounded-full hover:bg-error-600 transition-colors shadow-lg shadow-error-500/20 cursor-pointer"
               >
                 Yes
               </button>
               <button
                 onClick={cancelLogout}
-                className="flex-1 px-4 py-2.5 bg-muted text-foreground font-medium rounded-full hover:bg-gray-200 transition-colors border border-border"
+                className="flex-1 px-4 py-2.5 bg-muted text-foreground font-medium rounded-full hover:bg-gray-200 transition-colors border border-border cursor-pointer"
               >
                 No
               </button>

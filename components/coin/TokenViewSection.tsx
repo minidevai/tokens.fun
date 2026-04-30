@@ -6,18 +6,18 @@ import { usePrivy } from "@privy-io/react-auth";
 import { Safari } from "@/components/ui/safari";
 import { ChevronDown } from "lucide-react";
 import type { TokenAppSummary } from "@/components/TokenAppsGallery";
-import AnnouncementFeed from "@/components/AnnouncementFeed";
-import { Ipad } from "./ui/ipad";
+import AnnouncementFeed from "@/components/coin/AnnouncementFeed";
+import { Ipad } from "../ui/ipad";
 
 const panelLoadingClass =
   "h-[70vh] flex items-center justify-center rounded-[2.25rem] border border-border bg-background text-sm text-muted-foreground ";
 
-const GeckoTerminal = dynamic(() => import("@/components/GeckoTerminal"), {
+const GeckoTerminal = dynamic(() => import("@/components/coin/GeckoTerminal"), {
   ssr: false,
   loading: () => <div className={panelLoadingClass}>Loading chart...</div>,
 });
 
-const AppPreview = dynamic(() => import("@/components/AppPreview"), {
+const AppPreview = dynamic(() => import("@/components/coin/AppPreview"), {
   ssr: false,
   loading: () => <div className={panelLoadingClass}>Loading preview...</div>,
 });
@@ -457,7 +457,7 @@ export default function TokenViewSection({
                   <div className="w-full">
                     {selectedApp.url ? (
                       <>
-                        <div className="hidden lg:block w-full mt-2">
+                        <div className="hidden lg:block w-full mt-2 select-none">
                           <Safari
                             url={selectedApp.url}
                             className="hidden lg:block w-full"
@@ -469,7 +469,7 @@ export default function TokenViewSection({
                                 key={selectedApp.id}
                                 title={selectedApp.name}
                                 src={selectedApp.url}
-                                className="w-full h-full border-none"
+                                className="w-full h-full border-none select-none"
                                 loading="lazy"
                                 referrerPolicy="no-referrer"
                                 sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
@@ -477,7 +477,7 @@ export default function TokenViewSection({
                             </div>
                           </Safari>
                         </div>
-                        <div className="lg:hidden block h-[60vh] mt-5">
+                        <div className="lg:hidden block h-[60vh] mt-5 select-none">
                           <Ipad
                             url={selectedApp.url}
                             className="lg:hidden block h-[60vh]"
@@ -489,7 +489,7 @@ export default function TokenViewSection({
                                 key={selectedApp.id}
                                 title={selectedApp.name}
                                 src={selectedApp.url}
-                                className="w-full h-full border-none"
+                                className="w-full h-full border-none select-none"
                                 loading="lazy"
                                 referrerPolicy="no-referrer"
                                 sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
@@ -500,14 +500,20 @@ export default function TokenViewSection({
                       </>
                     ) : (
                       <>
-                        <Safari url="" className="hidden lg:block w-full mt-2">
+                        <Safari
+                          url=""
+                          className="hidden lg:block w-full mt-2 select-none"
+                        >
                           <div className="flex items-center justify-center w-full h-full bg-background text-muted-foreground text-sm">
                             {selectedApp.minidevBuildStatus === "building"
                               ? "Building…"
                               : "No preview available yet"}
                           </div>
                         </Safari>
-                        <Ipad url="" className="lg:hidden block h-[60vh] mt-5">
+                        <Ipad
+                          url=""
+                          className="lg:hidden block h-[60vh] mt-5 select-none"
+                        >
                           <div className="flex items-center justify-center w-full h-full bg-background text-muted-foreground text-sm">
                             {selectedApp.minidevBuildStatus === "building"
                               ? "Building…"

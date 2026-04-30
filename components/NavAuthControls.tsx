@@ -1,8 +1,8 @@
 "use client";
 
-import { ReferButton } from "./ReferButton";
-import { SkillButton } from "./SkillButton";
-import { SocialsButton } from "./SocialsButton";
+import { SkillButton } from "./navbar/SkillButton";
+import { ReferButton } from "./navbar/ReferButton";
+import { SocialsButton } from "./navbar/SocialsButton";
 
 interface NavAuthControlsProps {
   authMode?: "context" | "isolated";

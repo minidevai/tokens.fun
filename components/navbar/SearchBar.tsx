@@ -5,7 +5,7 @@ import { Search, Loader2, X, ArrowLeft } from "lucide-react";
 import { useClickAway } from "react-use";
 import { useDebounce } from "use-debounce";
 import SearchResultRow from "./SearchResultRow";
-import { Dialog, DialogContent, DialogTrigger } from "./ui/dialog";
+import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog";
 
 export default function SearchBar() {
   const [query, setQuery] = useState("");

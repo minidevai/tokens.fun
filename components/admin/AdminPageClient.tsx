@@ -8,9 +8,9 @@ import { SiFarcaster } from "react-icons/si";
 import { BsTwitterX } from "react-icons/bs";
 import { FiGlobe } from "react-icons/fi";
 import { ethers } from "ethers";
-import AdminCard from "@/components/AdminCard";
+import AdminCard from "@/components/admin/AdminCard";
 import { useDopplerAdmin } from "@/hooks/useDopplerAdmin";
-import ConnectWalletButton from "./ConnectWallet";
+import ConnectWalletButton from "../ConnectWallet";
 
 interface TokenData {
   name: string;
