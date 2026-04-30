@@ -23,11 +23,7 @@ type Props = {
 
 type Tab = "external" | "minidev";
 
-export default function AddAppModal({
-  tokenAddress,
-  onClose,
-  onAdded,
-}: Props) {
+export default function AddAppModal({ tokenAddress, onClose, onAdded }: Props) {
   const { getAccessToken, authenticated } = usePrivy();
   const [tab, setTab] = useState<Tab>("external");
   const [submitting, setSubmitting] = useState(false);
@@ -60,19 +56,16 @@ export default function AddAppModal({
     setError(null);
     setSubmitting(true);
     try {
-      const res = await authedFetch(
-        `/api/v1/coin/${tokenAddress}/apps`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            type: "external",
-            name: extName.trim(),
-            url: extUrl.trim(),
-            imageUrl: extImage.trim() || undefined,
-            description: extDesc.trim() || undefined,
-          }),
-        },
-      );
+      const res = await authedFetch(`/api/v1/coin/${tokenAddress}/apps`, {
+        method: "POST",
+        body: JSON.stringify({
+          type: "external",
+          name: extName.trim(),
+          url: extUrl.trim(),
+          imageUrl: extImage.trim() || undefined,
+          description: extDesc.trim() || undefined,
+        }),
+      });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error || `HTTP ${res.status}`);
@@ -91,17 +84,14 @@ export default function AddAppModal({
     setSubmitting(true);
     setBuildStatus("queuing");
     try {
-      const res = await authedFetch(
-        `/api/v1/coin/${tokenAddress}/apps`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            type: "minidev",
-            name: mdName.trim(),
-            prompt: mdPrompt.trim(),
-          }),
-        },
-      );
+      const res = await authedFetch(`/api/v1/coin/${tokenAddress}/apps`, {
+        method: "POST",
+        body: JSON.stringify({
+          type: "minidev",
+          name: mdName.trim(),
+          prompt: mdPrompt.trim(),
+        }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(
@@ -132,13 +122,13 @@ export default function AddAppModal({
         onClick={onClose}
         aria-hidden
       />
-      <div className="relative w-full max-w-xl bg-bg rounded-3xl border border-border shadow-xl">
+      <div className="relative w-full max-w-xl bg-background rounded-[2.5rem] border border-border shadow-xl">
         <header className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="text-lg font-semibold text-text">Add an app</h2>
+          <h2 className="text-lg font-semibold text-foreground">Add an app</h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-full hover:bg-bg-secondary transition-colors"
+            className="p-1 rounded-full hover:bg-secondary transition-colors"
             aria-label="Close"
           >
             <FiX />
@@ -153,8 +143,8 @@ export default function AddAppModal({
               onClick={() => setTab("external")}
               className={`px-4 py-2 rounded-full border text-sm font-medium transition-colors ${
                 tab === "external"
-                  ? "bg-text text-bg border-text"
-                  : "bg-bg text-text border-border hover:border-border-hover"
+                  ? "bg-foreground text-background border-text"
+                  : "bg-background text-foreground border-border hover:border-border-hover"
               }`}
             >
               I already have an app
@@ -165,8 +155,8 @@ export default function AddAppModal({
               onClick={() => setTab("minidev")}
               className={`px-4 py-2 rounded-full border text-sm font-medium transition-colors ${
                 tab === "minidev"
-                  ? "bg-text text-bg border-text"
-                  : "bg-bg text-text border-border hover:border-border-hover"
+                  ? "bg-foreground text-background border-text"
+                  : "bg-background text-foreground border-border hover:border-border-hover"
               }`}
             >
               Build with minidev
@@ -183,45 +173,53 @@ export default function AddAppModal({
                   value={extName}
                   onChange={(e) => setExtName(e.target.value)}
                   placeholder="e.g. Earny"
-                  className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm placeholder:text-text-muted focus:outline-none focus:border-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:border-gray-400"
                 />
               </Field>
-              <Field label="App URL" required hint="Must be https:// or http://">
+              <Field
+                label="App URL"
+                required
+                hint="Must be https:// or http://"
+              >
                 <input
                   type="url"
                   required
                   value={extUrl}
                   onChange={(e) => setExtUrl(e.target.value)}
                   placeholder="https://yourapp.example"
-                  className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm placeholder:text-text-muted focus:outline-none focus:border-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:border-gray-400"
                 />
               </Field>
-              <Field label="Image URL" hint="Optional. Shown as the app card icon.">
+              <Field
+                label="Image URL"
+                hint="Optional. Shown as the app card icon."
+              >
                 <input
                   type="url"
                   value={extImage}
                   onChange={(e) => setExtImage(e.target.value)}
                   placeholder="https://cdn.example.com/icon.png"
-                  className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm placeholder:text-text-muted focus:outline-none focus:border-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:border-gray-400"
                 />
               </Field>
-              <Field label="Description" hint="Optional. Shown under the app name.">
+              <Field
+                label="Description"
+                hint="Optional. Shown under the app name."
+              >
                 <textarea
                   rows={2}
                   maxLength={500}
                   value={extDesc}
                   onChange={(e) => setExtDesc(e.target.value)}
                   placeholder="Short blurb"
-                  className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm placeholder:text-text-muted focus:outline-none focus:border-gray-400 resize-none"
+                  className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:border-gray-400 resize-none"
                 />
               </Field>
-              {error ? (
-                <p className="text-xs text-red-500">{error}</p>
-              ) : null}
+              {error ? <p className="text-xs text-red-500">{error}</p> : null}
               <button
                 type="submit"
                 disabled={submitting || !extName.trim() || !extUrl.trim()}
-                className="w-full py-3 rounded-xl bg-text text-bg text-sm font-semibold disabled:opacity-50 transition-opacity"
+                className="w-full py-3 rounded-full bg-foreground text-background text-sm font-semibold disabled:opacity-50 transition-opacity"
               >
                 {submitting ? "Adding…" : "Add app"}
               </button>
@@ -236,7 +234,7 @@ export default function AddAppModal({
                   value={mdName}
                   onChange={(e) => setMdName(e.target.value)}
                   placeholder="e.g. My New App"
-                  className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm placeholder:text-text-muted focus:outline-none focus:border-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:border-gray-400"
                 />
               </Field>
               <Field
@@ -251,26 +249,24 @@ export default function AddAppModal({
                   value={mdPrompt}
                   onChange={(e) => setMdPrompt(e.target.value)}
                   placeholder="A leaderboard that shows on-chain activity for holders of this token..."
-                  className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm placeholder:text-text-muted focus:outline-none focus:border-gray-400 resize-none"
+                  className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:border-gray-400 resize-none"
                 />
               </Field>
               {buildStatus === "building" ? (
                 <p className="text-xs text-primary">
-                  Build started. It will appear in your apps list as
-                  "Building…" and update once the preview is ready.
+                  Build started. It will appear in your apps list as "Building…"
+                  and update once the preview is ready.
                 </p>
               ) : null}
-              {error ? (
-                <p className="text-xs text-red-500">{error}</p>
-              ) : null}
+              {error ? <p className="text-xs text-red-500">{error}</p> : null}
               <button
                 type="submit"
                 disabled={submitting || !mdName.trim() || !mdPrompt.trim()}
-                className="w-full py-3 rounded-xl bg-text text-bg text-sm font-semibold disabled:opacity-50 transition-opacity"
+                className="w-full py-3 rounded-full bg-foreground text-background text-sm font-semibold disabled:opacity-50 transition-opacity"
               >
                 {submitting ? "Starting build…" : "Build with minidev"}
               </button>
-              <p className="text-xs text-text-muted">
+              <p className="text-xs text-muted-foreground">
                 Rate limit: 3 builds per wallet per 24 hours. Preview uses the
                 platform's keys — go live later with your own.
               </p>
@@ -295,13 +291,15 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="block text-xs font-medium text-text-muted mb-1.5">
+      <span className="block text-xs font-medium text-muted-foreground mb-1.5">
         {label}
         {required ? <span className="text-red-500"> *</span> : null}
       </span>
       {children}
       {hint ? (
-        <span className="block text-[10px] text-text-muted mt-1">{hint}</span>
+        <span className="block text-[10px] text-muted-foreground mt-1">
+          {hint}
+        </span>
       ) : null}
     </label>
   );

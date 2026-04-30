@@ -23,7 +23,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import Link from "next/link";
-import { FiPlus, FiExternalLink, FiStar, FiTrash2, FiEdit2, FiZap } from "react-icons/fi";
+import {
+  FiPlus,
+  FiExternalLink,
+  FiStar,
+  FiTrash2,
+  FiEdit2,
+  FiZap,
+} from "react-icons/fi";
 import type { TokenAppSummary } from "@/components/TokenAppsGallery";
 import AddAppModal from "@/components/admin/AddAppModal";
 import EditAppModal from "@/components/admin/EditAppModal";
@@ -55,9 +62,7 @@ export default function ManageAppsSection({ tokenAddress }: Props) {
   const refresh = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await authedFetch(
-        `/api/v1/coin/${tokenAddress}/apps`,
-      );
+      const res = await authedFetch(`/api/v1/coin/${tokenAddress}/apps`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error || `HTTP ${res.status}`);
@@ -148,7 +153,7 @@ export default function ManageAppsSection({ tokenAddress }: Props) {
       </header>
 
       {loading ? (
-        <div className="rounded-3xl border border-border bg-bg py-8 text-center text-sm text-text-muted">
+        <div className="rounded-3xl border border-border bg-background py-8 text-center text-sm text-text-muted">
           Loading apps…
         </div>
       ) : error ? (
@@ -162,7 +167,7 @@ export default function ManageAppsSection({ tokenAddress }: Props) {
           </button>
         </div>
       ) : apps.length === 0 ? (
-        <div className="rounded-3xl border border-border bg-bg py-8 text-center text-sm text-text-muted">
+        <div className="rounded-3xl border border-border bg-background py-8 text-center text-sm text-text-muted">
           No apps yet. Click <span className="font-semibold">Add app</span> to
           attach your first one.
         </div>
@@ -171,7 +176,7 @@ export default function ManageAppsSection({ tokenAddress }: Props) {
           {apps.map((app) => (
             <li
               key={app.id}
-              className="flex items-center gap-4 p-4 rounded-3xl border border-border bg-bg hover:border-border-hover transition-colors"
+              className="flex items-center gap-4 p-4 rounded-3xl border border-border bg-background hover:border-border-hover transition-colors"
             >
               <div className="relative w-12 h-12 shrink-0 rounded-2xl overflow-hidden bg-white border border-border">
                 {app.imageUrl ? (

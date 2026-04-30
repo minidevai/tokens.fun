@@ -80,16 +80,19 @@ export default function AdminPageClient({
     claimVaultTokens,
     isRewardAdmin,
     isVaultAdmin,
-  } = useDopplerAdmin(tokenAddress, tokenData.poolId, tokenData.rewardRecipients, tokenData.poolHook);
+  } = useDopplerAdmin(
+    tokenAddress,
+    tokenData.poolId,
+    tokenData.rewardRecipients,
+    tokenData.poolHook,
+  );
 
   // Local state for form inputs
   const [selectedRecipientIndices, setSelectedRecipientIndices] = useState<
     number[]
   >([]);
   const [newRecipientAddress, setNewRecipientAddress] = useState("");
-  const [selectedFeeToken] = useState<"token" | "weth">(
-    "weth",
-  );
+  const [selectedFeeToken] = useState<"token" | "weth">("weth");
   const [checkingRevenue, setCheckingRevenue] = useState(false);
   const [revenueData, setRevenueData] = useState<{
     collectedSource: string;
@@ -165,15 +168,15 @@ export default function AdminPageClient({
     <div className="relative w-full max-w-[1600px] mx-auto">
       {/* Overlay for Unconnected State */}
       {!isConnected && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/50 backdrop-blur-sm m-5 rounded-3xl pb-10 pointer-events-auto">
-          <div className="bg-bg p-8 rounded-[3.5rem] border border-gray-100 flex flex-col items-center text-center max-w-sm">
-            <div className="w-16 h-16 bg-blue-50 text-primary rounded-full flex items-center justify-center mb-4">
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background backdrop-blur-sm m-5 rounded-3xl pb-10 pointer-events-auto">
+          <div className="bg-background p-8 rounded-[3.5rem] border border-border/90 flex flex-col items-center text-center max-w-sm">
+            <div className="w-16 h-16 bg-info-50 text-primary rounded-full flex items-center justify-center mb-4">
               <LuWallet size={32} />
             </div>
-            <h3 className="font-title font-bold text-xl text-gray-900 mb-2">
+            <h3 className="font-title font-bold text-xl text-foreground mb-2">
               Connect Wallet
             </h3>
-            <p className="text-sm text-gray-500 mb-6">
+            <p className="text-sm text-muted-foreground mb-6">
               Connect your wallet to access admin features, claim rewards, and
               manage token settings.
             </p>
@@ -196,7 +199,7 @@ export default function AdminPageClient({
               {/* User Header */}
               <div className="flex justify-between items-center mb-2">
                 <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-full bg-purple-200 overflow-hidden border border-gray-100">
+                  <div className="w-6 h-6 rounded-full bg-purple-200 overflow-hidden border border-border/90">
                     <img
                       src={
                         tokenData.creatorAvatar ||
@@ -206,21 +209,21 @@ export default function AdminPageClient({
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <div className="text-sm font-medium text-gray-700">
+                  <div className="text-sm font-medium text-muted-foreground">
                     {tokenData.creatorHandle
                       ? `@${tokenData.creatorHandle}`
                       : formatAddress(tokenData.deployerAddress || "")}
                   </div>
                 </div>
 
-                <span className="text-xs font-medium px-3 py-1 bg-blue-50 text-blue-600 rounded-full border border-blue-100">
+                <span className="text-xs font-medium px-3 py-1 bg-info-50 text-info rounded-full border border-info-100">
                   {isRewardAdmin(0) || isVaultAdmin() ? "Admin" : "Connected"}
                 </span>
               </div>
 
               {/* Token Branding */}
               <div className="flex items-start gap-4">
-                <div className="w-20 h-20 bg-bg rounded-3xl flex items-center justify-center text-white font-bold text-2xl overflow-hidden shrink-0">
+                <div className="w-20 h-20 bg-background rounded-3xl flex items-center justify-center text-foreground font-bold text-2xl overflow-hidden shrink-0">
                   {imageUrl ? (
                     <img
                       src={imageUrl}
@@ -232,10 +235,10 @@ export default function AdminPageClient({
                   )}
                 </div>
                 <div>
-                  <h1 className="font-title font-bold text-3xl text-gray-900">
+                  <h1 className="font-title font-bold text-3xl text-foreground">
                     {name}
                   </h1>
-                  <span className="text-gray-500 font-medium text-lg">
+                  <span className="text-muted-foreground font-medium text-lg">
                     ${symbol}
                   </span>
                 </div>
@@ -248,7 +251,7 @@ export default function AdminPageClient({
                   href={`https://basescan.org/token/${tokenAddress}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-10 h-10 flex items-center justify-center rounded-2xl border border-gray-200 hover:bg-gray-50 text-gray-600"
+                  className="w-10 h-10 flex items-center justify-center rounded-2xl border border-border hover:border-border-hover text-muted-foreground"
                   title="View on BaseScan"
                 >
                   <FiGlobe size={20} />
@@ -259,7 +262,7 @@ export default function AdminPageClient({
                     href={tokenData.websiteUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-10 h-10 flex items-center justify-center rounded-2xl border border-gray-200 hover:bg-gray-50 text-gray-600"
+                    className="w-10 h-10 flex items-center justify-center rounded-2xl border border-border hover:border-border-hover text-muted-foreground"
                     title="Website"
                   >
                     <LuExternalLink size={20} />
@@ -271,7 +274,7 @@ export default function AdminPageClient({
                     href={tokenData.twitterUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-10 h-10 flex items-center justify-center rounded-2xl border border-gray-200 hover:bg-gray-50 text-gray-600"
+                    className="w-10 h-10 flex items-center justify-center rounded-2xl border border-border hover:border-border-hover text-muted-foreground"
                     title="Twitter/X"
                   >
                     <BsTwitterX size={20} />
@@ -283,7 +286,7 @@ export default function AdminPageClient({
                     href={tokenData.farcasterUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-10 h-10 flex items-center justify-center rounded-2xl border border-gray-200 hover:bg-gray-50 text-gray-600"
+                    className="w-10 h-10 flex items-center justify-center rounded-2xl border border-border hover:border-border-hover text-muted-foreground"
                     title="Farcaster"
                   >
                     <SiFarcaster size={20} />
@@ -318,11 +321,11 @@ export default function AdminPageClient({
                       fill="white"
                     ></path>
                   </svg>
-                  <span className="text-slate-800">Base</span>
+                  <span className="text-foreground">Base</span>
                 </div>
 
                 {/* Address Pill */}
-                <div className="flex items-center gap-2 bg-gray-100 px-3 py-1.5 rounded-lg text-sm font-mono text-gray-700">
+                <div className="flex items-center gap-2 bg-gray-100 px-3 py-1 rounded text-[12.5px] text-muted-foreground border border-border">
                   <span>{shortAddress}</span>
                   <IoCopyOutline
                     className="cursor-pointer hover:text-black"
@@ -331,7 +334,7 @@ export default function AdminPageClient({
                 </div>
 
                 {/* V4 Badge */}
-                <span className="px-2 py-1 bg-gray-100 rounded text-xs font-bold text-gray-600 border border-gray-200">
+                <span className="px-2 py-1 bg-gray-100 rounded text-xs font-bold text-muted-foreground border border-border">
                   V4
                 </span>
               </div>
@@ -341,42 +344,42 @@ export default function AdminPageClient({
           {/* Card 3: Claim Rewards */}
           <AdminCard fillSpace={true} className="!mb-0 relative">
             <div className="flex-1 flex flex-col justify-center items-center gap-4">
-              <h2 className="font-title font-bold text-2xl text-gray-900">
+              <h2 className="font-title font-bold text-2xl text-foreground">
                 Claim Rewards
               </h2>
 
               {!isConnected ? (
                 <div className="text-center py-4">
-                  <p className="text-sm text-gray-500 mb-4">
+                  <p className="text-sm text-muted-foreground mb-4">
                     Connect your wallet to claim fees for all recipients.
                   </p>
                 </div>
               ) : loading ? (
-                <div className="text-gray-500">Loading...</div>
+                <div className="text-muted-foreground">Loading...</div>
               ) : (
                 <div className="w-full">
                   {/* Info banner */}
                   <div className="bg-primary/5 border border-primary/20 rounded-lg p-3 mb-4">
                     <p className="text-xs text-foreground-muted">
-                      {hasPendingFees ? "Fees available to collect" : "No pending fees"}
+                      {hasPendingFees
+                        ? "Fees available to collect"
+                        : "No pending fees"}
                     </p>
                     <p className="text-[10px] text-foreground-muted mt-1">
-                      Fees are distributed to beneficiaries in both WETH and token.
+                      Fees are distributed to beneficiaries in both WETH and
+                      token.
                     </p>
                   </div>
 
                   {/* Show recipients that will receive fees */}
                   {totalClaimableFees.perRecipient.length > 0 && (
-                    <div className="text-xs text-gray-500 mb-4 bg-gray-50 rounded-lg p-3">
+                    <div className="text-xs text-muted-foreground mb-4 bg-gray-50 rounded-lg p-3">
                       <span className="font-medium">
                         Recipients ({totalClaimableFees.perRecipient.length}):
                       </span>
                       <div className="mt-1 space-y-1">
                         {totalClaimableFees.perRecipient.map((r, i) => (
-                          <div
-                            key={i}
-                            className="flex justify-between font-mono"
-                          >
+                          <div key={i} className="flex justify-between">
                             <span>{formatAddress(r.recipient)}</span>
                             <span>
                               {selectedFeeToken === "weth"
@@ -390,7 +393,7 @@ export default function AdminPageClient({
                   )}
 
                   {/* Connected wallet info */}
-                  <div className="text-xs text-gray-500 mb-4">
+                  <div className="text-xs text-muted-foreground mb-4">
                     Connected: {formatAddress(walletAddress || "")}
                     {isRecipient && (
                       <span className="ml-2 text-green-600">
@@ -402,7 +405,7 @@ export default function AdminPageClient({
                   <button
                     onClick={() => claimAllFees(selectedFeeToken)}
                     disabled={txPending || !hasPendingFees}
-                    className="w-full px-6 py-3 bg-primary text-white font-semibold rounded-full text-sm hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
+                    className="w-full px-6 py-3 bg-primary text-white font-semibold rounded-full text-sm hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-muted-foreground disabled:cursor-not-allowed"
                   >
                     {txPending
                       ? "Collecting..."
@@ -416,7 +419,7 @@ export default function AdminPageClient({
                     <button
                       onClick={handleCheckRevenue}
                       disabled={checkingRevenue}
-                      className="w-full px-6 py-3 mt-2 border border-gray-300 text-gray-700 font-semibold rounded-full text-sm hover:border-border-hover hover:bg-gray-50 transition-colors disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+                      className="w-full px-6 py-3 mt-2 border border-gray-300 text-muted-foreground font-semibold rounded-full text-sm hover:border-border-hover hover:bg-gray-50 transition-colors disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                     >
                       {checkingRevenue ? "Checking..." : "Check Revenue"}
                     </button>
@@ -431,27 +434,27 @@ export default function AdminPageClient({
                   {revenueData && (
                     <div className="mt-3 bg-gray-100 rounded-xl p-4 text-sm">
                       <div className="flex justify-between items-center mb-3">
-                        <span className="text-gray-600">Total Revenue</span>
-                        <span className="font-bold text-gray-900">
+                        <span className="text-muted-foreground">Total Revenue</span>
+                        <span className="font-bold text-foreground">
                           ${revenueData.total.revenueUsd.toFixed(2)}
                         </span>
                       </div>
 
                       <div className="space-y-3">
-                        <div className="bg-white rounded-lg p-3 border border-gray-200">
+                        <div className="bg-white rounded-lg p-3 border border-border">
                           <div className="flex justify-between mb-2">
-                            <span className="text-gray-600">Collected</span>
+                            <span className="text-muted-foreground">Collected</span>
                             <span className="font-medium">
                               ${revenueData.collected.revenueUsd.toFixed(2)}
                             </span>
                           </div>
-                          <div className="flex justify-between text-xs text-gray-500">
+                          <div className="flex justify-between text-xs text-muted-foreground">
                             <span>{tokenSymbol}</span>
                             <span>
                               {(Number(BigInt(revenueData.collected.tokenFeesRaw)) / 1e18).toFixed(4)}
                             </span>
                           </div>
-                          <div className="flex justify-between text-xs text-gray-500 mt-1">
+                          <div className="flex justify-between text-xs text-muted-foreground mt-1">
                             <span>WETH</span>
                             <span>
                               {(Number(BigInt(revenueData.collected.wethFeesRaw)) / 1e18).toFixed(6)}
@@ -459,20 +462,20 @@ export default function AdminPageClient({
                           </div>
                         </div>
 
-                        <div className="bg-white rounded-lg p-3 border border-gray-200">
+                        <div className="bg-white rounded-lg p-3 border border-border">
                           <div className="flex justify-between mb-2">
-                            <span className="text-gray-600">Pending</span>
+                            <span className="text-muted-foreground">Pending</span>
                             <span className="font-medium">
                               ${revenueData.pending.revenueUsd.toFixed(2)}
                             </span>
                           </div>
-                          <div className="flex justify-between text-xs text-gray-500">
+                          <div className="flex justify-between text-xs text-muted-foreground">
                             <span>{tokenSymbol}</span>
                             <span>
                               {(Number(BigInt(revenueData.pending.tokenFeesRaw)) / 1e18).toFixed(4)}
                             </span>
                           </div>
-                          <div className="flex justify-between text-xs text-gray-500 mt-1">
+                          <div className="flex justify-between text-xs text-muted-foreground mt-1">
                             <span>WETH</span>
                             <span>
                               {(Number(BigInt(revenueData.pending.wethFeesRaw)) / 1e18).toFixed(6)}
@@ -481,7 +484,7 @@ export default function AdminPageClient({
                         </div>
                       </div>
 
-                      <div className="mt-3 pt-3 border-t border-gray-200 text-xs text-gray-500 space-y-1">
+                      <div className="mt-3 pt-3 border-t border-border text-xs text-muted-foreground space-y-1">
                         <p>
                           Collections indexed: {revenueData.collected.collectCount}
                         </p>
@@ -508,7 +511,7 @@ export default function AdminPageClient({
                         Transaction Submitted!
                       </p>
                       <div className="flex items-center gap-2 bg-white p-2 rounded border border-green-100">
-                        <code className="text-xs text-gray-600 font-mono flex-1 truncate">
+                        <code className="text-xs text-muted-foreground flex-1 truncate">
                           {txHash}
                         </code>
                         <button
@@ -518,7 +521,10 @@ export default function AdminPageClient({
                           className="p-1 hover:bg-gray-100 rounded"
                           title="Copy transaction hash"
                         >
-                          <IoCopyOutline size={14} className="text-gray-500" />
+                          <IoCopyOutline
+                            size={14}
+                            className="text-muted-foreground"
+                          />
                         </button>
                       </div>
                       <a
@@ -547,7 +553,7 @@ export default function AdminPageClient({
         <div className="flex flex-col w-full h-full">
           {/* Card: Update Reward Recipient */}
           <AdminCard title="Update reward recipient">
-            <p className="text-sm text-gray-500 mb-4">
+            <p className="text-sm text-muted-foreground mb-4">
               {isConnected
                 ? "Select reward positions you manage to update their recipient."
                 : "Connect your wallet to manage reward positions."}
@@ -555,7 +561,7 @@ export default function AdminPageClient({
 
             {isConnected && rewardInfo.length > 0 ? (
               <>
-                <div className="border border-gray-400 rounded-[2.5rem] p-6 bg-white shadow-sm">
+                <div className="border border-border-hover rounded-[2.5rem] p-6 bg-white">
                   <h4 className="font-bold text-sm mb-3 text-black px-2">
                     Reward Recipients
                   </h4>
@@ -564,8 +570,8 @@ export default function AdminPageClient({
                       key={idx}
                       className={`border rounded-[1.5rem] p-4 flex items-start gap-3 mb-2 ${
                         isRewardAdmin(idx)
-                          ? "border-gray-400 bg-gray-50"
-                          : "border-gray-200 bg-gray-100 opacity-60"
+                          ? "border-border-hover bg-gray-50"
+                          : "border-border bg-gray-100 opacity-60"
                       }`}
                     >
                       <input
@@ -573,13 +579,13 @@ export default function AdminPageClient({
                         checked={selectedRecipientIndices.includes(idx)}
                         onChange={() => toggleRecipientSelection(idx)}
                         disabled={!isRewardAdmin(idx)}
-                        className="mt-1 w-4 h-4 rounded border-gray-300 text-slate-800 focus:ring-slate-500"
+                        className="mt-1 w-4 h-4 rounded border-gray-300 text-foreground focus:ring-slate-500"
                       />
                       <div className="flex flex-col text-sm">
-                        <span className="font-bold text-gray-900">
+                        <span className="font-bold text-foreground">
                           Reward Index {idx}
                         </span>
-                        <span className="text-gray-500 text-xs font-mono">
+                        <span className="text-muted-foreground text-xs">
                           {(reward.bps / 100).toFixed(2)}% • Recipient:{" "}
                           {formatAddress(reward.recipient)}
                         </span>
@@ -603,7 +609,7 @@ export default function AdminPageClient({
                     value={newRecipientAddress}
                     onChange={(e) => setNewRecipientAddress(e.target.value)}
                     disabled={selectedRecipientIndices.length === 0}
-                    className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 font-body text-sm disabled:opacity-50"
+                    className="w-full p-3 bg-gray-50 border border-border rounded-lg focus:outline-none focus:ring-1 focus:ring-gray-300 font-body text-sm disabled:opacity-50"
                   />
                 </div>
 
@@ -614,17 +620,17 @@ export default function AdminPageClient({
                     selectedRecipientIndices.length === 0 ||
                     !newRecipientAddress
                   }
-                  className="mt-2 px-4 py-2 bg-primary text-white font-medium text-sm rounded-full hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
+                  className="mt-2 px-4 py-2 bg-primary text-white font-medium text-sm rounded-full hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-muted-foreground disabled:cursor-not-allowed"
                 >
                   {txPending ? "Updating..." : "Update Recipients"}
                 </button>
               </>
             ) : isConnected ? (
-              <div className="text-center py-4 text-gray-500 text-sm">
+              <div className="text-center py-4 text-muted-foreground text-sm">
                 No reward positions found for this token
               </div>
             ) : (
-              <div className="text-center py-4 text-gray-500 text-sm">
+              <div className="text-center py-4 text-muted-foreground text-sm">
                 Connect your wallet to update reward recipients.
               </div>
             )}
@@ -637,24 +643,30 @@ export default function AdminPageClient({
           <AdminCard title="Claim Vaulted Tokens">
             {!isConnected ? (
               <div className="text-center py-4">
-                <p className="text-sm text-gray-500 mb-4">
+                <p className="text-sm text-muted-foreground mb-4">
                   Connect your wallet to check vaulted tokens.
                 </p>
               </div>
             ) : loading ? (
-              <div className="text-gray-500 text-center py-4">Loading...</div>
+              <div className="text-muted-foreground text-center py-4">
+                Loading...
+              </div>
             ) : vaultInfo ? (
               <>
                 <div className="bg-gray-100 rounded-xl p-4 text-sm">
                   <div className="flex justify-between mb-2">
-                    <span className="text-gray-600">Total Vaulted:</span>
+                    <span className="text-muted-foreground">
+                      Total Vaulted:
+                    </span>
                     <span className="font-medium">
                       {formatTokenAmount(vaultInfo.totalAmount, tokenDecimals)}{" "}
                       {tokenSymbol}
                     </span>
                   </div>
                   <div className="flex justify-between mb-2">
-                    <span className="text-gray-600">Already Claimed:</span>
+                    <span className="text-muted-foreground">
+                      Already Claimed:
+                    </span>
                     <span className="font-medium">
                       {formatTokenAmount(
                         vaultInfo.claimedAmount,
@@ -664,7 +676,9 @@ export default function AdminPageClient({
                     </span>
                   </div>
                   <div className="flex justify-between mb-2">
-                    <span className="text-gray-600">Available Now:</span>
+                    <span className="text-muted-foreground">
+                      Available Now:
+                    </span>
                     <span className="font-medium text-primary">
                       {formatTokenAmount(
                         vaultInfo.availableToClaim,
@@ -674,7 +688,7 @@ export default function AdminPageClient({
                     </span>
                   </div>
                   <div className="flex justify-between mb-2">
-                    <span className="text-gray-600">Lockup Ends:</span>
+                    <span className="text-muted-foreground">Lockup Ends:</span>
                     <span className="font-medium">
                       {vaultInfo.lockupEnd > 0
                         ? new Date(
@@ -684,7 +698,7 @@ export default function AdminPageClient({
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-gray-600">Vesting Ends:</span>
+                    <span className="text-muted-foreground">Vesting Ends:</span>
                     <span className="font-medium">
                       {vaultInfo.vestingEnd > 0
                         ? new Date(
@@ -701,7 +715,7 @@ export default function AdminPageClient({
                     disabled={
                       txPending || vaultInfo.availableToClaim === BigInt(0)
                     }
-                    className="w-full bg-primary text-white font-medium py-3 rounded-full mt-2 hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed"
+                    className="w-full bg-primary text-white font-medium py-3 rounded-full mt-2 hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-muted-foreground disabled:cursor-not-allowed"
                   >
                     {txPending ? "Claiming..." : "Claim Vault Tokens"}
                   </button>
@@ -713,7 +727,7 @@ export default function AdminPageClient({
                 )}
               </>
             ) : (
-              <div className="bg-gray-100 rounded-xl py-5 text-center text-sm text-gray-600">
+              <div className="bg-gray-100 rounded-xl py-5 text-center text-sm text-muted-foreground">
                 No vault configured for this token
               </div>
             )}
@@ -721,7 +735,7 @@ export default function AdminPageClient({
 
           {/* Card: Bulk Distribute */}
           <AdminCard title="Bulk Distribute" fillSpace={true} className="!mb-0">
-            <p className="text-sm text-gray-500 mb-4">
+            <p className="text-sm text-muted-foreground mb-4">
               Send {tokenSymbol || symbol} to multiple recipients at once via{" "}
               <a
                 href="https://disperse.app"
@@ -755,7 +769,7 @@ export default function AdminPageClient({
               </>
             ) : (
               <div className="text-center py-4">
-                <p className="text-sm text-gray-500">
+                <p className="text-sm text-muted-foreground">
                   Connect your wallet to see your balance and distribute tokens.
                 </p>
               </div>

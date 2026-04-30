@@ -34,7 +34,8 @@ function GoLiveForm({
   const matchingWallet = tokenAdmin
     ? wallets.find((w) => w.address.toLowerCase() === tokenAdmin.toLowerCase())
     : null;
-  const externalWallet = matchingWallet || wallets.find((w) => w.walletClientType !== "privy");
+  const externalWallet =
+    matchingWallet || wallets.find((w) => w.walletClientType !== "privy");
   const isCorrectWallet =
     !tokenAdmin ||
     !externalWallet ||
@@ -62,13 +63,21 @@ function GoLiveForm({
     if (savedSecret) setPrivyAppSecret(savedSecret);
     const savedSupabase = localStorage.getItem(SUPABASE_KEY);
     if (savedSupabase) {
-      try { setSupabase(JSON.parse(savedSupabase)); } catch { /* ignore */ }
+      try {
+        setSupabase(JSON.parse(savedSupabase));
+      } catch {
+        /* ignore */
+      }
     }
   }, [PRIVY_KEY, PRIVY_SECRET_KEY, SUPABASE_KEY]);
 
   // Persist form state to localStorage
-  useEffect(() => { localStorage.setItem(PRIVY_KEY, privyAppId); }, [privyAppId, PRIVY_KEY]);
-  useEffect(() => { localStorage.setItem(PRIVY_SECRET_KEY, privyAppSecret); }, [privyAppSecret, PRIVY_SECRET_KEY]);
+  useEffect(() => {
+    localStorage.setItem(PRIVY_KEY, privyAppId);
+  }, [privyAppId, PRIVY_KEY]);
+  useEffect(() => {
+    localStorage.setItem(PRIVY_SECRET_KEY, privyAppSecret);
+  }, [privyAppSecret, PRIVY_SECRET_KEY]);
   useEffect(() => {
     if (supabase) localStorage.setItem(SUPABASE_KEY, JSON.stringify(supabase));
   }, [supabase, SUPABASE_KEY]);
@@ -81,10 +90,18 @@ function GoLiveForm({
     async function checkExistingSupabase() {
       try {
         const authToken = await getAccessToken();
-        console.log("[go-live] Checking supabase-status, wallet:", externalWallet?.address, "authToken:", authToken ? "SET" : "MISSING");
-        const res = await fetch(`/api/v1/coin/${contractAddress}/go-live/supabase-status`, {
-          headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
-        });
+        console.log(
+          "[go-live] Checking supabase-status, wallet:",
+          externalWallet?.address,
+          "authToken:",
+          authToken ? "SET" : "MISSING",
+        );
+        const res = await fetch(
+          `/api/v1/coin/${contractAddress}/go-live/supabase-status`,
+          {
+            headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+          },
+        );
         const data = await res.json();
         console.log("[go-live] supabase-status response:", res.status, data);
         if (res.ok && data.connected) {
@@ -92,7 +109,9 @@ function GoLiveForm({
             accessToken: "existing",
             refreshToken: "existing",
             expiresIn: 0,
-            organization: data.organization ? { id: data.organization.id, name: data.organization.name } : null,
+            organization: data.organization
+              ? { id: data.organization.id, name: data.organization.name }
+              : null,
           });
         }
       } catch (err) {
@@ -109,7 +128,9 @@ function GoLiveForm({
       localStorage.removeItem(CV_KEY);
 
       if (!codeVerifier) {
-        setError("OAuth session expired. Please try connecting Supabase again.");
+        setError(
+          "OAuth session expired. Please try connecting Supabase again.",
+        );
         return;
       }
 
@@ -184,7 +205,13 @@ function GoLiveForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!privyAppId.trim() || !privyAppSecret.trim() || !supabase || !externalWallet) return;
+    if (
+      !privyAppId.trim() ||
+      !privyAppSecret.trim() ||
+      !supabase ||
+      !externalWallet
+    )
+      return;
 
     setSubmitting(true);
     setError(null);
@@ -244,20 +271,22 @@ function GoLiveForm({
         <div className="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center mb-5">
           <FaCheckCircle className="w-8 h-8 text-green-500" />
         </div>
-        <h2 className="text-xl font-bold text-text mb-2">You&apos;re all set!</h2>
-        <p className="text-sm text-text-muted leading-relaxed mb-8">
+        <h2 className="text-xl font-bold text-foreground mb-2">
+          You&apos;re all set!
+        </h2>
+        <p className="text-sm text-muted-foreground leading-relaxed mb-8">
           Your credentials have been saved. Your app is being configured and
           will deploy automatically.
         </p>
-        <div className="inline-flex items-center gap-2 bg-bg-secondary rounded-full px-4 py-2 mb-8">
+        <div className="inline-flex items-center gap-2 bg-secondary rounded-full px-4 py-2 mb-8">
           <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-          <span className="text-xs font-semibold text-text">
+          <span className="text-xs font-semibold text-foreground">
             Deploying in background…
           </span>
         </div>
         <button
           onClick={() => router.push(`/coin/${contractAddress}`)}
-          className="text-sm text-text-muted hover:text-text underline transition-colors"
+          className="text-sm text-muted-foreground hover:text-foreground underline transition-colors"
         >
           Back to token page
         </button>
@@ -269,15 +298,15 @@ function GoLiveForm({
     <form onSubmit={handleSubmit} className="space-y-5 max-w-sm w-full mx-auto">
       {/* Connected Wallet */}
       <div>
-        <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">
+        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">
           Connected Wallet <span className="text-red-400">*</span>
         </label>
-        <div className="bg-bg-secondary border border-border rounded-2xl px-4 py-3.5">
+        <div className="bg-secondary border border-border rounded-2xl px-4 py-3.5">
           {externalWallet ? (
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FaCheckCircle className="w-3.5 h-3.5 text-green-500 shrink-0" />
-                <span className="text-sm font-mono text-text">
+                <span className="text-sm font-mono text-foreground">
                   {externalWallet.address.slice(0, 6)}…
                   {externalWallet.address.slice(-4)}
                 </span>
@@ -285,7 +314,7 @@ function GoLiveForm({
               <button
                 type="button"
                 onClick={() => connectWallet()}
-                className="text-xs text-text-muted hover:text-text transition-colors"
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 Switch
               </button>
@@ -294,7 +323,7 @@ function GoLiveForm({
             <button
               type="button"
               onClick={() => connectWallet()}
-              className="w-full text-sm font-medium text-text-muted hover:text-text transition-colors text-left"
+              className="w-full text-sm font-medium text-muted-foreground hover:text-foreground transition-colors text-left"
             >
               Connect a wallet →
             </button>
@@ -307,7 +336,7 @@ function GoLiveForm({
           </p>
         )}
         {(!externalWallet || isCorrectWallet) && (
-          <p className="text-xs text-text-muted mt-1.5 px-1">
+          <p className="text-xs text-muted-foreground mt-1.5 px-1">
             The wallet that receives your token revenue.
           </p>
         )}
@@ -315,26 +344,26 @@ function GoLiveForm({
 
       {/* Privy App ID */}
       <div>
-        <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">
+        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">
           Privy App ID <span className="text-red-400">*</span>
         </label>
-        <div className="bg-bg-secondary border border-border rounded-2xl px-4 py-3.5 focus-within:border-gray-400 transition-colors">
+        <div className="bg-secondary border border-border rounded-2xl px-4 py-3.5 focus-within:border-border-hover transition-colors">
           <input
             type="text"
             placeholder="clxxxxxxxxxxxxxxxxx"
             value={privyAppId}
             onChange={(e) => setPrivyAppId(e.target.value)}
             required
-            className="w-full bg-transparent border-none focus:outline-none text-text placeholder-text-muted text-sm"
+            className="w-full bg-transparent border-none focus:outline-none text-foreground placeholder-text-muted text-sm"
           />
         </div>
-        <p className="text-xs text-text-muted mt-1.5 px-1">
+        <p className="text-xs text-muted-foreground mt-1.5 px-1">
           From your{" "}
           <a
             href="https://dashboard.privy.io"
             target="_blank"
             rel="noopener noreferrer"
-            className="underline hover:text-text"
+            className="underline hover:text-foreground"
           >
             Privy dashboard
           </a>
@@ -344,42 +373,43 @@ function GoLiveForm({
 
       {/* Privy App Secret */}
       <div>
-        <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">
+        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">
           Privy App Secret <span className="text-red-400">*</span>
         </label>
-        <div className="bg-bg-secondary border border-border rounded-2xl px-4 py-3.5 focus-within:border-gray-400 transition-colors">
+        <div className="bg-secondary border border-border rounded-2xl px-4 py-3.5 focus-within:border-border-hover transition-colors">
           <input
             type="password"
             placeholder="privy_app_secret_..."
             value={privyAppSecret}
             onChange={(e) => setPrivyAppSecret(e.target.value)}
             required
-            className="w-full bg-transparent border-none focus:outline-none text-text placeholder-text-muted text-sm"
+            className="w-full bg-transparent border-none focus:outline-none text-foreground placeholder-text-muted text-sm"
           />
         </div>
-        <p className="text-xs text-text-muted mt-1.5 px-1">
-          From your Privy dashboard (Settings → API Keys). Required for server-side security.
+        <p className="text-xs text-muted-foreground mt-1.5 px-1">
+          From your Privy dashboard (Settings → API Keys). Required for
+          server-side security.
         </p>
       </div>
 
       {/* Supabase */}
       <div>
-        <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">
+        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">
           Supabase <span className="text-red-400">*</span>
         </label>
-        <div className="bg-bg-secondary border border-border rounded-2xl px-4 py-3.5">
+        <div className="bg-secondary border border-border rounded-2xl px-4 py-3.5">
           {supabase ? (
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FaCheckCircle className="w-3.5 h-3.5 text-green-500 shrink-0" />
-                <span className="text-sm font-medium text-text">
+                <span className="text-sm font-medium text-foreground">
                   {supabase.organization?.name ?? "Connected"}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSupabase(null)}
-                className="text-xs text-text-muted hover:text-text transition-colors"
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 Disconnect
               </button>
@@ -389,7 +419,7 @@ function GoLiveForm({
               type="button"
               onClick={connectSupabase}
               disabled={supabaseConnecting}
-              className="w-full flex items-center justify-center gap-2 text-sm font-medium text-text hover:text-text-muted disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+              className="w-full flex items-center justify-center gap-2 text-sm font-medium text-foreground hover:text-muted-foreground disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
             >
               {supabaseConnecting ? (
                 <>
@@ -402,7 +432,7 @@ function GoLiveForm({
             </button>
           )}
         </div>
-        <p className="text-xs text-text-muted mt-1.5 px-1">
+        <p className="text-xs text-muted-foreground mt-1.5 px-1">
           Authorize Minidev to create a Supabase project for your launchpad.
         </p>
       </div>
@@ -451,19 +481,22 @@ function IdeaGoLiveForm({
   const matchingWallet = tokenAdmin
     ? wallets.find((w) => w.address.toLowerCase() === tokenAdmin.toLowerCase())
     : null;
-  const externalWallet = matchingWallet || wallets.find((w) => w.walletClientType !== "privy");
+  const externalWallet =
+    matchingWallet || wallets.find((w) => w.walletClientType !== "privy");
   const isCorrectWallet =
     !tokenAdmin ||
     !externalWallet ||
     externalWallet.address.toLowerCase() === tokenAdmin.toLowerCase();
 
-  const [requiredKeys, setRequiredKeys] = useState<Array<{
-    envVarName: string;
-    displayName: string;
-    description: string;
-    isPublic: boolean;
-    steps: string[];
-  }>>([]);
+  const [requiredKeys, setRequiredKeys] = useState<
+    Array<{
+      envVarName: string;
+      displayName: string;
+      description: string;
+      isPublic: boolean;
+      steps: string[];
+    }>
+  >([]);
   const [keyValues, setKeyValues] = useState<Record<string, string>>({});
   const [loadingKeys, setLoadingKeys] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -498,7 +531,9 @@ function IdeaGoLiveForm({
     if (!externalWallet || !isCorrectWallet) return;
 
     // Check all required keys are filled
-    const missing = requiredKeys.filter((k) => !keyValues[k.envVarName]?.trim());
+    const missing = requiredKeys.filter(
+      (k) => !keyValues[k.envVarName]?.trim(),
+    );
     if (missing.length > 0) {
       setError(`Missing: ${missing.map((k) => k.displayName).join(", ")}`);
       return;
@@ -538,9 +573,14 @@ function IdeaGoLiveForm({
         await new Promise((r) => setTimeout(r, INTERVAL_MS));
         try {
           const statusAuth = await getAccessToken();
-          const sRes = await fetch(`/api/idea-status?projectId=${minidevIdeaId}`, {
-            headers: statusAuth ? { Authorization: `Bearer ${statusAuth}` } : {},
-          });
+          const sRes = await fetch(
+            `/api/idea-status?projectId=${minidevIdeaId}`,
+            {
+              headers: statusAuth
+                ? { Authorization: `Bearer ${statusAuth}` }
+                : {},
+            },
+          );
           const sData = await sRes.json();
           if (sData.status === "live" || sData.isLive === true) {
             setSuccess(true);
@@ -551,7 +591,9 @@ function IdeaGoLiveForm({
         }
       }
 
-      setError("Deploy is taking longer than expected. Refresh the token page in a minute.");
+      setError(
+        "Deploy is taking longer than expected. Refresh the token page in a minute.",
+      );
       setSubmitting(false);
     } catch {
       setError("An unexpected error occurred. Please try again.");
@@ -565,13 +607,16 @@ function IdeaGoLiveForm({
         <div className="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center mb-5">
           <FaCheckCircle className="w-8 h-8 text-green-500" />
         </div>
-        <h2 className="text-xl font-bold text-text mb-2">You&apos;re live!</h2>
-        <p className="text-sm text-text-muted leading-relaxed mb-8">
-          Your app is now running with your own API keys. It may take a minute to redeploy.
+        <h2 className="text-xl font-bold text-foreground mb-2">
+          You&apos;re live!
+        </h2>
+        <p className="text-sm text-muted-foreground leading-relaxed mb-8">
+          Your app is now running with your own API keys. It may take a minute
+          to redeploy.
         </p>
         <button
           onClick={() => router.push(`/coin/${contractAddress}`)}
-          className="text-sm text-text-muted hover:text-text underline transition-colors"
+          className="text-sm text-muted-foreground hover:text-foreground underline transition-colors"
         >
           Back to token page
         </button>
@@ -580,38 +625,50 @@ function IdeaGoLiveForm({
   }
 
   if (loadingKeys) {
-    return <FaCircleNotch className="w-6 h-6 text-text-muted animate-spin" />;
+    return (
+      <FaCircleNotch className="w-6 h-6 text-muted-foreground animate-spin" />
+    );
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5 max-w-sm w-full mx-auto">
       {/* Connected Wallet */}
       <div>
-        <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">
+        <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">
           Connected Wallet <span className="text-red-400">*</span>
         </label>
-        <div className="bg-bg-secondary border border-border rounded-2xl px-4 py-3.5">
+        <div className="bg-secondary border border-border rounded-2xl px-4 py-3.5">
           {externalWallet ? (
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FaCheckCircle className="w-3.5 h-3.5 text-green-500 shrink-0" />
-                <span className="text-sm font-mono text-text">
-                  {externalWallet.address.slice(0, 6)}...{externalWallet.address.slice(-4)}
+                <span className="text-sm font-mono text-foreground">
+                  {externalWallet.address.slice(0, 6)}...
+                  {externalWallet.address.slice(-4)}
                 </span>
               </div>
-              <button type="button" onClick={() => connectWallet()} className="text-xs text-text-muted hover:text-text transition-colors">
+              <button
+                type="button"
+                onClick={() => connectWallet()}
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+              >
                 Switch
               </button>
             </div>
           ) : (
-            <button type="button" onClick={() => connectWallet()} className="w-full text-sm font-medium text-text-muted hover:text-text transition-colors text-left">
+            <button
+              type="button"
+              onClick={() => connectWallet()}
+              className="w-full text-sm font-medium text-muted-foreground hover:text-foreground transition-colors text-left"
+            >
               Connect a wallet
             </button>
           )}
         </div>
         {externalWallet && !isCorrectWallet && (
           <p className="text-xs text-red-500 mt-1.5 px-1">
-            Wrong wallet. Connect the creator wallet ({tokenAdmin!.slice(0, 6)}...{tokenAdmin!.slice(-4)}).
+            Wrong wallet. Connect the creator wallet ({tokenAdmin!.slice(0, 6)}
+            ...{tokenAdmin!.slice(-4)}).
           </p>
         )}
       </div>
@@ -619,22 +676,29 @@ function IdeaGoLiveForm({
       {/* Dynamic API Key Fields */}
       {requiredKeys.map((key) => (
         <div key={key.envVarName}>
-          <label className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2 block">
+          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">
             {key.displayName} <span className="text-red-400">*</span>
           </label>
-          <div className="bg-bg-secondary border border-border rounded-2xl px-4 py-3.5 focus-within:border-gray-400 transition-colors">
+          <div className="bg-secondary border border-border rounded-2xl px-4 py-3.5 focus-within:border-border-hover transition-colors">
             <input
               type={key.isPublic ? "text" : "password"}
               placeholder={key.envVarName}
               value={keyValues[key.envVarName] || ""}
-              onChange={(e) => setKeyValues((prev) => ({ ...prev, [key.envVarName]: e.target.value }))}
+              onChange={(e) =>
+                setKeyValues((prev) => ({
+                  ...prev,
+                  [key.envVarName]: e.target.value,
+                }))
+              }
               required
-              className="w-full bg-transparent border-none focus:outline-none text-text placeholder-text-muted text-sm"
+              className="w-full bg-transparent border-none focus:outline-none text-foreground placeholder-text-muted text-sm"
             />
           </div>
-          <p className="text-xs text-text-muted mt-1.5 px-1">{key.description}</p>
+          <p className="text-xs text-muted-foreground mt-1.5 px-1">
+            {key.description}
+          </p>
           {key.steps.length > 0 && (
-            <ol className="text-xs text-text-muted mt-1 px-1 list-decimal list-inside space-y-0.5">
+            <ol className="text-xs text-muted-foreground mt-1 px-1 list-decimal list-inside space-y-0.5">
               {key.steps.map((step, i) => (
                 <li key={i}>{step}</li>
               ))}
@@ -667,14 +731,12 @@ function IdeaGoLiveForm({
   );
 }
 
-export default function GoLivePage({
-  params,
-}: {
-  params: ParamsPromise;
-}) {
+export default function GoLivePage({ params }: { params: ParamsPromise }) {
   const { id } = use(params);
   const [minidevIdeaId, setMinidevIdeaId] = useState<string | null>(null);
-  const [minidevBuildStatus, setMinidevBuildStatus] = useState<string | null>(null);
+  const [minidevBuildStatus, setMinidevBuildStatus] = useState<string | null>(
+    null,
+  );
   const [tokenSource, setTokenSource] = useState<string | null>(null);
   const [tokenAdmin, setTokenAdmin] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -702,22 +764,23 @@ export default function GoLivePage({
   // - We check for "building" OR "preview_ready" status as the discriminator.
   //   Launchpad tokens that went through volume monitor have status "completed" by the time
   //   they reach the go-live page (volume monitor deploys the launchpad, then sends setup email).
-  const isIdeaFlow = minidevBuildStatus === "preview_ready" || minidevBuildStatus === "building";
+  const isIdeaFlow =
+    minidevBuildStatus === "preview_ready" || minidevBuildStatus === "building";
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col">
+    <div className="min-h-screen bg-background flex flex-col">
       {/* Header */}
       <div className="px-5 pt-5 pb-4 border-b border-border flex items-center gap-4">
         <Link href={`/coin/${id}`}>
-          <button className="font-normal text-text bg-bg border rounded-full px-4 h-9 inline-flex items-center gap-1.5 hover:border-border-hover transition-colors text-sm">
+          <button className="font-normal text-foreground bg-background border border-border rounded-full px-4 h-9 inline-flex items-center gap-1.5 hover:border-border-hover transition-colors text-sm">
             <IoArrowBack className="w-4 h-4" /> Back
           </button>
         </Link>
         <div>
-          <h1 className="text-base font-bold text-text leading-tight">
+          <h1 className="text-base font-bold text-foreground leading-tight">
             Go Live
           </h1>
-          <p className="text-xs text-text-muted">
+          <p className="text-xs text-muted-foreground">
             {isIdeaFlow
               ? "Add your API keys to take your preview app live"
               : "Connect your credentials to deploy your app"}
@@ -728,23 +791,31 @@ export default function GoLivePage({
       {/* Body */}
       <div className="flex-1 flex items-center justify-center px-5 py-12">
         {loading ? (
-          <FaCircleNotch className="w-6 h-6 text-text-muted animate-spin" />
+          <FaCircleNotch className="w-6 h-6 text-muted-foreground animate-spin" />
         ) : !minidevIdeaId ? (
           <div className="text-center">
-            <p className="text-sm text-text-muted mb-4">
+            <p className="text-sm text-muted-foreground mb-4">
               This token doesn&apos;t have a minidev app attached.
             </p>
             <Link
               href={`/coin/${id}`}
-              className="text-sm underline text-text-muted hover:text-text"
+              className="text-sm underline text-muted-foreground hover:text-foreground"
             >
               Go back
             </Link>
           </div>
         ) : isIdeaFlow ? (
-          <IdeaGoLiveForm contractAddress={id} minidevIdeaId={minidevIdeaId} tokenAdmin={tokenAdmin} />
+          <IdeaGoLiveForm
+            contractAddress={id}
+            minidevIdeaId={minidevIdeaId}
+            tokenAdmin={tokenAdmin}
+          />
         ) : (
-          <GoLiveForm contractAddress={id} minidevIdeaId={minidevIdeaId} tokenAdmin={tokenAdmin} />
+          <GoLiveForm
+            contractAddress={id}
+            minidevIdeaId={minidevIdeaId}
+            tokenAdmin={tokenAdmin}
+          />
         )}
       </div>
     </div>
