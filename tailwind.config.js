@@ -34,7 +34,7 @@ module.exports = {
            PRIMARY / SECONDARY
         ========================= */
         primary: {
-          DEFAULT: "var(--color-primary)",
+          DEFAULT: "var(--primary)",
           foreground: "var(--primary-foreground)",
         },
 

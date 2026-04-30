@@ -9,7 +9,7 @@ import type { TokenAppSummary } from "@/components/TokenAppsGallery";
 import AnnouncementFeed from "@/components/AnnouncementFeed";
 
 const panelLoadingClass =
-  "h-[70vh] flex items-center justify-center rounded-[2.25rem] border border-border bg-bg text-sm text-text-muted";
+  "h-[70vh] flex items-center justify-center rounded-[2.25rem] border border-border bg-bg text-sm text-muted-foreground ";
 
 const GeckoTerminal = dynamic(() => import("@/components/GeckoTerminal"), {
   ssr: false,
@@ -89,17 +89,29 @@ export default function TokenViewSection({
   // Poll for build status updates (so "building" → "preview_ready" updates in real-time)
   const [buildStatus, setBuildStatus] = useState(minidevBuildStatus);
   useEffect(() => {
-    if (!minidevIdeaId || buildStatus === "completed" || buildStatus === "live" || buildStatus === "preview_ready" || buildStatus === "failed") return;
+    if (
+      !minidevIdeaId ||
+      buildStatus === "completed" ||
+      buildStatus === "live" ||
+      buildStatus === "preview_ready" ||
+      buildStatus === "failed"
+    )
+      return;
 
     const pollStatus = async () => {
       try {
-        const res = await fetch(`/api/our-token?contractAddress=${contractAddress}`, { cache: "no-store" });
+        const res = await fetch(
+          `/api/our-token?contractAddress=${contractAddress}`,
+          { cache: "no-store" },
+        );
         if (!res.ok) return;
         const json = await res.json();
         if (json.success && json.data?.minidevBuildStatus) {
           setBuildStatus(json.data.minidevBuildStatus);
         }
-      } catch { /* silent */ }
+      } catch {
+        /* silent */
+      }
     };
 
     const interval = setInterval(pollStatus, 10000);
@@ -199,8 +211,11 @@ export default function TokenViewSection({
       {/* Preview mode banner — above everything */}
       {isOwner && buildStatus === "preview_ready" && minidevIdeaId && (
         <div className="flex items-center justify-between px-5 py-3 mb-3 rounded-2xl border border-primary/20 bg-primary/5">
-          <span className="text-sm font-medium text-text">
-            Preview mode <span className="text-text-muted font-normal">— using platform keys</span>
+          <span className="text-sm font-medium text-foreground">
+            Preview mode{" "}
+            <span className="text-muted-foreground font-normal">
+              — using platform keys
+            </span>
           </span>
           <a
             href={goLiveHref ?? `/coin/${contractAddress}/go-live`}
@@ -213,7 +228,9 @@ export default function TokenViewSection({
       {buildStatus === "building" && (
         <div className="flex items-center gap-2.5 px-5 py-3 mb-3 rounded-2xl border border-yellow-200 bg-yellow-50">
           <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
-          <span className="text-sm font-medium text-yellow-700">Building your app...</span>
+          <span className="text-sm font-medium text-yellow-700">
+            Building your app...
+          </span>
         </div>
       )}
 
@@ -243,7 +260,7 @@ export default function TokenViewSection({
                     "shrink-0 inline-flex items-center gap-2 pl-1 pr-4 py-1 rounded-full border transition-all duration-150 shadow-sm",
                     active
                       ? "bg-text text-bg border-text"
-                      : "bg-bg text-text border-border hover:border-border-hover",
+                      : "bg-bg text-foreground border-border hover:border-border-hover",
                   ].join(" ")}
                 >
                   <span className="relative w-7 h-7 rounded-full overflow-hidden bg-white shrink-0">
@@ -273,7 +290,7 @@ export default function TokenViewSection({
         <div className="relative md:hidden w-48">
           <button
             onClick={() => setIsSelectOpen(!isSelectOpen)}
-            className="flex items-center justify-between w-full px-5 py-2.5 bg-bg border border-border rounded-full text-sm font-medium shadow-sm text-text"
+            className="flex items-center text-nowrap justify-between w-full px-5 py-2.5 bg-bg border border-border rounded-full text-sm font-medium text-foreground"
           >
             {tabs.find((t) => t.id === activeTab)?.label}
             <ChevronDown
@@ -282,16 +299,16 @@ export default function TokenViewSection({
           </button>
 
           {isSelectOpen && (
-            <div className="absolute top-full mt-2 w-full bg-bg border border-border rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div className="absolute top-full mt-2 w-full bg-background border border-border rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in duration-200">
               {tabs
                 .filter((tab) => tab.id === "gecko" || hasAppPreview)
                 .map((tab) => (
                   <button
                     key={tab.id}
-                    className={`w-full text-left px-5 py-3 text-sm transition-colors hover:bg-bg-tertiary ${
+                    className={`w-full text-left px-5 py-3 text-sm transition-colors hover:bg-accent ${
                       activeTab === tab.id
-                        ? "text-text font-bold"
-                        : "text-gray-400"
+                        ? "text-foreground font-bold"
+                        : "text-muted-subtle"
                     }`}
                     onClick={() => {
                       setActiveTab(tab.id);
@@ -313,9 +330,9 @@ export default function TokenViewSection({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center px-6 py-2 rounded-full border text-sm font-medium transition-all shadow-sm ${
+                className={`flex items-center text-nowrap px-6 py-2 rounded-full border text-sm font-medium transition-all shadow-sm ${
                   activeTab === tab.id
-                    ? "bg-bg border-border text-text"
+                    ? "bg-background border-border text-foreground"
                     : "bg-bg-tertiary border-border text-gray-400 hover:bg-gray-200"
                 }`}
               >
@@ -338,13 +355,13 @@ export default function TokenViewSection({
           )
         ) : showAddUrlForm ? (
           /* ── Owner: link your app URL ── */
-          <div className="rounded-[2.25rem] h-[70vh] border border-border bg-bg flex items-center justify-center p-6">
+          <div className="rounded-[2.25rem] h-[70vh] border border-border bg-background flex items-center justify-center p-6">
             <div className="w-full max-w-sm flex flex-col gap-5">
               <div className="text-center">
-                <p className="font-semibold text-text text-base mb-1">
+                <p className="font-semibold text-foreground text-base mb-1">
                   Link your app
                 </p>
-                <p className="text-sm text-text-muted">
+                <p className="text-sm text-muted-foreground">
                   Add your app URL to show an interactive preview here. This can
                   only be set once.
                 </p>
@@ -358,14 +375,14 @@ export default function TokenViewSection({
                     setErrorMsg("");
                   }}
                   placeholder="https://myapp.example.com"
-                  className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm placeholder:text-text-muted focus:outline-none focus:border-gray-400"
+                  className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:border-border-hover"
                   autoFocus
                 />
                 {errorMsg && <p className="text-xs text-red-500">{errorMsg}</p>}
                 <button
                   type="submit"
                   disabled={submitState === "loading" || !urlInput.trim()}
-                  className="w-full py-3 rounded-xl bg-text text-bg text-sm font-medium disabled:opacity-50 transition-opacity"
+                  className="w-full py-3 rounded-xl bg-foreground text-bg text-sm font-medium disabled:opacity-50 transition-opacity"
                 >
                   {submitState === "loading" ? "Saving..." : "Save URL"}
                 </button>
@@ -374,12 +391,12 @@ export default function TokenViewSection({
           </div>
         ) : showNoPreview ? (
           /* ── Non-owner: no preview available ── */
-          <div className="rounded-[2.25rem] h-[70vh] border border-border bg-bg flex items-center justify-center p-6">
+          <div className="rounded-[2.25rem] h-[70vh] border border-border bg-background flex items-center justify-center p-6">
             <div className="text-center max-w-xs">
-              <p className="font-semibold text-text text-base mb-2">
+              <p className="font-semibold text-foreground text-base mb-2">
                 No preview available
               </p>
-              <p className="text-sm text-text-muted leading-relaxed">
+              <p className="text-sm text-muted-foreground leading-relaxed">
                 If you are the owner, connect with the creator wallet to link an
                 app.
               </p>
@@ -393,9 +410,9 @@ export default function TokenViewSection({
                  Safari frame's vertical position. See AppPreview.tsx line 106
                  for the source of the p-4 / max-w-5xl / rounded-border
                  pattern we're mirroring here. ── */
-          <div className="rounded-[2.25rem] h-[70vh] overflow-hidden bg-bg">
+          <div className="rounded-[2.25rem] h-[70vh] overflow-hidden bg-background">
             {selectedApp && !selectedApp.isPrimary ? (
-              <div className="w-full h-full p-4 rounded-[2.25rem] border overflow-hidden flex items-center justify-center bg-bg/50">
+              <div className="w-full h-full p-4 rounded-[2.25rem] border overflow-hidden flex items-center justify-center bg-background/50">
                 <div className="w-full max-w-5xl">
                   <div className="w-full">
                     {selectedApp.url ? (
@@ -416,7 +433,7 @@ export default function TokenViewSection({
                       </Safari>
                     ) : (
                       <Safari url="" className="w-full mt-2">
-                        <div className="flex items-center justify-center w-full h-full bg-bg text-text-muted text-sm">
+                        <div className="flex items-center justify-center w-full h-full bg-background text-muted-foreground text-sm">
                           {selectedApp.minidevBuildStatus === "building"
                             ? "Building…"
                             : "No preview available yet"}
