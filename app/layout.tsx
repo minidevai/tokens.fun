@@ -129,7 +129,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         `}
       </Script>
       <body
-        className={`${funnelDisplay.variable} ${jetBrains.variable} ${instrumentSerif.variable} font-title antialiased selection:text-background selection:bg-foreground`}
+        className={`${funnelDisplay.variable} ${jetBrains.variable} ${instrumentSerif.variable} font-funnel-display antialiased selection:text-background selection:bg-foreground`}
       >
         <Providers>{children}</Providers>
       </body>
