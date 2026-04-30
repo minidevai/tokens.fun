@@ -38,9 +38,9 @@ export function CustomSelect({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-full flex items-center justify-between px-4 py-3 bg-bg-secondary border rounded-2xl text-sm transition-all focus:ring-1 focus:ring-primary ${
+        className={`w-full flex items-center justify-between px-4 py-3 bg-secondary border rounded-2xl text-sm transition-all focus:ring-1 focus:ring-primary cursor-pointer ${
           isOpen ? "border-primary ring-1 ring-primary" : "border-border"
-        } ${value ? "text-text" : "text-text-subtle"}`}
+        } ${value ? "text-foreground" : "text-subtle-foreground"}`}
       >
         <span>{value || placeholder}</span>
         <svg
@@ -60,7 +60,7 @@ export function CustomSelect({
 
       {/* Dropdown Menu */}
       {isOpen && (
-        <div className="absolute z-50 w-full mt-2 bg-bg-secondary border border-border rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in duration-150">
+        <div className="absolute z-50 w-full mt-2 bg-secondary border border-border rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in duration-150">
           <div className="py-1">
             {options.map((option) => (
               <button
@@ -70,10 +70,10 @@ export function CustomSelect({
                   onChange(option);
                   setIsOpen(false);
                 }}
-                className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-bg-tertiary ${
+                className={`w-full text-left px-4 py-2.5 text-sm transition-colors hover:bg-gray-100 cursor-pointer ${
                   value === option
                     ? "text-primary font-bold bg-primary/5"
-                    : "text-text-muted"
+                    : "text-muted-foreground"
                 }`}
               >
                 {option}
@@ -236,7 +236,7 @@ export default function FoundersSection() {
         <>
           Submit your concept below. You do not need a deck, a prototype, or any
           technical skills.{" "}
-          <strong className="text-text font-semibold">
+          <strong className="text-foreground font-semibold">
             You need a clear idea and the conviction to get it in front of
             people.
           </strong>
@@ -252,7 +252,7 @@ export default function FoundersSection() {
           We review submissions and select the most compelling ideas, judged on
           originality, market clarity, and the founder&apos;s ability to grow an
           audience.{" "}
-          <strong className="text-text font-semibold">
+          <strong className="text-foreground font-semibold">
             Technical background is not a filter. Distribution is.
           </strong>
         </>
@@ -266,7 +266,7 @@ export default function FoundersSection() {
         <>
           Once accepted, we scope the build with you and our team gets to work.
           You review milestones and shape the product.{" "}
-          <strong className="text-text font-semibold">
+          <strong className="text-foreground font-semibold">
             A collaborative build, not a black box.
           </strong>
         </>
@@ -280,7 +280,7 @@ export default function FoundersSection() {
         <>
           The entire cohort launches on the same day. tokens.fun features each
           founder, their product, and their token in a public showcase.{" "}
-          <strong className="text-text font-semibold">
+          <strong className="text-foreground font-semibold">
             Your audience meets your product, live.
           </strong>
         </>
@@ -314,7 +314,7 @@ export default function FoundersSection() {
   ];
 
   return (
-    <div className="text-text">
+    <div className="text-foreground">
       {/* ── Ticker ── */}
       <div className="bg-primary overflow-hidden py-3 -mx-4 md:-mx-0">
         <div className="animate-ticker whitespace-nowrap">
@@ -332,7 +332,7 @@ export default function FoundersSection() {
               ].map((item, i) => (
                 <span
                   key={i}
-                  className={`text-xs font-semibold uppercase tracking-[0.12em] px-6 ${i % 2 === 0 ? "text-white" : "text-text-muted"}`}
+                  className={`text-xs font-semibold uppercase tracking-[0.12em] px-6 ${i % 2 === 0 ? "text-primary-foreground" : "text-muted-foreground"}`}
                 >
                   {item}
                 </span>
@@ -347,7 +347,7 @@ export default function FoundersSection() {
         <section className="py-20 md:py-28 border-b border-border">
           <div className="flex items-center gap-2 mb-5">
             <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-text-subtle">
+            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-subtle-foreground">
               Introducing Token Founders, Cohort 01
             </span>
           </div>
@@ -357,14 +357,14 @@ export default function FoundersSection() {
           <h1 className="font-instrument-serif text-[clamp(50px,8.5vw,86px)] leading-[0.91] tracking-[-1.5px] uppercase mb-8">
             Your idea.
             <br />
-            <span className="text-text-subtle font-instrument-serif font-normal">
+            <span className="text-subtle-foreground font-instrument-serif font-normal">
               We build it.
             </span>
           </h1>
-          <p className="text-lg leading-relaxed text-text-muted max-w-xl mb-10">
+          <p className="text-lg leading-relaxed text-muted-foreground max-w-xl mb-10">
             A program for select founders who have an idea to build. You bring
             the concept.{" "}
-            <strong className="text-text font-semibold">
+            <strong className="text-foreground font-semibold">
               We build the entire product
             </strong>{" "}
             — frontend, backend, and smart contracts. Then we launch together on
@@ -373,11 +373,11 @@ export default function FoundersSection() {
           <div className="flex items-center gap-5 flex-wrap">
             <button
               onClick={scrollToForm}
-              className="font-bold text-sm bg-text text-bg px-9 py-4 rounded-full border-none cursor-pointer"
+              className="font-bold text-sm bg-foreground text-background px-9 py-4 rounded-full border-none cursor-pointer"
             >
               Apply to Cohort 01
             </button>
-            <span className="text-xs text-text-subtle">
+            <span className="text-xs text-subtle-foreground">
               Rolling applications · 4 week commitment
             </span>
           </div>
@@ -385,17 +385,17 @@ export default function FoundersSection() {
 
         {/* ── What is Token Founders ── */}
         <section className="py-16 md:py-20 border-b border-border">
-          <span className="text-xs font-bold uppercase tracking-[0.12em] text-text-subtle block mb-4">
+          <span className="text-xs font-bold uppercase tracking-[0.12em] text-subtle-foreground block mb-4">
             What is Token Founders
           </span>
           <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-5">
             Be curious. Build on tokens.
           </h2>
-          <div className="space-y-4 text-text-muted leading-relaxed max-w-2xl">
+          <div className="space-y-4 text-muted-foreground leading-relaxed max-w-2xl">
             <p className="">
               Most programs give you resources and wish you luck. Token Founders
               is different.{" "}
-              <strong className="text-text font-semibold">
+              <strong className="text-foreground font-semibold">
                 You get selected, we assign a team, and we build your custom
                 onchain startup end-to-end
               </strong>{" "}
@@ -428,12 +428,14 @@ export default function FoundersSection() {
             ].map((s, i) => (
               <div
                 key={i}
-                className="bg-bg-secondary border border-border rounded-2xl p-7"
+                className="bg-secondary border border-border rounded-2xl p-7"
               >
-                <div className="font-bold text-[42px] leading-none mb-2 text-text">
+                <div className="font-bold text-[42px] leading-none mb-2 text-foreground">
                   {s.num}
                 </div>
-                <p className="text-sm text-text-muted leading-snug">{s.desc}</p>
+                <p className="text-sm text-muted-foreground leading-snug">
+                  {s.desc}
+                </p>
               </div>
             ))}
           </div>
@@ -441,13 +443,13 @@ export default function FoundersSection() {
 
         {/* ── Why Apply ── */}
         <section className="py-16 md:py-20 border-b border-border">
-          <span className="text-xs font-bold uppercase tracking-[0.12em] text-text-subtle block mb-4">
+          <span className="text-xs font-bold uppercase tracking-[0.12em] text-subtle-foreground block mb-4">
             Why apply
           </span>
           <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-4">
             Everything stacked in your favour
           </h2>
-          <p className="text-text-muted leading-relaxed max-w-xl mb-8">
+          <p className="text-muted-foreground leading-relaxed max-w-xl mb-8">
             White-glove onboarding, a dedicated point of contact, and a
             structured launch plan from day one. With a 4-week commitment, this
             is about exploring a curiosity, not betting your reputation.
@@ -469,14 +471,14 @@ export default function FoundersSection() {
                   key={i}
                   className={`bcard flex-none w-[300px] md:w-[316px] rounded-[3rem] p-8 flex flex-col border ${
                     card.featured
-                      ? "bg-bg-secondary border-primary/20"
-                      : "bg-bg-secondary border-border"
+                      ? "bg-secondary border-primary/20"
+                      : "bg-secondary border-border"
                   }`}
                   style={{ scrollSnapAlign: "start" }}
                 >
                   {/* Number + featured accent */}
                   <div className="flex items-center justify-between mb-4">
-                    <span className="text-xs font-bold tracking-[0.12em] uppercase text-text-subtle">
+                    <span className="text-xs font-bold tracking-[0.12em] uppercase text-subtle-foreground">
                       {card.num}
                     </span>
                     {/* {card.featured && (
@@ -486,14 +488,16 @@ export default function FoundersSection() {
                     )} */}
                   </div>
 
-                  <h3 className="font-bold leading-snug mb-2.5 text-text">
+                  <h3 className="font-bold leading-snug mb-2.5 text-foreground">
                     {card.title}
                   </h3>
-                  <p className="text-sm leading-relaxed flex-1 text-text-muted">
+                  <p className="text-sm leading-relaxed flex-1 text-muted-foreground">
                     {card.body}
                   </p>
                   {card.note && (
-                    <p className="text-xs mt-3 text-text-subtle">{card.note}</p>
+                    <p className="text-xs mt-3 text-subtle-foreground">
+                      {card.note}
+                    </p>
                   )}
                 </div>
               ))}
@@ -516,7 +520,7 @@ export default function FoundersSection() {
 
         {/* ── How It Works ── */}
         <section className="py-16 md:py-20 border-b border-border">
-          <span className="text-xs font-bold uppercase tracking-[0.12em] text-text-subtle block mb-4">
+          <span className="text-xs font-bold uppercase tracking-[0.12em] text-subtle-foreground block mb-4">
             How it works
           </span>
           <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-8">
@@ -533,17 +537,19 @@ export default function FoundersSection() {
                   className="font-bold text-[28px] leading-none"
                   style={{
                     color: "transparent",
-                    WebkitTextStroke: "1.5px var(--color-text-muted)",
+                    WebkitTextStroke: "1.5px var(--color-muted-foreground)",
                   }}
                 >
                   {step.num}
                 </span>
                 <div>
-                  <h3 className="font-bold text-xl mb-2 text-text">
+                  <h3 className="font-bold text-xl mb-2 text-foreground">
                     {step.title}
                   </h3>
-                  <p className="text-text-muted leading-relaxed">{step.body}</p>
-                  <span className="inline-block mt-2.5 text-xs font-medium bg-bg-secondary text-text-muted px-3 py-1 rounded-full">
+                  <p className="text-muted-foreground leading-relaxed">
+                    {step.body}
+                  </p>
+                  <span className="inline-block mt-2.5 text-xs font-medium bg-secondary text-muted-foreground px-3 py-1 rounded-full">
                     {step.tag}
                   </span>
                 </div>
@@ -553,8 +559,8 @@ export default function FoundersSection() {
 
           {/* Timeline grid */}
           <div
-            className="grid grid-cols-2 md:grid-cols-4 mt-10 rounded-[2rem] overflow-hidden border border-border"
-            style={{ gap: "1px", background: "var(--color-border)" }}
+            className="grid grid-cols-2 md:grid-cols-4 mt-10 pl-20 rounded-[2rem] overflow-hidden border border-border"
+            style={{ gap: "1px", background: "var(--color-background)" }}
           >
             {[
               {
@@ -579,8 +585,8 @@ export default function FoundersSection() {
                 sub: "Live cohort launch",
               },
             ].map((col, i) => (
-              <div key={i} className="bg-bg p-5 pb-6">
-                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.1em] text-text-subtle mb-2.5">
+              <div key={i} className="bg-background p-5 pb-6">
+                <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.1em] text-subtle-foreground mb-2.5">
                   <span
                     className="w-1.5 h-1.5 rounded-full flex-shrink-0"
                     style={{
@@ -591,8 +597,8 @@ export default function FoundersSection() {
                   />
                   {col.week}
                 </div>
-                <p className="font-bold mb-1 text-text">{col.title}</p>
-                <p className="text-xs text-text-muted leading-snug">
+                <p className="font-bold mb-1 text-foreground">{col.title}</p>
+                <p className="text-xs text-muted-foreground leading-snug">
                   {col.sub}
                 </p>
               </div>
@@ -602,13 +608,13 @@ export default function FoundersSection() {
 
         {/* ── Who Should Apply ── */}
         <section className="py-16 md:py-20 border-b border-border">
-          <span className="text-xs font-bold uppercase tracking-[0.12em] text-text-subtle block mb-4">
+          <span className="text-xs font-bold uppercase tracking-[0.12em] text-subtle-foreground block mb-4">
             Who should apply
           </span>
           <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-4">
             Where will your curiosity lead you?
           </h2>
-          <p className="text-text-muted leading-relaxed max-w-xl mb-8">
+          <p className="text-muted-foreground leading-relaxed max-w-xl mb-8">
             You do not need to write a line of code. You just need an idea worth
             exploring and people who would care about it.
           </p>
@@ -617,17 +623,17 @@ export default function FoundersSection() {
             {whoCards.map((card, i) => (
               <div
                 key={i}
-                className="border border-border rounded-[3rem] p-8 bg-bg-secondary/30"
+                className="border border-border rounded-[3rem] p-8 bg-secondary/30"
               >
-                <div className="w-8 h-8 rounded-full bg-bg-tertiary flex items-center justify-center mb-4 overflow-hidden">
+                <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center mb-4 overflow-hidden">
                   <img
                     src={card.icon}
                     alt={card.title}
                     className="w-4 h-4 object-contain"
                   />
                 </div>
-                <h3 className="font-bold mb-2 text-text">{card.title}</h3>
-                <p className="text-sm text-text-muted leading-relaxed">
+                <h3 className="font-bold mb-2 text-foreground">{card.title}</h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">
                   {card.body}
                 </p>
               </div>
@@ -639,13 +645,13 @@ export default function FoundersSection() {
         <section ref={formRef} className="pt-16 md:pt-20">
           <div className=" border border-border p-12 rounded-[4rem] scroll-mt-8">
             {/* Section header */}
-            <span className="text-xs font-bold uppercase tracking-[0.12em] text-text-subtle block mb-4">
+            <span className="text-xs font-bold uppercase tracking-[0.12em] text-subtle-foreground block mb-4">
               Apply to Cohort 01
             </span>
             <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] uppercase mb-2">
               Let&apos;s build it together.
             </h2>
-            <p className="text-sm text-text-muted mb-10">
+            <p className="text-sm text-muted-foreground mb-10">
               Takes 3 minutes. Rolling review. We will be in touch within 5
               business days if shortlisted.
             </p>
@@ -655,7 +661,7 @@ export default function FoundersSection() {
                 {/* Row 1 — Name + Email */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-text-subtle uppercase tracking-widest block">
+                    <label className="text-xs font-bold text-subtle-foreground uppercase tracking-widest block">
                       Your name <span className="text-negative">*</span>
                     </label>
                     <input
@@ -666,7 +672,7 @@ export default function FoundersSection() {
                         setName(e.target.value);
                         setErrors((p) => ({ ...p, name: false }));
                       }}
-                      className="w-full px-4 py-3 bg-bg-secondary border rounded-2xl text-sm text-text outline-none transition-all focus:ring-1 focus:ring-primary placeholder:text-text-subtle"
+                      className="w-full px-4 py-3 bg-secondary border rounded-2xl text-sm text-foreground outline-none transition-all focus:ring-1 focus:ring-primary placeholder:text-subtle-foreground"
                       style={{
                         borderColor: errors.name
                           ? "var(--color-negative)"
@@ -675,7 +681,7 @@ export default function FoundersSection() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-text-subtle uppercase tracking-widest block">
+                    <label className="text-xs font-bold text-subtle-foreground uppercase tracking-widest block">
                       Email <span className="text-negative">*</span>
                     </label>
                     <input
@@ -686,7 +692,7 @@ export default function FoundersSection() {
                         setEmail(e.target.value);
                         setErrors((p) => ({ ...p, email: false }));
                       }}
-                      className="w-full px-4 py-3 bg-bg-secondary border rounded-2xl text-sm text-text outline-none transition-all focus:ring-1 focus:ring-primary placeholder:text-text-subtle"
+                      className="w-full px-4 py-3 bg-secondary border rounded-2xl text-sm text-foreground outline-none transition-all focus:ring-1 focus:ring-primary placeholder:text-subtle-foreground"
                       style={{
                         borderColor: errors.email
                           ? "var(--color-negative)"
@@ -698,7 +704,7 @@ export default function FoundersSection() {
 
                 {/* Row 2 — Idea */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-subtle uppercase tracking-widest block">
+                  <label className="text-xs font-bold text-subtle-foreground uppercase tracking-widest block">
                     Your idea in one sentence{" "}
                     <span className="text-negative">*</span>
                   </label>
@@ -710,7 +716,7 @@ export default function FoundersSection() {
                       setIdea(e.target.value);
                       setErrors((p) => ({ ...p, idea: false }));
                     }}
-                    className="w-full px-4 py-3 bg-bg-secondary border rounded-2xl text-sm text-text outline-none transition-all focus:ring-1 focus:ring-primary placeholder:text-text-subtle"
+                    className="w-full px-4 py-3 bg-secondary border rounded-2xl text-sm text-foreground outline-none transition-all focus:ring-1 focus:ring-primary placeholder:text-subtle-foreground"
                     style={{
                       borderColor: errors.idea
                         ? "var(--color-negative)"
@@ -721,7 +727,7 @@ export default function FoundersSection() {
 
                 {/* Row 3 — Problem description */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-subtle uppercase tracking-widest block">
+                  <label className="text-xs font-bold text-subtle-foreground uppercase tracking-widest block">
                     What problem does it solve and who is it for?
                   </label>
                   <textarea
@@ -729,14 +735,14 @@ export default function FoundersSection() {
                     placeholder="Do not overthink it. We are looking for clarity on what you want to build and who would care about it."
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-sm text-text outline-none transition-all focus:ring-1 focus:ring-primary placeholder:text-text-subtle resize-none"
+                    className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl text-sm text-foreground outline-none transition-all focus:ring-1 focus:ring-primary placeholder:text-subtle-foreground resize-none"
                   />
                 </div>
 
                 {/* Row 4 — Background + Audience */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-text-subtle uppercase tracking-widest block">
+                    <label className="text-xs font-bold text-subtle-foreground uppercase tracking-widest block">
                       Your background
                     </label>
                     <CustomSelect
@@ -754,9 +760,9 @@ export default function FoundersSection() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-text-subtle uppercase tracking-widest block">
+                    <label className="text-xs font-bold text-subtle-foreground uppercase tracking-widest block">
                       Audience or community size
-                      <span className="ml-1 normal-case text-text-subtle font-normal">
+                      <span className="ml-1 normal-case text-subtle-foreground font-normal">
                         (optional)
                       </span>
                     </label>
@@ -765,16 +771,16 @@ export default function FoundersSection() {
                       placeholder="e.g. 12k Twitter, newsletter of 5k"
                       value={audienceSize}
                       onChange={(e) => setAudienceSize(e.target.value)}
-                      className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-sm text-text outline-none transition-all focus:ring-1 focus:ring-primary placeholder:text-text-subtle"
+                      className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl text-sm text-foreground outline-none transition-all focus:ring-1 focus:ring-primary placeholder:text-subtle-foreground"
                     />
                   </div>
                 </div>
 
                 {/* Row 5 — Links */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-text-subtle uppercase tracking-widest block">
+                  <label className="text-xs font-bold text-subtle-foreground uppercase tracking-widest block">
                     Links
-                    <span className="ml-1 normal-case text-text-subtle font-normal">
+                    <span className="ml-1 normal-case text-subtle-foreground font-normal">
                       (optional)
                     </span>
                   </label>
@@ -783,7 +789,7 @@ export default function FoundersSection() {
                     placeholder="Twitter, LinkedIn, website — paste any links"
                     value={links}
                     onChange={(e) => setLinks(e.target.value)}
-                    className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-sm text-text outline-none transition-all focus:ring-1 focus:ring-primary placeholder:text-text-subtle"
+                    className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl text-sm text-foreground outline-none transition-all focus:ring-1 focus:ring-primary placeholder:text-subtle-foreground"
                   />
                 </div>
 
@@ -795,12 +801,12 @@ export default function FoundersSection() {
                     className={
                       isSubmitting
                         ? "opacity-50 cursor-not-allowed"
-                        : "px-9 py-3.5 bg-primary text-white text-sm font-bold rounded-full border-none cursor-pointer transition-all hover:opacity-90 hover:-translate-y-px active:scale-[0.98]"
+                        : "px-9 py-3.5 bg-primary text-primary-foreground text-sm font-bold rounded-full border-none cursor-pointer transition-all hover:opacity-90 hover:-translate-y-px active:scale-[0.98]"
                     }
                   >
                     Submit Application
                   </button>
-                  <p className="text-xs text-text-subtle leading-relaxed max-w-[300px]">
+                  <p className="text-xs text-subtle-foreground leading-relaxed max-w-[300px]">
                     Applications reviewed by the tokens.fun team and select
                     advisors. Shortlisted applicants will hear from us directly.
                   </p>
@@ -808,7 +814,7 @@ export default function FoundersSection() {
               </div>
             ) : (
               /* Success state */
-              <div className="bg-bg-secondary border border-border rounded-[3rem] p-10 text-center">
+              <div className="bg-secondary border border-border rounded-[3rem] p-10 text-center">
                 <div className="w-12 h-12 bg-success-50 border border-success-100 rounded-full flex items-center justify-center mx-auto mb-4">
                   <svg
                     className="w-6 h-6 text-primary"
@@ -824,10 +830,10 @@ export default function FoundersSection() {
                     />
                   </svg>
                 </div>
-                <h3 className="font-bold text-xl text-text mb-2">
+                <h3 className="font-bold text-xl text-foreground mb-2">
                   Application received.
                 </h3>
-                <p className="text-sm text-text-muted max-w-xs mx-auto leading-relaxed">
+                <p className="text-sm text-muted-foreground max-w-xs mx-auto leading-relaxed">
                   We review on a rolling basis and will be in touch within 5
                   business days if you are shortlisted for Cohort 01.
                 </p>

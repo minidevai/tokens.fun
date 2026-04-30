@@ -69,11 +69,11 @@ export default function AppPreviewLogs({
         )}
       </div>
 
-      <h2 className="text-4xl font-bold text-text mb-2 transition-all">
+      <h2 className="text-4xl font-bold text-foreground mb-2 transition-all">
         {statusMessage}
       </h2>
 
-      <p className="text-xl text-text-muted mb-8 max-w-[450px]">
+      <p className="text-xl text-muted-foreground mb-8 max-w-[450px]">
         {!volumeMet
           ? `Need $${volume24h.toFixed(2)} / $${VOLUME_THRESHOLD.toFixed(2)} to start.`
           : isCompleted
@@ -82,7 +82,7 @@ export default function AppPreviewLogs({
       </p>
 
       <div className="w-full max-w-lg">
-        <div className="flex justify-between text-base uppercase tracking-widest text-text-muted mb-2 font-bold">
+        <div className="flex justify-between text-base uppercase tracking-widest text-muted-foreground mb-2 font-bold">
           <span>{volumeMet ? "Progress" : "Threshold"}</span>
           <span>{Math.round(progressPercent)}%</span>
         </div>

@@ -18,7 +18,7 @@ function ActivityRow({ item }: { item: Activity }) {
       >
         {/* Username */}
         <div className="flex items-center gap-3 min-w-0">
-          <div className="block text-sm font-medium text-text truncate">
+          <div className="block text-sm font-medium text-foreground truncate">
             {item.user}
           </div>
         </div>
@@ -29,15 +29,19 @@ function ActivityRow({ item }: { item: Activity }) {
         </div>
 
         {/* Amount */}
-        <div className="text-right text-sm font-semibold text-text">
+        <div className="text-right text-sm font-semibold text-foreground">
           {item.amountShort}
         </div>
 
         {/* Price */}
-        <div className="text-right text-sm text-text-subtle">{item.price}</div>
+        <div className="text-right text-sm text-subtle-foreground">
+          {item.price}
+        </div>
 
         {/* Time */}
-        <div className="text-right text-xs text-text-muted">{item.timeAgo}</div>
+        <div className="text-right text-xs text-muted-foreground">
+          {item.timeAgo}
+        </div>
       </div>
     </div>
   );
@@ -86,14 +90,17 @@ export default function ActivitiesList({ items }: { items: Activity[] }) {
           <button
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             disabled={currentPage === 1}
-            className="p-2 rounded-lg hover:bg-bg-secondary disabled:opacity-30 disabled:cursor-not-allowed"
+            className="p-2 rounded-lg hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed"
           >
             <IoChevronBack className="w-4 h-4" />
           </button>
 
           {getPageNumbers().map((page, i) =>
             page === "..." ? (
-              <span key={`ellipsis-${i}`} className="px-2 text-text-muted">
+              <span
+                key={`ellipsis-${i}`}
+                className="px-2 text-muted-foreground"
+              >
                 ...
               </span>
             ) : (
@@ -102,8 +109,8 @@ export default function ActivitiesList({ items }: { items: Activity[] }) {
                 onClick={() => setCurrentPage(page as number)}
                 className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
                   currentPage === page
-                    ? "bg-primary text-white"
-                    : "hover:bg-bg-secondary text-text-muted"
+                    ? "bg-primary text-primary-foreground"
+                    : "hover:bg-secondary text-muted-foreground"
                 }`}
               >
                 {page}
@@ -114,7 +121,7 @@ export default function ActivitiesList({ items }: { items: Activity[] }) {
           <button
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             disabled={currentPage === totalPages}
-            className="p-2 rounded-lg hover:bg-bg-secondary disabled:opacity-30 disabled:cursor-not-allowed"
+            className="p-2 rounded-lg hover:bg-secondary disabled:opacity-30 disabled:cursor-not-allowed"
           >
             <IoChevronForward className="w-4 h-4" />
           </button>

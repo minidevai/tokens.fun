@@ -9,7 +9,7 @@ export default function TickerBar() {
   const displayStats = [...stats, ...stats, ...stats];
 
   return (
-    <div className="w-full overflow-hidden bg-bg-secondary border-y border-border py-2">
+    <div className="w-full overflow-hidden bg-secondary border-y border-border py-2">
       <div className="animate-ticker flex whitespace-nowrap">
         {displayStats.map((stat, index) => (
           <div key={index} className="flex items-center px-8 space-x-2">

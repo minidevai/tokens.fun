@@ -19,7 +19,7 @@ export default function GeckoTerminal({
   const geckoUrl = `https://www.geckoterminal.com/${network}/pools/${poolAddress}?embed=1&info=0&swaps=0&light_chart=1&chart_type=price&resolution=15m`;
 
   return (
-    <div className="w-full h-full lg:h-[70vh] py-1.5 flex flex-col rounded-[2.25rem] border border-border bg-bg overflow-hidden">
+    <div className="w-full h-full lg:h-[70vh] py-1.5 flex flex-col rounded-[2.25rem] border border-border bg-background overflow-hidden">
       {/* Inner Scrollable Container */}
       <div className="flex-1 p-4 space-y-4">
         {/* Iframe Section */}

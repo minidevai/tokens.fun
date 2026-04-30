@@ -59,22 +59,22 @@ export function ReportIssueModal({ errorDescription = "", trigger }: Props) {
     <Dialog>
       <DialogTrigger asChild>
         {trigger || (
-          <button className="px-4 py-2 text-sm font-medium border border-border rounded-full hover:bg-bg-secondary transition-all">
+          <button className="px-4 py-2 text-sm font-medium border border-border rounded-full hover:bg-secondary transition-all">
             Report an Issue
           </button>
         )}
       </DialogTrigger>
 
-      <DialogContent className="max-w-md bg-bg p-0 overflow-hidden border border-border rounded-[3rem] shadow-2xl flex flex-col">
+      <DialogContent className="max-w-md bg-background p-0 overflow-hidden border border-border rounded-[3rem] shadow-2xl flex flex-col">
         {/* Header Section */}
-        <div className="bg-bg/50 px-8 py-6 border-b border-border-light">
+        <div className="bg-background px-8 py-6 border-b border-border-light">
           <h2 className="text-xl font-bold text-text flex items-center gap-2">
             Report Issue
           </h2>
         </div>
 
         {/* Content Section */}
-        <div className="p-8 space-y-6 bg-bg">
+        <div className="p-8 space-y-6 bg-background">
           {!authenticated ? (
             <div className="text-center space-y-4 py-4">
               <p className="text-text-muted">
@@ -102,7 +102,7 @@ export function ReportIssueModal({ errorDescription = "", trigger }: Props) {
                 <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted ml-1">
                   Wallet Address
                 </label>
-                <div className="px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-xs text-text-subtle font-mono truncate">
+                <div className="px-4 py-3 bg-secondary border border-border rounded-2xl text-xs text-text-subtle font-mono truncate">
                   {walletAddress}
                 </div>
               </div>
@@ -117,7 +117,7 @@ export function ReportIssueModal({ errorDescription = "", trigger }: Props) {
                   placeholder="How can we reach you?"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-4 py-3 bg-bg border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm transition-all"
+                  className="w-full px-4 py-3 bg-background border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm transition-all"
                 />
               </div>
 
@@ -131,7 +131,7 @@ export function ReportIssueModal({ errorDescription = "", trigger }: Props) {
                   rows={3}
                   value={problemDescription}
                   onChange={(e) => setProblemDescription(e.target.value)}
-                  className="w-full px-4 py-3 bg-bg border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm transition-all resize-none"
+                  className="w-full px-4 py-3 bg-background border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm transition-all resize-none"
                 />
               </div>
 

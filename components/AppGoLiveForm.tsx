@@ -191,7 +191,7 @@ export default function AppGoLiveForm({
 
   if (loadingKeys) {
     return (
-      <div className="flex items-center justify-center gap-2 text-sm text-text-muted">
+      <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
         <FaCircleNotch className="animate-spin" /> Loading required keys…
       </div>
     );
@@ -201,17 +201,16 @@ export default function AppGoLiveForm({
     return (
       <div className="text-center">
         <FaCheckCircle className="w-10 h-10 mx-auto text-green-500 mb-3" />
-        <p className="text-sm font-semibold text-text">{appName} is live.</p>
-        <p className="text-xs text-text-muted mt-1">Redirecting…</p>
+        <p className="text-sm font-semibold text-foreground">
+          {appName} is live.
+        </p>
+        <p className="text-xs text-muted-foreground mt-1">Redirecting…</p>
       </div>
     );
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="w-full max-w-lg space-y-4"
-    >
+    <form onSubmit={handleSubmit} className="w-full max-w-lg space-y-4">
       {!isCorrectWallet ? (
         <div className="rounded-2xl border border-yellow-200 bg-yellow-50 p-4 text-xs text-yellow-900">
           Connect the wallet{" "}
@@ -223,24 +222,24 @@ export default function AppGoLiveForm({
       ) : null}
 
       {requiredKeys.length === 0 ? (
-        <div className="rounded-2xl border border-border bg-bg p-4 text-sm text-text-muted">
-          This app doesn't require any external API keys. Submit to deploy
-          it under your own project.
+        <div className="rounded-2xl border border-border bg-background p-4 text-sm text-muted-foreground">
+          This app doesn't require any external API keys. Submit to deploy it
+          under your own project.
         </div>
       ) : (
         requiredKeys.map((k) => (
           <div key={k.envVarName} className="space-y-1.5">
             <label className="block">
-              <span className="text-xs font-medium text-text-muted">
+              <span className="text-xs font-medium text-muted-foreground">
                 {k.displayName}{" "}
                 {k.isPublic ? (
-                  <span className="text-[10px] uppercase tracking-wide text-text-muted">
+                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
                     public
                   </span>
                 ) : null}
               </span>
               {k.description ? (
-                <span className="block text-[10px] text-text-muted mt-0.5">
+                <span className="block text-[10px] text-muted-foreground mt-0.5">
                   {k.description}
                 </span>
               ) : null}
@@ -253,16 +252,14 @@ export default function AppGoLiveForm({
                     [k.envVarName]: e.target.value,
                   }))
                 }
-                className="w-full mt-2 px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm focus:outline-none focus:border-gray-400"
-                placeholder={
-                  k.isPublic ? "public value" : "paste secret value"
-                }
+                className="w-full mt-2 px-4 py-3 rounded-xl border border-border bg-secondary text-foreground text-sm focus:outline-none focus:border-gray-400"
+                placeholder={k.isPublic ? "public value" : "paste secret value"}
                 autoComplete="off"
                 spellCheck={false}
               />
             </label>
             {k.steps?.length ? (
-              <details className="text-[10px] text-text-muted">
+              <details className="text-[10px] text-muted-foreground">
                 <summary className="cursor-pointer">How to get this</summary>
                 <ol className="list-decimal list-inside space-y-0.5 mt-1">
                   {k.steps.map((s, i) => (
@@ -280,7 +277,7 @@ export default function AppGoLiveForm({
       <button
         type="submit"
         disabled={submitting || !isCorrectWallet}
-        className="w-full py-3 rounded-xl bg-text text-bg text-sm font-semibold disabled:opacity-50 transition-opacity flex items-center justify-center gap-2"
+        className="w-full py-3 rounded-full bg-foreground text-background text-sm font-semibold disabled:opacity-50 transition-opacity flex items-center justify-center gap-2"
       >
         {submitting ? (
           <>
@@ -291,7 +288,7 @@ export default function AppGoLiveForm({
         )}
       </button>
 
-      <p className="text-[10px] text-text-muted text-center">
+      <p className="text-[10px] text-muted-foreground text-center">
         Deploy can take a couple of minutes. You'll be redirected to the app
         page once it's live.
       </p>

@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+@layer base {
+  *, ::after, ::before {
+    border-color: var(--color-border);
+  }
+}
+
 body.modal-open {
   overflow: hidden;
 }
@@ -115,6 +121,7 @@ body {
   background: var(--color-background);
   color: var(--color-foreground);
   font-family: var(--font-funnel-display), sans-serif;
+  border-color: var(--color-border);
 }
 
 /* Custom Scrollbar Styles */

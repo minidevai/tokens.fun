@@ -32,7 +32,7 @@ export default function AppCard({ data, className = "" }: Props) {
   return (
     <article
       className={clsx(
-        "group w-full bg-bg border border-border p-6 rounded-[3rem] transition-all duration-300 hover:border-border-hover flex flex-col justify-between min-h-[220px]",
+        "group w-full bg-background border border-border p-6 rounded-[3rem] transition-all duration-300 hover:border-border-hover flex flex-col justify-between min-h-[220px]",
         !isLocked && previewUrl ? "cursor-pointer" : "",
         className,
       )}
@@ -42,7 +42,7 @@ export default function AppCard({ data, className = "" }: Props) {
         {/* Top Section: Identity (Horizontal Layout) */}
         <div className="flex gap-4 mb-5">
           {/* Framed Image */}
-          <div className="relative w-[94px] h-[94px] shrink-0 border border-border rounded-3xl overflow-hidden bg-white group-hover:border-primary/20 transition-colors">
+          <div className="relative w-[94px] h-[94px] shrink-0 border border-border rounded-3xl overflow-hidden bg-background group-hover:border-primary/20 transition-colors">
             {imageUrl ? (
               <img
                 src={imageUrl}
@@ -56,14 +56,14 @@ export default function AppCard({ data, className = "" }: Props) {
 
           <div className="flex flex-col justify-center min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h2 className="text-2xl font-bold text-text truncate">
+              <h2 className="text-2xl font-bold text-foreground truncate">
                 {appName}
               </h2>
             </div>
 
             {/* Description */}
             {description && (
-              <p className="text-gray-500 text-xs mt-1 leading-snug line-clamp-2">
+              <p className="text-muted-foreground text-xs mt-1 leading-snug line-clamp-2">
                 {description}
               </p>
             )}
@@ -88,8 +88,8 @@ export default function AppCard({ data, className = "" }: Props) {
           className={clsx(
             "w-full py-4 rounded-full text-base font-bold transition-all duration-200 flex items-center justify-center gap-2",
             isLocked
-              ? "bg-bg-tertiary text-text-muted cursor-not-allowed"
-              : "bg-primary text-white",
+              ? "bg-gray-100 text-muted-foreground cursor-not-allowed"
+              : "bg-primary text-primary-foreground",
           )}
         >
           {isLocked && (

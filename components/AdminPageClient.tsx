@@ -10,6 +10,7 @@ import { FiGlobe } from "react-icons/fi";
 import { ethers } from "ethers";
 import AdminCard from "@/components/AdminCard";
 import { useDopplerAdmin } from "@/hooks/useDopplerAdmin";
+import ConnectWalletButton from "./ConnectWallet";
 
 interface TokenData {
   name: string;
@@ -168,7 +169,7 @@ export default function AdminPageClient({
     <div className="relative w-full max-w-[1600px] mx-auto">
       {/* Overlay for Unconnected State */}
       {!isConnected && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background backdrop-blur-sm m-5 rounded-3xl pb-10 pointer-events-auto">
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/20 backdrop-blur-sm m-5 pb-10 pointer-events-auto">
           <div className="bg-background p-8 rounded-[3.5rem] border border-border/90 flex flex-col items-center text-center max-w-sm">
             <div className="w-16 h-16 bg-info-50 text-primary rounded-full flex items-center justify-center mb-4">
               <LuWallet size={32} />
@@ -180,12 +181,7 @@ export default function AdminPageClient({
               Connect your wallet to access admin features, claim rewards, and
               manage token settings.
             </p>
-            <button
-              onClick={login}
-              className="px-8 py-3 bg-primary text-white font-semibold rounded-full text-sm hover:bg-green-700 transition-colors w-full flex items-center justify-center gap-2"
-            >
-              <LuWallet size={18} /> Connect Wallet
-            </button>
+            <ConnectWalletButton variant="primary" />
           </div>
         </div>
       )}

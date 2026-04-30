@@ -9,10 +9,10 @@ function TokenomicsRow({ label, value }: TokenomicsRowProps) {
   return (
     <div className="flex items-center justify-between py-2">
       {/* Label */}
-      <span className="text-sm text-text-muted">{label}</span>
+      <span className="text-sm text-muted-foreground">{label}</span>
 
       {/* Value */}
-      <div className="text-sm font-semibold text-text">{value}</div>
+      <div className="text-sm font-semibold text-foreground">{value}</div>
     </div>
   );
 }

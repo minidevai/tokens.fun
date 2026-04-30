@@ -80,7 +80,7 @@ function SocialsButtonInner() {
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="flex items-center justify-between p-3 bg-bg-secondary/40 rounded-3xl border border-border">
+              <div className="flex items-center justify-between p-3 bg-secondary rounded-3xl border border-border">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full flex items-center justify-center">
                     <img
@@ -117,7 +117,7 @@ function SocialsButtonInner() {
                 )}
               </div>
 
-              <div className="flex items-center justify-between p-3 bg-bg-secondary/40 rounded-3xl border border-border">
+              <div className="flex items-center justify-between p-3 bg-secondary rounded-3xl border border-border">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full flex items-center justify-center">
                     <svg

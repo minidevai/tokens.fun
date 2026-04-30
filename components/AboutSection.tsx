@@ -2,12 +2,12 @@ import { IoPersonOutline } from "react-icons/io5";
 
 export default function AboutSection() {
   return (
-    <div className="max-w-5xl mx-auto px-4 py-16 md:py-24 text-text">
+    <div className="max-w-5xl mx-auto px-4 py-16 md:py-24 text-foreground">
       {/* 1. Title and Header Content */}
       <div className="mb-16">
         <div className="flex items-center gap-2 mb-8">
           <div className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></div>
-          <span className="text-xs font-semibold tracking-widest text-text-subtle uppercase">
+          <span className="text-xs font-semibold tracking-widest text-subtle-foreground uppercase">
             About Tokens
           </span>
         </div>
@@ -16,7 +16,7 @@ export default function AboutSection() {
           The home for onchain builders
         </h1>
 
-        <div className="space-y-6 text-lg leading-relaxed text-text-muted max-w-2xl">
+        <div className="space-y-6 text-lg leading-relaxed text-muted-foreground max-w-2xl">
           <p>
             Tokens is a platform where anyone can launch an onchain startup. You
             bring an idea. We generate a working app for free — frontend,
@@ -35,26 +35,26 @@ export default function AboutSection() {
 
       {/* 2. Why We Exist Section */}
       <section className="mb-24">
-        <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
+        <span className="text-xs font-bold text-subtle-foreground uppercase tracking-widest block mb-4">
           Why we exist
         </span>
         <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] mb-5">
           Tokens lack durability.
         </h2>
-        <div className="space-y-6 text-text-muted">
+        <div className="space-y-6 text-muted-foreground">
           <p>
             Crypto gave the world a remarkable tool for capital formation — the
             token. Anyone, anywhere, can launch a token and raise funding from a
             global market. But almost every token launched today has the same
             fatal flaw:{" "}
-            <strong className="text-text font-semibold">
+            <strong className="text-foreground font-semibold">
               there is nothing behind it after launch day.
             </strong>{" "}
             No product. No revenue. No reason to exist beyond speculation.
           </p>
 
           <div className="border-l-2 border-primary pl-6 py-4 my-8">
-            <p className="text-xl font-title text-text">
+            <p className="text-xl font-title text-foreground ">
               Tokens launch, trade, and die. Not because the ideas were bad.
               Because there was no mechanism to turn the idea into something
               real.
@@ -78,30 +78,30 @@ export default function AboutSection() {
 
       {/* 3. How It Works Section */}
       <section className="mb-24">
-        <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
+        <span className="text-xs font-bold text-subtle-foreground uppercase tracking-widest block mb-4">
           How it works
         </span>
         <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] mb-5">
           From idea to an onchain startup
         </h2>
-        <p className="text-text-muted mb-8">
+        <p className="text-muted-foreground mb-8">
           Every launch on Tokens follows the same sequence. You only need to
           show up with an idea — the platform handles everything else.
         </p>
 
         <div className="space-y-0">
           <div className="grid grid-cols-[40px_1fr] gap-4 py-8 border-b border-border">
-            <span className="font-bold text-text-subtle pt-1">01</span>
+            <span className="font-bold text-subtle-foreground pt-1">01</span>
             <div>
-              <h3 className="font-bold text-text mb-2 text-lg">
+              <h3 className="font-bold text-foreground mb-2 text-lg">
                 Create your app
               </h3>
-              <p className="text-text-muted ">
+              <p className="text-muted-foreground ">
                 Choose from pre-built templates — Launchpad, Prediction Market,
                 and more — or apply to{" "}
                 <a
                   href="/founders"
-                  className="text-text font-semibold underline decoration-text-muted underline-offset-4 hover:decoration-text"
+                  className="text-foreground font-semibold underline decoration-text-muted underline-offset-4 hover:decoration-text"
                 >
                   Token Founders
                 </a>{" "}
@@ -112,12 +112,12 @@ export default function AboutSection() {
           </div>
 
           <div className="grid grid-cols-[40px_1fr] gap-4 py-8 border-b border-border">
-            <span className="font-bold text-text-subtle pt-1">02</span>
+            <span className="font-bold text-subtle-foreground pt-1">02</span>
             <div>
-              <h3 className="font-bold text-text mb-2 text-lg">
+              <h3 className="font-bold text-foreground mb-2 text-lg">
                 Launch your token
               </h3>
-              <p className="text-text-muted ">
+              <p className="text-muted-foreground ">
                 A token is created alongside your app. Your community can back
                 you from the moment you go live — buying the token as a signal
                 that they believe in the idea. This is how demand gets validated
@@ -127,12 +127,12 @@ export default function AboutSection() {
           </div>
 
           <div className="grid grid-cols-[40px_1fr] gap-4 py-8 border-b border-border">
-            <span className="font-bold text-text-subtle pt-1">03</span>
+            <span className="font-bold text-subtle-foreground pt-1">03</span>
             <div>
-              <h3 className="font-bold text-text mb-2 text-lg">
+              <h3 className="font-bold text-foreground mb-2 text-lg">
                 Earn from day one
               </h3>
-              <p className="text-text-muted ">
+              <p className="text-muted-foreground ">
                 Two revenue streams are built into every launch: token trading
                 fees every time your token changes hands, and app-level
                 monetisation inside the product itself. Both start earning
@@ -142,10 +142,12 @@ export default function AboutSection() {
           </div>
 
           <div className="grid grid-cols-[40px_1fr] gap-4 py-8 border-b border-border last:border-none">
-            <span className="font-bold text-text-subtle pt-1">04</span>
+            <span className="font-bold text-subtle-foreground pt-1">04</span>
             <div>
-              <h3 className="font-bold text-text mb-2 text-lg">The buyback</h3>
-              <p className="text-text-muted ">
+              <h3 className="font-bold text-foreground mb-2 text-lg">
+                The buyback
+              </h3>
+              <p className="text-muted-foreground ">
                 A percentage of every app's revenue is automatically used to buy
                 back its token on the open market.
               </p>
@@ -161,13 +163,13 @@ export default function AboutSection() {
 
       {/* 5. What Makes Us Different Section */}
       <section className="mb-24">
-        <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
+        <span className="text-xs font-bold text-subtle-foreground uppercase tracking-widest block mb-4">
           What makes us different
         </span>
         <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] mb-5">
           Not a launchpad. A startup platform.
         </h2>
-        <p className="text-text-muted mb-8">
+        <p className="text-muted-foreground mb-8">
           Most platforms in this space help you create a token, list it, and
           find buyers. What happens after is not their problem. Tokens is built
           around a different belief: that a token is only as valuable as the
@@ -202,8 +204,8 @@ export default function AboutSection() {
               className="flex gap-4 items-start py-4 border-b border-border last:border-none"
             >
               <div className="w-1.5 h-1.5 rounded-full bg-primary mt-2 flex-shrink-0"></div>
-              <p className="text-text-muted ">
-                <strong className="text-text font-semibold">
+              <p className="text-muted-foreground ">
+                <strong className="text-foreground font-semibold">
                   {item.title}.
                 </strong>{" "}
                 {item.text}
@@ -217,13 +219,13 @@ export default function AboutSection() {
 
       {/* 6. Vision Section */}
       <section className="mb-24">
-        <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
+        <span className="text-xs font-bold text-subtle-foreground uppercase tracking-widest block mb-4">
           Vision
         </span>
         <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] mb-5">
           Building for the age of abundance
         </h2>
-        <p className="text-text-muted mb-8">
+        <p className="text-muted-foreground mb-8">
           AI has collapsed the cost of building software to near zero. What once
           took a team of ten and months of work can now be done by one person in
           an afternoon. We believe the next decade will produce more software
@@ -233,27 +235,27 @@ export default function AboutSection() {
 
         <div className="space-y-6">
           <div className="flex gap-6 items-start">
-            <span className="font-bold text-text">1</span>
-            <p className="text-text-muted ">
-              <strong className="text-text">
+            <span className="font-bold text-foreground ">1</span>
+            <p className="text-muted-foreground ">
+              <strong className="text-foreground ">
                 Most startups will be built by a small team with a big mission
               </strong>{" "}
               — not a hundred-person org with a war chest.
             </p>
           </div>
           <div className="flex gap-6 items-start">
-            <span className="font-bold text-text">2</span>
-            <p className="text-text-muted ">
-              <strong className="text-text">
+            <span className="font-bold text-foreground ">2</span>
+            <p className="text-muted-foreground ">
+              <strong className="text-foreground ">
                 They will be global from day one
               </strong>{" "}
               — and a crypto-native payments stack will make that possible.
             </p>
           </div>
           <div className="flex gap-6 items-start">
-            <span className="font-bold text-text">3</span>
-            <p className="text-text-muted ">
-              <strong className="text-text">
+            <span className="font-bold text-foreground ">3</span>
+            <p className="text-muted-foreground ">
+              <strong className="text-foreground ">
                 A growing number will be built by creators
               </strong>{" "}
               — founders who lead with ideas, taste, distribution, and speed,
@@ -262,7 +264,7 @@ export default function AboutSection() {
           </div>
         </div>
 
-        <p className="text-text-muted  mt-12">
+        <p className="text-muted-foreground  mt-12">
           We see a future where launching on Tokens is as meaningful as
           launching on Product Hunt was for a generation of web2 founders. Where
           builders from across the world can ship in minutes and have their idea
@@ -270,8 +272,8 @@ export default function AboutSection() {
           revenue-backed tokens become the standard, not the exception.
         </p>
 
-        <p className="text-text-muted  mt-4">
-          <strong className="text-text">
+        <p className="text-muted-foreground  mt-4">
+          <strong className="text-foreground ">
             We are building the infrastructure for that future. One template,
             one builder, one validated idea at a time.
           </strong>
@@ -282,13 +284,13 @@ export default function AboutSection() {
 
       {/* 7. Team Section */}
       <section className="mb-24">
-        <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
+        <span className="text-xs font-bold text-subtle-foreground uppercase tracking-widest block mb-4">
           Team
         </span>
         <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] mb-5">
           The people building it
         </h2>
-        <p className="text-text-muted mb-10">
+        <p className="text-muted-foreground mb-10">
           A small team, a focused mission.
         </p>
 
@@ -326,10 +328,10 @@ export default function AboutSection() {
                   className="w-full h-full object-cover"
                 />
               </div>
-              <p className="font-bold text-text text-base mb-1">
+              <p className="font-bold text-foreground text-base mb-1">
                 {member.name}
               </p>
-              <p className="text-sm text-text-subtle">{member.role}</p>
+              <p className="text-sm text-subtle-foreground">{member.role}</p>
             </div>
           ))}
 
@@ -339,7 +341,9 @@ export default function AboutSection() {
               <IoPersonOutline />
             </div>
             <p className="font-bold text-primary text-sm mb-1">You?</p>
-            <p className="text-xs text-text-subtle mb-3">Marketing and BD</p>
+            <p className="text-xs text-subtle-foreground mb-3">
+              Marketing and BD
+            </p>
             <a
               href="https://jenil.com/hiring"
               target="_blank"
@@ -355,19 +359,19 @@ export default function AboutSection() {
 
       {/* 8. Our Investors Section */}
       <section className="mb-24">
-        <span className="text-xs font-bold text-text-subtle uppercase tracking-widest block mb-4">
+        <span className="text-xs font-bold text-subtle-foreground uppercase tracking-widest block mb-4">
           Our investors
         </span>
         <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] mb-5">
           The people who believed first
         </h2>
-        <p className="text-text-muted mb-8 ">
+        <p className="text-muted-foreground mb-8 ">
           Tokens is backed by investors who believed in this vision from its
           earliest days — many of whom have been on this journey since{" "}
           <a
             href="https://coinvise.co/growth"
             target="_blank"
-            className="text-text font-semibold underline decoration-text-muted hover:decoration-text"
+            className="text-foreground font-semibold underline decoration-text-muted hover:decoration-text"
           >
             Coinvise
           </a>{" "}
@@ -390,21 +394,23 @@ export default function AboutSection() {
               key={inv}
               className="border border-border rounded-xl p-4 flex items-center justify-center bg-[#f7f7f7]/20"
             >
-              <span className="text-xs font-bold text-text-muted">{inv}</span>
+              <span className="text-xs font-bold text-muted-foreground">
+                {inv}
+              </span>
             </div>
           ))}
           <div className="border border-border rounded-xl p-4 flex flex-col items-center justify-center bg-[#f7f7f7]/20 text-center">
-            <span className="text-xs font-bold text-text-muted leading-none">
+            <span className="text-xs font-bold text-muted-foreground leading-none">
               Pioneer
             </span>
-            <span className="text-[9px] text-text-subtle mt-1 uppercase tracking-tighter">
+            <span className="text-[9px] text-subtle-foreground mt-1 uppercase tracking-tighter">
               by Daniel Gross
             </span>
           </div>
         </div>
 
-        <div className="mt-8 bg-bg-secondary p-6 rounded-2xl border border-border/50">
-          <p className="text-text-muted ">
+        <div className="mt-8 bg-secondary p-6 rounded-2xl border border-border/50">
+          <p className="text-muted-foreground ">
             And to the angels and supporters who backed us along the way.
             Building in public means building in front of the people who took a
             chance on you. Everything we do at Tokens is a culmination of our
@@ -412,7 +418,7 @@ export default function AboutSection() {
             <a
               href="https://coinvise.co/growth"
               target="_blank"
-              className="text-text font-semibold underline decoration-text-muted hover:decoration-text"
+              className="text-foreground font-semibold underline decoration-text-muted hover:decoration-text"
             >
               Coinvise
             </a>
@@ -420,7 +426,7 @@ export default function AboutSection() {
             <a
               href="https://earnkit.com"
               target="_blank"
-              className="text-text font-semibold underline decoration-text-muted hover:decoration-text"
+              className="text-foreground font-semibold underline decoration-text-muted hover:decoration-text"
             >
               EarnKit
             </a>
@@ -428,7 +434,7 @@ export default function AboutSection() {
             <a
               href="https://minidev.fun"
               target="_blank"
-              className="text-text font-semibold underline decoration-text-muted hover:decoration-text"
+              className="text-foreground font-semibold underline decoration-text-muted hover:decoration-text"
             >
               Minidev
             </a>
@@ -439,9 +445,9 @@ export default function AboutSection() {
 
       {/* 9. Exit Title */}
       <div className="text-center">
-        <h3 className="text-3xl md:text-5xl font-instrument-serif leading-tight text-text">
+        <h3 className="text-3xl md:text-5xl font-instrument-serif leading-tight text-foreground">
           Today we are tokenizing startups. <br />
-          <span className="text-text-muted italic">
+          <span className="text-muted-foreground italic">
             Eventually, we will tokenize everything.
           </span>
         </h3>

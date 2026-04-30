@@ -78,7 +78,7 @@ export default function BuilderBio({ walletAddress, initialBio }: Props) {
 
   if (!isOwner && bio) {
     return (
-      <p className="text-text-muted text-sm max-w-2xl mt-3 whitespace-pre-wrap">
+      <p className="text-muted-foreground text-sm max-w-2xl mt-3 whitespace-pre-wrap">
         {bio}
       </p>
     );
@@ -94,17 +94,17 @@ export default function BuilderBio({ walletAddress, initialBio }: Props) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="What are you building? Write your vision in a few sentences."
-          className="w-full px-4 py-3 rounded-2xl border border-border bg-bg text-text text-sm placeholder:text-text-muted focus:outline-none focus:border-gray-400 resize-none"
+          className="w-full px-4 py-3 rounded-2xl border border-border bg-background text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:border-gray-400 resize-none"
         />
         <div className="flex items-center justify-between mt-2">
-          <span className="text-[10px] text-text-muted">
+          <span className="text-[10px] text-muted-foreground">
             {draft.length} / {MAX_LEN}
           </span>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={cancel}
-              className="px-4 py-2 rounded-full border border-border text-sm font-medium hover:bg-bg-secondary transition-colors"
+              className="px-4 py-2 rounded-full border border-border text-sm font-medium hover:border-border-hover transition-colors"
             >
               Cancel
             </button>
@@ -112,15 +112,13 @@ export default function BuilderBio({ walletAddress, initialBio }: Props) {
               type="button"
               disabled={saving}
               onClick={() => void save()}
-              className="px-4 py-2 rounded-full bg-text text-bg text-sm font-semibold disabled:opacity-50 transition-opacity"
+              className="px-4 py-2 rounded-full bg-foreground text-background text-sm font-semibold disabled:opacity-50 transition-opacity"
             >
               {saving ? "Saving…" : "Save"}
             </button>
           </div>
         </div>
-        {error ? (
-          <p className="text-xs text-red-500 mt-2">{error}</p>
-        ) : null}
+        {error ? <p className="text-xs text-red-500 mt-2">{error}</p> : null}
       </div>
     );
   }
@@ -128,18 +126,18 @@ export default function BuilderBio({ walletAddress, initialBio }: Props) {
   return (
     <div className="mt-3 max-w-2xl group/bio">
       {bio ? (
-        <p className="text-text-muted text-sm whitespace-pre-wrap inline">
+        <p className="text-muted-foreground text-sm whitespace-pre-wrap inline">
           {bio}
         </p>
       ) : (
-        <p className="text-text-muted text-sm italic inline">
+        <p className="text-muted-foreground text-sm italic inline">
           Add a short description of what you're building.
         </p>
       )}
       <button
         type="button"
         onClick={startEdit}
-        className="ml-2 inline-flex items-center gap-1 text-xs text-text-muted hover:text-text transition-colors"
+        className="ml-2 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
         title={bio ? "Edit bio" : "Add bio"}
       >
         <FiEdit2 className="w-3 h-3" />

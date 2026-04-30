@@ -158,7 +158,7 @@ export default function TokenCard({ data, className = "" }: Props) {
   return (
     <div
       className={clsx(
-        "w-full bg-bg-secondary border border-border rounded-[2.5rem] overflow-hidden",
+        "w-full bg-secondary border border-border rounded-[2.5rem] overflow-hidden",
         className,
       )}
     >
@@ -167,7 +167,7 @@ export default function TokenCard({ data, className = "" }: Props) {
         <div className="flex items-start justify-between gap-4 flex-wrap">
           {/* Left: Token Identity */}
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl border border-border overflow-hidden shrink-0 bg-bg-tertiary">
+            <div className="w-14 h-14 rounded-2xl border border-border overflow-hidden shrink-0 bg-gray-100">
               {tokenImage ? (
                 <img
                   src={tokenImage}
@@ -183,16 +183,16 @@ export default function TokenCard({ data, className = "" }: Props) {
 
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2 md:gap-3">
-                <span className="text-text font-bold text-2xl leading-none">
+                <span className="text-foreground font-bold text-2xl leading-none">
                   {tokenName}
                 </span>
                 {tokenSymbol && (
-                  <span className="bg-bg-tertiary text-text-subtle text-xs font-bold uppercase px-3 h-[38px] flex items-center justify-center rounded-full border border-border">
+                  <span className="bg-gray-100 text-subtle-foreground text-xs font-bold uppercase px-3 h-[38px] flex items-center justify-center rounded-full border border-border">
                     {tokenSymbol}
                   </span>
                 )}
                 {/* Address */}
-                <div className="flex border border-border bg-bg px-3 h-[38px] rounded-full items-center justify-center gap-1.5">
+                <div className="flex border border-border bg-background px-3 h-[38px] rounded-full items-center justify-center gap-1.5">
                   {/* Base Chain Icon */}
                   <svg
                     viewBox="0 0 15 14"
@@ -210,7 +210,7 @@ export default function TokenCard({ data, className = "" }: Props) {
                   </svg>
                   <button
                     onClick={copyAddress}
-                    className="flex items-center gap-1 text-xs text-text-muted hover:text-primary transition-colors"
+                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
                   >
                     {shortAddress}
                     {copied ? (
@@ -228,13 +228,13 @@ export default function TokenCard({ data, className = "" }: Props) {
           <div className="flex items-center gap-5 flex-wrap">
             {stats.map((stat) => (
               <div key={stat.label} className="flex flex-col items-end gap-0.5">
-                <span className="text-[10px] uppercase font-bold tracking-wide text-text-subtle">
+                <span className="text-[10px] uppercase font-bold tracking-wide text-subtle-foreground">
                   {stat.label}
                 </span>
                 <span
                   className={clsx(
                     "text-sm font-bold",
-                    stat.className ?? "text-text",
+                    stat.className ?? "text-foreground",
                   )}
                 >
                   {stat.value}
@@ -257,7 +257,7 @@ export default function TokenCard({ data, className = "" }: Props) {
             <button
               onClick={() => scrollByCard("prev")}
               disabled={!canScrollPrev}
-              className="p-1.5 rounded-full border border-border hover:border-border-hover text-text-muted transition disabled:opacity-60 disabled:cursor-not-allowed bg-bg"
+              className="p-1.5 rounded-full border border-border hover:border-border-hover text-muted-foreground transition disabled:opacity-60 disabled:cursor-not-allowed bg-background"
               aria-label="Previous card"
             >
               <svg width="18" height="18" viewBox="0 0 24 24">
@@ -272,7 +272,7 @@ export default function TokenCard({ data, className = "" }: Props) {
             <button
               onClick={() => scrollByCard("next")}
               disabled={!canScrollNext}
-              className="p-1.5 rounded-full border border-border hover:border-border-hover text-text-muted transition disabled:opacity-60 disabled:cursor-not-allowed bg-bg"
+              className="p-1.5 rounded-full border border-border hover:border-border-hover text-muted-foreground transition disabled:opacity-60 disabled:cursor-not-allowed bg-background"
               aria-label="Next card"
             >
               <svg width="18" height="18" viewBox="0 0 24 24">
@@ -313,8 +313,8 @@ export default function TokenCard({ data, className = "" }: Props) {
         </div>
       ) : (
         <div className="px-6 pb-6 mt-2">
-          <div className="bg-bg border border-border rounded-3xl py-8 text-center">
-            <p className="text-text-muted text-sm">No apps yet</p>
+          <div className="bg-background border border-border rounded-3xl py-8 text-center">
+            <p className="text-muted-foreground text-sm">No apps yet</p>
           </div>
         </div>
       )}

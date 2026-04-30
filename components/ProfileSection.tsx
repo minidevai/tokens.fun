@@ -66,18 +66,18 @@ function SocialsModal({
 
   return (
     <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-bg rounded-[3rem] p-0 w-full max-w-lg border border-border flex flex-col overflow-hidden">
-        <div className="bg-bg px-8 py-6 border-b border-border flex items-center justify-between">
-          <h2 className="text-xl font-bold text-text">Socials</h2>
+      <div className="bg-background rounded-[3rem] p-0 w-full max-w-lg border border-border flex flex-col overflow-hidden">
+        <div className="bg-background px-8 py-6 border-b border-border flex items-center justify-between">
+          <h2 className="text-xl font-bold text-foreground">Socials</h2>
           <IoMdClose
-            className="h-5 w-5 cursor-pointer text-text-muted hover:text-text transition-colors"
+            className="h-5 w-5 cursor-pointer text-muted-foreground hover:text-foreground transition-colors"
             onClick={onClose}
           />
         </div>
 
         <div className="p-8 overflow-y-auto space-y-3">
           {/* Farcaster */}
-          <div className="flex items-center justify-between p-4 bg-bg rounded-3xl border border-border">
+          <div className="flex items-center justify-between p-4 bg-background rounded-3xl border border-border">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-full flex items-center justify-center">
                 <img
@@ -87,8 +87,8 @@ function SocialsModal({
                 />
               </div>
               <div>
-                <p className="text-sm font-medium text-text">Farcaster</p>
-                <p className="text-xs text-text-muted">
+                <p className="text-sm font-medium text-foreground">Farcaster</p>
+                <p className="text-xs text-muted-foreground">
                   {farcasterAccount
                     ? `@${farcasterAccount.username || farcasterAccount.displayName}`
                     : "Not connected"}
@@ -113,9 +113,9 @@ function SocialsModal({
           </div>
 
           {/* X (Twitter) */}
-          <div className="flex items-center justify-between p-4 bg-bg rounded-3xl border border-border">
+          <div className="flex items-center justify-between p-4 bg-background rounded-3xl border border-border">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full flex items-center justify-center text-text">
+              <div className="w-8 h-8 rounded-full flex items-center justify-center text-foreground">
                 <svg
                   className="w-4 h-4"
                   viewBox="0 0 24 24"
@@ -125,8 +125,8 @@ function SocialsModal({
                 </svg>
               </div>
               <div>
-                <p className="text-sm font-medium text-text">X</p>
-                <p className="text-xs text-text-muted">
+                <p className="text-sm font-medium text-foreground">X</p>
+                <p className="text-xs text-muted-foreground">
                   {twitterAccount
                     ? `@${twitterAccount.username}`
                     : "Not connected"}
@@ -146,7 +146,7 @@ function SocialsModal({
             ) : (
               <button
                 onClick={() => linkTwitter()}
-                className="px-4 py-2 text-text bg-bg-tertiary text-xs font-bold rounded-full hover:bg-border transition-colors"
+                className="px-4 py-2 text-foreground bg-gray-100 text-xs font-bold rounded-full hover:bg-border transition-colors"
               >
                 Connect
               </button>
@@ -216,7 +216,7 @@ function ProfileHeader({ profile }: { profile: SocialProfile | null }) {
     <>
       <div className="relative w-full">
         {/* Banner */}
-        <div className="relative h-44 w-full overflow-hidden bg-bg-secondary border-b border-border"></div>
+        <div className="relative h-44 w-full overflow-hidden bg-secondary border-b border-border"></div>
 
         {/* Identity Row */}
         <div className="relative px-6 md:px-10 pb-6">
@@ -224,7 +224,7 @@ function ProfileHeader({ profile }: { profile: SocialProfile | null }) {
             <div className="flex items-end gap-5">
               {/* Avatar Container */}
               <div className="relative -mt-14 shrink-0">
-                <div className="w-24 h-24 md:w-28 md:h-28 rounded-[2.5rem] border-4 border-bg overflow-hidden bg-bg-tertiary flex items-center justify-center relative">
+                <div className="w-24 h-24 md:w-28 md:h-28 rounded-[2.5rem] border-4 border-bg overflow-hidden bg-gray-100 flex items-center justify-center relative">
                   {avatarUrl ? (
                     <img
                       src={avatarUrl}
@@ -260,11 +260,11 @@ function ProfileHeader({ profile }: { profile: SocialProfile | null }) {
               {/* Name + Handle */}
               <div className="pb-1">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <h1 className="text-text text-2xl md:text-3xl font-bold leading-none">
+                  <h1 className="text-foreground text-2xl md:text-3xl font-bold leading-none">
                     {displayName}
                   </h1>
                 </div>
-                <p className="text-text-subtle text-sm mt-1">
+                <p className="text-subtle-foreground text-sm mt-1">
                   {hasSocials ? `@${handle}` : "Wallet Address"}
                 </p>
               </div>
@@ -305,11 +305,11 @@ function ProfileHeader({ profile }: { profile: SocialProfile | null }) {
 function EmptyState() {
   return (
     <div className="flex flex-col items-center justify-center py-12 px-6 text-center">
-      <div className="p-14 rounded-[3rem] border border-border bg-bg-secondary w-full max-w-2xl">
-        <h2 className="text-text text-xl font-bold mb-3">
+      <div className="p-14 rounded-[3rem] border border-border bg-secondary w-full max-w-2xl">
+        <h2 className="text-foreground text-xl font-bold mb-3">
           Launch your onchain app now
         </h2>
-        <p className="text-text-muted text-sm max-w-md mx-auto mb-8 leading-relaxed">
+        <p className="text-muted-foreground text-sm max-w-md mx-auto mb-8 leading-relaxed">
           Bring an idea. We generate a working app — frontend, backend, and
           smart contracts — and create a token alongside it.
         </p>
@@ -332,11 +332,11 @@ function UnauthenticatedState() {
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] py-12 px-6 text-center">
-      <div className="p-14 rounded-[3rem] border border-border bg-bg w-full max-w-lg">
-        <h2 className="text-text text-2xl font-bold mb-3">
+      <div className="p-14 rounded-[3rem] border border-border bg-background w-full max-w-lg">
+        <h2 className="text-foreground text-2xl font-bold mb-3">
           Connect your Wallet
         </h2>
-        <p className="text-text-muted text-sm mb-8 leading-relaxed">
+        <p className="text-muted-foreground text-sm mb-8 leading-relaxed">
           Please connect your wallet to view your profile, manage your deployed
           apps, and get started.
         </p>

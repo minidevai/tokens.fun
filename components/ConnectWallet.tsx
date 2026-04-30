@@ -112,18 +112,24 @@ export default function ConnectWalletButton({
         variant === "primary" ? (
           <button
             onClick={handleConnectClick}
-            className={`w-full rounded-full bg-primary py-3 md:py-4 text-primary-foreground font-bold text-base md:text-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 ${className}`}
+            className={`w-full rounded-full bg-primary py-3 md:py-4 text-primary-foreground font-bold text-base md:text-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${className}`}
           >
             Connect Wallet
           </button>
         ) : (
           <div
-            className={`px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full flex items-center justify-center text-sm md:text-base hover:border-border-hover hover:cursor-pointer ${className}`}
+            className={`px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full flex items-center justify-center text-sm md:text-base hover:border-border-hover cursor-pointer ${className}`}
           >
-            <button onClick={handleConnectClick} className="hidden lg:block">
+            <button
+              onClick={handleConnectClick}
+              className="hidden lg:block cursor-pointer"
+            >
               Connect Wallet
             </button>
-            <button onClick={handleConnectClick} className="block lg:hidden">
+            <button
+              onClick={handleConnectClick}
+              className="block lg:hidden cursor-pointer"
+            >
               Connect
             </button>
           </div>
@@ -133,10 +139,10 @@ export default function ConnectWalletButton({
           {/* Connected Button with Profile Picture and Dropdown Arrow */}
           <button
             onClick={() => setShowDropdown(!showDropdown)}
-            className={`px-3 md:px-4 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border border-border hover:border-border-hover rounded-full flex items-center gap-2 text-sm md:text-base transition-colors ${
+            className={`px-3 md:px-4 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border border-border hover:border-border-hover rounded-full flex items-center gap-2 text-sm md:text-base transition-colors cursor-pointer ${
               variant === "primary"
-                ? "bg-primary text-primary-foreground border-primary w-full justify-center hover:opacity-90"
-                : "hover:border-border-hover"
+                ? "bg-primary text-primary-foreground border-primary w-full justify-center cursor-pointer"
+                : "hover:border-border-hover cursor-pointer"
             } ${className}`}
           >
             {formatAddress(walletAddress)}
@@ -246,7 +252,7 @@ export default function ConnectWalletButton({
 
       {/* TERMS POPUP */}
       {showTermsModal && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-background/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="bg-background rounded-[3rem] p-8 shadow-2xl w-full max-w-lg text-center border border-border">
             <h2 className="text-2xl font-bold mb-6 text-foreground">
               Connect Wallet
@@ -303,7 +309,7 @@ export default function ConnectWalletButton({
                 disabled={!agreed}
                 className={`px-8 py-4 rounded-full font-semibold transition-all ${
                   agreed
-                    ? "bg-primary text-primary-foreground hover:bg-opacity-90"
+                    ? "bg-primary text-primary-foreground cursor-pointer "
                     : "bg-muted text-muted-subtle cursor-not-allowed"
                 }`}
               >

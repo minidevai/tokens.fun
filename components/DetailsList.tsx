@@ -44,14 +44,14 @@ function DetailsRow({ label, value, copyable }: DetailsRowProps) {
   return (
     <div className="flex items-center justify-between py-1">
       {/* Label */}
-      <span className="text-sm text-text-muted">{label}</span>
+      <span className="text-sm text-muted-foreground">{label}</span>
 
       {/* Value */}
       {copyable ? (
         <button
           type="button"
           onClick={handleCopy}
-          className="flex items-center gap-2 text-sm font-semibold text-text hover:text-primary transition-colors group"
+          className="flex items-center gap-2 text-sm font-semibold text-foreground hover:text-primary transition-colors group"
           title="Click to copy"
         >
           <span className="truncate max-w-[140px]">{shortenHash(value)}</span>
@@ -62,7 +62,7 @@ function DetailsRow({ label, value, copyable }: DetailsRowProps) {
           )}
         </button>
       ) : (
-        <span className="text-sm font-semibold text-text truncate max-w-[160px]">
+        <span className="text-sm font-semibold text-foreground truncate max-w-[160px]">
           {value}
         </span>
       )}
