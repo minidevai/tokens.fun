@@ -11,6 +11,7 @@ import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 import { ToastContainer } from "./ToastContainer";
 import { TiArrowRightThick } from "react-icons/ti";
 import { FaDiscord } from "react-icons/fa";
+import ConnectWalletButton from "./ConnectWallet";
 
 const SECTIONS = [
   {
@@ -196,7 +197,8 @@ export default function CreateSection({
   const [importTarget, setImportTarget] = useState<
     "new" | "existing" | "external"
   >("new");
-  const [selectedExistingToken, setSelectedExistingToken] = useState<string>("");
+  const [selectedExistingToken, setSelectedExistingToken] =
+    useState<string>("");
   const [myTokens, setMyTokens] = useState<
     Array<{
       tokenAddress: string;
@@ -705,23 +707,20 @@ export default function CreateSection({
 
     try {
       const authToken = await getAccessToken();
-      const res = await fetch(
-        `/api/v1/coin/${selectedExistingToken}/apps`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-          },
-          body: JSON.stringify({
-            type: "external",
-            name: appName.trim(),
-            url: appUrl.trim(),
-            imageUrl: appIconUrl || undefined,
-            description: appIdea?.trim() || undefined,
-          }),
+      const res = await fetch(`/api/v1/coin/${selectedExistingToken}/apps`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
         },
-      );
+        body: JSON.stringify({
+          type: "external",
+          name: appName.trim(),
+          url: appUrl.trim(),
+          imageUrl: appIconUrl || undefined,
+          description: appIdea?.trim() || undefined,
+        }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setLaunchError(
@@ -1083,27 +1082,30 @@ export default function CreateSection({
   if (!authenticated) {
     return (
       <div className="flex-1 flex items-center justify-center p-6 pt-20">
-        <div className="max-w-md w-full bg-bg border border-border rounded-[2.5rem] p-10 text-center shadow-sm">
+        <div className="max-w-md w-full bg-background border border-border rounded-[2.5rem] p-10 text-center shadow-sm">
           <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
             <IoIosWarning className="w-8 h-8 text-primary" />
           </div>
-          <h3 className="text-xl font-bold text-text mb-2">Wallet Required</h3>
-          <p className="text-sm text-text-muted mb-8">
+          <h3 className="text-xl font-bold text-foreground mb-2">
+            Wallet Required
+          </h3>
+          <p className="text-sm text-muted-foreground mb-8">
             Please connect your wallet to access the token creation suite.
           </p>
-          <button
+          <ConnectWalletButton variant="primary" />
+          {/* <button
             onClick={() => login()}
-            className="w-full py-4 bg-primary text-white rounded-full font-bold shadow-lg hover:bg-primary-hover transition-all active:scale-95"
+            className="w-full py-4 bg-primary text-primary-foreground rounded-full font-bold shadow-lg hover:bg-primary-hover transition-all active:scale-95"
           >
             Connect Wallet
-          </button>
+          </button> */}
         </div>
       </div>
     );
   }
 
   return (
-    <header className="flex-1 flex flex-col items-center bg-bg overflow-y-auto custom-scrollbar relative">
+    <header className="flex-1 flex flex-col items-center bg-background overflow-y-auto custom-scrollbar relative">
       <div className="w-full justify-center">
         {activeSection === "none" ? (
           <div className="w-full flex flex-col items-center pb-20">
@@ -1119,10 +1121,10 @@ export default function CreateSection({
                 }}
               />
               <div className="relative z-10 mt-10 w-full text-center">
-                <h1 className="font-instrument-serif text-4xl sm:text-5xl md:text-6xl text-text">
+                <h1 className="font-instrument-serif text-4xl sm:text-5xl md:text-6xl text-foreground">
                   Launch your onchain startup
                 </h1>
-                <p className="my-5 md:my-6 px-1 text-sm md:text-lg text-text-muted">
+                <p className="my-5 md:my-6 px-1 text-sm md:text-lg text-muted-foreground">
                   Set up your app, connect your socials, configure how you earn,
                   and create your token.
                 </p>
@@ -1136,9 +1138,9 @@ export default function CreateSection({
                     setAppType("Build it for me");
                     setActiveSection("app");
                   }}
-                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-bg-secondary hover:border-border-hover transition-all duration-300"
+                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-secondary hover:border-border-hover transition-all duration-300"
                 >
-                  <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-bg border border-border">
+                  <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-background border border-border">
                     <img
                       src="/images/start_from_scratch_icon.png"
                       alt="Build it for me"
@@ -1146,10 +1148,10 @@ export default function CreateSection({
                     />
                   </div>
                   <div className="max-w-[280px]">
-                    <h4 className="font-bold text-xl text-text transition-colors">
+                    <h4 className="font-bold text-xl text-foreground transition-colors">
                       Build it for me
                     </h4>
-                    <p className="text-sm text-text-muted mt-3 leading-relaxed">
+                    <p className="text-sm text-muted-foreground mt-3 leading-relaxed">
                       Describe your idea or pick a template, we generate your
                       app in minutes. Takes ~5 mins
                     </p>
@@ -1161,9 +1163,9 @@ export default function CreateSection({
                     setAppType("Import my app");
                     setActiveSection("app");
                   }}
-                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-bg-secondary hover:border-border-hover transition-all duration-300"
+                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-secondary hover:border-border-hover transition-all duration-300"
                 >
-                  <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-bg border border-border">
+                  <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-background border border-border">
                     <img
                       src="/images/import_icon.png"
                       alt="Add my app"
@@ -1171,10 +1173,10 @@ export default function CreateSection({
                     />
                   </div>
                   <div className="max-w-[280px]">
-                    <h4 className="font-bold text-xl text-text">
+                    <h4 className="font-bold text-xl text-foreground">
                       + Add my app
                     </h4>
-                    <p className="text-sm text-text-muted mt-3 leading-relaxed">
+                    <p className="text-sm text-muted-foreground mt-3 leading-relaxed">
                       Bring your live app, landing page, or demo and turn it
                       into an onchain startup.
                     </p>
@@ -1200,23 +1202,23 @@ export default function CreateSection({
                     {i !== SECTIONS.length - 1 && (
                       <div className="absolute left-[11px] top-[24px] bottom-0 w-[2px] bg-border group-last:hidden"></div>
                     )}
-                    <div className="relative z-10 flex-shrink-0 flex items-center justify-center w-[24px] h-[24px] rounded-full bg-bg border-2 border-border-light mt-[2px] overflow-hidden">
+                    <div className="relative z-10 flex-shrink-0 flex items-center justify-center w-[24px] h-[24px] rounded-full bg-background border-2 border-border mt-[2px] overflow-hidden">
                       {isCompleted ? (
                         <div className="w-full h-full bg-border flex items-center justify-center">
-                          <IoCheckmarkOutline className="w-3.5 h-3.5 text-text-muted" />
+                          <IoCheckmarkOutline className="w-3.5 h-3.5 text-muted-foreground" />
                         </div>
                       ) : isActive ? (
-                        <div className="w-[8px] h-[8px] rounded-full bg-text-muted" />
+                        <div className="w-[8px] h-[8px] rounded-full bg-muted-foreground" />
                       ) : null}
                     </div>
                     <div className="flex flex-col mt-[4px]">
                       <span
                         className={`text-[12px] font-bold tracking-widest uppercase ${
                           isActive
-                            ? "text-text"
+                            ? "text-foreground"
                             : isCompleted
-                              ? "text-text-muted"
-                              : "text-text-muted/50"
+                              ? "text-muted-foreground"
+                              : "text-muted-foreground/50"
                         }`}
                       >
                         {sec.name}
@@ -1228,7 +1230,7 @@ export default function CreateSection({
             </aside>
 
             {/* Main Form Content */}
-            <main className="flex-1 max-w-3xl bg-bg md:bg-bg-secondary/20 md:border md:border-border rounded-[4rem] md:p-10 w-full md:shadow-sm">
+            <main className="flex-1 max-w-3xl bg-background md:bg-background md:border md:border-border rounded-[4rem] md:p-10 w-full md:shadow-sm">
               {referralCode &&
                 referrerWallet &&
                 !(
@@ -1237,7 +1239,7 @@ export default function CreateSection({
                 ) && (
                   <div className="flex items-center gap-3 p-3 mb-6 bg-primary/5 border border-primary/20 rounded-2xl">
                     <div className="w-2 h-2 bg-primary rounded-full shrink-0" />
-                    <p className="text-sm text-text">
+                    <p className="text-sm text-foreground">
                       Referred by:{" "}
                       <span className="font-medium text-primary">
                         {referralCode}
@@ -1248,8 +1250,10 @@ export default function CreateSection({
               {activeSection === "app" && (
                 <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                   <div className="mb-8">
-                    <h2 className="text-3xl font-bold mb-2 text-text">App</h2>
-                    <p className="text-sm text-text-muted">
+                    <h2 className="text-3xl font-bold mb-2 text-foreground">
+                      App
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
                       Give your startup a name, description, and configure
                       details for: {appType}
                     </p>
@@ -1263,10 +1267,10 @@ export default function CreateSection({
                           className={`group relative h-[180px] flex flex-col items-center text-center gap-4 pt-8 pb-6 rounded-[2rem] select-none border-2 transition-all duration-300 ${
                             buildMethod === "prompt"
                               ? "border-[#34C759]/60 bg-[#34C759]/10"
-                              : "border-border bg-bg-secondary hover:border-border-hover"
+                              : "border-border bg-secondary hover:border-border-hover"
                           }`}
                         >
-                          <div className="w-12 h-12 flex items-center justify-center rounded-2xl bg-bg border border-border">
+                          <div className="w-12 h-12 flex items-center justify-center rounded-2xl bg-background border border-border">
                             <img
                               src="/images/start_from_a_prompt.png"
                               alt="Prompt"
@@ -1274,7 +1278,7 @@ export default function CreateSection({
                             />
                           </div>
                           <div className="max-w-[220px]">
-                            <h4 className="font-bold text-lg text-text">
+                            <h4 className="font-bold text-lg text-foreground">
                               Start from a prompt
                             </h4>
                           </div>
@@ -1284,10 +1288,10 @@ export default function CreateSection({
                           className={`group relative h-[180px] flex flex-col items-center text-center gap-4 pt-8 pb-6 rounded-[2rem] select-none border-2 transition-all duration-300 ${
                             buildMethod === "template"
                               ? "border-[#34C759]/60 bg-[#34C759]/10"
-                              : "border-border bg-bg-secondary hover:border-border-hover"
+                              : "border-border bg-secondary hover:border-border-hover"
                           }`}
                         >
-                          <div className="w-12 h-12 flex items-center justify-center rounded-2xl bg-bg border border-border">
+                          <div className="w-12 h-12 flex items-center justify-center rounded-2xl bg-background border border-border">
                             <img
                               src="/images/start_from_a_template.png"
                               alt="Template"
@@ -1295,7 +1299,7 @@ export default function CreateSection({
                             />
                           </div>
                           <div className="max-w-[220px]">
-                            <h4 className="font-bold text-lg text-text">
+                            <h4 className="font-bold text-lg text-foreground">
                               Start from a template
                             </h4>
                           </div>
@@ -1314,9 +1318,9 @@ export default function CreateSection({
                           placeholder="e.g., My App"
                           value={appName}
                           onChange={(e) => setAppName(e.target.value)}
-                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
+                          className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
                         />
-                        <p className="text-xs text-text-muted/50 mt-1">
+                        <p className="text-xs text-muted-foreground/50 mt-1">
                           Your app&apos;s public name, this will also be the
                           name of your token.
                         </p>
@@ -1326,7 +1330,7 @@ export default function CreateSection({
                         <div className="flex justify-between">
                           <FieldLabel label="Description" required />
                           <span
-                            className={`text-[10px] font-bold ${getWordCount(appIdea) > 25 ? "text-negative" : "text-text-muted"}`}
+                            className={`text-[10px] font-bold ${getWordCount(appIdea) > 25 ? "text-destructive" : "text-muted-foreground"}`}
                           >
                             {getWordCount(appIdea)}/25 words
                           </span>
@@ -1337,9 +1341,9 @@ export default function CreateSection({
                           value={appIdea}
                           onChange={(e) => setAppIdea(e.target.value)}
                           rows={2}
-                          className="w-full px-4 py-3 bg-bg-secondary border border-border focus:ring-1 focus:ring-primary rounded-2xl text-sm outline-none resize-none"
+                          className="w-full px-4 py-3 bg-secondary border border-border focus:ring-1 focus:ring-primary rounded-2xl text-sm outline-none resize-none"
                         />
-                        <p className="text-xs text-text-muted/50 mt-1">
+                        <p className="text-xs text-muted-foreground/50 mt-1">
                           A short description shown on your token page. Tells
                           visitors what your app does.
                         </p>
@@ -1355,17 +1359,19 @@ export default function CreateSection({
                             <FieldLabel label="Category" required />
                             <div
                               onClick={() => setIsCategoryOpen(!isCategoryOpen)}
-                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl cursor-pointer flex justify-between items-center text-sm focus-within:ring-1 focus-within:ring-primary transition-all"
+                              className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl cursor-pointer flex justify-between items-center text-sm focus-within:ring-1 focus-within:ring-primary transition-all"
                             >
                               <span
                                 className={
-                                  category ? "text-text" : "text-text-muted"
+                                  category
+                                    ? "text-foreground"
+                                    : "text-muted-foreground"
                                 }
                               >
                                 {category || "Select a category"}
                               </span>
                               <svg
-                                className={`w-4 h-4 text-text transition-transform ${isCategoryOpen ? "rotate-180" : ""}`}
+                                className={`w-4 h-4 text-foreground transition-transform ${isCategoryOpen ? "rotate-180" : ""}`}
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke="currentColor"
@@ -1379,7 +1385,7 @@ export default function CreateSection({
                               </svg>
                             </div>
                             {isCategoryOpen && (
-                              <div className="absolute top-full mt-2 w-full bg-bg border border-border rounded-2xl shadow-lg z-50 overflow-hidden max-h-60 overflow-y-auto">
+                              <div className="absolute top-full mt-2 w-full bg-background border border-border rounded-2xl shadow-lg z-50 overflow-hidden max-h-60 overflow-y-auto">
                                 {[
                                   "crypto x AI",
                                   "Launchpad",
@@ -1395,7 +1401,7 @@ export default function CreateSection({
                                       setCategory(cat);
                                       setIsCategoryOpen(false);
                                     }}
-                                    className="px-4 py-3 hover:bg-bg-secondary cursor-pointer text-sm text-text"
+                                    className="px-4 py-3 hover:bg-secondary cursor-pointer text-sm text-foreground"
                                   >
                                     {cat}
                                   </div>
@@ -1416,9 +1422,9 @@ export default function CreateSection({
                                 value={appPrompt}
                                 onChange={(e) => setAppPrompt(e.target.value)}
                                 rows={6}
-                                className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none"
+                                className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground resize-none"
                               />
-                              <p className="text-xs text-text-muted/50 mt-1">
+                              <p className="text-xs text-muted-foreground/50 mt-1">
                                 Describe your app in detail without complicated
                                 features. The more specific, the better your app
                                 will be.
@@ -1441,7 +1447,7 @@ export default function CreateSection({
                                     );
                                   }}
                                   maxLength={30}
-                                  className={`w-full px-4 py-3 bg-bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all pr-10 ${
+                                  className={`w-full px-4 py-3 bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all pr-10 ${
                                     customSlug.trim() && slugAvailable === false
                                       ? "border-red-400"
                                       : customSlug.trim() &&
@@ -1451,7 +1457,7 @@ export default function CreateSection({
                                   }`}
                                 />
                                 {slugChecking && (
-                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted text-xs">
+                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
                                     …
                                   </span>
                                 )}
@@ -1473,15 +1479,15 @@ export default function CreateSection({
                                 </p>
                               )}
                               {customSlug.trim() && slugAvailable !== false && (
-                                <p className="text-xs text-text-muted/70 mt-1">
+                                <p className="text-xs text-muted-foreground/70 mt-1">
                                   Your app URL:{" "}
-                                  <span className="text-text font-medium">
+                                  <span className="text-foreground font-medium">
                                     {customSlug.trim()}.minidev.fun
                                   </span>
                                 </p>
                               )}
                               {!customSlug.trim() && (
-                                <p className="text-xs text-text-muted/50 mt-1">
+                                <p className="text-xs text-muted-foreground/50 mt-1">
                                   Leave blank to use the default URL. Must be
                                   unique if set.
                                 </p>
@@ -1516,7 +1522,7 @@ export default function CreateSection({
                                     className={`flex items-center justify-center gap-2 px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
                                       template === temp.name
                                         ? "bg-[#34C759]/10 border-primary text-primary"
-                                        : "bg-bg-secondary border-border text-text-muted"
+                                        : "bg-secondary border-border text-muted-foreground"
                                     }`}
                                   >
                                     <img
@@ -1527,7 +1533,7 @@ export default function CreateSection({
                                     {temp.name}
                                   </button>
                                 ))}
-                                <p className="text-xs text-text-muted/50 mt-1">
+                                <p className="text-xs text-muted-foreground/50 mt-1">
                                   Choose a pre-built app as your starting point,
                                   then customize it for your specific niche or
                                   audience. <br />
@@ -1554,9 +1560,9 @@ export default function CreateSection({
                                       setAppNiche(e.target.value)
                                     }
                                     rows={4}
-                                    className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text resize-none"
+                                    className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground resize-none"
                                   />
-                                  <p className="text-xs text-text-muted/50 mt-1">
+                                  <p className="text-xs text-muted-foreground/50 mt-1">
                                     Describe the specific audience, niche or
                                     industry this app is for.
                                   </p>
@@ -1576,7 +1582,10 @@ export default function CreateSection({
                                 contract address (Clanker / doppler / etc)
                                 via POST /tokens/import, then attach. */}
                           <div className="space-y-1.5">
-                            <FieldLabel label="Where should this app live?" required />
+                            <FieldLabel
+                              label="Where should this app live?"
+                              required
+                            />
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                               <button
                                 type="button"
@@ -1588,10 +1597,12 @@ export default function CreateSection({
                                 className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
                                   importTarget === "new"
                                     ? "bg-[#34C759]/10 border-primary text-primary"
-                                    : "bg-bg-secondary border-border text-text-muted hover:border-border-hover"
+                                    : "bg-secondary border-border text-muted-foreground hover:border-border-hover"
                                 }`}
                               >
-                                <div className="font-semibold">Launch a new token</div>
+                                <div className="font-semibold">
+                                  Launch a new token
+                                </div>
                                 <div className="text-[11px] opacity-80 mt-0.5">
                                   Deploy a fresh coin.
                                 </div>
@@ -1606,10 +1617,12 @@ export default function CreateSection({
                                 className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
                                   importTarget === "existing"
                                     ? "bg-[#34C759]/10 border-primary text-primary"
-                                    : "bg-bg-secondary border-border text-text-muted hover:border-border-hover"
+                                    : "bg-secondary border-border text-muted-foreground hover:border-border-hover"
                                 }`}
                               >
-                                <div className="font-semibold">Your tokens.fun token</div>
+                                <div className="font-semibold">
+                                  Your tokens.fun token
+                                </div>
                                 <div className="text-[11px] opacity-80 mt-0.5">
                                   Pick one you&apos;ve launched here.
                                 </div>
@@ -1623,10 +1636,12 @@ export default function CreateSection({
                                 className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
                                   importTarget === "external"
                                     ? "bg-[#34C759]/10 border-primary text-primary"
-                                    : "bg-bg-secondary border-border text-text-muted hover:border-border-hover"
+                                    : "bg-secondary border-border text-muted-foreground hover:border-border-hover"
                                 }`}
                               >
-                                <div className="font-semibold">Import by address</div>
+                                <div className="font-semibold">
+                                  Import by address
+                                </div>
                                 <div className="text-[11px] opacity-80 mt-0.5">
                                   Clanker, doppler — any Base token.
                                 </div>
@@ -1638,39 +1653,47 @@ export default function CreateSection({
                             <div className="space-y-1.5">
                               <FieldLabel label="Your tokens" required />
                               {loadingMyTokens ? (
-                                <div className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-sm text-text-muted">
+                                <div className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl text-sm text-muted-foreground">
                                   Loading your tokens…
                                 </div>
                               ) : myTokens.length === 0 ? (
-                                <div className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-sm text-text-muted">
-                                  You haven&apos;t launched any tokens yet. Switch to
-                                  &quot;Launch a new token&quot; or &quot;Import by
-                                  address&quot;.
+                                <div className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl text-sm text-muted-foreground">
+                                  You haven&apos;t launched any tokens yet.
+                                  Switch to &quot;Launch a new token&quot; or
+                                  &quot;Import by address&quot;.
                                 </div>
                               ) : (
                                 <select
                                   value={selectedExistingToken}
-                                  onChange={(e) => setSelectedExistingToken(e.target.value)}
-                                  className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl text-sm text-text focus:outline-none focus:border-gray-400"
+                                  onChange={(e) =>
+                                    setSelectedExistingToken(e.target.value)
+                                  }
+                                  className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl text-sm text-foreground focus:outline-none focus:border-gray-400"
                                 >
                                   <option value="">Pick a token…</option>
                                   {myTokens.map((t) => (
-                                    <option key={t.tokenAddress} value={t.tokenAddress}>
+                                    <option
+                                      key={t.tokenAddress}
+                                      value={t.tokenAddress}
+                                    >
                                       {t.name} ({t.symbol})
                                     </option>
                                   ))}
                                 </select>
                               )}
-                              <p className="text-xs text-text-muted/50 mt-1">
-                                The app will be added under this token and show up
-                                on its coin page alongside any existing apps.
+                              <p className="text-xs text-muted-foreground/50 mt-1">
+                                The app will be added under this token and show
+                                up on its coin page alongside any existing apps.
                               </p>
                             </div>
                           )}
 
                           {importTarget === "external" && (
                             <div className="space-y-1.5">
-                              <FieldLabel label="Token contract address" required />
+                              <FieldLabel
+                                label="Token contract address"
+                                required
+                              />
                               <div className="flex gap-2">
                                 <input
                                   type="text"
@@ -1697,13 +1720,15 @@ export default function CreateSection({
                                       setSelectedExistingToken("");
                                     }
                                   }}
-                                  className="flex-1 px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all font-mono"
+                                  className="flex-1 px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
                                 />
                                 <button
                                   type="button"
                                   disabled={
                                     externalLoading ||
-                                    !/^0x[0-9a-fA-F]{40}$/.test(externalAddressInput)
+                                    !/^0x[0-9a-fA-F]{40}$/.test(
+                                      externalAddressInput,
+                                    )
                                   }
                                   onClick={async () => {
                                     setExternalLoading(true);
@@ -1735,7 +1760,9 @@ export default function CreateSection({
                                           }),
                                         },
                                       );
-                                      const data = await res.json().catch(() => ({}));
+                                      const data = await res
+                                        .json()
+                                        .catch(() => ({}));
                                       if (!res.ok) {
                                         // 403 = caller's wallet isn't the on-chain
                                         // deployer. Short, plain message — the
@@ -1744,8 +1771,10 @@ export default function CreateSection({
                                         // explorer if they need it).
                                         if (res.status === 403) {
                                           const label =
-                                            typeof data.name === "string" && data.name
-                                              ? typeof data.symbol === "string" && data.symbol
+                                            typeof data.name === "string" &&
+                                            data.name
+                                              ? typeof data.symbol ===
+                                                  "string" && data.symbol
                                                 ? `${data.name} (${data.symbol})`
                                                 : data.name
                                               : "this token";
@@ -1770,7 +1799,9 @@ export default function CreateSection({
                                         symbol: data.symbol,
                                         imageUrl: data.imageUrl ?? null,
                                       });
-                                      setSelectedExistingToken(data.tokenAddress);
+                                      setSelectedExistingToken(
+                                        data.tokenAddress,
+                                      );
                                     } catch (err) {
                                       setExternalError(
                                         err instanceof Error
@@ -1787,11 +1818,13 @@ export default function CreateSection({
                                 </button>
                               </div>
                               {externalError ? (
-                                <p className="text-xs text-red-500">{externalError}</p>
+                                <p className="text-xs text-red-500">
+                                  {externalError}
+                                </p>
                               ) : null}
                               {externalPreview ? (
                                 <div className="mt-2 flex items-center gap-3 p-3 rounded-2xl border border-primary/40 bg-[#34C759]/5">
-                                  <div className="relative w-10 h-10 rounded-xl overflow-hidden border border-border bg-white shrink-0">
+                                  <div className="relative w-10 h-10 rounded-xl overflow-hidden border border-border bg-background shrink-0">
                                     {externalPreview.imageUrl ? (
                                       // eslint-disable-next-line @next/next/no-img-element
                                       <img
@@ -1804,18 +1837,18 @@ export default function CreateSection({
                                     )}
                                   </div>
                                   <div className="min-w-0 flex-1">
-                                    <div className="text-sm font-semibold text-text truncate">
+                                    <div className="text-sm font-semibold text-foreground truncate">
                                       {externalPreview.name}
                                     </div>
-                                    <div className="text-xs text-text-muted truncate">
+                                    <div className="text-xs text-muted-foreground truncate">
                                       {externalPreview.symbol} · imported
                                     </div>
                                   </div>
                                 </div>
                               ) : null}
-                              <p className="text-xs text-text-muted/50 mt-1">
-                                We&apos;ll fetch the token&apos;s name, ticker and
-                                image from on-chain data (via DexScreener).
+                              <p className="text-xs text-muted-foreground/50 mt-1">
+                                We&apos;ll fetch the token&apos;s name, ticker
+                                and image from on-chain data (via DexScreener).
                               </p>
                             </div>
                           )}
@@ -1823,62 +1856,66 @@ export default function CreateSection({
                           {/* Category only applies when launching a new token — for
                               an attach, the existing token's category is reused. */}
                           {importTarget === "new" && (
-                          <div
-                            className="space-y-1.5 relative"
-                            id="field-category"
-                            tabIndex={-1}
-                          >
-                            <FieldLabel label="Category" required />
                             <div
-                              onClick={() => setIsCategoryOpen(!isCategoryOpen)}
-                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl cursor-pointer flex justify-between items-center text-sm focus-within:ring-1 focus-within:ring-primary transition-all"
+                              className="space-y-1.5 relative"
+                              id="field-category"
+                              tabIndex={-1}
                             >
-                              <span
-                                className={
-                                  category ? "text-text" : "text-text-muted"
+                              <FieldLabel label="Category" required />
+                              <div
+                                onClick={() =>
+                                  setIsCategoryOpen(!isCategoryOpen)
                                 }
+                                className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl cursor-pointer flex justify-between items-center text-sm focus-within:ring-1 focus-within:ring-primary transition-all"
                               >
-                                {category || "Select a category"}
-                              </span>
-                              <svg
-                                className={`w-4 h-4 text-text transition-transform ${isCategoryOpen ? "rotate-180" : ""}`}
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M19 9l-7 7-7-7"
-                                />
-                              </svg>
-                            </div>
-                            {isCategoryOpen && (
-                              <div className="absolute top-full mt-2 w-full bg-bg border border-border rounded-2xl shadow-lg z-50 overflow-hidden max-h-60 overflow-y-auto">
-                                {[
-                                  "crypto x AI",
-                                  "Launchpad",
-                                  "Prediction Market",
-                                  "DeFi",
-                                  "Stablecoin & Payments",
-                                  "Utility",
-                                  "SocialFi",
-                                ].map((cat) => (
-                                  <div
-                                    key={cat}
-                                    onClick={() => {
-                                      setCategory(cat);
-                                      setIsCategoryOpen(false);
-                                    }}
-                                    className="px-4 py-3 hover:bg-bg-secondary cursor-pointer text-sm text-text"
-                                  >
-                                    {cat}
-                                  </div>
-                                ))}
+                                <span
+                                  className={
+                                    category
+                                      ? "text-foreground"
+                                      : "text-muted-foreground"
+                                  }
+                                >
+                                  {category || "Select a category"}
+                                </span>
+                                <svg
+                                  className={`w-4 h-4 text-foreground transition-transform ${isCategoryOpen ? "rotate-180" : ""}`}
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M19 9l-7 7-7-7"
+                                  />
+                                </svg>
                               </div>
-                            )}
-                          </div>
+                              {isCategoryOpen && (
+                                <div className="absolute top-full mt-2 w-full bg-background border border-border rounded-2xl shadow-lg z-50 overflow-hidden max-h-60 overflow-y-auto">
+                                  {[
+                                    "crypto x AI",
+                                    "Launchpad",
+                                    "Prediction Market",
+                                    "DeFi",
+                                    "Stablecoin & Payments",
+                                    "Utility",
+                                    "SocialFi",
+                                  ].map((cat) => (
+                                    <div
+                                      key={cat}
+                                      onClick={() => {
+                                        setCategory(cat);
+                                        setIsCategoryOpen(false);
+                                      }}
+                                      className="px-4 py-3 hover:bg-secondary cursor-pointer text-sm text-foreground"
+                                    >
+                                      {cat}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                           )}
                           <div className="space-y-1.5">
                             <FieldLabel label="App URL" required />
@@ -1888,7 +1925,7 @@ export default function CreateSection({
                               placeholder="https://yourapp.com"
                               value={appUrl}
                               onChange={(e) => setAppUrl(e.target.value)}
-                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
+                              className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
                             />
                           </div>
 
@@ -1899,7 +1936,7 @@ export default function CreateSection({
                               already forwards as imageUrl. */}
                           <div className="space-y-2">
                             <FieldLabel label="App Image" optional />
-                            <div className="flex items-start gap-4 p-4 bg-bg-secondary/40 border border-border border-dashed rounded-2xl">
+                            <div className="flex items-start gap-4 p-4 bg-secondary/40 border border-border border-dashed rounded-2xl">
                               {appIconPreview ? (
                                 <div className="relative flex flex-col items-center gap-1.5 p-1">
                                   <img
@@ -1907,7 +1944,7 @@ export default function CreateSection({
                                     alt="App icon preview"
                                     className="w-20 h-20 rounded-xl object-cover border border-border shadow-sm"
                                   />
-                                  <span className="text-[10px] font-bold text-text-muted uppercase">
+                                  <span className="text-[10px] font-bold text-muted-foreground uppercase">
                                     Preview
                                   </span>
                                 </div>
@@ -1922,10 +1959,10 @@ export default function CreateSection({
                                 />
                                 <label
                                   htmlFor="app-image-upload-import"
-                                  className="w-20 h-20 flex items-center justify-center bg-bg border-2 border-dashed border-border rounded-xl hover:border-primary hover:bg-bg-tertiary transition-colors cursor-pointer"
+                                  className="w-20 h-20 flex items-center justify-center bg-background border-2 border-dashed border-border rounded-xl hover:border-primary transition-colors cursor-pointer"
                                 >
                                   <svg
-                                    className="w-5 h-5 text-text-muted"
+                                    className="w-5 h-5 text-muted-foreground"
                                     fill="none"
                                     stroke="currentColor"
                                     viewBox="0 0 24 24"
@@ -1938,13 +1975,13 @@ export default function CreateSection({
                                     />
                                   </svg>
                                 </label>
-                                <span className="text-[10px] font-bold text-text-muted uppercase">
+                                <span className="text-[10px] font-bold text-muted-foreground uppercase">
                                   Upload
                                 </span>
                               </div>
                             </div>
                             {imageUploading ? (
-                              <span className="text-[10px] text-text-muted animate-pulse">
+                              <span className="text-[10px] text-muted-foreground animate-pulse">
                                 Uploading...
                               </span>
                             ) : null}
@@ -1955,7 +1992,8 @@ export default function CreateSection({
                                   setAppIconPreview("");
                                   setAppIconUrl("");
                                   try {
-                                    const saved = localStorage.getItem(DRAFT_KEY);
+                                    const saved =
+                                      localStorage.getItem(DRAFT_KEY);
                                     if (saved) {
                                       const draft = JSON.parse(saved);
                                       delete draft.appIconUrl;
@@ -1968,12 +2006,12 @@ export default function CreateSection({
                                     /* ignore */
                                   }
                                 }}
-                                className="text-negative text-[10px] font-bold uppercase tracking-widest"
+                                className="text-destructive text-[10px] font-bold uppercase tracking-widest"
                               >
                                 Remove image
                               </button>
                             ) : null}
-                            <p className="text-xs text-text-muted/50">
+                            <p className="text-xs text-muted-foreground/50">
                               Square images look best. We&apos;ll use this as
                               the app icon on cards.
                             </p>
@@ -1999,13 +2037,13 @@ export default function CreateSection({
                               className={`flex items-center justify-center px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
                                 audience === aud
                                   ? "bg-[#34C759]/10 border-primary text-primary"
-                                  : "bg-bg-secondary border-border text-text-muted"
+                                  : "bg-secondary border-border text-muted-foreground"
                               }`}
                             >
                               {aud}
                             </button>
                           ))}
-                          <p className="text-xs text-text-muted/50 mt-1">
+                          <p className="text-xs text-muted-foreground/50 mt-1">
                             Who — or what — will be using your app? This shapes
                             how the experience is built.
                           </p>
@@ -2034,23 +2072,23 @@ export default function CreateSection({
                                     className={`px-4 py-3.5 text-sm font-medium rounded-full border transition-all ${
                                       selectedTheme === theme.id
                                         ? "bg-[#34C759]/10 border-primary text-primary"
-                                        : "bg-bg-secondary border-border text-text-muted"
+                                        : "bg-secondary border-border text-muted-foreground"
                                     }`}
                                   >
                                     {theme.label}
                                   </button>
                                 ))}
                               </div>
-                              <p className="text-xs text-text-muted/50 mt-1">
+                              <p className="text-xs text-muted-foreground/50 mt-1">
                                 Set the visual tone. This is how your app will
                                 feel when people land on it.
                               </p>
                             </div>
 
                             {selectedTheme && THEME_DETAILS[selectedTheme] && (
-                              <div className="flex flex-col sm:flex-row gap-6 p-5 bg-bg-secondary border border-border rounded-2xl items-start sm:items-center">
+                              <div className="flex flex-col sm:flex-row gap-6 p-5 bg-secondary border border-border rounded-2xl items-start sm:items-center">
                                 <div className="flex-1 w-full">
-                                  <span className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3 block">
+                                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3 block">
                                     Color Palette
                                   </span>
                                   <div className="flex w-full h-12 rounded-xl overflow-hidden border border-border shadow-sm">
@@ -2117,12 +2155,12 @@ export default function CreateSection({
                                   </div>
                                 </div>
                                 <div className="w-full sm:w-1/3 border-t sm:border-t-0 sm:border-l border-border pt-4 sm:pt-0 sm:pl-6">
-                                  <span className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3 block">
+                                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3 block">
                                     Font Family
                                   </span>
-                                  <div className="h-12 flex items-center px-4 bg-bg border border-border rounded-xl shadow-sm overflow-hidden">
+                                  <div className="h-12 flex items-center px-4 bg-background border border-border rounded-xl shadow-sm overflow-hidden">
                                     <span
-                                      className="text-sm font-medium text-text truncate"
+                                      className="text-sm font-medium text-foreground truncate"
                                       style={{
                                         fontFamily:
                                           THEME_DETAILS[
@@ -2153,7 +2191,7 @@ export default function CreateSection({
                                     );
                                   }}
                                   maxLength={30}
-                                  className={`w-full px-4 py-3 bg-bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all pr-10 ${
+                                  className={`w-full px-4 py-3 bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all pr-10 ${
                                     customSlug.trim() && slugAvailable === false
                                       ? "border-red-400"
                                       : customSlug.trim() &&
@@ -2163,7 +2201,7 @@ export default function CreateSection({
                                   }`}
                                 />
                                 {slugChecking && (
-                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted text-xs">
+                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
                                     …
                                   </span>
                                 )}
@@ -2185,15 +2223,15 @@ export default function CreateSection({
                                 </p>
                               )}
                               {customSlug.trim() && slugAvailable !== false && (
-                                <p className="text-xs text-text-muted/70 mt-1">
+                                <p className="text-xs text-muted-foreground/70 mt-1">
                                   Your app URL:{" "}
-                                  <span className="text-text font-medium">
+                                  <span className="text-foreground font-medium">
                                     {customSlug.trim()}.minidev.fun
                                   </span>
                                 </p>
                               )}
                               {!customSlug.trim() && (
-                                <p className="text-xs text-text-muted/50 mt-1">
+                                <p className="text-xs text-muted-foreground/50 mt-1">
                                   Leave blank to use the default URL. Must be
                                   unique if set.
                                 </p>
@@ -2244,17 +2282,17 @@ export default function CreateSection({
               {activeSection === "socials" && (
                 <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                   <div className="mb-8">
-                    <h2 className="text-3xl font-bold mb-2 text-text">
+                    <h2 className="text-3xl font-bold mb-2 text-foreground">
                       Socials
                     </h2>
-                    <p className="text-sm text-text-muted">
+                    <p className="text-sm text-muted-foreground">
                       Connect your Twitter/X and any other channels. This is how
                       your early backers will find and follow you.
                     </p>
                   </div>
 
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between p-3 bg-bg-secondary/40 rounded-xl border border-border-light">
+                    <div className="flex items-center justify-between p-3 bg-secondary/40 rounded-2xl border border-border-light">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-full flex items-center justify-center">
                           <img
@@ -2264,10 +2302,10 @@ export default function CreateSection({
                           />
                         </div>
                         <div>
-                          <p className="text-sm font-medium text-text">
+                          <p className="text-sm font-medium text-foreground">
                             Farcaster
                           </p>
-                          <p className="text-xs text-text-muted/60">
+                          <p className="text-xs text-muted-foreground/60">
                             {farcasterAccount
                               ? `@${farcasterAccount.username || farcasterAccount.displayName}`
                               : "Not connected"}
@@ -2277,25 +2315,25 @@ export default function CreateSection({
                       {farcasterAccount ? (
                         <button
                           onClick={() => unlinkFarcaster(farcasterAccount.fid!)}
-                          className="px-4 py-2 text-red-400 text-xs font-bold rounded-full hover:bg-red-400/10 transition-colors"
+                          className="px-4 py-2 text-red-400 text-xs font-bold rounded-full hover:bg-red-400/10 transition-colors cursor-pointer"
                         >
                           Disconnect
                         </button>
                       ) : (
                         <button
                           onClick={() => linkFarcaster()}
-                          className="px-4 py-2 text-purple-600 text-xs font-bold rounded-full hover:bg-purple-600/10 transition-colors"
+                          className="px-4 py-2 text-purple-600 text-xs font-bold rounded-full hover:bg-purple-600/10 transition-colors cursor-pointer"
                         >
                           Connect
                         </button>
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between p-3 bg-bg-secondary/40 rounded-xl border border-border-light">
+                    <div className="flex items-center justify-between p-3 bg-secondary/40 rounded-xl border border-border-light">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-full flex items-center justify-center">
                           <svg
-                            className="w-4 h-4 text-text"
+                            className="w-4 h-4 text-foreground"
                             viewBox="0 0 24 24"
                             fill="currentColor"
                           >
@@ -2303,8 +2341,10 @@ export default function CreateSection({
                           </svg>
                         </div>
                         <div>
-                          <p className="text-sm font-medium text-text">X</p>
-                          <p className="text-xs text-text-muted/60">
+                          <p className="text-sm font-medium text-foreground">
+                            X
+                          </p>
+                          <p className="text-xs text-muted-foreground/60">
                             {twitterAccount
                               ? `@${twitterAccount.username}`
                               : "Not connected"}
@@ -2317,7 +2357,7 @@ export default function CreateSection({
                             twitterAccount.subject &&
                             unlinkTwitter(twitterAccount.subject)
                           }
-                          className="px-4 py-2 text-red-400 text-xs font-bold rounded-full hover:bg-red-400/10 transition-colors"
+                          className="px-4 py-2 text-red-400 text-xs font-bold rounded-full hover:bg-red-400/10 transition-colors cursor-pointer"
                         >
                           Disconnect
                         </button>
@@ -2334,7 +2374,7 @@ export default function CreateSection({
                             );
                             linkTwitter();
                           }}
-                          className="px-4 py-2 text-text text-xs font-bold rounded-full hover:bg-black/10 transition-colors"
+                          className="px-4 py-2 text-foreground text-xs font-bold rounded-full hover:bg-black/10 transition-colors cursor-pointer"
                         >
                           Connect
                         </button>
@@ -2347,10 +2387,10 @@ export default function CreateSection({
               {activeSection === "revenue" && (
                 <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                   <div className="mb-8">
-                    <h2 className="text-3xl font-bold mb-2 text-text">
+                    <h2 className="text-3xl font-bold mb-2 text-foreground">
                       Revenue
                     </h2>
-                    <p className="text-sm text-text-muted">
+                    <p className="text-sm text-muted-foreground">
                       Choose how your app makes money. This is built in, you
                       don't need to set up payments or integrate anything
                       separately.
@@ -2365,53 +2405,53 @@ export default function CreateSection({
                           type="text"
                           readOnly
                           value={creatorWallet}
-                          className="w-full px-4 py-3 bg-bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-text-subtle cursor-not-allowed"
+                          className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed"
                         />
                       </div>
 
                       <div className="space-y-1.5">
                         <FieldLabel label="Liquidity Fee Distribution" />
-                        <p className="text-xs text-text-muted mb-2">
+                        <p className="text-xs text-muted-foreground mb-2">
                           Trading fees are distributed to LP position holders
                           based on the shares below.
                         </p>
                         <div className="space-y-2">
-                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">
+                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-muted-foreground">
                               Creator (you)
                             </span>
-                            <span className="text-sm font-bold text-text">
+                            <span className="text-sm font-bold text-foreground">
                               {referrerWallet ? "80%" : "85%"}
                             </span>
                           </div>
-                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">
+                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-muted-foreground">
                               MINI Buyback
                             </span>
-                            <span className="text-sm font-bold text-text">
+                            <span className="text-sm font-bold text-foreground">
                               10%
                             </span>
                           </div>
                           {referrerWallet && (
-                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-text-muted">
+                            <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
+                              <span className="text-xs text-muted-foreground">
                                 Referrer
                               </span>
-                              <span className="text-sm font-bold text-text">
+                              <span className="text-sm font-bold text-foreground">
                                 5%
                               </span>
                             </div>
                           )}
-                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">
+                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-muted-foreground">
                               Doppler Protocol
                             </span>
-                            <span className="text-sm font-bold text-text">
+                            <span className="text-sm font-bold text-foreground">
                               5%
                             </span>
                           </div>
                         </div>
-                        <p className="text-xs text-text-muted/50 mt-1">
+                        <p className="text-xs text-muted-foreground/50 mt-1">
                           Fee splits are set on-chain at deployment and cannot
                           be changed.
                         </p>
@@ -2419,37 +2459,37 @@ export default function CreateSection({
 
                       <div className="space-y-1.5">
                         <FieldLabel label="App Revenue" />
-                        <p className="text-xs text-text-muted mb-2">
+                        <p className="text-xs text-muted-foreground mb-2">
                           Revenue splits for tokens launched within your
                           launchpad.
                         </p>
                         <div className="space-y-2">
-                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">
+                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-muted-foreground">
                               Token Creator
                             </span>
-                            <span className="text-sm font-bold text-text">
+                            <span className="text-sm font-bold text-foreground">
                               50%
                             </span>
                           </div>
-                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">
+                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-muted-foreground">
                               Launchpad Owner (you)
                             </span>
-                            <span className="text-sm font-bold text-text">
+                            <span className="text-sm font-bold text-foreground">
                               45%
                             </span>
                           </div>
-                          <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-text-muted">
+                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-muted-foreground">
                               Doppler Protocol
                             </span>
-                            <span className="text-sm font-bold text-text">
+                            <span className="text-sm font-bold text-foreground">
                               5%
                             </span>
                           </div>
                         </div>
-                        <p className="text-xs text-text-muted/50 mt-1">
+                        <p className="text-xs text-muted-foreground/50 mt-1">
                           These splits apply to all tokens launched within your
                           launchpad.
                         </p>
@@ -2464,9 +2504,9 @@ export default function CreateSection({
                           placeholder="e.g., 1234567"
                           value={duneQueryIds}
                           onChange={(e) => setDuneQueryIds(e.target.value)}
-                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
+                          className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
                         />
-                        <p className="text-xs text-text-muted/50 mt-1">
+                        <p className="text-xs text-muted-foreground/50 mt-1">
                           The numeric ID from your Dune query URL (e.g.
                           dune.com/queries/<strong>1234567</strong>).{" "}
                           <strong>The query must be set to public.</strong>
@@ -2483,7 +2523,7 @@ export default function CreateSection({
                           placeholder="e.g., revenue_usd"
                           value={duneRevenueColumn}
                           onChange={(e) => setDuneRevenueColumn(e.target.value)}
-                          className={`w-full px-4 py-3 bg-bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all ${
+                          className={`w-full px-4 py-3 bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all ${
                             duneQueryIds.trim() && !duneRevenueColumn.trim()
                               ? "border-red-400"
                               : "border-border"
@@ -2494,7 +2534,7 @@ export default function CreateSection({
                             Required when a Dune Query ID is provided.
                           </p>
                         ) : (
-                          <p className="text-xs text-text-muted/50 mt-1">
+                          <p className="text-xs text-muted-foreground/50 mt-1">
                             The exact column name in your query results that
                             holds the revenue value. Open your Dune query, check
                             the results table, and copy the column header
@@ -2510,13 +2550,14 @@ export default function CreateSection({
 
               {activeSection === "token" &&
                 appType === "Import my app" &&
-                (importTarget === "existing" || importTarget === "external") && (
+                (importTarget === "existing" ||
+                  importTarget === "external") && (
                   <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                     <div className="mb-8">
-                      <h2 className="text-3xl font-bold mb-2 text-text">
+                      <h2 className="text-3xl font-bold mb-2 text-foreground">
                         Token
                       </h2>
-                      <p className="text-sm text-text-muted">
+                      <p className="text-sm text-muted-foreground">
                         {importTarget === "existing"
                           ? "You're attaching this app to a token you already launched on tokens.fun — no new token will be deployed."
                           : "You're attaching this app to the imported token below. Details are pulled on-chain and read-only."}
@@ -2534,7 +2575,7 @@ export default function CreateSection({
                           : externalPreview;
                       if (!picked) {
                         return (
-                          <div className="p-4 rounded-2xl border border-border bg-bg-secondary/40 text-sm text-text-muted">
+                          <div className="p-4 rounded-2xl border border-border bg-secondary/40 text-sm text-muted-foreground">
                             Go back to the App step and pick a token to attach
                             to.
                           </div>
@@ -2542,7 +2583,7 @@ export default function CreateSection({
                       }
                       return (
                         <div className="space-y-4">
-                          <div className="flex items-center gap-4 p-4 rounded-2xl border border-border bg-bg-secondary/40">
+                          <div className="flex items-center gap-4 p-4 rounded-2xl border border-border bg-secondary/40">
                             {picked.imageUrl ? (
                               <img
                                 src={picked.imageUrl}
@@ -2550,21 +2591,21 @@ export default function CreateSection({
                                 className="w-16 h-16 rounded-xl object-cover border border-border"
                               />
                             ) : (
-                              <div className="w-16 h-16 rounded-xl bg-bg-tertiary border border-border flex items-center justify-center text-xs text-text-muted">
+                              <div className="w-16 h-16 rounded-xl border border-border flex items-center justify-center text-xs text-muted-foreground">
                                 No image
                               </div>
                             )}
                             <div className="flex-1 min-w-0">
-                              <p className="text-xs font-bold uppercase tracking-widest text-text-muted">
+                              <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
                                 Token
                               </p>
-                              <p className="text-sm font-bold text-text truncate">
+                              <p className="text-sm font-bold text-foreground truncate">
                                 {picked.name}{" "}
-                                <span className="text-text-muted font-medium">
+                                <span className="text-muted-foreground font-medium">
                                   ({picked.symbol})
                                 </span>
                               </p>
-                              <p className="text-[11px] font-mono text-text-muted truncate">
+                              <p className="text-[11px] text-muted-foreground truncate">
                                 {picked.tokenAddress}
                               </p>
                             </div>
@@ -2576,7 +2617,7 @@ export default function CreateSection({
                                 type="text"
                                 value={picked.name}
                                 readOnly
-                                className="w-full px-4 py-3 bg-bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-text-subtle cursor-not-allowed"
+                                className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed"
                               />
                             </div>
                             <div className="space-y-1.5">
@@ -2585,7 +2626,7 @@ export default function CreateSection({
                                 type="text"
                                 value={picked.symbol}
                                 readOnly
-                                className="w-full px-4 py-3 bg-bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-text-subtle cursor-not-allowed"
+                                className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed"
                               />
                             </div>
                           </div>
@@ -2600,7 +2641,7 @@ export default function CreateSection({
                     )}
 
                     <div className="p-6 rounded-[2rem] border border-[#34C759] space-y-4">
-                      <p className="text-sm text-text leading-relaxed">
+                      <p className="text-sm text-foreground leading-relaxed">
                         <span className="font-bold">
                           <FaDiscord className="inline-block align-middle mb-0.5 mr-1" />{" "}
                           Have any questions or need help?
@@ -2630,7 +2671,7 @@ export default function CreateSection({
                       />
                       <label
                         htmlFor="field-agreedToTerms"
-                        className="text-xs text-text-muted leading-relaxed cursor-pointer"
+                        className="text-xs text-muted-foreground leading-relaxed cursor-pointer"
                       >
                         I have read and agree to the{" "}
                         <a
@@ -2669,613 +2710,620 @@ export default function CreateSection({
                   appType === "Import my app" &&
                   (importTarget === "existing" || importTarget === "external")
                 ) && (
-                <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                  <div className="mb-8">
-                    <h2 className="text-3xl font-bold mb-2 text-text">Token</h2>
-                    <p className="text-sm text-text-muted">
-                      Your token is created alongside your app. Give it a name
-                      and ticker.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <FieldLabel label="Network" required />
-                    <div className="flex flex-wrap gap-2">
-                      {[{ name: "Base", icon: "/images/base.png" }].map(
-                        (net) => (
-                          <button
-                            key={net.name}
-                            onClick={() => setNetwork(net.name)}
-                            className={`flex items-center justify-center gap-2 px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
-                              network === net.name
-                                ? "bg-[#34C759]/10 border-primary text-primary"
-                                : "bg-bg-secondary border-border text-text-muted"
-                            }`}
-                          >
-                            <img src={net.icon} alt="" className="w-4 h-4" />
-                            {net.name}
-                          </button>
-                        ),
-                      )}
+                  <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
+                    <div className="mb-8">
+                      <h2 className="text-3xl font-bold mb-2 text-foreground">
+                        Token
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        Your token is created alongside your app. Give it a name
+                        and ticker.
+                      </p>
                     </div>
-                  </div>
 
-                  <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <FieldLabel label="Token Name" />
-                      <input
-                        type="text"
-                        value={appName}
-                        disabled
-                        placeholder="eg. App Name Token"
-                        className="w-full px-4 py-3 bg-bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-text-subtle cursor-not-allowed"
-                      />
+                      <FieldLabel label="Network" required />
+                      <div className="flex flex-wrap gap-2">
+                        {[{ name: "Base", icon: "/images/base.png" }].map(
+                          (net) => (
+                            <button
+                              key={net.name}
+                              onClick={() => setNetwork(net.name)}
+                              className={`flex items-center justify-center gap-2 px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
+                                network === net.name
+                                  ? "bg-[#34C759]/10 border-primary text-primary"
+                                  : "bg-secondary border-border text-muted-foreground"
+                              }`}
+                            >
+                              <img src={net.icon} alt="" className="w-4 h-4" />
+                              {net.name}
+                            </button>
+                          ),
+                        )}
+                      </div>
                     </div>
-                    <div className="space-y-1.5">
-                      <FieldLabel label="Ticker" required />
-                      <input
-                        id="field-tokenSymbol"
-                        type="text"
-                        placeholder="e.g., MTK"
-                        value={tokenSymbol}
-                        onChange={(e) =>
-                          setTokenSymbol(e.target.value.toUpperCase())
-                        }
-                        className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all"
-                      />
-                    </div>
-                  </div>
 
-                  <div className="space-y-2">
-                    <FieldLabel label="Token Image" />
-                    <div className="flex items-start gap-4 p-4 bg-bg-secondary/40 border border-border border-dashed rounded-2xl">
-                      {/* Generated image option */}
-                      <button
-                        type="button"
-                        onClick={() => setUseGeneratedImage(true)}
-                        className={`relative flex flex-col items-center gap-1.5 group ${
-                          useGeneratedImage
-                            ? "ring-2 ring-primary rounded-2xl p-1"
-                            : "p-1"
-                        }`}
-                      >
-                        <img
-                          src={generatedImageUrl}
-                          alt="Generated preview"
-                          className="w-20 h-20 rounded-xl object-cover border border-border shadow-sm transition-transform group-hover:scale-105"
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <FieldLabel label="Token Name" />
+                        <input
+                          type="text"
+                          value={appName}
+                          disabled
+                          placeholder="eg. App Name Token"
+                          className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed"
                         />
-                        <span className="text-[10px] font-bold text-text-muted uppercase">
-                          Auto
-                        </span>
-                      </button>
+                      </div>
+                      <div className="space-y-1.5">
+                        <FieldLabel label="Ticker" required />
+                        <input
+                          id="field-tokenSymbol"
+                          type="text"
+                          placeholder="e.g., MTK"
+                          value={tokenSymbol}
+                          onChange={(e) =>
+                            setTokenSymbol(e.target.value.toUpperCase())
+                          }
+                          className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
+                        />
+                      </div>
+                    </div>
 
-                      {/* Uploaded image option */}
-                      {appIconPreview && (
+                    <div className="space-y-2">
+                      <FieldLabel label="Token Image" />
+                      <div className="flex items-start gap-4 p-4 bg-secondary/40 border border-border border-dashed rounded-2xl">
+                        {/* Generated image option */}
                         <button
                           type="button"
-                          onClick={() => setUseGeneratedImage(false)}
+                          onClick={() => setUseGeneratedImage(true)}
                           className={`relative flex flex-col items-center gap-1.5 group ${
-                            !useGeneratedImage
+                            useGeneratedImage
                               ? "ring-2 ring-primary rounded-2xl p-1"
                               : "p-1"
                           }`}
                         >
                           <img
-                            src={appIconPreview}
-                            alt="Uploaded preview"
+                            src={generatedImageUrl}
+                            alt="Generated preview"
                             className="w-20 h-20 rounded-xl object-cover border border-border shadow-sm transition-transform group-hover:scale-105"
                           />
-                          <span className="text-[10px] font-bold text-text-muted uppercase">
-                            Yours
+                          <span className="text-[10px] font-bold text-muted-foreground uppercase">
+                            Auto
                           </span>
                         </button>
-                      )}
 
-                      {/* Upload button */}
-                      <div className="flex flex-col items-center gap-1.5">
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleImageChange}
-                          className="hidden"
-                          id="section-upload"
-                        />
-                        <label
-                          htmlFor="section-upload"
-                          className="w-20 h-20 flex items-center justify-center bg-bg border-2 border-dashed border-border rounded-xl hover:border-primary hover:bg-bg-tertiary transition-colors cursor-pointer"
-                        >
-                          <svg
-                            className="w-5 h-5 text-text-muted"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
+                        {/* Uploaded image option */}
+                        {appIconPreview && (
+                          <button
+                            type="button"
+                            onClick={() => setUseGeneratedImage(false)}
+                            className={`relative flex flex-col items-center gap-1.5 group ${
+                              !useGeneratedImage
+                                ? "ring-2 ring-primary rounded-2xl p-1"
+                                : "p-1"
+                            }`}
                           >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M12 4v16m8-8H4"
+                            <img
+                              src={appIconPreview}
+                              alt="Uploaded preview"
+                              className="w-20 h-20 rounded-xl object-cover border border-border shadow-sm transition-transform group-hover:scale-105"
                             />
-                          </svg>
-                        </label>
-                        <span className="text-[10px] font-bold text-text-muted uppercase">
-                          Upload
-                        </span>
+                            <span className="text-[10px] font-bold text-muted-foreground uppercase">
+                              Yours
+                            </span>
+                          </button>
+                        )}
+
+                        {/* Upload button */}
+                        <div className="flex flex-col items-center gap-1.5">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleImageChange}
+                            className="hidden"
+                            id="section-upload"
+                          />
+                          <label
+                            htmlFor="section-upload"
+                            className="w-20 h-20 flex items-center justify-center bg-background border-2 border-dashed border-border rounded-xl hover:border-primary transition-colors cursor-pointer"
+                          >
+                            <svg
+                              className="w-5 h-5 text-muted-foreground"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M12 4v16m8-8H4"
+                              />
+                            </svg>
+                          </label>
+                          <span className="text-[10px] font-bold text-muted-foreground uppercase">
+                            Upload
+                          </span>
+                        </div>
                       </div>
+
+                      {/* Upload status + remove */}
+                      {/* {imageUploading && (
+                        <span className="text-[10px] text-muted-foreground animate-pulse">
+                          Uploading...
+                        </span>
+                      )} */}
+                      {appIconPreview && (
+                        <button
+                          onClick={() => {
+                            setAppIconPreview("");
+                            setAppIconUrl("");
+                            setUseGeneratedImage(true);
+                            // Clear from draft too
+                            try {
+                              const saved = localStorage.getItem(DRAFT_KEY);
+                              if (saved) {
+                                const draft = JSON.parse(saved);
+                                delete draft.appIconUrl;
+                                localStorage.setItem(
+                                  DRAFT_KEY,
+                                  JSON.stringify(draft),
+                                );
+                              }
+                            } catch {
+                              /* ignore */
+                            }
+                          }}
+                          className="text-destructive text-[10px] font-bold uppercase tracking-widest cursor-pointer"
+                        >
+                          Remove uploaded image
+                        </button>
+                      )}
                     </div>
 
-                    {/* Upload status + remove */}
-                    {imageUploading && (
-                      <span className="text-[10px] text-text-muted animate-pulse">
-                        Uploading...
-                      </span>
-                    )}
-                    {appIconPreview && (
-                      <button
-                        onClick={() => {
-                          setAppIconPreview("");
-                          setAppIconUrl("");
-                          setUseGeneratedImage(true);
-                          // Clear from draft too
-                          try {
-                            const saved = localStorage.getItem(DRAFT_KEY);
-                            if (saved) {
-                              const draft = JSON.parse(saved);
-                              delete draft.appIconUrl;
-                              localStorage.setItem(
-                                DRAFT_KEY,
-                                JSON.stringify(draft),
-                              );
-                            }
-                          } catch {
-                            /* ignore */
-                          }
-                        }}
-                        className="text-negative text-[10px] font-bold uppercase tracking-widest"
-                      >
-                        Remove uploaded image
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="space-y-3">
-                    <SectionHeader
-                      title="Token Metadata (optional)"
-                      isOpen={showMetadata}
-                      onToggle={() => setShowMetadata(!showMetadata)}
-                    />
-                    {showMetadata && (
-                      <div className="pt-2">
-                        <div className="grid grid-cols-2 gap-3">
-                          <input
-                            type="url"
-                            placeholder="Website URL"
-                            value={tokenWebsite}
-                            onChange={(e) => setTokenWebsite(e.target.value)}
-                            className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
-                          />
-                          <input
-                            type="url"
-                            placeholder="Twitter/X URL"
-                            value={tokenTwitter}
-                            onChange={(e) => setTokenTwitter(e.target.value)}
-                            className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
-                          />
-                          <input
-                            type="url"
-                            placeholder="Telegram URL"
-                            value={tokenTelegram}
-                            onChange={(e) => setTokenTelegram(e.target.value)}
-                            className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
-                          />
-                          <input
-                            type="url"
-                            placeholder="Farcaster URL"
-                            value={tokenFarcaster}
-                            onChange={(e) => setTokenFarcaster(e.target.value)}
-                            className="px-3 py-2 bg-bg-secondary border border-border rounded-xl text-xs text-text"
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Initial Buy hidden — Doppler has no atomic DevBuy, creators buy via swap modal */}
-
-                    <SectionHeader
-                      title="Token Vesting (optional)"
-                      isOpen={showVesting}
-                      onToggle={() => setShowVesting(!showVesting)}
-                    />
-                    {showVesting && (
-                      <div className="space-y-4 pt-1 animate-in fade-in slide-in-from-top-2">
-                        <div className="grid grid-cols-3 gap-3">
-                          <div className="space-y-1">
-                            <label className="text-xs text-text-muted">
-                              % of Supply
-                            </label>
+                    <div className="space-y-3">
+                      <SectionHeader
+                        title="Token Metadata (optional)"
+                        isOpen={showMetadata}
+                        onToggle={() => setShowMetadata(!showMetadata)}
+                      />
+                      {showMetadata && (
+                        <div className="pt-2">
+                          <div className="grid grid-cols-2 gap-3">
                             <input
-                              type="number"
-                              min={1}
-                              max={100}
-                              placeholder="e.g., 20"
-                              value={vaultPercentage || ""}
-                              onChange={(e) => {
-                                setVaultPercentage(
-                                  parseInt(e.target.value) || 0,
-                                );
-                                setEnableVault(true);
-                              }}
-                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm placeholder:text-text-muted"
+                              type="url"
+                              placeholder="Website URL"
+                              value={tokenWebsite}
+                              onChange={(e) => setTokenWebsite(e.target.value)}
+                              className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
                             />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="text-xs text-text-muted">
-                              Cliff (days)
-                            </label>
                             <input
-                              type="number"
-                              min={1}
-                              max={3650}
-                              placeholder="e.g., 30"
-                              value={vaultLockupDays || ""}
-                              onChange={(e) => {
-                                setVaultLockupDays(
-                                  parseInt(e.target.value) || 0,
-                                );
-                                setEnableVault(true);
-                              }}
-                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm placeholder:text-text-muted"
+                              type="url"
+                              placeholder="Twitter/X URL"
+                              value={tokenTwitter}
+                              onChange={(e) => setTokenTwitter(e.target.value)}
+                              className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
                             />
-                          </div>
-                          <div className="space-y-1">
-                            <label className="text-xs text-text-muted">
-                              Vesting (days)
-                            </label>
                             <input
-                              type="number"
-                              min={0}
-                              max={3650}
-                              placeholder="0"
-                              value={vaultVestingDays || ""}
-                              onChange={(e) => {
-                                setVaultVestingDays(
-                                  parseInt(e.target.value) || 0,
-                                );
-                                setEnableVault(true);
-                              }}
-                              className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl text-sm placeholder:text-text-muted"
+                              type="url"
+                              placeholder="Telegram URL"
+                              value={tokenTelegram}
+                              onChange={(e) => setTokenTelegram(e.target.value)}
+                              className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
+                            />
+                            <input
+                              type="url"
+                              placeholder="Farcaster URL"
+                              value={tokenFarcaster}
+                              onChange={(e) =>
+                                setTokenFarcaster(e.target.value)
+                              }
+                              className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
                             />
                           </div>
                         </div>
-                        <p className="text-xs text-text-muted/50">
-                          Tokens are locked during the cliff period, then unlock
-                          linearly over the vesting period.
-                          {vaultPercentage > 0 && vaultLockupDays > 0 && (
-                            <span className="block mt-1 text-text-muted">
-                              {vaultPercentage}% of supply locked for{" "}
-                              {vaultLockupDays} day cliff
-                              {vaultVestingDays > 0
-                                ? ` + ${vaultVestingDays} day linear vest`
-                                : ""}
-                              .
-                            </span>
-                          )}
-                        </p>
+                      )}
 
-                        {/* Vesting Recipients */}
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <label className="text-xs font-medium text-text">
-                              Recipients
-                            </label>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (vestingRecipients.length === 0) {
-                                  setVestingRecipients([
-                                    {
-                                      address: creatorWallet,
-                                      percentage: vaultPercentage || 0,
-                                    },
-                                  ]);
-                                } else {
-                                  setVestingRecipients([
-                                    ...vestingRecipients,
-                                    { address: "", percentage: 0 },
-                                  ]);
-                                }
-                              }}
-                              className="text-xs text-primary hover:underline"
-                            >
-                              + Add recipient
-                            </button>
-                          </div>
+                      {/* Initial Buy hidden — Doppler has no atomic DevBuy, creators buy via swap modal */}
 
-                          {vestingRecipients.length === 0 && (
-                            <div className="flex items-center justify-between p-3 bg-bg-secondary/40 border border-border rounded-xl">
-                              <span className="text-xs text-text-muted font-mono truncate max-w-[60%]">
-                                {creatorWallet || "Your wallet"}
-                              </span>
-                              <span className="text-sm font-bold text-text">
-                                {vaultPercentage || 0}%
-                              </span>
-                            </div>
-                          )}
-
-                          {vestingRecipients.map((r, i) => (
-                            <div key={i} className="flex items-center gap-2">
+                      <SectionHeader
+                        title="Token Vesting (optional)"
+                        isOpen={showVesting}
+                        onToggle={() => setShowVesting(!showVesting)}
+                      />
+                      {showVesting && (
+                        <div className="space-y-4 pt-1 animate-in fade-in slide-in-from-top-2">
+                          <div className="grid grid-cols-3 gap-3">
+                            <div className="space-y-1">
+                              <label className="text-xs text-muted-foreground">
+                                % of Supply
+                              </label>
                               <input
-                                type="text"
-                                placeholder="0x..."
-                                value={r.address}
+                                type="number"
+                                min={1}
+                                max={100}
+                                placeholder="e.g., 20"
+                                value={vaultPercentage || ""}
                                 onChange={(e) => {
-                                  const updated = [...vestingRecipients];
-                                  updated[i] = {
-                                    ...updated[i],
-                                    address: e.target.value,
-                                  };
-                                  setVestingRecipients(updated);
+                                  setVaultPercentage(
+                                    parseInt(e.target.value) || 0,
+                                  );
+                                  setEnableVault(true);
                                 }}
-                                className="flex-1 px-3 py-2.5 bg-bg-secondary border border-border rounded-xl text-xs font-mono placeholder:text-text-muted"
+                                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground"
                               />
-                              <div className="flex items-center gap-1">
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-xs text-muted-foreground">
+                                Cliff (days)
+                              </label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={3650}
+                                placeholder="e.g., 30"
+                                value={vaultLockupDays || ""}
+                                onChange={(e) => {
+                                  setVaultLockupDays(
+                                    parseInt(e.target.value) || 0,
+                                  );
+                                  setEnableVault(true);
+                                }}
+                                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <label className="text-xs text-muted-foreground">
+                                Vesting (days)
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                max={3650}
+                                placeholder="0"
+                                value={vaultVestingDays || ""}
+                                onChange={(e) => {
+                                  setVaultVestingDays(
+                                    parseInt(e.target.value) || 0,
+                                  );
+                                  setEnableVault(true);
+                                }}
+                                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground"
+                              />
+                            </div>
+                          </div>
+                          <p className="text-xs text-muted-foreground/50">
+                            Tokens are locked during the cliff period, then
+                            unlock linearly over the vesting period.
+                            {vaultPercentage > 0 && vaultLockupDays > 0 && (
+                              <span className="block mt-1 text-muted-foreground">
+                                {vaultPercentage}% of supply locked for{" "}
+                                {vaultLockupDays} day cliff
+                                {vaultVestingDays > 0
+                                  ? ` + ${vaultVestingDays} day linear vest`
+                                  : ""}
+                                .
+                              </span>
+                            )}
+                          </p>
+
+                          {/* Vesting Recipients */}
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-medium text-foreground">
+                                Recipients
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (vestingRecipients.length === 0) {
+                                    setVestingRecipients([
+                                      {
+                                        address: creatorWallet,
+                                        percentage: vaultPercentage || 0,
+                                      },
+                                    ]);
+                                  } else {
+                                    setVestingRecipients([
+                                      ...vestingRecipients,
+                                      { address: "", percentage: 0 },
+                                    ]);
+                                  }
+                                }}
+                                className="text-xs text-primary hover:underline"
+                              >
+                                + Add recipient
+                              </button>
+                            </div>
+
+                            {vestingRecipients.length === 0 && (
+                              <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-xl">
+                                <span className="text-xs text-muted-foreground truncate max-w-[60%]">
+                                  {creatorWallet || "Your wallet"}
+                                </span>
+                                <span className="text-sm font-bold text-foreground">
+                                  {vaultPercentage || 0}%
+                                </span>
+                              </div>
+                            )}
+
+                            {vestingRecipients.map((r, i) => (
+                              <div key={i} className="flex items-center gap-2">
                                 <input
-                                  type="number"
-                                  min={0}
-                                  max={vaultPercentage || 100}
-                                  placeholder="%"
-                                  value={r.percentage || ""}
+                                  type="text"
+                                  placeholder="0x..."
+                                  value={r.address}
                                   onChange={(e) => {
                                     const updated = [...vestingRecipients];
                                     updated[i] = {
                                       ...updated[i],
-                                      percentage:
-                                        parseFloat(e.target.value) || 0,
+                                      address: e.target.value,
                                     };
                                     setVestingRecipients(updated);
                                   }}
-                                  className="w-20 px-3 py-2.5 bg-bg-secondary border border-border rounded-xl text-sm text-center placeholder:text-text-muted"
+                                  className="flex-1 px-3 py-2.5 bg-secondary border border-border rounded-xl text-xs placeholder:text-muted-foreground"
                                 />
-                                <span className="text-xs text-text-muted">
-                                  %
-                                </span>
+                                <div className="flex items-center gap-1">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={vaultPercentage || 100}
+                                    placeholder="%"
+                                    value={r.percentage || ""}
+                                    onChange={(e) => {
+                                      const updated = [...vestingRecipients];
+                                      updated[i] = {
+                                        ...updated[i],
+                                        percentage:
+                                          parseFloat(e.target.value) || 0,
+                                      };
+                                      setVestingRecipients(updated);
+                                    }}
+                                    className="w-20 px-3 py-2.5 bg-secondary border border-border rounded-xl text-sm text-center placeholder:text-muted-foreground"
+                                  />
+                                  <span className="text-xs text-muted-foreground">
+                                    %
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const updated = vestingRecipients.filter(
+                                      (_, idx) => idx !== i,
+                                    );
+                                    setVestingRecipients(updated);
+                                  }}
+                                  className="text-muted-foreground hover:text-red-400 text-xs px-1"
+                                >
+                                  &times;
+                                </button>
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const updated = vestingRecipients.filter(
-                                    (_, idx) => idx !== i,
-                                  );
-                                  setVestingRecipients(updated);
-                                }}
-                                className="text-text-muted hover:text-red-400 text-xs px-1"
-                              >
-                                &times;
-                              </button>
-                            </div>
-                          ))}
+                            ))}
 
-                          {vestingRecipients.length > 0 && (
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="text-text-muted">
-                                Total:{" "}
-                                {vestingRecipients.reduce(
-                                  (s, r) => s + r.percentage,
-                                  0,
-                                )}
-                                % of supply
-                              </span>
-                              {Math.abs(
-                                vestingRecipients.reduce(
-                                  (s, r) => s + r.percentage,
-                                  0,
-                                ) - (vaultPercentage || 0),
-                              ) > 0.5 && (
-                                <span className="text-red-400">
-                                  Must sum to {vaultPercentage || 0}%
+                            {vestingRecipients.length > 0 && (
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="text-muted-foreground">
+                                  Total:{" "}
+                                  {vestingRecipients.reduce(
+                                    (s, r) => s + r.percentage,
+                                    0,
+                                  )}
+                                  % of supply
                                 </span>
-                              )}
-                            </div>
-                          )}
+                                {Math.abs(
+                                  vestingRecipients.reduce(
+                                    (s, r) => s + r.percentage,
+                                    0,
+                                  ) - (vaultPercentage || 0),
+                                ) > 0.5 && (
+                                  <span className="text-red-400">
+                                    Must sum to {vaultPercentage || 0}%
+                                  </span>
+                                )}
+                              </div>
+                            )}
 
-                          <p className="text-xs text-text-muted/50">
-                            Each recipient&apos;s share is a % of total supply.
-                            Must sum to {vaultPercentage || 0}%. Defaults to
-                            your wallet if no recipients are added.
+                            <p className="text-xs text-muted-foreground/50">
+                              Each recipient&apos;s share is a % of total
+                              supply. Must sum to {vaultPercentage || 0}%.
+                              Defaults to your wallet if no recipients are
+                              added.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      <SectionHeader
+                        title="Reward Recipient"
+                        isOpen={showRewards}
+                        onToggle={() => setShowRewards(!showRewards)}
+                      />
+                      {showRewards && (
+                        <div className="space-y-3 pt-1 animate-in fade-in slide-in-from-top-2">
+                          <input
+                            type="text"
+                            placeholder="0x..."
+                            value={rewardAddress}
+                            onChange={(e) => setRewardAddress(e.target.value)}
+                            className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-xs"
+                          />
+                          <p className="text-xs text-muted-foreground/50">
+                            Wallet that receives your share of trading fees
+                            (paid in WETH).
                           </p>
                         </div>
-                      </div>
-                    )}
+                      )}
+                    </div>
 
-                    <SectionHeader
-                      title="Reward Recipient"
-                      isOpen={showRewards}
-                      onToggle={() => setShowRewards(!showRewards)}
-                    />
-                    {showRewards && (
-                      <div className="space-y-3 pt-1 animate-in fade-in slide-in-from-top-2">
-                        <input
-                          type="text"
-                          placeholder="0x..."
-                          value={rewardAddress}
-                          onChange={(e) => setRewardAddress(e.target.value)}
-                          className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-xl text-xs font-mono"
-                        />
-                        <p className="text-xs text-text-muted/50">
-                          Wallet that receives your share of trading fees (paid
-                          in WETH).
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <FieldLabel label="Email" required />
-                    <input
-                      type="email"
-                      id="field-creatorEmail"
-                      placeholder="you@example.com"
-                      value={creatorEmail}
-                      onChange={(e) => setCreatorEmail(e.target.value)}
-                      className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text"
-                    />
-                    <p className="text-xs text-text-muted/50 mt-1">
-                      We&apos;ll send you updates about your app and token
-                      activity.
-                    </p>
-                  </div>
-
-                  <div className="pt-6 border-t border-border-light">
-                    <FieldLabel label="Creator Wallet" />
-                    <input
-                      type="text"
-                      readOnly
-                      value={creatorWallet}
-                      className="w-full px-4 py-3 bg-bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-text-subtle cursor-not-allowed mt-1.5"
-                    />
-                    <p className="text-xs text-text-muted/50 mt-1">
-                      You will receive 40% of trading fees from this token.
-                    </p>
-                  </div>
-
-                  <div className="space-y-4 pt-2">
-                    {/* Referral badge moved to top of form */}
-
-                    {!isCorrectNetwork && (
-                      <div className="flex items-center gap-3 p-4 bg-warning-50 border border-warning-100 rounded-2xl">
-                        <IoIosWarning className="w-5 h-5 text-warning-500 shrink-0" />
-                        <div className="flex-1">
-                          <p className="text-sm font-medium text-warning-700">
-                            Wrong network
-                          </p>
-                          <p className="text-xs text-warning-600">
-                            Please switch to Base to deploy your token.
-                          </p>
-                        </div>
-                        <button
-                          onClick={retrySwitchNetwork}
-                          disabled={isSwitching}
-                          className="px-4 py-2 text-xs font-bold text-warning-700 bg-warning-100 rounded-full hover:bg-warning-500 hover:text-white transition-colors"
-                        >
-                          {isSwitching ? "Switching..." : "Switch"}
-                        </button>
-                      </div>
-                    )}
-
-                    {!farcasterAccount && !twitterAccount && (
-                      <div className="flex items-center gap-2 p-3 bg-warning-50 border border-warning-100 rounded-2xl">
-                        <IoInformationCircle className="w-6 h-6 mt-0.5 shrink-0 text-warning-700" />
-                        <p className="text-sm text-warning-700">
-                          Connect at least one social account (Farcaster or X)
-                          to launch your token.
-                        </p>
-                      </div>
-                    )}
-
-                    {(launchError || deployError) && (
-                      <div className="p-4 bg-error-50 border truncate border-error-100 rounded-2xl">
-                        <p className="text-sm text-error-700">
-                          {launchError || deployError}
-                        </p>
-                      </div>
-                    )}
-
-                    {launching && launchStatus && (
-                      <div className="flex items-center gap-3 p-4 bg-green-50 border border-primary rounded-2xl">
-                        <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin shrink-0" />
-                        <p className="text-sm text-text">{launchStatus}</p>
-                      </div>
-                    )}
-
-                    <div className="p-6 rounded-[2rem] border border-[#34C759] space-y-4">
-                      <p className="text-sm text-text leading-relaxed">
-                        <span className="font-bold">
-                          <FaDiscord className="inline-block align-middle mb-0.5 mr-1" />{" "}
-                          Have any questions or need help?
-                        </span>{" "}
-                        Join our builder community on Discord — get support,
-                        share feedback, and connect with other token creators.{" "}
-                        <a
-                          href="https://community.tokens.fun"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label="Discord community"
-                          className="inline-flex items-center font-bold underline underline-offset-2 decoration-1"
-                        >
-                          Join the community
-                          <TiArrowRightThick className="inline-block ml-1" />
-                        </a>
+                    <div className="space-y-1.5">
+                      <FieldLabel label="Email" required />
+                      <input
+                        type="email"
+                        id="field-creatorEmail"
+                        placeholder="you@example.com"
+                        value={creatorEmail}
+                        onChange={(e) => setCreatorEmail(e.target.value)}
+                        className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
+                      />
+                      <p className="text-xs text-muted-foreground/50 mt-1">
+                        We&apos;ll send you updates about your app and token
+                        activity.
                       </p>
                     </div>
 
-                    <div className="flex items-start gap-3 text-left w-full mt-4">
+                    <div className="pt-6 border-t border-border-light">
+                      <FieldLabel label="Creator Wallet" />
                       <input
-                        id="field-agreedToTerms"
-                        type="checkbox"
-                        checked={agreedToTerms}
-                        onChange={(e) => setAgreedToTerms(e.target.checked)}
-                        className="mt-1 h-4 w-4 accent-primary cursor-pointer shrink-0"
+                        type="text"
+                        readOnly
+                        value={creatorWallet}
+                        className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed mt-1.5"
                       />
-                      <label
-                        htmlFor="field-agreedToTerms"
-                        className="text-xs text-text-muted leading-relaxed cursor-pointer"
-                      >
-                        I have read and agree to the{" "}
-                        <a
-                          href="/token-creator-agreement"
-                          target="_blank"
-                          className="text-primary hover:underline"
-                        >
-                          Token Creator Agreement
-                        </a>{" "}
-                        and{" "}
-                        <a
-                          href="/risk-disclosure"
-                          target="_blank"
-                          className="text-primary hover:underline"
-                        >
-                          Risk Disclosure
-                        </a>
-                        . I understand tokens are high-risk and I may lose my
-                        entire investment.
-                      </label>
+                      <p className="text-xs text-muted-foreground/50 mt-1">
+                        You will receive 40% of trading fees from this token.
+                      </p>
                     </div>
 
-                    <button
-                      onClick={handleLaunch}
-                      disabled={launching}
-                      className={`w-full mt-4 py-4 text-xl bg-primary text-white rounded-full font-bold shadow-lg transition-all hover:bg-primary-hover active:scale-[0.98] ${
-                        !appName ||
-                        !tokenSymbol ||
-                        !appIdea ||
-                        !agreedToTerms ||
-                        !network ||
-                        !creatorEmail ||
-                        !isCorrectNetwork ||
-                        (!farcasterAccount && !twitterAccount) ||
-                        (appType === "Build it for me" &&
-                          buildMethod === "template" &&
-                          (!appPrompt || !template || !audience)) ||
-                        (appType === "Import my app" && !appUrl)
-                          ? "opacity-50"
-                          : ""
-                      }`}
-                    >
-                      {launching
-                        ? deployTxHash
-                          ? "Confirming..."
-                          : "Deploying..."
-                        : "Launch"}
-                    </button>
+                    <div className="space-y-4 pt-2">
+                      {/* Referral badge moved to top of form */}
+
+                      {!isCorrectNetwork && (
+                        <div className="flex items-center gap-3 p-4 bg-warning-50 border border-warning-100 rounded-2xl">
+                          <IoIosWarning className="w-5 h-5 text-warning-500 shrink-0" />
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-warning-700">
+                              Wrong network
+                            </p>
+                            <p className="text-xs text-warning-600">
+                              Please switch to Base to deploy your token.
+                            </p>
+                          </div>
+                          <button
+                            onClick={retrySwitchNetwork}
+                            disabled={isSwitching}
+                            className="px-4 py-2 text-xs font-bold text-warning-700 bg-warning-100 rounded-full hover:bg-warning-500 hover:text-white transition-colors"
+                          >
+                            {isSwitching ? "Switching..." : "Switch"}
+                          </button>
+                        </div>
+                      )}
+
+                      {!farcasterAccount && !twitterAccount && (
+                        <div className="flex items-center gap-2 p-3 bg-warning-50 border border-warning-100 rounded-2xl">
+                          <IoInformationCircle className="w-6 h-6 mt-0.5 shrink-0 text-warning-700" />
+                          <p className="text-sm text-warning-700">
+                            Connect at least one social account (Farcaster or X)
+                            to launch your token.
+                          </p>
+                        </div>
+                      )}
+
+                      {(launchError || deployError) && (
+                        <div className="p-4 bg-error-50 border truncate border-error-100 rounded-2xl">
+                          <p className="text-sm text-error-700">
+                            {launchError || deployError}
+                          </p>
+                        </div>
+                      )}
+
+                      {launching && launchStatus && (
+                        <div className="flex items-center gap-3 p-4 bg-green-50 border border-primary rounded-2xl">
+                          <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin shrink-0" />
+                          <p className="text-sm text-foreground">
+                            {launchStatus}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="p-6 rounded-[2rem] border border-[#34C759] space-y-4">
+                        <p className="text-sm text-foreground leading-relaxed">
+                          <span className="font-bold">
+                            <FaDiscord className="inline-block align-middle mb-0.5 mr-1" />{" "}
+                            Have any questions or need help?
+                          </span>{" "}
+                          Join our builder community on Discord — get support,
+                          share feedback, and connect with other token creators.{" "}
+                          <a
+                            href="https://community.tokens.fun"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="Discord community"
+                            className="inline-flex items-center font-bold underline underline-offset-2 decoration-1"
+                          >
+                            Join the community
+                            <TiArrowRightThick className="inline-block ml-1" />
+                          </a>
+                        </p>
+                      </div>
+
+                      <div className="flex items-start gap-3 text-left w-full mt-4">
+                        <input
+                          id="field-agreedToTerms"
+                          type="checkbox"
+                          checked={agreedToTerms}
+                          onChange={(e) => setAgreedToTerms(e.target.checked)}
+                          className="mt-1 h-4 w-4 accent-primary cursor-pointer shrink-0"
+                        />
+                        <label
+                          htmlFor="field-agreedToTerms"
+                          className="text-xs text-muted-foreground leading-relaxed cursor-pointer"
+                        >
+                          I have read and agree to the{" "}
+                          <a
+                            href="/token-creator-agreement"
+                            target="_blank"
+                            className="text-primary hover:underline"
+                          >
+                            Token Creator Agreement
+                          </a>{" "}
+                          and{" "}
+                          <a
+                            href="/risk-disclosure"
+                            target="_blank"
+                            className="text-primary hover:underline"
+                          >
+                            Risk Disclosure
+                          </a>
+                          . I understand tokens are high-risk and I may lose my
+                          entire investment.
+                        </label>
+                      </div>
+
+                      <button
+                        onClick={handleLaunch}
+                        disabled={launching}
+                        className={`w-full mt-4 py-4 text-xl bg-primary text-primary-foreground rounded-full font-bold transition-all cursor-pointer ${
+                          !appName ||
+                          !tokenSymbol ||
+                          !appIdea ||
+                          !agreedToTerms ||
+                          !network ||
+                          !creatorEmail ||
+                          !isCorrectNetwork ||
+                          (!farcasterAccount && !twitterAccount) ||
+                          (appType === "Build it for me" &&
+                            buildMethod === "template" &&
+                            (!appPrompt || !template || !audience)) ||
+                          (appType === "Import my app" && !appUrl)
+                            ? "opacity-50"
+                            : ""
+                        }`}
+                      >
+                        {launching
+                          ? deployTxHash
+                            ? "Confirming..."
+                            : "Deploying..."
+                          : "Launch"}
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
               {/* Back and Next Controls */}
               <div className="flex justify-between items-center mt-12 pt-6 border-t border-border">
                 <button
                   onClick={handleBack}
-                  className="flex items-center gap-2 text-text hover:text-primary transition-colors text-sm font-medium px-4 py-2 -ml-4"
+                  className="flex items-center gap-2 text-foreground hover:text-primary transition-colors text-sm font-medium px-4 py-2 -ml-4 cursor-pointer"
                 >
                   <svg
                     className="w-4 h-4"
@@ -3298,8 +3346,8 @@ export default function CreateSection({
                     onClick={handleNext}
                     className={`flex items-center gap-2 transition-colors text-sm font-medium px-4 py-2 -mr-4 cursor-pointer ${
                       !canProceed()
-                        ? "opacity-50 text-text hover:text-text"
-                        : "text-text hover:text-primary"
+                        ? "opacity-50 text-foreground hover:text-foreground"
+                        : "text-foreground hover:text-primary"
                     }`}
                   >
                     Next
