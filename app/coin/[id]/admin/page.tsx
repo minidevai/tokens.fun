@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { IoArrowBack } from "react-icons/io5";
 import { LuRefreshCw } from "react-icons/lu";
-import Navbar from "@/components/NavBar";
+import Navbar from "@/components/layout/NavBar";
 import { notFound } from "next/navigation";
-import Footer from "@/components/Footer";
-import AdminPageClient from "@/components/AdminPageClient";
+import Footer from "@/components/layout/Footer";
+import AdminPageClient from "@/components/admin/AdminPageClient";
 import ManageAppsSection from "@/components/admin/ManageAppsSection";
 import { Metadata } from "next";
 import { getTokenWithUserByAddress } from "@/lib/server/token-read-model";

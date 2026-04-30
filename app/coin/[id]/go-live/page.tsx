@@ -286,7 +286,7 @@ function GoLiveForm({
         </div>
         <button
           onClick={() => router.push(`/coin/${contractAddress}`)}
-          className="text-sm text-muted-foreground hover:text-foreground underline transition-colors"
+          className="text-sm text-muted-foreground hover:text-foreground underline transition-colors cursor-pointer"
         >
           Back to token page
         </button>

@@ -50,18 +50,18 @@ export default async function AppGoLivePage({ params }: Props) {
   const isBuilding = app.minidevBuildStatus === "building";
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col">
+    <div className="min-h-screen bg-background flex flex-col">
       <div className="px-5 pt-5 pb-4 border-b border-border flex items-center gap-4">
         <Link href={`/app/${app.id}`}>
-          <button className="font-normal text-text bg-bg border rounded-full px-4 h-9 inline-flex items-center gap-1.5 hover:border-border-hover transition-colors text-sm">
+          <button className="font-normal text-foreground bg-background border rounded-full px-4 h-9 inline-flex items-center gap-1.5 hover:border-border-hover transition-colors text-sm cursor-pointer">
             <IoArrowBack className="w-4 h-4" /> Back
           </button>
         </Link>
         <div>
-          <h1 className="text-base font-bold text-text leading-tight">
+          <h1 className="text-base font-bold text-foreground leading-tight">
             Go Live — {app.name}
           </h1>
-          <p className="text-xs text-text-muted">
+          <p className="text-xs text-muted-foreground">
             Swap platform preview keys for your own so {app.name} runs under
             your credentials.
           </p>
@@ -71,40 +71,40 @@ export default async function AppGoLivePage({ params }: Props) {
       <div className="flex-1 flex items-center justify-center px-5 py-12">
         {isExternal ? (
           <div className="text-center max-w-sm">
-            <p className="text-sm text-text-muted mb-4">
-              This is an external app — go-live only applies to apps built
-              with minidev. Keep managing {app.name} wherever you deployed it.
+            <p className="text-sm text-muted-foreground mb-4">
+              This is an external app — go-live only applies to apps built with
+              minidev. Keep managing {app.name} wherever you deployed it.
             </p>
             <Link
               href={`/coin/${token.tokenAddress}/admin`}
-              className="text-sm underline text-text-muted hover:text-text"
+              className="text-sm underline text-muted-foreground hover:text-foreground"
             >
               Back to admin
             </Link>
           </div>
         ) : missingProjectId ? (
           <div className="text-center max-w-sm">
-            <p className="text-sm text-text-muted mb-4">
+            <p className="text-sm text-muted-foreground mb-4">
               {app.name} hasn't finished its initial build yet. Wait for the
               preview to be ready before going live.
             </p>
             <Link
               href={`/app/${app.id}`}
-              className="text-sm underline text-text-muted hover:text-text"
+              className="text-sm underline text-muted-foreground hover:text-foreground"
             >
               Back to app
             </Link>
           </div>
         ) : isBuilding ? (
           <div className="text-center max-w-sm">
-            <p className="text-sm text-text-muted mb-4">
+            <p className="text-sm text-muted-foreground mb-4">
               {app.name} is still building. Wait for the preview to finish
               before submitting keys — the Go Live form will unlock once the
               build is ready.
             </p>
             <Link
               href={`/app/${app.id}`}
-              className="text-sm underline text-text-muted hover:text-text"
+              className="text-sm underline text-muted-foreground hover:text-foreground"
             >
               Back to app
             </Link>
