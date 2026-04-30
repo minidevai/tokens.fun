@@ -32,7 +32,7 @@ export default function Header() {
             >
               Launch your onchain startup
             </h1>
-            <p className="my-4 lg:my-5 px-1 text-sm md:text-lg text-text-muted">
+            <p className="my-4 lg:my-5 px-1 text-sm md:text-lg text-muted-foreground">
               Launch a token for your app.
             </p>
             <div className="w-full flex justify-center items-center gap-4">
@@ -45,7 +45,7 @@ export default function Header() {
               <Link
                 href="/create?mode=import"
                 className="
-                  inline-flex bg-primary border border-primary text-bg font-semibold text-lg rounded-full
+                  inline-flex bg-primary border border-primary text-primary-foreground font-semibold text-lg rounded-full
                   py-3 md:py-4 px-8 md:px-10
                 "
               >
@@ -57,7 +57,7 @@ export default function Header() {
               <Link
                 href="/create?mode=import"
                 className="
-                  inline-flex bg-bg text-text border border-border hover:border-border-hover font-semibold text-lg rounded-full
+                  inline-flex bg-background text-foreground border border-border hover:border-border-hover font-semibold text-lg rounded-full
                   py-3 md:py-4 px-8 md:px-10
                 "
               >

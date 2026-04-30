@@ -86,7 +86,10 @@ async function fetchBuilder(walletAddressLower: string) {
 
   // 3. Pull all token_apps rows for these tokens in one query.
   const tokenAddressesLower = tokens.map((t) => t.tokenAddress.toLowerCase());
-  const appsByTokenLower = new Map<string, Array<typeof tokenApps.$inferSelect>>();
+  const appsByTokenLower = new Map<
+    string,
+    Array<typeof tokenApps.$inferSelect>
+  >();
   try {
     const appRows = await db
       .select()
@@ -180,7 +183,8 @@ export default async function BuilderProfilePage({ params }: Props) {
         builderHref: `/profile/${walletAddress}`,
       };
 
-      const apps = appsByTokenLower?.get(token.tokenAddress.toLowerCase()) ?? [];
+      const apps =
+        appsByTokenLower?.get(token.tokenAddress.toLowerCase()) ?? [];
 
       if (apps.length === 0) {
         return [
@@ -236,7 +240,7 @@ export default async function BuilderProfilePage({ params }: Props) {
       <main className="w-full flex flex-col items-center pb-24">
         <div className="w-full max-w-7xl px-4 lg:px-6 pt-4">
           <Link href="/">
-            <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-border-hover">
+            <button className="font-normal text-foreground bg-background border border-border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-border-hover">
               <IoArrowBack /> Back
             </button>
           </Link>
@@ -255,13 +259,13 @@ export default async function BuilderProfilePage({ params }: Props) {
               ) : null}
             </div>
             <div className="min-w-0">
-              <h1 className="text-3xl md:text-4xl font-bold font-title text-text truncate">
+              <h1 className="text-3xl md:text-4xl font-bold font-title text-foreground truncate">
                 {headerHandle}
               </h1>
-              <p className="text-sm text-text-muted mt-1 font-mono">
+              <p className="text-sm text-muted-foreground mt-1 font-mono">
                 {shortAddr(walletAddress)}
               </p>
-              <p className="text-sm text-text-muted mt-1">
+              <p className="text-sm text-muted-foreground mt-1">
                 {cards.length === 0
                   ? "No apps yet"
                   : `${cards.length} app${cards.length === 1 ? "" : "s"} across ${tokens.length} token${tokens.length === 1 ? "" : "s"}`}
@@ -279,7 +283,7 @@ export default async function BuilderProfilePage({ params }: Props) {
 
         {cards.length > 0 ? (
           <section className="w-full max-w-7xl px-4 lg:px-6">
-            <h2 className="text-xl md:text-2xl font-bold font-title text-text mb-6">
+            <h2 className="text-xl md:text-2xl font-bold font-title text-foreground mb-6">
               Apps
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -291,7 +295,7 @@ export default async function BuilderProfilePage({ params }: Props) {
             </div>
           </section>
         ) : (
-          <section className="w-full max-w-7xl px-4 lg:px-6 text-center py-16 text-text-muted text-sm">
+          <section className="w-full max-w-7xl px-4 lg:px-6 text-center py-16 text-muted-foreground text-sm">
             This builder hasn't published any apps yet.
           </section>
         )}

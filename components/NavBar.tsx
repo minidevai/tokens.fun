@@ -6,7 +6,6 @@ import { HiOutlineBars2 } from "react-icons/hi2";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-
 import CreateButton from "./CreateButton";
 import AboutButton from "./AboutButton";
 import FoundersButton from "./FoundersButton";
@@ -39,7 +38,7 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
   const toggleMenu = () => setIsMenuOpen((open) => !open);
 
   return (
-    <nav className="sticky bg-bg border-b top-0 z-40">
+    <nav className="sticky bg-background border-b border-border top-0 z-40">
       <div className="w-full mx-auto px-2 sm:px-4 lg:px-4">
         <div className="flex items-center h-16 lg:h-[12vh] justify-between">
           <div className="relative lg:mb-1.5 flex-shrink-0">
@@ -104,7 +103,7 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
       />
 
       <div
-        className={`fixed top-0 right-0 h-full w-[100%] bg-bg border-l z-50 transform transition-transform duration-300 ease-in-out lg:hidden shadow-2xl ${
+        className={`fixed top-0 right-0 h-full w-[100%] bg-background border-l z-50 transform transition-transform duration-300 ease-in-out lg:hidden shadow-2xl ${
           isMenuOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >

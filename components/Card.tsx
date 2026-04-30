@@ -106,7 +106,7 @@ export default React.memo(function Card({
   return (
     <article
       className={clsx(
-        "group w-full bg-bg border border-border p-6 rounded-[3rem] transition-all duration-300 hover:border-border-hover flex flex-col justify-between min-h-[280px] cursor-pointer",
+        "group w-full bg-card border border-border p-6 rounded-[3rem] transition-all duration-300 hover:border-border-hover flex flex-col justify-between min-h-[280px] cursor-pointer",
         className,
       )}
       onClick={navigate}
@@ -139,11 +139,11 @@ export default React.memo(function Card({
 
           <div className="flex flex-col justify-center min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h2 className="text-2xl font-bold text-text truncate">
+              <h2 className="text-2xl font-bold text-foreground truncate">
                 {appName}
               </h2>
               {symbol && (
-                <span className="flex gap-1 bg-gray-100 uppercase text-gray-600 border border-gray-200 px-2 py-1 text-xs font-bold rounded-full">
+                <span className="flex gap-1 bg-accent uppercase text-muted-foreground border border-border px-2 py-1 text-xs font-bold rounded-full">
                   {/* Ticker pill shows the LINKED TOKEN's own image (which
                       is fixed regardless of the app being displayed) so
                       viewers can identify the backing coin visually.
@@ -162,13 +162,13 @@ export default React.memo(function Card({
                 </span>
               )}
             </div>
-            {/* <h2 className="text-sm font-bold text-text-muted truncate">
+            {/* <h2 className="text-sm font-bold text-muted-foreground truncate">
               {appName}
             </h2> */}
 
             {/* Description Styled like MyAppsCard */}
             {description && (
-              <p className="text-gray-500 text-xs mt-1 leading-snug line-clamp-2">
+              <p className="text-muted-foreground text-xs mt-1 leading-snug line-clamp-2">
                 {description}
               </p>
             )}
@@ -192,7 +192,7 @@ export default React.memo(function Card({
                   e.stopPropagation();
                   copyToClipboard(tokenAddress!);
                 }}
-                className="flex items-center pt-0.5 gap-1 text-[11px] text-text-muted hover:text-primary transition-colors"
+                className="flex items-center pt-0.5 gap-1 text-[11px] text-muted-foreground hover:text-primary transition-colors"
               >
                 {shortenAddress(tokenAddress || "0x000...")}
                 {copiedContract ? (
@@ -224,8 +224,8 @@ export default React.memo(function Card({
                     "bg-gradient-to-br from-green-400 via-green-500 to-green-700 bg-clip-text text-transparent font-bold",
                   stat.id === "24h△" || stat.label.includes("%")
                     ? getPriceChangeNum(stat.value) >= 0
-                      ? "text-emerald-500"
-                      : "text-red-500"
+                      ? "text-success"
+                      : "text-destructive"
                     : "text-gray-900",
                 )}
               >
@@ -304,9 +304,9 @@ export default React.memo(function Card({
 
                     <div className="invisible opacity-0 group-hover/creator:visible group-hover/creator:opacity-100 absolute -bottom-16 right-full pr-2 mb-2 z-10 transition-all duration-300">
                       {hasFarcaster ? (
-                        <div className="w-64 p-2 bg-bg border-2 border-border rounded-[1.5rem]">
+                        <div className="w-64 p-2 bg-background border-2 border-border rounded-[1.5rem]">
                           <div className="flex flex-col gap-2">
-                            <div className="flex items-center gap-3 p-3 rounded-xl border border-border bg-bg-secondary">
+                            <div className="flex items-center gap-3 p-3 rounded-xl border border-border bg-secondary">
                               <div className="h-12 w-12 overflow-hidden rounded-full border border-border">
                                 {displayAvatar ? (
                                   <img
@@ -323,7 +323,7 @@ export default React.memo(function Card({
                                 )}
                               </div>
                               <div className="min-w-0">
-                                <p className="text-sm font-bold text-text truncate">
+                                <p className="text-sm font-bold text-foreground truncate">
                                   @{creatorFarcasterUsername}
                                 </p>
                                 <p className="text-[10px] text-purple-500 font-semibold uppercase tracking-wider">
@@ -332,7 +332,7 @@ export default React.memo(function Card({
                               </div>
                             </div>
                             <div className="flex flex-col items-center text-center px-1">
-                              <p className="text-xs font-bold text-text">
+                              <p className="text-xs font-bold text-foreground">
                                 @{creatorFarcasterUsername}
                               </p>
                               <a
@@ -347,7 +347,7 @@ export default React.memo(function Card({
                           </div>
                         </div>
                       ) : (
-                        <div className="w-48 p-4 bg-bg border-2 border-border rounded-xl">
+                        <div className="w-48 p-4 bg-background border-2 border-border rounded-xl">
                           <div className="flex flex-col items-center text-center gap-1.5">
                             <div className="h-10 w-10 overflow-hidden rounded-full border border-border">
                               <img
@@ -356,7 +356,7 @@ export default React.memo(function Card({
                                 alt="pfp"
                               />
                             </div>
-                            <p className="text-xs font-bold text-text">
+                            <p className="text-xs font-bold text-foreground">
                               @{creatorTwitterHandle}
                             </p>
                             <a
@@ -370,7 +370,7 @@ export default React.memo(function Card({
                           </div>
                         </div>
                       )}
-                      <div className="absolute bottom-16 right-1 w-2 h-2 bg-bg border-t-2 border-r-2 border-border rotate-45"></div>
+                      <div className="absolute bottom-16 right-1 w-2 h-2 bg-background border-t-2 border-r-2 border-border rotate-45"></div>
                     </div>
                   </div>
                 )}

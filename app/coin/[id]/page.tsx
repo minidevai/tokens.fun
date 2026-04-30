@@ -140,7 +140,7 @@ export default async function CoinPage({ params }: Props) {
   const heroPreviewUrl =
     primaryApp?.minidevBuildStatus === "building"
       ? undefined
-      : primaryApp?.url ?? token.minidevPreviewUrl ?? undefined;
+      : (primaryApp?.url ?? token.minidevPreviewUrl ?? undefined);
   const heroBuildStatus =
     primaryApp?.minidevBuildStatus || token.minidevBuildStatus || undefined;
 
@@ -153,10 +153,8 @@ export default async function CoinPage({ params }: Props) {
   const tokenDescription = token.description || `${token.symbol} token`;
   const creatorAvatar =
     social?.avatarUrl || user?.avatarUrl || token.imageUrl || undefined;
-  const farcasterAvatar =
-    social?.farcaster?.avatarUrl || creatorAvatar;
-  const twitterAvatar =
-    social?.twitter?.avatarUrl || creatorAvatar;
+  const farcasterAvatar = social?.farcaster?.avatarUrl || creatorAvatar;
+  const twitterAvatar = social?.twitter?.avatarUrl || creatorAvatar;
   const displayHandle =
     token.creatorFarcasterUsername ||
     token.creatorTwitterHandle ||
@@ -211,17 +209,15 @@ export default async function CoinPage({ params }: Props) {
     symbol: token.symbol,
     pair: "WETH",
     supply: token.totalSupply || "100000000000000000000000000000",
-    deployedAt: (
-      token.deployedAt ||
-      token.createdAt
-    ).toISOString(),
+    deployedAt: (token.deployedAt || token.createdAt).toISOString(),
     devBuyEthAmount: token.devBuyEthAmount,
     vaultPercentage:
       token.vaultPercentage !== null && token.vaultPercentage !== undefined
         ? String(token.vaultPercentage)
         : null,
     vaultLockupDays:
-      token.vaultLockupSeconds !== null && token.vaultLockupSeconds !== undefined
+      token.vaultLockupSeconds !== null &&
+      token.vaultLockupSeconds !== undefined
         ? String(Math.floor(token.vaultLockupSeconds / 86400))
         : null,
     deployerAddress: token.deployerAddress,
@@ -236,15 +232,15 @@ export default async function CoinPage({ params }: Props) {
     user:
       user || creatorAvatar
         ? {
-          pfp_url: creatorAvatar,
-          username:
-            token.creatorFarcasterUsername ||
-            token.creatorTwitterHandle ||
-            user?.displayName ||
-            undefined,
-          display_name: user?.displayName || undefined,
-        }
-      : undefined,
+            pfp_url: creatorAvatar,
+            username:
+              token.creatorFarcasterUsername ||
+              token.creatorTwitterHandle ||
+              user?.displayName ||
+              undefined,
+            display_name: user?.displayName || undefined,
+          }
+        : undefined,
     market: {
       marketCap: market.marketCap,
       volume24h: market.volume24h,
@@ -258,13 +254,13 @@ export default async function CoinPage({ params }: Props) {
 
       <div className="flex justify-between px-2.5 md:px-5 pt-3 flex-shrink-0">
         <Link href="/">
-          <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-border-hover">
+          <button className="font-normal text-foreground bg-background border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-border-hover">
             <IoArrowBack /> Back
           </button>
         </Link>
         {id.toLowerCase() !== DOPPLER_CONTRACTS.MINI.toLowerCase() && (
           <Link href={`/coin/${id}/admin`}>
-            <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-border-hover">
+            <button className="font-normal text-foreground bg-background border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-border-hover">
               Admin <FiArrowUpRight />
             </button>
           </Link>

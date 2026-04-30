@@ -223,10 +223,7 @@ async function getLeaderboardTokens(
           })
           .from(tokenApps)
           .where(
-            inArray(
-              sql`lower(${tokenApps.tokenAddress})`,
-              tokenAddressesLower,
-            ),
+            inArray(sql`lower(${tokenApps.tokenAddress})`, tokenAddressesLower),
           )
           .orderBy(
             sql`${tokenApps.isPrimary} DESC`,
@@ -248,7 +245,10 @@ async function getLeaderboardTokens(
 
     // Deduplicate social fetches across the 100 tokens
     const socialCache = new Map<string, Promise<any>>();
-    const getSocial = (fc: string | null | undefined, tw: string | null | undefined) => {
+    const getSocial = (
+      fc: string | null | undefined,
+      tw: string | null | undefined,
+    ) => {
       const key = `${fc || ""}|${tw || ""}`;
       if (key === "|") return Promise.resolve(null);
       if (!socialCache.has(key)) socialCache.set(key, getSocialProfile(fc, tw));
@@ -259,19 +259,19 @@ async function getLeaderboardTokens(
       rows.map(async (row) => {
         const social = await getSocial(
           row.token.creatorFarcasterUsername,
-          row.token.creatorTwitterHandle
+          row.token.creatorTwitterHandle,
         );
 
-        const mcap    = parseFloat(row.token.cachedMarketCap     || "0");
-        const vol     = parseFloat(row.token.cachedVolume24h     || "0");
-        const change  = parseFloat(row.token.cachedPriceChange24h || "0");
+        const mcap = parseFloat(row.token.cachedMarketCap || "0");
+        const vol = parseFloat(row.token.cachedVolume24h || "0");
+        const change = parseFloat(row.token.cachedPriceChange24h || "0");
         const miniAddress = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
         const isMini = row.token.tokenAddress.toLowerCase() === miniAddress;
         const liveRev = row.token.tokenAdmin
           ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0)
           : 0;
         const revenue = isMini
-          ? (liveRev || parseFloat(row.token.duneRevenueCached || "0"))
+          ? liveRev || parseFloat(row.token.duneRevenueCached || "0")
           : parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
 
         const avatar =
@@ -301,9 +301,8 @@ async function getLeaderboardTokens(
           revenue,
         };
 
-        const apps = appsByTokenLower.get(
-          row.token.tokenAddress.toLowerCase(),
-        ) ?? [];
+        const apps =
+          appsByTokenLower.get(row.token.tokenAddress.toLowerCase()) ?? [];
 
         if (apps.length === 0) {
           return [
@@ -327,7 +326,7 @@ async function getLeaderboardTokens(
           creator,
           ...metrics,
         }));
-      })
+      }),
     );
 
     return leaderboardRows.flat();
@@ -447,8 +446,8 @@ export default async function Home() {
         row.token.creatorFarcasterUsername,
         row.token.creatorTwitterHandle,
       );
-      const mcap   = parseFloat(row.token.cachedMarketCap      || "0");
-      const vol    = parseFloat(row.token.cachedVolume24h      || "0");
+      const mcap = parseFloat(row.token.cachedMarketCap || "0");
+      const vol = parseFloat(row.token.cachedVolume24h || "0");
       const change = parseFloat(row.token.cachedPriceChange24h || "0");
       const liveRevenue = row.token.tokenAdmin
         ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0)
@@ -462,31 +461,41 @@ export default async function Home() {
 
       const creatorAvatar =
         social?.farcaster?.avatarUrl ||
-        social?.twitter?.avatarUrl   ||
-        row.user?.avatarUrl           ||
+        social?.twitter?.avatarUrl ||
+        row.user?.avatarUrl ||
         undefined;
       const displayHandle =
         row.token.creatorFarcasterUsername ||
-        row.token.creatorTwitterHandle     || "";
+        row.token.creatorTwitterHandle ||
+        "";
 
       const sharedFields = {
-        position:     0,
-        symbol:       row.token.symbol || "TOKEN",
+        position: 0,
+        symbol: row.token.symbol || "TOKEN",
         tokenAddress: row.token.tokenAddress,
-        poolAddress:  row.token.poolId || undefined,
+        poolAddress: row.token.poolId || undefined,
         authorHandle: displayHandle,
         authorAvatar: creatorAvatar,
         stats: [
-          { id: "mktcap",  label: "Market Cap",  value: formatMoney(mcap) },
-          { id: "24h",     label: "Volume",       value: formatMoney(vol) },
-          { id: "24h△",    label: "24h Change",  value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%` },
-          { id: "revenue", label: "Revenue",      value: revenue > 0 ? formatMoney(revenue) : "$0" },
+          { id: "mktcap", label: "Market Cap", value: formatMoney(mcap) },
+          { id: "24h", label: "Volume", value: formatMoney(vol) },
+          {
+            id: "24h△",
+            label: "24h Change",
+            value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
+          },
+          {
+            id: "revenue",
+            label: "Revenue",
+            value: revenue > 0 ? formatMoney(revenue) : "$0",
+          },
         ],
-        creatorFarcasterUsername: row.token.creatorFarcasterUsername || undefined,
-        creatorTwitterHandle:     row.token.creatorTwitterHandle     || undefined,
+        creatorFarcasterUsername:
+          row.token.creatorFarcasterUsername || undefined,
+        creatorTwitterHandle: row.token.creatorTwitterHandle || undefined,
         creatorAvatar,
         farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
-        twitterAvatarUrl:   social?.twitter?.avatarUrl   || creatorAvatar,
+        twitterAvatarUrl: social?.twitter?.avatarUrl || creatorAvatar,
         // Builder avatars on featured cards link to our own profile page,
         // not to Farcaster/Twitter. Keyed by tokenAdmin so public profiles
         // can be linked even when the builder hasn't connected socials.
@@ -495,9 +504,9 @@ export default async function Home() {
           : undefined,
       };
 
-      const apps = featuredAppsByTokenLower.get(
-        row.token.tokenAddress.toLowerCase(),
-      ) ?? [];
+      const apps =
+        featuredAppsByTokenLower.get(row.token.tokenAddress.toLowerCase()) ??
+        [];
 
       // No apps yet → render a single legacy-synthetic card keyed to the
       // token. Click goes to /coin/[tokenAddress] (the token overview).
@@ -505,9 +514,9 @@ export default async function Home() {
         return [
           {
             ...sharedFields,
-            id:          row.token.tokenAddress,
-            appName:     row.token.name   || "Unknown Token",
-            tokenImage:  row.token.imageUrl || undefined,
+            id: row.token.tokenAddress,
+            appName: row.token.name || "Unknown Token",
+            tokenImage: row.token.imageUrl || undefined,
             description: row.token.description || "Deployed with Minidev",
           } as CardData,
         ];
@@ -521,14 +530,12 @@ export default async function Home() {
       // card icon is the app's image.
       return apps.map<CardData>((app) => ({
         ...sharedFields,
-        id:          app.id,
-        appName:     app.name,
-        tokenImage:  app.imageUrl || row.token.imageUrl || undefined,
+        id: app.id,
+        appName: app.name,
+        tokenImage: app.imageUrl || row.token.imageUrl || undefined,
         linkedTokenImage: row.token.imageUrl || undefined,
         description:
-          app.description ||
-          row.token.description ||
-          "Deployed with Minidev",
+          app.description || row.token.description || "Deployed with Minidev",
         href: `/app/${app.id}`,
       }));
     }),
@@ -543,7 +550,6 @@ export default async function Home() {
     (c) => c.tokenAddress?.toLowerCase() !== miniAddress.toLowerCase(),
   );
   const featuredTokens = [...miniCards, ...otherCards];
-
 
   return (
     <div className="min-h-screen w-full">
@@ -564,10 +570,10 @@ export default async function Home() {
         <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
           <CountdownOverlay>
             <LeaderboardClient
-                tokensByVolume={tokensByVolume}
-                tokensByMarketCap={tokensByMarketCap}
-                tokensByRevenue={tokensByRevenue}
-              />
+              tokensByVolume={tokensByVolume}
+              tokensByMarketCap={tokensByMarketCap}
+              tokensByRevenue={tokensByRevenue}
+            />
           </CountdownOverlay>
         </div>
       </main>

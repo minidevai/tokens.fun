@@ -48,11 +48,11 @@ function CustomSelect({
     <div className="relative" ref={containerRef}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center w-full gap-2 px-4 py-2 md:px-5 md:py-2.5 rounded-full text-xs md:text-sm font-medium transition-all border outline-none
+        className={`flex items-center w-full gap-2 px-4 py-2 md:px-5 md:py-3 rounded-full text-xs md:text-sm font-medium transition-all border outline-none
     ${
       isOpen
-        ? "border-primary bg-bg-secondary shadow-sm"
-        : "border-border bg-bg-secondary text-text-muted hover:text-text hover:border-border-hover"
+        ? "border-primary bg-background shadow-sm"
+        : "border-border bg-background text-foreground hover:border-border-hover"
     }
   `}
       >
@@ -76,7 +76,7 @@ function CustomSelect({
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 z-50 w-48 mt-2 bg-bg-secondary border border-border rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-150">
+        <div className="absolute right-0 z-50 w-48 mt-2 bg-background border border-border rounded-2xl overflow-hidden animate-in fade-in zoom-in duration-150">
           <div>
             {options.map((opt) => (
               <button
@@ -89,7 +89,7 @@ function CustomSelect({
                   ${
                     value === opt.id
                       ? "bg-primary text-white"
-                      : "text-text-muted hover:bg-bg-secondary/80 hover:text-text"
+                      : "text-muted-foreground hover:bg-background/80 hover:text-foreground"
                   }
                 `}
               >
@@ -132,7 +132,7 @@ export default function LeaderboardClient({
   );
 
   const formatPercent = (val: number) => (
-    <span className={val >= 0 ? "text-primary" : "text-negative"}>
+    <span className={val >= 0 ? "text-primary" : "text-destructive"}>
       {val >= 0 ? "+" : ""}
       {val.toFixed(1)}%
     </span>
@@ -200,12 +200,12 @@ export default function LeaderboardClient({
   };
 
   return (
-    // <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-bg shadow-sm overflow-hidden">
+    // <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-background shadow-sm overflow-hidden">
     //   <div className="p-4 sm:p-8">
     <div className="w-full max-w-full overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 mb-8 w-full">
-        <h1 className="text-lg min-[420px]:text-xl md:text-2xl font-bold text-text min-w-0 flex-1">
+        <h1 className="text-lg min-[420px]:text-xl md:text-2xl font-bold text-foreground min-w-0 flex-1">
           Leaderboard
         </h1>
         <div className="flex-shrink-0 w-[120px] min-[370px]:w-[170px] min-[420px]:w-[200px] md:w-auto transition-all">
@@ -222,7 +222,7 @@ export default function LeaderboardClient({
         <div className="min-w-[900px]">
           <table className="w-full text-left border-collapse table-fixed">
             <thead>
-              <tr className="text-xs uppercase border-b border-border text-text-subtle font-semibold tracking-wider">
+              <tr className="text-xs uppercase border-b border-border text-subtle-foreground font-semibold tracking-wider">
                 <th className="py-4 w-[6%] text-center">#</th>
                 <th className="py-4 w-[24%]">Startup</th>
                 <th className="py-4 w-[18%]">Builder</th>
@@ -248,7 +248,7 @@ export default function LeaderboardClient({
                     className={`transition-all duration-150 group cursor-pointer relative select-none ${
                       loadingTokenId === token.token.address
                         ? "bg-primary/5 opacity-75"
-                        : "hover:bg-bg-secondary/40 active:bg-bg-secondary/70 active:scale-[0.998]"
+                        : "hover:bg-background/20 active:bg-background/70"
                     }`}
                   >
                     <td className="py-4 text-center">
@@ -256,13 +256,28 @@ export default function LeaderboardClient({
                         {loadingTokenId === token.token.address ? (
                           <FiLoader className="w-4 h-4 animate-spin text-primary" />
                         ) : position === 1 ? (
-                          <Image src="/images/gold.png"   alt="1st place" width={24} height={24} />
+                          <Image
+                            src="/images/gold.png"
+                            alt="1st place"
+                            width={24}
+                            height={24}
+                          />
                         ) : position === 2 ? (
-                          <Image src="/images/silver.png" alt="2nd place" width={24} height={24} />
+                          <Image
+                            src="/images/silver.png"
+                            alt="2nd place"
+                            width={24}
+                            height={24}
+                          />
                         ) : position === 3 ? (
-                          <Image src="/images/bronze.png" alt="3rd place" width={24} height={24} />
+                          <Image
+                            src="/images/bronze.png"
+                            alt="3rd place"
+                            width={24}
+                            height={24}
+                          />
                         ) : (
-                          <span className="font-mono text-sm text-text-muted">
+                          <span className="font-mono text-sm text-muted-foreground">
                             {position}
                           </span>
                         )}
@@ -273,16 +288,18 @@ export default function LeaderboardClient({
                         {token.image ? (
                           <img
                             src={token.image}
-                            className="w-10 h-10 rounded-full bg-bg shrink-0 object-cover border border-border/50"
+                            className="w-10 h-10 rounded-full bg-background shrink-0 object-cover border border-border/50"
                             alt=""
                           />
                         ) : (
-                          <div className="w-10 h-10 rounded-full bg-bg-secondary shrink-0 flex items-center justify-center text-[10px]">
+                          <div className="w-10 h-10 rounded-full bg-background/40 shrink-0 flex items-center justify-center text-[10px]">
                             {token.symbol.slice(0, 2)}
                           </div>
                         )}
                         <div className="truncate">
-                          <div className={`font-bold text-sm truncate transition-colors ${loadingTokenId === token.token.address ? "text-primary" : ""}`}>
+                          <div
+                            className={`font-bold text-sm truncate transition-colors ${loadingTokenId === token.token.address ? "text-primary" : ""}`}
+                          >
                             {token.name}
                           </div>
                           {/* Linked-token pill: shows which coin this app is
@@ -291,12 +308,14 @@ export default function LeaderboardClient({
                               ticker; when they differ (multi-app tokens),
                               show the full "on TICKER" label so it's clear
                               which coin the app is anchored to. */}
-                          <div className="text-xs text-text-subtle uppercase truncate flex items-center gap-1">
+                          <div className="text-xs text-subtle-foreground uppercase truncate flex items-center gap-1">
                             {token.name === token.token.name ? (
                               <span>{token.symbol}</span>
                             ) : (
                               <>
-                                <span className="opacity-60 lowercase tracking-normal">on</span>
+                                <span className="opacity-60 lowercase tracking-normal">
+                                  on
+                                </span>
                                 {token.token.image ? (
                                   <img
                                     src={token.token.image}
@@ -335,7 +354,7 @@ export default function LeaderboardClient({
                               {creatorFirstLetter}
                             </div>
                           )}
-                          <span className="truncate text-text-muted group-hover:text-text transition-colors">
+                          <span className="truncate text-muted-foreground group-hover:text-foreground transition-colors">
                             @{token.creator.handle}
                           </span>
                         </a>
@@ -354,22 +373,22 @@ export default function LeaderboardClient({
                               {creatorFirstLetter}
                             </div>
                           )}
-                          <span className="truncate text-text-muted group-hover:text-text transition-colors">
+                          <span className="truncate text-muted-foreground group-hover:text-foreground transition-colors">
                             @{token.creator.handle}
                           </span>
                         </div>
                       )}
                     </td>
-                    <td className="py-4 text-right font-mono text-sm font-semibold text-text">
+                    <td className="py-4 text-right text-sm font-semibold text-foreground">
                       {formatRevenue(token.revenue)}
                     </td>
-                    <td className="py-4 text-right font-mono text-sm">
+                    <td className="py-4 text-right text-sm">
                       {formatPercent(token.priceChange.h24)}
                     </td>
-                    <td className="py-4 text-right font-mono text-sm text-text-muted">
+                    <td className="py-4 text-right text-sm text-muted-foreground">
                       {formatMoney(token.volume)}
                     </td>
-                    <td className="py-4 text-right font-mono text-sm font-semibold">
+                    <td className="py-4 text-right text-sm font-semibold">
                       {formatMoney(token.marketCap)}
                     </td>
                   </tr>
@@ -386,14 +405,17 @@ export default function LeaderboardClient({
           <button
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             disabled={currentPage === 1}
-            className="p-2 rounded-lg hover:bg-bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            className="p-2 rounded-lg hover:bg-background/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
             <IoChevronBack className="w-4 h-4" />
           </button>
 
           {getPageNumbers().map((page, i) =>
             page === "..." ? (
-              <span key={`ellipsis-${i}`} className="px-2 text-text-muted">
+              <span
+                key={`ellipsis-${i}`}
+                className="px-2 text-muted-foreground"
+              >
                 ...
               </span>
             ) : (
@@ -403,7 +425,7 @@ export default function LeaderboardClient({
                 className={`w-8 h-8 rounded-lg text-sm font-medium transition-all ${
                   currentPage === page
                     ? "bg-primary text-white shadow-md shadow-primary/20"
-                    : "hover:bg-bg-secondary text-text-muted"
+                    : "hover:bg-background/40 text-muted-foreground"
                 }`}
               >
                 {page}
@@ -414,7 +436,7 @@ export default function LeaderboardClient({
           <button
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             disabled={currentPage === totalPages}
-            className="p-2 rounded-lg hover:bg-bg-secondary disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            className="p-2 rounded-lg hover:bg-background/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
             <IoChevronForward className="w-4 h-4" />
           </button>

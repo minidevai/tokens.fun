@@ -33,13 +33,13 @@ export default function Section({
   };
 
   return (
-    <section className="w-full flex justify-center pb-8 pt-4 lg:pb-12 bg-bg">
+    <section className="w-full flex justify-center pb-8 pt-4 lg:pb-12 bg-background">
       <div className="w-full max-w-7xl px-4 lg:px-6">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-3">
             {typeof title === "string" ? (
-              <h3 className="text-2xl md:text-3xl font-bold font-title text-gray-900">
+              <h3 className="text-2xl md:text-3xl font-bold font-funnel-display text-foreground">
                 {title}
               </h3>
             ) : (

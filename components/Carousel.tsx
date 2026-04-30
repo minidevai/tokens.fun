@@ -107,7 +107,7 @@ export default function Carousel({
         <button
           onClick={() => scrollByCard("prev")}
           disabled={!canScrollPrev}
-          className="p-2 rounded-full border border-border transition hover:bg-gray-50 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="p-2 rounded-full border border-border transition hover:border-border-hover disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
           aria-label="Previous card"
         >
           <svg width="20" height="20" viewBox="0 0 24 24">
@@ -123,7 +123,7 @@ export default function Carousel({
         <button
           onClick={() => scrollByCard("next")}
           disabled={!canScrollNext}
-          className="p-2 rounded-full border border-border transition hover:bg-gray-50 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
+          className="p-2 rounded-full border border-border transition hover:border-border-hover disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
           aria-label="Next card"
         >
           <svg width="20" height="20" viewBox="0 0 24 24">
@@ -167,7 +167,7 @@ export default function Carousel({
       </div>
     </div>
   ) : (
-    <div className="text-center py-12 text-gray-500">
+    <div className="text-center py-12 text-muted-foreground">
       <p>No tokens deployed yet. Deploy your first token to see it here!</p>
     </div>
   );

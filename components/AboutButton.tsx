@@ -6,7 +6,9 @@ export default function AboutButton() {
       <span className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-border-hover transition-all duration-200 md:text-sm font-medium items-center gap-2">
         About
       </span>
-      <span className="flex text-xl lg:hidden hover:text-text-muted">About</span>
+      <span className="flex text-xl lg:hidden hover:text-muted-foreground">
+        About
+      </span>
     </Link>
   );
 }

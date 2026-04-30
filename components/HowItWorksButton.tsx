@@ -84,24 +84,24 @@ export function HowItWorksButton() {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <div className="hidden lg:flex items-center px-3 md:px-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full hover:border-border-hover transition-colors duration-200">
+        <div className="hidden lg:flex items-center px-3 md:px-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full hover:border-border-hover transition-colors duration-200 cursor-pointer">
           <AiOutlineQuestionCircle className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6" />
         </div>
       </DialogTrigger>
       <DialogTrigger asChild>
-        <div className="flex text-xl lg:hidden hover:text-text-muted">
+        <div className="flex text-xl lg:hidden hover:text-muted-foreground">
           How it works
         </div>
       </DialogTrigger>
 
-      <DialogContent className="max-w-2xl bg-bg p-0 overflow-hidden border border-border rounded-[3rem] shadow-2xl flex flex-col max-h-[90vh]">
+      <DialogContent className="max-w-2xl bg-background p-0 overflow-hidden border border-border rounded-[3rem] shadow-2xl flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="bg-bg/50 px-8 py-6 border-b border-border-light">
-          <h2 className="text-xl font-bold text-text">How it works</h2>
+        <div className="bg-background px-8 py-6 border-b border-border">
+          <h2 className="text-xl font-bold text-foreground">How it works</h2>
         </div>
 
         {/* Content */}
-        <div className="p-6 overflow-hidden flex-1 bg-bg">
+        <div className="p-6 overflow-hidden flex-1 bg-background">
           {currentStep !== "fee" && currentStepData ? (
             <div className="flex flex-col gap-6">
               {/* Step image */}
@@ -119,7 +119,7 @@ export function HowItWorksButton() {
             <div className="p-6 rounded-[2rem] border border-[#34C759] space-y-4">
               <h2 className="font-bold text-lg">Fee Model</h2>
 
-              <p className="text-sm text-text leading-relaxed">
+              <p className="text-sm text-foreground leading-relaxed">
                 <span className="font-bold">Liquidity Fees:</span> Trading fees
                 are distributed to LP position holders. As the creator, you earn
                 85% of liquidity fees (80% with a referral). 10% goes to MINI
@@ -127,7 +127,7 @@ export function HowItWorksButton() {
                 set on-chain at deployment and cannot be changed.
               </p>
 
-              <p className="text-sm text-text leading-relaxed">
+              <p className="text-sm text-foreground leading-relaxed">
                 <span className="font-bold">App Revenue:</span> Revenue
                 generated from your launchpad is distributed across all
                 participants. Token creators receive 50%, you as the launchpad
@@ -142,7 +142,7 @@ export function HowItWorksButton() {
         <div className="px-8 pb-5 flex items-center">
           <button
             onClick={handleFooterBtn}
-            className="w-full py-3 bg-primary text-bg rounded-full font-medium hover:bg-primary-hover transition-colors disabled:opacity-20 flex items-center justify-center gap-2"
+            className="w-full py-3 bg-primary text-primary-foreground rounded-full font-medium hover:bg-primary-hover transition-colors disabled:opacity-20 flex items-center justify-center gap-2 cursor-pointer"
           >
             {footerLabel}
           </button>

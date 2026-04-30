@@ -55,8 +55,8 @@ export default function SearchBar() {
     <div className="flex flex-col h-full">
       <div className="flex-1 overflow-y-auto p-2 custom-scrollbar min-h-[300px]">
         {loading ? (
-          <div className="flex items-center justify-center py-20 text-zinc-500 gap-3">
-            <Loader2 className="h-5 w-5 animate-spin text-zinc-400" />
+          <div className="flex items-center justify-center py-20 text-subtle-foreground gap-3">
+            <Loader2 className="h-5 w-5 animate-spin text-subtle-foreground" />
             <span className="text-sm font-medium">Scanning tokens...</span>
           </div>
         ) : results.length > 0 ? (
@@ -68,16 +68,16 @@ export default function SearchBar() {
           ))
         ) : (
           <div className="py-20 text-center">
-            <p className="text-sm text-zinc-400">
+            <p className="text-sm text-subtle-foreground">
               No tokens found for "{query}"
             </p>
-            <p className="text-xs text-zinc-600 mt-1">
+            <p className="text-xs text-subtle-foreground mt-1">
               Try a different name or symbol
             </p>
           </div>
         )}
       </div>
-      <div className="bg-bg pt-4 border-t border-border text-xs text-zinc-500 text-center font-medium">
+      <div className="bg-background pt-4 border-t border-border text-xs text-subtle-foreground text-center font-medium">
         END OF RESULT
       </div>
     </div>
@@ -89,7 +89,7 @@ export default function SearchBar() {
       <div
         ref={containerRef}
         className={`w-full mx-auto transition-all duration-200 lg:hidden ${
-          isOpen ? "fixed inset-0 z-[100] bg-bg" : "relative"
+          isOpen ? "fixed inset-0 z-[100] bg-background" : "relative"
         }`}
       >
         <div
@@ -98,17 +98,17 @@ export default function SearchBar() {
           {isOpen && (
             <button
               onClick={() => setIsOpen(false)}
-              className="p-1 text-zinc-500"
+              className="p-1 text-subtle-foreground"
             >
               <ArrowLeft className="h-6 w-6" />
             </button>
           )}
           <div className="relative flex-1 group">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-zinc-500" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-subtle-foreground" />
             <input
               type="text"
               placeholder="Search tokens..."
-              className="w-full rounded-full pl-12 pr-10 outline-none bg-bg"
+              className="w-full rounded-full pl-12 pr-10 outline-none bg-background"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onFocus={() => query.length >= 2 && setIsOpen(true)}
@@ -127,17 +127,17 @@ export default function SearchBar() {
         >
           <DialogTrigger asChild>
             <div
-              className="flex items-center justify-center w-10 h-10 md:w-11 md:h-11 border border-border rounded-full hover:bg-accent hover:border-border-hover transition-all duration-200"
+              className="flex items-center justify-center w-10 h-10 md:w-11 md:h-11 border border-border rounded-full hover:border-border-hover transition-all duration-200 cursor-pointer"
               aria-label="Search"
             >
               <Search className="w-5 h-5" />
             </div>
             <div className="lg:hidden relative group">
-              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-zinc-500 group-focus-within:text-text transition-colors" />
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-subtle-foreground group-focus-within:text-foreground transition-colors" />
               <input
                 type="text"
                 placeholder="Search on Tokens"
-                className="w-full border border-border rounded-full py-2.5 pl-12 pr-10 text-text outline-none focus:border-zinc-500 focus:ring-1 focus:ring-border transition-all bg-bg/50"
+                className="w-full border border-border rounded-full py-2.5 pl-12 pr-10 text-foreground outline-none focus:border-subtle-foreground focus:ring-1 focus:ring-border transition-all bg-background/50"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onFocus={() => setIsOpen(true)}
@@ -145,9 +145,9 @@ export default function SearchBar() {
             </div>
           </DialogTrigger>
 
-          <DialogContent className="!max-w-3xl h-[75vh] overflow-hidden bg-bg !rounded-[2rem] py-4">
+          <DialogContent className="!max-w-3xl h-[75vh] overflow-hidden bg-background !rounded-[2rem] py-4">
             <div className="p-4 border-b border-border flex items-center gap-3">
-              <Search className="h-5 w-5 text-zinc-500" />
+              <Search className="h-5 w-5 text-subtle-foreground" />
               <input
                 autoFocus
                 type="text"

@@ -12,7 +12,7 @@ export default function WarningMsg() {
       <div
         className="
           relative flex items-center gap-3 px-3 py-1.5
-          rounded-full border border-primary bg-bg
+          rounded-full border border-primary bg-background
           text-xs font-medium uppercase
         "
       >
@@ -30,13 +30,13 @@ export default function WarningMsg() {
           >
             MINI
           </a>{" "}
-          is the only official token.
+          is the only official token
         </span>
 
         <button
           onClick={() => setIsVisible(false)}
           aria-label="Dismiss"
-          className="ml-1 text-text-muted hover:text-text transition-colors leading-none"
+          className="ml-1 text-muted-foreground hover:text-foreground transition-colors leading-none cursor-pointer"
         >
           ✕
         </button>

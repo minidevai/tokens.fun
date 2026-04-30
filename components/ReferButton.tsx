@@ -173,30 +173,30 @@ export function ReferButton() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <div className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-border-hover transition-all duration-200 text-sm font-medium items-center gap-2">
+        <div className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-border-hover transition-all duration-200 text-sm font-medium items-center gap-2 cursor-pointer">
           <span>Refer</span>
         </div>
-        <div className="flex text-xl lg:hidden hover:text-text-muted">
+        <div className="flex text-xl lg:hidden hover:text-muted-foreground">
           Refer
         </div>
       </DialogTrigger>
 
-      <DialogContent className="max-w-2xl bg-bg p-0 overflow-hidden border border-border rounded-[3rem] shadow-2xl flex flex-col max-h-[90vh]">
+      <DialogContent className="max-w-2xl bg-background p-0 overflow-hidden border border-border rounded-[3rem] shadow-2xl flex flex-col max-h-[90vh]">
         {/* Header Section */}
-        <div className="bg-bg/50 px-8 py-6 border-b border-border-light">
+        <div className="bg-background px-8 py-6 border-b border-border">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-text">
+            <h2 className="text-xl font-bold text-foreground">
               {existingCode ? "Your Referral Link" : "Create Referral Link"}
             </h2>
           </div>
         </div>
 
         {/* Content Section */}
-        <div className="p-8 overflow-y-auto scrollbar-hide flex-1 bg-bg space-y-6">
+        <div className="p-8 overflow-y-auto scrollbar-hide flex-1 bg-background space-y-6">
           {!authenticated ? (
             /* Not authenticated */
             <div className="p-8 text-center space-y-4">
-              <p className="text-text-muted leading-relaxed">
+              <p className="text-muted-foreground leading-relaxed">
                 Connect your wallet to create a referral link.
               </p>
               <ConnectWalletButton className="" variant="primary" />
@@ -209,7 +209,7 @@ export function ReferButton() {
           ) : existingCode ? (
             /* Has existing code - show link */
             <>
-              <p className="text-text leading-relaxed">
+              <p className="text-foreground leading-relaxed">
                 Share your referral link. When someone creates a token using
                 your link, you&apos;ll receive 10% of the token&apos;s trading
                 fees.
@@ -221,7 +221,7 @@ export function ReferButton() {
                     Your Referral Link
                   </span>
                 </div>
-                <div className="relative group p-4 bg-bg-secondary border border-border rounded-2xl text-sm text-text-subtle overflow-hidden">
+                <div className="relative group p-4 bg-secondary border border-border rounded-2xl text-sm text-subtle-foreground overflow-hidden">
                   <div className="overflow-x-auto custom-scrollbar pr-10">
                     <code className="whitespace-nowrap">
                       https://tokens.fun/create?ref={existingCode}
@@ -229,7 +229,7 @@ export function ReferButton() {
                   </div>
                   <button
                     onClick={handleCopy}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-bg border border-border hover:border-primary hover:text-primary transition-all duration-200"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-background border border-border hover:border-primary hover:text-primary transition-all duration-200"
                     title="Copy link"
                   >
                     {copied ? (
@@ -242,10 +242,10 @@ export function ReferButton() {
               </div>
 
               <div className="space-y-2">
-                <span className="text-xs font-medium text-text-muted">
+                <span className="text-xs font-medium text-muted-foreground">
                   Reward Wallet
                 </span>
-                <div className="px-4 py-3 bg-bg-secondary/50 border border-border rounded-2xl text-sm text-text-subtle font-mono truncate">
+                <div className="px-4 py-3 bg-secondary/50 border border-border rounded-2xl text-sm text-subtle-foreground font-mono truncate">
                   {walletAddress}
                 </div>
               </div>
@@ -257,20 +257,20 @@ export function ReferButton() {
                     <span className="text-primary text-xs font-bold uppercase tracking-widest">
                       Your Earnings
                     </span>
-                    <span className="text-xs text-text-muted">
+                    <span className="text-xs text-muted-foreground">
                       {earnings.tokenCount} token
                       {earnings.tokenCount !== 1 ? "s" : ""} referred
                     </span>
                   </div>
 
-                  <div className="p-4 bg-bg-secondary border border-border rounded-2xl">
+                  <div className="p-4 bg-secondary border border-border rounded-2xl">
                     <div className="text-2xl font-bold bg-gradient-to-br from-green-400 via-green-500 to-green-700 bg-clip-text text-transparent">
                       $
                       {earnings.totalEarnings >= 1000
                         ? `${(earnings.totalEarnings / 1000).toFixed(2)}k`
                         : earnings.totalEarnings.toFixed(2)}
                     </div>
-                    <p className="text-xs text-text-muted mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       Total referral revenue (10% of trading fees)
                     </p>
                   </div>
@@ -283,7 +283,7 @@ export function ReferButton() {
                       .map((token) => (
                         <div
                           key={token.tokenAddress}
-                          className="flex items-center justify-between py-2 px-3 bg-bg-secondary/50 rounded-xl"
+                          className="flex items-center justify-between py-2 px-3 bg-secondary/50 rounded-xl"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             {token.imageUrl ? (
@@ -293,11 +293,11 @@ export function ReferButton() {
                                 className="w-5 h-5 rounded-full"
                               />
                             ) : (
-                              <div className="w-5 h-5 rounded-full bg-bg-tertiary" />
+                              <div className="w-5 h-5 rounded-full bg-background" />
                             )}
-                            <span className="text-sm text-text truncate">
+                            <span className="text-sm text-foreground truncate">
                               {token.name}{" "}
-                              <span className="text-text-muted">
+                              <span className="text-muted-foreground">
                                 ({token.symbol})
                               </span>
                             </span>
@@ -314,7 +314,7 @@ export function ReferButton() {
           ) : (
             /* Create new referral code */
             <>
-              <p className="text-text leading-relaxed">
+              <p className="text-foreground leading-relaxed">
                 Share your referral link. When someone creates a token using
                 your link, you&apos;ll receive 10% of the token&apos;s trading
                 fees.
@@ -322,13 +322,13 @@ export function ReferButton() {
 
               {/* Wallet confirmation */}
               <div className="space-y-2">
-                <span className="text-xs font-medium text-text-muted">
+                <span className="text-xs font-medium text-muted-foreground">
                   Your Reward Wallet
                 </span>
-                <div className="px-4 py-3 bg-bg-secondary/50 border border-border rounded-2xl text-sm text-text-subtle font-mono truncate cursor-not-allowed">
+                <div className="px-4 py-3 bg-secondary/50 border border-border rounded-2xl text-sm text-subtle-foreground font-mono truncate cursor-not-allowed">
                   {walletAddress}
                 </div>
-                <p className="text-xs text-text-muted/60">
+                <p className="text-xs text-muted-foreground/60">
                   This wallet will receive 10% of trading fees from tokens
                   created with your referral link.
                 </p>
@@ -336,7 +336,7 @@ export function ReferButton() {
 
               {/* Referral code input */}
               <div className="space-y-2">
-                <span className="text-xs font-medium text-text-muted">
+                <span className="text-xs font-medium text-muted">
                   Choose Your Referral Code
                 </span>
                 <div className="relative">
@@ -346,7 +346,7 @@ export function ReferButton() {
                     value={codeInput}
                     onChange={handleCodeChange}
                     maxLength={20}
-                    className="w-full px-4 py-3 bg-bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-text transition-all pr-10"
+                    className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all pr-10"
                   />
                   {/* Availability indicator */}
                   {codeInput.length >= 3 && (
@@ -384,7 +384,7 @@ export function ReferButton() {
                 disabled={
                   isCreating || !codeInput || !isAvailable || isChecking
                 }
-                className="w-full py-3 bg-primary text-bg rounded-full font-medium hover:bg-primary-hover transition-colors disabled:opacity-20 flex items-center justify-center gap-2"
+                className="w-full py-3 bg-primary text-primary-foreground rounded-full font-medium hover:opacity-90 transition-colors disabled:opacity-20 flex items-center justify-center gap-2"
               >
                 {isCreating ? "Creating..." : "Create Referral Link"}
               </button>

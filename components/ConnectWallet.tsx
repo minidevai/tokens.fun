@@ -81,7 +81,7 @@ export default function ConnectWalletButton({
   if (!ready) {
     return (
       <div
-        className={`px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border rounded-full flex items-center justify-center text-sm md:text-base ${
+        className={`px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full flex items-center justify-center text-sm md:text-base ${
           variant === "primary" ? "w-full bg-primary/50 border-transparent" : ""
         } ${className}`}
       >
@@ -89,7 +89,7 @@ export default function ConnectWalletButton({
           className={
             variant === "primary"
               ? "text-primary-foreground/70"
-              : "text-gray-400"
+              : "text-border-hover"
           }
         >
           Loading...
@@ -118,7 +118,7 @@ export default function ConnectWalletButton({
           </button>
         ) : (
           <div
-            className={`px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border rounded-full flex items-center justify-center text-sm md:text-base hover:border-border-hover hover:cursor-pointer ${className}`}
+            className={`px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full flex items-center justify-center text-sm md:text-base hover:border-border-hover hover:cursor-pointer ${className}`}
           >
             <button onClick={handleConnectClick} className="hidden lg:block">
               Connect Wallet
@@ -133,7 +133,7 @@ export default function ConnectWalletButton({
           {/* Connected Button with Profile Picture and Dropdown Arrow */}
           <button
             onClick={() => setShowDropdown(!showDropdown)}
-            className={`px-3 md:px-4 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border rounded-full flex items-center gap-2 text-sm md:text-base transition-colors ${
+            className={`px-3 md:px-4 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border border-border hover:border-border-hover rounded-full flex items-center gap-2 text-sm md:text-base transition-colors ${
               variant === "primary"
                 ? "bg-primary text-primary-foreground border-primary w-full justify-center hover:opacity-90"
                 : "hover:border-border-hover"
@@ -270,7 +270,7 @@ export default function ConnectWalletButton({
                 </a>
                 .
               </div>
-              <div className=" flex gap-4 bg-bg-tertiary px-4 py-5 rounded-[1.75rem] items-start">
+              <div className=" flex gap-4 bg-accent px-4 py-5 rounded-[1.75rem] items-start">
                 <input
                   type="checkbox"
                   id="terms-popup"

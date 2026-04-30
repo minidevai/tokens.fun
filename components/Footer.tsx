@@ -13,7 +13,7 @@ export default function Footer() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="X profile"
-            className="text-gray-600 text-xl hover:text-gray-900 transition-colors"
+            className="text-subtle-foreground text-xl hover:text-foreground transition-colors"
           >
             <FaXTwitter />
           </a>
@@ -23,7 +23,7 @@ export default function Footer() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Discord community"
-            className="text-gray-600 text-xl hover:text-gray-900 transition-colors"
+            className="text-subtle-foreground text-xl hover:text-foreground transition-colors"
           >
             <FaDiscord />
           </a>
@@ -33,48 +33,51 @@ export default function Footer() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Farcaster profile"
-            className="text-gray-600 text-xl hover:text-gray-900 transition-colors"
+            className="text-subtle-foreground text-xl hover:text-foreground transition-colors"
           >
             <SiFarcaster />
           </a>
         </div>
-        <div className="flex items-center gap-6 text-sm text-gray-600">
-          <Link href="/terms" className="hover:text-gray-900 transition-colors">
+        <div className="flex items-center gap-6 text-sm text-subtle-foreground">
+          <Link
+            href="/terms"
+            className="hover:text-foreground transition-colors"
+          >
             Terms
           </Link>
           <Link
             href="/privacy"
-            className="hover:text-gray-900 transition-colors"
+            className="hover:text-foreground transition-colors"
           >
             Privacy
           </Link>
           <Link
             href="/risk-disclosure"
-            className="hover:text-gray-900 transition-colors"
+            className="hover:text-foreground transition-colors"
           >
             Risk Disclosure
           </Link>
         </div>
-        <div className="flex items-center gap-6 text-sm text-gray-600">
+        <div className="flex items-center gap-6 text-sm text-subtle-foreground">
           <Link
             href="/token-creator-agreement"
-            className="hover:text-gray-900 transition-colors"
+            className="hover:text-foreground transition-colors"
           >
             Token Creator Agreement
           </Link>
           {/* <Link
             href="/ai-agent-terms"
-            className="hover:text-gray-900 transition-colors"
+            className="hover:text-foreground transition-colors"
           >
             AI Agent Terms
           </Link> */}
         </div>
       </div>
       <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row items-center justify-center gap-6">
-        <div className="flex items-center gap-6 text-sm text-gray-600">
+        <div className="flex items-center gap-6 text-sm text-subtle-foreground">
           Powered by Doppler
         </div>
-        <div className="flex items-center text-center text-sm text-gray-600">
+        <div className="flex items-center text-center text-sm text-subtle-foreground">
           &copy; {new Date().getFullYear()} TokenFi Inc. All rights reserved.
         </div>
       </div>
