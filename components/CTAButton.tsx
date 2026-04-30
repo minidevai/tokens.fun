@@ -33,7 +33,7 @@ export default function CTAButton({
           setShouldLoadModal(true);
           setIsOpen(true);
         }}
-        className={`inline-flex items-center justify-center px-8 py-3 md:py-3.5 rounded-full font-semibold font-title bg-primary text-white hover:bg-[#28a84d] ${className}`}
+        className={`inline-flex items-center justify-center px-8 py-3 md:py-3.5 rounded-full font-semibold font-funnel-display bg-primary text-primary-foreground cursor-pointer ${className}`}
       >
         {children}
       </button>

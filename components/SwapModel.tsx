@@ -531,7 +531,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
           </h2>
           <button
             onClick={handleClose}
-            className="p-1 hover:text-foreground text-muted-foreground rounded-full transition-colors"
+            className="p-1 hover:text-foreground text-muted-foreground rounded-full transition-colors cursor-pointer"
           >
             ✕
           </button>
@@ -544,13 +544,13 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
         ) : (
           <>
             {/* Sell Section */}
-            <div className="mt-4 rounded-[2rem] bg-bg-secondary p-6 border border-border">
+            <div className="mt-4 rounded-[2rem] bg-secondary p-6 border border-border">
               <div className="flex justify-between items-center">
                 <p className="text-sm text-muted-foreground">Sell</p>
                 <div className="flex items-center gap-1">
                   <button
                     onClick={toggleSwapDirection}
-                    className="flex items-center gap-0.5 rounded-full bg-background px-3 py-1 text-sm border border-border hover:border-border-hover"
+                    className="flex items-center gap-0.5 rounded-full bg-background px-3 py-1 text-sm border border-border hover:border-border-hover cursor-pointer"
                   >
                     <IoChevronUp size={12} />
                     <IoChevronDown size={12} />
@@ -581,14 +581,14 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                         <button
                           key={amt}
                           onClick={() => handleSuggestedEthAmount(amt)}
-                          className="hover:text-primary transition-colors font-medium"
+                          className="hover:text-primary transition-colors font-medium cursor-pointer"
                         >
                           {amt}
                         </button>
                       ))}
                       <button
                         onClick={() => handleSuggestedEthAmount("max")}
-                        className="hover:text-primary transition-colors font-medium"
+                        className="hover:text-primary transition-colors font-medium cursor-pointer"
                       >
                         Max
                       </button>
@@ -600,14 +600,14 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                         <button
                           key={pct}
                           onClick={() => handleSuggestedTokenPercentage(pct)}
-                          className="hover:text-primary transition-colors font-medium"
+                          className="hover:text-primary transition-colors font-medium cursor-pointer"
                         >
                           {pct}%
                         </button>
                       ))}
                       <button
                         onClick={() => handleSuggestedTokenPercentage("max")}
-                        className="hover:text-primary transition-colors font-medium"
+                        className="hover:text-primary transition-colors font-medium cursor-pointer"
                       >
                         Max
                       </button>
@@ -630,7 +630,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   </span>
                   <button
                     onClick={fetchBalances}
-                    className="p-1 hover:text-primary transition-colors"
+                    className="p-1 hover:text-primary transition-colors cursor-pointer"
                     disabled={loadingBalances}
                   >
                     <FiRefreshCw
@@ -646,14 +646,14 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
             <div className="flex justify-center -my-3 z-10 relative">
               <button
                 onClick={toggleSwapDirection}
-                className="rounded-full bg-background p-2 shadow-md border border-border hover:shadow-lg transition-shadow text-primary"
+                className="rounded-full bg-background p-2 shadow-md border border-border hover:shadow-lg transition-shadow text-primary cursor-pointer"
               >
                 <FiArrowDown size={20} />
               </button>
             </div>
 
             {/* Buy Section */}
-            <div className="rounded-[2rem] bg-bg-secondary p-6 border border-border">
+            <div className="rounded-[2rem] bg-secondary p-6 border border-border">
               <div className="flex justify-between items-center">
                 <p className="text-sm text-muted-foreground">Buy</p>
                 <div className="flex items-center gap-1 rounded-full bg-background px-3 py-1 text-sm border border-none">
@@ -711,7 +711,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   </span>
                   <button
                     onClick={fetchBalances}
-                    className="p-1 hover:text-primary transition-colors"
+                    className="p-1 hover:text-primary transition-colors cursor-pointer"
                     disabled={loadingBalances}
                   >
                     <FiRefreshCw
@@ -885,7 +885,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   <button
                     onClick={handleSwap}
                     disabled={isDisabled}
-                    className="mt-3.5 w-full rounded-full bg-primary py-4 text-primary-foreground font-bold text-lg disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90 transition-all"
+                    className="mt-3.5 w-full rounded-full bg-primary py-4 text-primary-foreground font-bold text-lg disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90 transition-all cursor-pointer"
                   >
                     {loading ? (
                       <span className="flex items-center justify-center gap-2">
