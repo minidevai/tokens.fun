@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { IoArrowBack } from "react-icons/io5";
-import CoinDetailsPage from "@/components/CoinDetailsPage";
-import Navbar from "@/components/NavBar";
+import CoinDetailsPage from "@/components/coin/CoinDetailsPage";
+import Navbar from "@/components/layout/NavBar";
 import { notFound } from "next/navigation";
 import { FiArrowUpRight } from "react-icons/fi";
-import TokenViewSection from "@/components/TokenViewSection";
+import TokenViewSection from "@/components/coin/TokenViewSection";
 import { type TokenAppSummary } from "@/components/TokenAppsGallery";
-import type { TokenDetails } from "@/components/CoinDetailsPage";
+import type { TokenDetails } from "@/components/coin/CoinDetailsPage";
 import { Metadata } from "next";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 import { getSocialProfile } from "@/lib/social-profile";
@@ -271,7 +271,7 @@ export default async function AppFocusPage({ params }: Props) {
 
       <div className="flex justify-between px-2.5 md:px-5 pt-3 flex-shrink-0">
         <Link href="/">
-          <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-gray-400">
+          <button className="font-normal text-foreground bg-background border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-border-hover cursor-pointer">
             <IoArrowBack /> Back
           </button>
         </Link>
@@ -280,7 +280,7 @@ export default async function AppFocusPage({ params }: Props) {
         {token.tokenAddress.toLowerCase() !==
         DOPPLER_CONTRACTS.MINI.toLowerCase() ? (
           <Link href={`/coin/${token.tokenAddress}/admin`}>
-            <button className="font-normal text-text bg-bg border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400">
+            <button className="font-normal text-foreground bg-background border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-border-hover cursor-pointer">
               Admin <FiArrowUpRight />
             </button>
           </Link>

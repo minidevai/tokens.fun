@@ -1,5 +1,5 @@
-import Navbar from "@/components/NavBar";
-import Footer from "@/components/Footer";
+import Navbar from "@/components/layout/NavBar";
+import Footer from "@/components/layout/Footer";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -20,37 +20,37 @@ export const metadata: Metadata = {
 
 export default function RiskDisclosurePage() {
   return (
-    <div className="min-h-screen bg-bg text-text">
+    <div className="min-h-screen bg-background text-foreground">
       <Navbar />
 
       <main className="max-w-4xl mx-auto px-4 py-16 md:py-24">
         {/* Header */}
         <div className="mb-12">
-          <h1 className="text-4xl md:text-5xl font-bold mb-3 font-title whitespace-nowrap">
+          <h1 className="text-4xl md:text-5xl font-bold mb-3 font-funnel-display whitespace-nowrap">
             RISK DISCLOSURE
           </h1>
-          <p className="text-text-subtle text-md">
+          <p className="text-subtle-foreground text-md">
             Last updated: January 29, 2026
           </p>
         </div>
 
         {/* Intro */}
         <div className="mb-12 pb-8 border-b border-border">
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             This Risk Disclosure is provided by{" "}
-            <span className="font-semibold text-text">TokenFi Inc.</span> ("we,"
-            "our," or "us") to inform users of the material risks associated
-            with using tokens.fun, Minidev, and related services (the
+            <span className="font-semibold text-foreground">TokenFi Inc.</span>{" "}
+            ("we," "our," or "us") to inform users of the material risks
+            associated with using tokens.fun, Minidev, and related services (the
             "Platforms"). By accessing or using the Platforms, you acknowledge
             that you have read, understood, and accepted the risks described
             below.
           </p>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             This disclosure does{" "}
-            <span className="font-semibold text-text">not</span> describe all
-            possible risks. You should not use the Platforms unless you fully
-            understand and are willing to accept the possibility of{" "}
-            <span className="font-semibold text-text">total loss</span>.
+            <span className="font-semibold text-foreground">not</span> describe
+            all possible risks. You should not use the Platforms unless you
+            fully understand and are willing to accept the possibility of{" "}
+            <span className="font-semibold text-foreground">total loss</span>.
           </p>
         </div>
 
@@ -59,9 +59,9 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             1. GENERAL NATURE OF THE PLATFORMS
           </h2>
-          <p className="text-text-muted leading-relaxed mb-6">
+          <p className="text-muted-foreground leading-relaxed mb-6">
             tokens.fun is a{" "}
-            <span className="font-semibold text-text">
+            <span className="font-semibold text-foreground">
               non-custodial software interface
             </span>{" "}
             that enables users to interact with third-party smart contracts and
@@ -69,12 +69,14 @@ export default function RiskDisclosurePage() {
             ("Tokens").
           </p>
 
-          <p className="text-text-muted leading-relaxed mb-6">
+          <p className="text-muted-foreground leading-relaxed mb-6">
             Minidev is an AI-powered platform for creating web applications and
             deploying AI agents.
           </p>
 
-          <p className="text-text-muted mb-4 font-medium">The Platforms:</p>
+          <p className="text-muted-foreground mb-4 font-medium">
+            The Platforms:
+          </p>
           <ul className="space-y-3 mb-6">
             {[
               "do not custody assets",
@@ -83,16 +85,22 @@ export default function RiskDisclosurePage() {
               "do not guarantee liquidity, value, or outcomes",
               "do not review or endorse user-generated content",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             All actions occur{" "}
-            <span className="font-semibold text-text">at your own risk</span>.
+            <span className="font-semibold text-foreground">
+              at your own risk
+            </span>
+            .
           </p>
         </section>
 
@@ -101,13 +109,13 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             2. RISK OF TOTAL LOSS
           </h2>
-          <p className="text-text-muted leading-relaxed mb-6">
+          <p className="text-muted-foreground leading-relaxed mb-6">
             Digital assets are highly speculative. You may lose{" "}
-            <span className="font-semibold text-text">some or all</span> of the
-            value of tokens you create, acquire, or trade.
+            <span className="font-semibold text-foreground">some or all</span>{" "}
+            of the value of tokens you create, acquire, or trade.
           </p>
 
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             Losses may occur due to:
           </p>
           <ul className="space-y-3 mb-6">
@@ -121,14 +129,17 @@ export default function RiskDisclosurePage() {
               "smart contract exploits",
               "AI errors or malfunctions",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             You should never use funds you cannot afford to lose.
           </p>
         </section>
@@ -138,7 +149,7 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             3. SMART CONTRACT RISK
           </h2>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             Smart contracts are experimental technology and may contain:
           </p>
           <ul className="space-y-3 mb-4">
@@ -148,14 +159,17 @@ export default function RiskDisclosurePage() {
               "logic errors",
               "undiscovered exploits",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             These issues may result in:
           </p>
           <ul className="space-y-3 mb-6">
@@ -165,16 +179,19 @@ export default function RiskDisclosurePage() {
               "unexpected token behavior",
               "unauthorized access to funds",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <p className="text-text-subtle">
+          <p className="text-subtle-foreground">
             The Platforms do{" "}
-            <span className="font-semibold text-text">not</span> audit or
+            <span className="font-semibold text-foreground">not</span> audit or
             guarantee the security of smart contracts you interact with,
             including those generated by AI tools.
           </p>
@@ -185,17 +202,17 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             4. THIRD-PARTY PROTOCOL RISK
           </h2>
-          <p className="text-text-muted leading-relaxed mb-6">
+          <p className="text-muted-foreground leading-relaxed mb-6">
             Trading and liquidity for Tokens occurs through{" "}
-            <span className="font-semibold text-text">
+            <span className="font-semibold text-foreground">
               third-party decentralized protocols
             </span>
             , including but not limited to Uniswap and Doppler.
           </p>
 
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             The Platforms do{" "}
-            <span className="font-semibold text-text">not</span>:
+            <span className="font-semibold text-foreground">not</span>:
           </p>
           <ul className="space-y-3 mb-6">
             {[
@@ -204,13 +221,16 @@ export default function RiskDisclosurePage() {
               "set prices or fees",
               "guarantee execution or uptime",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-subtle">
+          <p className="text-subtle-foreground">
             Failures, exploits, upgrades, forks, or shutdowns of these protocols
             may result in loss.
           </p>
@@ -221,13 +241,13 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             5. IRREVERSIBLE TRANSACTIONS
           </h2>
-          <p className="text-text-muted leading-relaxed mb-6">
+          <p className="text-muted-foreground leading-relaxed mb-6">
             Blockchain transactions are{" "}
-            <span className="font-semibold text-text">irreversible</span> once
-            confirmed.
+            <span className="font-semibold text-foreground">irreversible</span>{" "}
+            once confirmed.
           </p>
 
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             The Platforms cannot:
           </p>
           <ul className="space-y-3 mb-6">
@@ -237,13 +257,16 @@ export default function RiskDisclosurePage() {
               "correct user errors",
               "recover funds sent to wrong addresses",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             Sending assets to the wrong address or interacting with the wrong
             contract may result in permanent loss.
           </p>
@@ -254,7 +277,7 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             6. MARKET MANIPULATION & MEV
           </h2>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             Token markets may be subject to:
           </p>
           <ul className="space-y-3 mb-6">
@@ -267,18 +290,21 @@ export default function RiskDisclosurePage() {
               "price manipulation",
               "coordinated manipulation",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             These activities may cause significant losses and unfavorable
             execution prices.
           </p>
-          <p className="text-text-muted">
-            <span className="font-semibold text-text">
+          <p className="text-muted-foreground">
+            <span className="font-semibold text-foreground">
               The Platforms do not provide MEV protection.
             </span>{" "}
             Transactions submitted through the Platforms may be visible in the
@@ -291,7 +317,7 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             7. LIQUIDITY & PRICING RISK
           </h2>
-          <p className="text-text-muted mb-4 font-medium">Tokens may:</p>
+          <p className="text-muted-foreground mb-4 font-medium">Tokens may:</p>
           <ul className="space-y-3 mb-6">
             {[
               "have little or no liquidity",
@@ -299,13 +325,16 @@ export default function RiskDisclosurePage() {
               "be impossible to sell at desired prices",
               "become worthless",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             Liquidity may be removed or never added. The Platforms do not
             guarantee liquidity.
           </p>
@@ -316,13 +345,16 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             8. TOKEN CREATOR RISK
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             Tokens created on the Platforms are{" "}
-            <span className="font-semibold text-text">user-generated</span>.
+            <span className="font-semibold text-foreground">
+              user-generated
+            </span>
+            .
           </p>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             The Platforms do{" "}
-            <span className="font-semibold text-text">not</span>:
+            <span className="font-semibold text-foreground">not</span>:
           </p>
           <ul className="space-y-3 mb-4">
             {[
@@ -331,13 +363,18 @@ export default function RiskDisclosurePage() {
               "guarantee legitimacy",
               "ensure ongoing development",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted mb-4 font-medium">Creators may:</p>
+          <p className="text-muted-foreground mb-4 font-medium">
+            Creators may:
+          </p>
           <ul className="space-y-3 mb-6">
             {[
               "abandon projects",
@@ -345,13 +382,16 @@ export default function RiskDisclosurePage() {
               "make misleading statements",
               "engage in fraud",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             You are responsible for your own evaluation.
           </p>
         </section>
@@ -361,10 +401,12 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             9. REGULATORY & LEGAL RISK
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             Digital asset laws are uncertain and evolving.
           </p>
-          <p className="text-text-muted mb-4 font-medium">Risks include:</p>
+          <p className="text-muted-foreground mb-4 font-medium">
+            Risks include:
+          </p>
           <ul className="space-y-3 mb-6">
             {[
               "new regulations or bans",
@@ -373,16 +415,19 @@ export default function RiskDisclosurePage() {
               "enforcement actions against users or creators",
               "tax obligations and reporting requirements",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             The Platforms do not guarantee compliance with any jurisdiction's
             laws.{" "}
-            <span className="font-semibold text-text">
+            <span className="font-semibold text-foreground">
               You are solely responsible for determining whether your use of the
               Platforms is lawful.
             </span>
@@ -394,9 +439,9 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             10. NO INVESTMENT ADVICE
           </h2>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             The Platforms do{" "}
-            <span className="font-semibold text-text">not</span> provide:
+            <span className="font-semibold text-foreground">not</span> provide:
           </p>
           <ul className="space-y-3 mb-6">
             {[
@@ -404,15 +449,18 @@ export default function RiskDisclosurePage() {
               "financial advice",
               "legal or tax advice",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             Any information displayed is for{" "}
-            <span className="font-semibold text-text">
+            <span className="font-semibold text-foreground">
               informational purposes only
             </span>{" "}
             and should not be relied upon.
@@ -424,7 +472,9 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             11. TECHNOLOGY & NETWORK RISK
           </h2>
-          <p className="text-text-muted mb-4 font-medium">Risks include:</p>
+          <p className="text-muted-foreground mb-4 font-medium">
+            Risks include:
+          </p>
           <ul className="space-y-3 mb-6">
             {[
               "blockchain congestion",
@@ -435,13 +485,16 @@ export default function RiskDisclosurePage() {
               "hard forks",
               "infrastructure failures",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             These issues may delay or prevent transactions.
           </p>
         </section>
@@ -451,14 +504,14 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             12. AI-GENERATED APPLICATION RISKS
           </h2>
-          <p className="text-text-muted leading-relaxed mb-6">
+          <p className="text-muted-foreground leading-relaxed mb-6">
             If you use Minidev to generate applications:
           </p>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             12.1 Code Quality
           </h3>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             AI-generated code may:
           </p>
           <ul className="space-y-3 mb-6">
@@ -469,23 +522,28 @@ export default function RiskDisclosurePage() {
               "be incomplete or incorrect",
               "require manual review and testing",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted leading-relaxed mb-6">
-            <span className="font-semibold text-text">
+          <p className="text-muted-foreground leading-relaxed mb-6">
+            <span className="font-semibold text-foreground">
               You are responsible for reviewing all AI-generated code before
               deployment.
             </span>
           </p>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             12.2 No Guarantee of Correctness
           </h3>
-          <p className="text-text-muted mb-4 font-medium">AI tools may:</p>
+          <p className="text-muted-foreground mb-4 font-medium">
+            AI tools may:
+          </p>
           <ul className="space-y-3 mb-6">
             {[
               "misunderstand your requirements",
@@ -493,21 +551,24 @@ export default function RiskDisclosurePage() {
               "generate insecure code",
               "fail to handle edge cases",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted leading-relaxed mb-6">
+          <p className="text-muted-foreground leading-relaxed mb-6">
             The Platforms do not guarantee that AI-generated code is correct,
             secure, or fit for any purpose.
           </p>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             12.3 Intellectual Property
           </h3>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             AI-generated code may:
           </p>
           <ul className="space-y-3 mb-6">
@@ -516,13 +577,16 @@ export default function RiskDisclosurePage() {
               "incorporate patterns from training data",
               "have uncertain copyright status",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             The Platforms make no warranties regarding intellectual property
             rights in AI-generated code.
           </p>
@@ -533,14 +597,16 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             13. AI AGENT RISKS
           </h2>
-          <p className="text-text-muted leading-relaxed mb-6">
+          <p className="text-muted-foreground leading-relaxed mb-6">
             If you deploy AI agents using the Agent Template:
           </p>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             13.1 Agent Behavior
           </h3>
-          <p className="text-text-muted mb-4 font-medium">AI agents may:</p>
+          <p className="text-muted-foreground mb-4 font-medium">
+            AI agents may:
+          </p>
           <ul className="space-y-3 mb-6">
             {[
               "produce unexpected or undesired outputs",
@@ -551,17 +617,20 @@ export default function RiskDisclosurePage() {
               "misinterpret instructions",
               "behave unpredictably",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             13.2 Agent Autonomy
           </h3>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             Agents operate autonomously within configured parameters. You are
             responsible for:
           </p>
@@ -572,17 +641,20 @@ export default function RiskDisclosurePage() {
               "disabling agents that malfunction",
               "consequences of agent actions",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             13.3 Agent Transactions
           </h3>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             Agents may execute blockchain transactions on your behalf,
             including:
           </p>
@@ -594,28 +666,31 @@ export default function RiskDisclosurePage() {
               "contract interactions",
               "social media posts",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted leading-relaxed mb-6">
-            <span className="font-semibold text-text">
+          <p className="text-muted-foreground leading-relaxed mb-6">
+            <span className="font-semibold text-foreground">
               These transactions are irreversible. You bear full responsibility
               for all agent-initiated transactions.
             </span>
           </p>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             13.4 Agent-Generated Content
           </h3>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             Content created by AI agents (including marketing, communications,
             social posts, or token metadata) is your responsibility. The
             Platforms do not review or endorse agent outputs.
           </p>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             Agents may generate content that:
           </p>
           <ul className="space-y-3 mb-6">
@@ -625,17 +700,20 @@ export default function RiskDisclosurePage() {
               "is factually incorrect",
               "causes reputational harm",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             13.5 Third-Party API Risks
           </h3>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             Agents rely on third-party APIs (e.g., Anthropic, OpenAI,
             X/Twitter). Risks include:
           </p>
@@ -648,21 +726,24 @@ export default function RiskDisclosurePage() {
               "unexpected API behavior changes",
               "API deprecation",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             The Platforms are not responsible for third-party API failures or
             policy enforcement.
           </p>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             13.6 API Key Risks
           </h3>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             You provide your own API keys for Agent Template. Risks include:
           </p>
           <ul className="space-y-3 mb-4">
@@ -672,13 +753,16 @@ export default function RiskDisclosurePage() {
               "account termination by API providers",
               "rate limiting affecting agent function",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             You are responsible for:
           </p>
           <ul className="space-y-3 mb-6">
@@ -687,17 +771,20 @@ export default function RiskDisclosurePage() {
               "monitoring usage",
               "compliance with API provider terms",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             13.7 Agent Wallet Risks
           </h3>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             If your agent has wallet access:
           </p>
           <ul className="space-y-3 mb-6">
@@ -706,7 +793,10 @@ export default function RiskDisclosurePage() {
               "bugs may cause unintended fund transfers",
               'agents cannot be "un-done" once they act on-chain',
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
@@ -719,7 +809,7 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             14. TOKEN BURN RISKS
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             Certain agent or platform mechanics may result in automatic token
             burns:
           </p>
@@ -729,15 +819,18 @@ export default function RiskDisclosurePage() {
               "fee-based burns",
               "protocol-level burns",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             Burns are{" "}
-            <span className="font-semibold text-text">
+            <span className="font-semibold text-foreground">
               irreversible and permanent
             </span>
             . Burned tokens cannot be recovered.
@@ -749,10 +842,12 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             15. HOSTING & AVAILABILITY RISKS
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             The Platforms provide hosting for applications and agents.
           </p>
-          <p className="text-text-muted mb-4 font-medium">Risks include:</p>
+          <p className="text-muted-foreground mb-4 font-medium">
+            Risks include:
+          </p>
           <ul className="space-y-3 mb-6">
             {[
               "service outages",
@@ -761,13 +856,16 @@ export default function RiskDisclosurePage() {
               "termination of service",
               "infrastructure failures",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             The Platforms do not guarantee uptime or data preservation.
           </p>
         </section>
@@ -777,7 +875,7 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             16. CREDIT & PAYMENT RISKS
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             Credits purchased for the Platforms:
           </p>
           <ul className="space-y-3 mb-6">
@@ -787,13 +885,16 @@ export default function RiskDisclosurePage() {
               "have no cash value",
               "cannot be transferred",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             Payment transactions are subject to blockchain risks described
             above.
           </p>
@@ -804,9 +905,9 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             17. NO GUARANTEES
           </h2>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             The Platforms make{" "}
-            <span className="font-semibold text-text">no guarantees</span>{" "}
+            <span className="font-semibold text-foreground">no guarantees</span>{" "}
             regarding:
           </p>
           <ul className="space-y-3 mb-6">
@@ -820,13 +921,16 @@ export default function RiskDisclosurePage() {
               "agent behavior",
               "application functionality",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             Past performance is not indicative of future results.
           </p>
         </section>
@@ -836,7 +940,7 @@ export default function RiskDisclosurePage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             18. ASSUMPTION OF RISK
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             By using the Platforms, you expressly acknowledge and agree that:
           </p>
           <ul className="space-y-3 mb-6">
@@ -847,15 +951,18 @@ export default function RiskDisclosurePage() {
               "you accept full responsibility for applications you create",
               "the Platforms are not liable for losses you incur",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             If you do not understand or accept these risks,{" "}
-            <span className="font-semibold text-text">
+            <span className="font-semibold text-foreground">
               do not use the Platforms
             </span>
             .
@@ -864,20 +971,20 @@ export default function RiskDisclosurePage() {
 
         {/* Final Notice */}
         <section className="mt-10 mb-20">
-          <h2 className="text-2xl md:text-3xl font-bold mb-6 text-text font-title">
+          <h2 className="text-2xl md:text-3xl font-bold mb-6 text-foreground font-funnel-display">
             FINAL NOTICE
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             Digital assets and AI tools are{" "}
-            <span className="font-semibold text-text">high-risk</span> and{" "}
-            <span className="font-semibold text-text">experimental</span>.
+            <span className="font-semibold text-foreground">high-risk</span> and{" "}
+            <span className="font-semibold text-foreground">experimental</span>.
           </p>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             Only experienced users who understand decentralized systems and AI
             limitations should use the Platforms.
           </p>
-          <p className="text-text-muted">
-            <span className="font-semibold text-text">
+          <p className="text-muted-foreground">
+            <span className="font-semibold text-foreground">
               NEVER INVEST MORE THAN YOU CAN AFFORD TO LOSE.
             </span>
           </p>
@@ -885,8 +992,8 @@ export default function RiskDisclosurePage() {
 
         {/* Company Info */}
         <section className="mb-10 pb-8 border-t border-border italic pt-8">
-          <p className="text-text-muted">TokenFi Inc. - Delaware, USA</p>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">TokenFi Inc. - Delaware, USA</p>
+          <p className="text-muted-foreground">
             Contact:{" "}
             <a
               href="mailto:j@earnkit.com"

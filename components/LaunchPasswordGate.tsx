@@ -72,15 +72,15 @@ export default function LaunchPasswordGate({ children }: Props) {
     <div className="min-h-[70vh] flex items-center justify-center px-4">
       <form
         onSubmit={submit}
-        className="w-full max-w-sm bg-bg border border-border rounded-[2rem] p-8 shadow-sm"
+        className="w-full max-w-sm bg-background border border-border rounded-[2rem] p-8 shadow-sm"
       >
-        <div className="flex items-center justify-center w-12 h-12 rounded-2xl bg-bg-secondary mx-auto mb-4 border border-border">
-          <FiLock className="w-5 h-5 text-text-muted" />
+        <div className="flex items-center justify-center w-12 h-12 rounded-2xl bg-secondary mx-auto mb-4 border border-border">
+          <FiLock className="w-5 h-5 text-muted-foreground" />
         </div>
-        <h2 className="text-lg font-bold text-text text-center">
+        <h2 className="text-lg font-bold text-foreground text-center">
           Launch is gated for now
         </h2>
-        <p className="text-sm text-text-muted text-center mt-1">
+        <p className="text-sm text-muted-foreground text-center mt-1">
           Enter the password to continue.
         </p>
 
@@ -93,7 +93,7 @@ export default function LaunchPasswordGate({ children }: Props) {
             if (error) setError(false);
           }}
           placeholder="password"
-          className={`w-full mt-6 px-4 py-3 rounded-xl border bg-bg-secondary text-text text-sm placeholder:text-text-muted focus:outline-none transition-colors ${
+          className={`w-full mt-6 px-4 py-3 rounded-xl border bg-secondary text-foreground text-sm placeholder:text-muted-foreground focus:outline-none transition-colors ${
             error
               ? "border-red-400 focus:border-red-500"
               : "border-border focus:border-gray-400"
@@ -109,7 +109,7 @@ export default function LaunchPasswordGate({ children }: Props) {
         <button
           type="submit"
           disabled={!input}
-          className="w-full mt-4 py-3 rounded-xl bg-text text-bg text-sm font-semibold disabled:opacity-50 transition-opacity"
+          className="w-full mt-4 py-3 rounded-xl bg-foreground text-background text-sm font-semibold disabled:opacity-50 transition-opacity"
         >
           Unlock
         </button>

@@ -1,6 +1,6 @@
-import NavBar from "@/components/NavBar";
-import CreateSection from "@/components/CreateSection";
-import Footer from "@/components/Footer";
+import NavBar from "@/components/layout/NavBar";
+import CreateSection from "@/components/create/CreateSection";
+import Footer from "@/components/layout/Footer";
 import LaunchPasswordGate from "@/components/LaunchPasswordGate";
 import { Metadata } from "next";
 
@@ -41,7 +41,11 @@ export default async function Home({
     <div className="">
       <NavBar authMode="context" />
       <main className="mb-32">
-        {isAddAppFlow ? content : <LaunchPasswordGate>{content}</LaunchPasswordGate>}
+        {isAddAppFlow ? (
+          content
+        ) : (
+          <LaunchPasswordGate>{content}</LaunchPasswordGate>
+        )}
       </main>
       <Footer />
     </div>

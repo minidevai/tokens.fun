@@ -104,13 +104,13 @@ export default function EditAppModal({
         onClick={onClose}
         aria-hidden
       />
-      <div className="relative w-full max-w-xl bg-bg rounded-3xl border border-border shadow-xl">
+      <div className="relative w-full max-w-xl bg-background rounded-[2.5rem] border border-border shadow-xl">
         <header className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="text-lg font-semibold text-text">Edit app</h2>
+          <h2 className="text-lg font-semibold text-foreground">Edit app</h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-full hover:bg-bg-secondary transition-colors"
+            className="p-1 rounded-full hover:bg-secondary transition-colors cursor-pointer"
             aria-label="Close"
           >
             <FiX />
@@ -125,7 +125,7 @@ export default function EditAppModal({
               maxLength={255}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm focus:outline-none focus:border-gray-400"
+              className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-foreground text-sm focus:outline-none focus:border-gray-400"
             />
           </Field>
           <Field
@@ -141,7 +141,7 @@ export default function EditAppModal({
               disabled={isMinidev}
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm focus:outline-none focus:border-gray-400 disabled:opacity-60"
+              className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-foreground text-sm focus:outline-none focus:border-gray-400 disabled:opacity-60"
             />
           </Field>
           <Field label="Image URL" hint="Optional.">
@@ -149,7 +149,7 @@ export default function EditAppModal({
               type="url"
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm focus:outline-none focus:border-gray-400"
+              className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-foreground text-sm focus:outline-none focus:border-gray-400"
             />
           </Field>
           <Field label="Description" hint="Optional.">
@@ -158,7 +158,7 @@ export default function EditAppModal({
               maxLength={500}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-border bg-bg-secondary text-text text-sm focus:outline-none focus:border-gray-400 resize-none"
+              className="w-full px-4 py-3 rounded-xl border border-border bg-secondary text-foreground text-sm focus:outline-none focus:border-gray-400 resize-none"
             />
           </Field>
           {error ? <p className="text-xs text-red-500">{error}</p> : null}
@@ -166,14 +166,14 @@ export default function EditAppModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-3 rounded-xl border border-border text-sm font-medium hover:bg-bg-secondary transition-colors"
+              className="flex-1 py-3 rounded-full border border-border text-sm font-medium hover:border-border-hover transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 py-3 rounded-xl bg-text text-bg text-sm font-semibold disabled:opacity-50 transition-opacity"
+              className="flex-1 py-3 rounded-full bg-foreground text-background text-sm font-semibold disabled:opacity-50 transition-opacity cursor-pointer"
             >
               {submitting ? "Saving…" : "Save"}
             </button>
@@ -197,13 +197,15 @@ function Field({
 }) {
   return (
     <label className="block">
-      <span className="block text-xs font-medium text-text-muted mb-1.5">
+      <span className="block text-xs font-medium text-muted-foreground mb-1.5">
         {label}
         {required ? <span className="text-red-500"> *</span> : null}
       </span>
       {children}
       {hint ? (
-        <span className="block text-[10px] text-text-muted mt-1">{hint}</span>
+        <span className="block text-[10px] text-muted-foreground mt-1">
+          {hint}
+        </span>
       ) : null}
     </label>
   );

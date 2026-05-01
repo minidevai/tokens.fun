@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { IoArrowBack } from "react-icons/io5";
 import { LuRefreshCw } from "react-icons/lu";
-import Navbar from "@/components/NavBar";
+import Navbar from "@/components/layout/NavBar";
 import { notFound } from "next/navigation";
-import Footer from "@/components/Footer";
-import AdminPageClient from "@/components/AdminPageClient";
+import Footer from "@/components/layout/Footer";
+import AdminPageClient from "@/components/admin/AdminPageClient";
 import ManageAppsSection from "@/components/admin/ManageAppsSection";
 import { Metadata } from "next";
 import { getTokenWithUserByAddress } from "@/lib/server/token-read-model";
@@ -87,22 +87,22 @@ export default async function AdminPage({ params }: Props) {
   };
 
   return (
-    <div className="min-h-screen w-full font-title bg-bg text-slate-800 pb-10">
+    <div className="min-h-screen w-full font-title bg-background text-foreground pb-10">
       <Navbar authMode="context" />
 
       <div className="flex justify-between px-5 pt-3">
         <Link href={`/coin/${id}`}>
           <button
-            className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh]
-        inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-gray-400"
+            className="font-normal text-foreground bg-background border border-border rounded-full w-[7rem] h-[6vh]
+        inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-border-hover cursor-pointer"
           >
             <IoArrowBack /> Back
           </button>
         </Link>
 
         <button
-          className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh]
-      inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400"
+          className="font-normal text-foreground bg-background border border-border rounded-full w-[7rem] h-[6vh]
+      inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-border-hover cursor-pointer"
         >
           Refresh <LuRefreshCw />
         </button>
@@ -118,7 +118,7 @@ export default async function AdminPage({ params }: Props) {
           tokens.fun tokens get the full AdminPageClient. */}
       {token.tokenSource === "external" ? (
         <div className="w-full max-w-3xl mx-auto mt-10 px-4">
-          <div className="rounded-3xl border border-border bg-bg p-6 mb-4">
+          <div className="rounded-3xl border border-border bg-background p-6 mb-4">
             <div className="flex items-center gap-4">
               {token.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -129,17 +129,16 @@ export default async function AdminPage({ params }: Props) {
                 />
               ) : null}
               <div className="min-w-0">
-                <h1 className="text-xl font-bold text-text truncate">
+                <h1 className="text-xl font-bold text-foreground truncate">
                   {token.name}{" "}
-                  <span className="text-sm text-text-muted font-medium">
+                  <span className="text-sm text-muted-foreground font-medium">
                     ({token.symbol})
                   </span>
                 </h1>
-                <p className="text-xs text-text-muted mt-1">
-                  Imported external token — Clanker admin (fee claims,
-                  reward recipients, vault) is managed on the source
-                  platform, not here. You can add and manage apps under
-                  this token below.
+                <p className="text-xs text-muted-foreground mt-1">
+                  Imported external token — Clanker admin (fee claims, reward
+                  recipients, vault) is managed on the source platform, not
+                  here. You can add and manage apps under this token below.
                 </p>
               </div>
             </div>
