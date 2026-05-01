@@ -143,11 +143,15 @@ export default async function BuilderProfilePage({ params }: Props) {
       const mcap = parseFloat(token.cachedMarketCap || "0");
       const vol = parseFloat(token.cachedVolume24h || "0");
       const change = parseFloat(token.cachedPriceChange24h || "0");
-      const creatorAvatar =
+      let creatorAvatar =
         social?.farcaster?.avatarUrl ||
         social?.twitter?.avatarUrl ||
         userRow?.avatarUrl ||
         undefined;
+
+      if (creatorAvatar?.includes("twimg.com")) {
+        creatorAvatar = creatorAvatar.replace("_normal.", "_400x400.");
+      }
       const displayHandle =
         token.creatorFarcasterUsername ||
         token.creatorTwitterHandle ||

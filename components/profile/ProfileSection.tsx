@@ -275,7 +275,7 @@ function ProfileHeader({ profile }: { profile: SocialProfile | null }) {
               <div className="pb-1">
                 <button
                   onClick={() => setModalOpen(true)}
-                  className="bg-foreground text-background px-5 py-2.5 rounded-full font-bold text-sm hover:bg-text-muted transition-colors active:scale-95"
+                  className="bg-foreground text-background px-5 py-2.5 rounded-full font-bold text-sm hover:bg-text-muted transition-colors cursor-pointer"
                 >
                   Disconnect
                 </button>
@@ -284,7 +284,7 @@ function ProfileHeader({ profile }: { profile: SocialProfile | null }) {
               <div className="pb-1">
                 <button
                   onClick={() => setModalOpen(true)}
-                  className="bg-foreground text-background px-5 py-2.5 rounded-full font-bold text-sm hover:bg-text-muted transition-colors active:scale-95"
+                  className="bg-foreground text-background px-5 py-2.5 rounded-full font-bold text-sm hover:bg-text-muted transition-colors cursor-pointer"
                 >
                   Connect
                 </button>

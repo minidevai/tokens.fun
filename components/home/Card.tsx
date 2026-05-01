@@ -48,10 +48,20 @@ export default React.memo(function Card({
   const hasFarcaster = !!creatorFarcasterUsername;
   const hasTwitter = !!creatorTwitterHandle;
 
+  // 1. Waterfall logic: Farcaster -> Twitter -> Fallbacks
+  let rawAvatar =
+    farcasterAvatarUrl || twitterAvatarUrl || creatorAvatar || authorAvatar;
+
+  // 2. Apply Twitter High-Res Fix
+  if (rawAvatar?.includes("twimg.com")) {
+    rawAvatar = rawAvatar.replace("_normal.", "_400x400.");
+  }
+
+  const displayAvatar = rawAvatar;
   // Use the appropriate avatar based on which social is displayed (Farcaster priority)
-  const displayAvatar = hasFarcaster
-    ? farcasterAvatarUrl || creatorAvatar || authorAvatar
-    : twitterAvatarUrl || creatorAvatar || authorAvatar;
+  // const displayAvatar = hasFarcaster
+  //   ? farcasterAvatarUrl || creatorAvatar || authorAvatar
+  //   : twitterAvatarUrl || creatorAvatar || authorAvatar;
 
   const [copiedContract, setCopiedContract] = useState(false);
 

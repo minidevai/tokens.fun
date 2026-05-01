@@ -461,6 +461,20 @@ export default function CoinDetailsPage({
     data.creatorFarcasterUsername ||
     data.creatorTwitterHandle ||
     data.authorHandle;
+
+  // 1. Waterfall logic
+  let rawAvatar =
+    data.farcasterAvatarUrl ||
+    data.twitterAvatarUrl ||
+    tokenDetails.user?.pfp_url ||
+    data.creatorAvatar;
+
+  // 2. Apply Twitter High-Res Fix
+  if (rawAvatar?.includes("twimg.com")) {
+    rawAvatar = rawAvatar.replace("_normal.", "_400x400.");
+  }
+
+  const displayAvatar = rawAvatar;
   const firstLetter = (creatorName || "U").charAt(0).toUpperCase();
   const tokenLetter = (data.appName || data.symbol || "T")
     .charAt(0)
@@ -574,9 +588,9 @@ export default function CoinDetailsPage({
                       <div className="group relative flex items-center gap-2 min-w-0">
                         <div className="relative flex-shrink-0 cursor-pointer">
                           <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300">
-                            {twitterAvatar ? (
+                            {twitterAvatar || displayAvatar || creatorPfp ? (
                               <img
-                                src={twitterAvatar}
+                                src={displayAvatar}
                                 alt={data.creatorTwitterHandle}
                                 className="h-full w-full object-cover"
                               />
@@ -602,9 +616,9 @@ export default function CoinDetailsPage({
                         <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-56 p-4 bg-background border border-border rounded-2xl shadow-2xl transition-all duration-200 z-50">
                           <div className="flex flex-col items-center text-center gap-2">
                             <div className="h-16 w-16 overflow-hidden rounded-full border-2 border-white/20">
-                              {twitterAvatar || creatorPfp ? (
+                              {twitterAvatar || creatorPfp || displayAvatar ? (
                                 <img
-                                  src={twitterAvatar || creatorPfp}
+                                  src={displayAvatar}
                                   className="h-full w-full object-cover"
                                   alt="pfp"
                                 />

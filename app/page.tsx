@@ -280,6 +280,13 @@ async function getLeaderboardTokens(
           row.user?.avatarUrl ||
           undefined;
 
+        // Apply the high-res fix if it's a twitter image
+        const resolvedTwitterAvatar = social?.twitter?.avatarUrl?.includes(
+          "twimg.com",
+        )
+          ? social.twitter.avatarUrl.replace("_normal.", "_400x400.")
+          : social?.twitter?.avatarUrl;
+
         const tokenInfo = {
           address: row.token.tokenAddress,
           symbol: row.token.symbol || "TOKEN",
@@ -293,6 +300,7 @@ async function getLeaderboardTokens(
             "anon",
           avatar,
           address: row.token.tokenAdmin || row.token.tokenAddress || "",
+          twitterAvatar: resolvedTwitterAvatar,
         };
         const metrics = {
           priceChange: { h1: 0, h6: 0, h24: change },

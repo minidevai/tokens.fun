@@ -14,7 +14,7 @@ const TABS: { id: TokenSortOption; label: string }[] = [
   { id: "deployed-at", label: "Tokens by Revenue" },
 ];
 
-const ITEMS_PER_PAGE = 7;
+const ITEMS_PER_PAGE = 10;
 
 // Custom Dropdown Component
 function CustomSelect({
@@ -240,6 +240,14 @@ export default function LeaderboardClient({
                   .toUpperCase();
                 const creatorGradient = getGradientClass(token.creator.handle);
 
+                let displayAvatar = token.creator.avatar;
+                if (displayAvatar?.includes("twimg.com")) {
+                  displayAvatar = displayAvatar.replace(
+                    "_normal.",
+                    "_400x400.",
+                  );
+                }
+
                 return (
                   <tr
                     key={token.id}
@@ -341,10 +349,11 @@ export default function LeaderboardClient({
                           onClick={(e) => e.stopPropagation()}
                           className="flex items-center gap-2 truncate hover:text-primary transition-colors"
                         >
-                          {token.creator.avatar ? (
+                          {token.creator.avatar || displayAvatar ? (
                             <img
-                              src={token.creator.avatar}
+                              src={displayAvatar}
                               className="w-5 h-5 rounded-full shrink-0 object-cover"
+                              referrerPolicy="no-referrer"
                               alt=""
                             />
                           ) : (
@@ -360,10 +369,11 @@ export default function LeaderboardClient({
                         </a>
                       ) : (
                         <div className="flex items-center gap-2 truncate">
-                          {token.creator.avatar ? (
+                          {token.creator.avatar || displayAvatar ? (
                             <img
-                              src={token.creator.avatar}
+                              src={displayAvatar}
                               className="w-5 h-5 rounded-full shrink-0 object-cover"
+                              referrerPolicy="no-referrer"
                               alt=""
                             />
                           ) : (

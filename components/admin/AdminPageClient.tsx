@@ -55,6 +55,21 @@ function copyToClipboard(text: string) {
   navigator.clipboard.writeText(text);
 }
 
+function resolveAvatar(tokenData: TokenData, tokenAddress: string) {
+  // Priority: Farcaster -> Twitter -> Database Avatar -> Dicebear Fallback
+  let rawAvatar = tokenData.farcasterUrl
+    ? tokenData.creatorAvatar // Assume creatorAvatar holds the social pfp
+    : tokenData.creatorAvatar ||
+      `https://api.dicebear.com/9.x/avataaars/svg?seed=${tokenData.creatorHandle || tokenAddress}`;
+
+  // Fix blurry Twitter images if applicable
+  if (rawAvatar?.includes("twimg.com")) {
+    return rawAvatar.replace("_normal.", "_400x400.");
+  }
+
+  return rawAvatar;
+}
+
 export default function AdminPageClient({
   tokenAddress,
   tokenData,
@@ -197,12 +212,13 @@ export default function AdminPageClient({
                 <div className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-full bg-purple-200 overflow-hidden border border-border/90">
                     <img
-                      src={
-                        tokenData.creatorAvatar ||
-                        `https://api.dicebear.com/9.x/avataaars/svg?seed=${tokenData.creatorHandle || tokenAddress}`
-                      }
+                      src={resolveAvatar(tokenData, tokenAddress)}
                       alt="avatar"
                       className="w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src =
+                          `https://api.dicebear.com/9.x/avataaars/svg?seed=${tokenAddress}`;
+                      }}
                     />
                   </div>
                   <div className="text-sm font-medium text-muted-foreground">
