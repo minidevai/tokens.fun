@@ -363,7 +363,7 @@ export default React.memo(function Card({
                               href={`https://x.com/${creatorTwitterHandle}`}
                               target="_blank"
                               rel="noopener"
-                              className="w-full py-2.5 bg-text text-bg text-[10px] rounded-full font-bold"
+                              className="w-full py-2.5 bg-foreground text-background text-[10px] rounded-full font-bold"
                             >
                               View Profile
                             </a>

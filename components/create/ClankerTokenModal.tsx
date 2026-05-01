@@ -367,7 +367,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
             <div className="flex flex-col gap-2">
               <a
                 href={`/coin/${deploymentResult.address}`}
-                className="w-full text-center rounded-2xl bg-primary py-3 text-bg font-medium hover:opacity-90 transition-opacity"
+                className="w-full text-center rounded-2xl bg-primary py-3 text-primary-foreground font-medium hover:opacity-90 transition-opacity"
               >
                 View on Tokens.fun
               </a>
@@ -883,7 +883,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
                 (!isCorrectNetwork && authenticated && wallets.length > 0) ||
                 isSwitching
               }
-              className="w-full rounded-full bg-primary py-3 text-bg font-medium disabled:opacity-50 hover:bg-[#28a84d] transition-all"
+              className="w-full rounded-full bg-primary py-3 text-primary-foreground font-medium disabled:opacity-50 hover:bg-[#28a84d] transition-all"
             >
               {!authenticated || !wallets.length
                 ? "Connect Wallet to Deploy"

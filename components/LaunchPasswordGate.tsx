@@ -109,7 +109,7 @@ export default function LaunchPasswordGate({ children }: Props) {
         <button
           type="submit"
           disabled={!input}
-          className="w-full mt-4 py-3 rounded-xl bg-text text-bg text-sm font-semibold disabled:opacity-50 transition-opacity"
+          className="w-full mt-4 py-3 rounded-xl bg-foreground text-background text-sm font-semibold disabled:opacity-50 transition-opacity"
         >
           Unlock
         </button>

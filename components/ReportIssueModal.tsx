@@ -82,7 +82,7 @@ export function ReportIssueModal({ errorDescription = "", trigger }: Props) {
               </p>
               <button
                 onClick={() => login()}
-                className="w-full py-3 bg-primary text-bg rounded-full font-medium hover:bg-primary-hover transition-colors"
+                className="w-full py-3 bg-primary text-primary-foreground rounded-full font-medium hover:bg-primary-hover transition-colors"
               >
                 Connect Wallet
               </button>

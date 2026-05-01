@@ -146,7 +146,7 @@ export default function ManageAppsSection({ tokenAddress }: Props) {
         <button
           type="button"
           onClick={() => setAddOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-text text-bg rounded-full text-sm font-semibold hover:opacity-90 transition-opacity"
+          className="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-full text-sm font-semibold hover:opacity-90 transition-opacity"
         >
           <FiPlus /> Add app
         </button>

@@ -1812,7 +1812,7 @@ export default function CreateSection({
                                       setExternalLoading(false);
                                     }
                                   }}
-                                  className="px-5 py-3 rounded-2xl bg-text text-bg text-sm font-semibold disabled:opacity-50 transition-opacity"
+                                  className="px-5 py-3 rounded-2xl bg-foreground text-background text-sm font-semibold disabled:opacity-50 transition-opacity"
                                 >
                                   {externalLoading ? "Fetching…" : "Fetch"}
                                 </button>

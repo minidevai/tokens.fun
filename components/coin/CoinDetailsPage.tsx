@@ -625,7 +625,7 @@ export default function CoinDetailsPage({
                               target="_blank"
                               rel="noopener"
                               // Updated classes: added rounded-full and w-full
-                              className="w-full py-2 bg-text text-bg text-xs rounded-full font-bold hover:opacity-80 transition-colors text-center"
+                              className="w-full py-2 bg-foreground text-background text-xs rounded-full font-bold hover:opacity-80 transition-colors text-center"
                             >
                               View Profile
                             </a>

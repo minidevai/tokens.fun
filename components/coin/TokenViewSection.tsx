@@ -221,7 +221,7 @@ export default function TokenViewSection({
           </span>
           <a
             href={goLiveHref ?? `/coin/${contractAddress}/go-live`}
-            className="px-5 py-2 bg-text text-bg text-sm font-semibold rounded-full hover:opacity-90 transition-opacity"
+            className="px-5 py-2 bg-foreground text-background text-sm font-semibold rounded-full hover:opacity-90 transition-opacity"
           >
             Go Live
           </a>
@@ -422,7 +422,7 @@ export default function TokenViewSection({
                 <button
                   type="submit"
                   disabled={submitState === "loading" || !urlInput.trim()}
-                  className="w-full py-3 rounded-xl bg-foreground text-bg text-sm font-medium disabled:opacity-50 transition-opacity"
+                  className="w-full py-3 rounded-xl bg-foreground text-background text-sm font-medium disabled:opacity-50 transition-opacity"
                 >
                   {submitState === "loading" ? "Saving..." : "Save URL"}
                 </button>
