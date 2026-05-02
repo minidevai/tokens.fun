@@ -151,8 +151,14 @@ export default async function CoinPage({ params }: Props) {
   };
 
   const tokenDescription = token.description || `${token.symbol} token`;
+  // Persisted users.avatar_url wins over a live social fetch — a transient
+  // unavatar.io HEAD-probe failure no longer falls all the way through and
+  // also can't ever fall through to a token image, since that's not in the
+  // chain at all. Per-network props below intentionally still try the live
+  // result first (Warpcast CDN is stable; for X they resolve to the same
+  // unavatar URL we backfilled, so the rendered pixel matches either way).
   const creatorAvatar =
-    social?.avatarUrl || user?.avatarUrl || token.imageUrl || undefined;
+    user?.avatarUrl || social?.avatarUrl || undefined;
   const farcasterAvatar = social?.farcaster?.avatarUrl || creatorAvatar;
   const twitterAvatar = social?.twitter?.avatarUrl || creatorAvatar;
   const displayHandle =

@@ -131,7 +131,7 @@ export default async function AppFocusPage({ params }: Props) {
   const description =
     app.description || token.description || `${token.symbol} token`;
   const creatorAvatar =
-    social?.avatarUrl || user?.avatarUrl || token.imageUrl || undefined;
+    user?.avatarUrl || social?.avatarUrl || undefined;
   const farcasterAvatar = social?.farcaster?.avatarUrl || creatorAvatar;
   const twitterAvatar = social?.twitter?.avatarUrl || creatorAvatar;
   const displayHandle =

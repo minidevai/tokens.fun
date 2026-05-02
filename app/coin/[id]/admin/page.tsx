@@ -61,9 +61,9 @@ export default async function AdminPage({ params }: Props) {
     undefined;
 
   const creatorAvatar =
+    user?.avatarUrl ||
     social?.farcaster?.avatarUrl ||
     social?.twitter?.avatarUrl ||
-    user?.avatarUrl ||
     undefined;
 
   const tokenData = {
@@ -82,7 +82,7 @@ export default async function AdminPage({ params }: Props) {
     creatorHandle,
     farcasterUsername: token.creatorFarcasterUsername,
     twitterHandle: token.creatorTwitterHandle,
-    creatorAvatar: creatorAvatar || token.imageUrl || undefined,
+    creatorAvatar: creatorAvatar || undefined,
     isOurToken: true,
   };
 

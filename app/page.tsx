@@ -82,9 +82,9 @@ async function getOurTokens(
             : 0);
 
         const creatorAvatar =
+          row.user?.avatarUrl ||
           social?.farcaster?.avatarUrl ||
           social?.twitter?.avatarUrl ||
-          row.user?.avatarUrl ||
           undefined;
         const displayHandle =
           row.token.creatorFarcasterUsername ||
@@ -275,9 +275,9 @@ async function getLeaderboardTokens(
           : parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
 
         const avatar =
+          row.user?.avatarUrl ||
           social?.farcaster?.avatarUrl ||
           social?.twitter?.avatarUrl ||
-          row.user?.avatarUrl ||
           undefined;
 
         // Apply the high-res fix if it's a twitter image
@@ -468,9 +468,9 @@ export default async function Home() {
         isMini && totalPlatformRevenue > 0 ? totalPlatformRevenue : rawRevenue;
 
       const creatorAvatar =
+        row.user?.avatarUrl ||
         social?.farcaster?.avatarUrl ||
         social?.twitter?.avatarUrl ||
-        row.user?.avatarUrl ||
         undefined;
       const displayHandle =
         row.token.creatorFarcasterUsername ||
