@@ -144,9 +144,9 @@ export default async function BuilderProfilePage({ params }: Props) {
       const vol = parseFloat(token.cachedVolume24h || "0");
       const change = parseFloat(token.cachedPriceChange24h || "0");
       let creatorAvatar =
+        userRow?.avatarUrl ||
         social?.farcaster?.avatarUrl ||
         social?.twitter?.avatarUrl ||
-        userRow?.avatarUrl ||
         undefined;
 
       if (creatorAvatar?.includes("twimg.com")) {

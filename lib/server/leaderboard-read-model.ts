@@ -126,9 +126,8 @@ export async function getLeaderboardTokens({
         );
 
         const avatar =
-          social?.avatarUrl ||
           row.user?.avatarUrl ||
-          row.token.imageUrl ||
+          social?.avatarUrl ||
           undefined;
 
         const tokenInfo = {

@@ -206,8 +206,10 @@ export async function getOurTokens(
         const vol = market?.volume?.h24 || 0;
         const change = market?.priceChange?.h24 || 0;
         
-        // Get avatars from social profile (Farcaster priority for primary)
-        const creatorAvatar = socialProfile?.avatarUrl || t.user?.avatarUrl || undefined;
+        // Prefer the persisted avatar on the user row over a live social
+        // fetch so a transient unavatar.io HEAD-probe failure can't mask a
+        // known-good stored URL.
+        const creatorAvatar = t.user?.avatarUrl || socialProfile?.avatarUrl || undefined;
         const farcasterAvatarUrl = socialProfile?.farcaster?.avatarUrl || undefined;
         const twitterAvatarUrl = socialProfile?.twitter?.avatarUrl || undefined;
         
