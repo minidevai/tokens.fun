@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomUUID } from "crypto";
 import * as Sentry from "@sentry/nextjs";
 import { db } from "@/db";
-import { deployedTokens } from "@/db/schema";
+import { deployedTokens, tokenApps, users } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 
@@ -136,6 +137,73 @@ export async function POST(request: NextRequest) {
           extra: { ideaId: resolvedIdeaId, tokenAddress: body.tokenAddress },
         });
         console.error("[save-idea] failed to save minidevIdeaId to DB:", dbErr);
+      }
+
+      // Wire the new chat-style build experience: insert a tokenApps row
+      // with buildExperienceEnabled=true. Idempotent via the
+      // minidev_project_id UNIQUE index (re-runs of save-idea for the same
+      // ideaId silently no-op). Failures here log+continue — the legacy
+      // deployedTokens.minidevIdeaId path stays valid for the coin page,
+      // and the user just doesn't see the Continue Building button until
+      // we backfill. Only inserts for immediateGeneration (the
+      // describe-your-idea flow) — launchpad-volume ideas stay legacy
+      // until they generate.
+      if (body.immediateGeneration && body.tokenAddress) {
+        try {
+          const lowerAddress = (body.tokenAddress as string).toLowerCase();
+          const lowerWallet = verifiedUser.walletAddress.toLowerCase();
+
+          const [creator] = await db
+            .select({ id: users.id })
+            .from(users)
+            .where(eq(users.walletAddress, lowerWallet))
+            .limit(1);
+
+          if (!creator) {
+            console.warn(
+              "[save-idea] no users row for wallet — skipping tokenApps insert",
+              lowerWallet,
+            );
+          } else {
+            const placeholderUrl = `${BASE_URL}/app/${resolvedIdeaId}`;
+            await db
+              .insert(tokenApps)
+              .values({
+                id: randomUUID(),
+                tokenAddress: lowerAddress,
+                addedByUserId: creator.id,
+                source: "minidev",
+                name: (body.tokenName as string) || "App",
+                description: (body.description as string) || null,
+                imageUrl: (body.imageUrl as string) || null,
+                // url is NOT NULL in schema; webhook overwrites on first
+                // preview_ready callback.
+                url: placeholderUrl,
+                minidevProjectId: resolvedIdeaId,
+                minidevBuildStatus: "building",
+                isPrimary: false,
+                sortOrder: 0,
+                buildExperienceEnabled: true,
+              })
+              .onConflictDoNothing({ target: tokenApps.minidevProjectId });
+            console.log(
+              "[save-idea] tokenApps row created (build experience enabled)",
+              resolvedIdeaId,
+            );
+          }
+        } catch (appErr) {
+          // Don't fail save-idea — the legacy flow still works without
+          // a tokenApps row. The Continue Building button just won't appear
+          // for this app, and we'll see this in Sentry.
+          Sentry.captureException(appErr, {
+            tags: { route: "save-idea", phase: "tokenApps-insert" },
+            extra: { ideaId: resolvedIdeaId, tokenAddress: body.tokenAddress },
+          });
+          console.error(
+            "[save-idea] tokenApps insert failed (non-fatal):",
+            appErr,
+          );
+        }
       }
     } else {
       Sentry.captureMessage("save-idea: no ideaId/projectId in minidev response", {
