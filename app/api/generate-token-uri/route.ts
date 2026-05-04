@@ -1,11 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 import { uploadJsonToIPFS } from "@/lib/ipfs/upload";
+import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
+
+const DEPLOY_API_KEY = process.env.DEPLOY_API_KEY || "";
 
 export async function POST(request: NextRequest) {
-  const verifiedUser = await verifyPrivyToken(request.headers.get("authorization"));
-  if (!verifiedUser) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  // Dual auth: server-to-server callers (e.g. tokens-fun-xbot) send the
+  // shared DEPLOY_API_KEY; browser callers send a Privy JWT.
+  const authHeader = request.headers.get("authorization");
+  const bearer = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  const isApiKeyAuth =
+    !!bearer && !!DEPLOY_API_KEY && timingSafeCompare(bearer, DEPLOY_API_KEY);
+
+  if (!isApiKeyAuth) {
+    const verifiedUser = await verifyPrivyToken(authHeader);
+    if (!verifiedUser) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
   }
 
   let body: {

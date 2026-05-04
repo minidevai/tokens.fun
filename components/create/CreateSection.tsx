@@ -3348,11 +3348,14 @@ export default function CreateSection({
                         </div>
                       )}
 
-                      {/* Launch readiness panel */}
-                      {(farcasterAccount || twitterAccount) && eligibilityLoading && (
+                      {/* Launch readiness panel — eligibility/daily-limit/content
+                          checks only apply when a NEW token is being deployed.
+                          Attaching an app to an existing or imported token
+                          (Import my app + existing/external) skips those gates. */}
+                      {!(appType === "Import my app" && (importTarget === "existing" || importTarget === "external")) && (farcasterAccount || twitterAccount) && eligibilityLoading && (
                         <p className="text-xs text-muted-foreground">Checking account eligibility…</p>
                       )}
-                      {(farcasterAccount || twitterAccount) && !eligibilityLoading && eligibilityStatus && (() => {
+                      {!(appType === "Import my app" && (importTarget === "existing" || importTarget === "external")) && (farcasterAccount || twitterAccount) && !eligibilityLoading && eligibilityStatus && (() => {
                         const appUrlBlocked = appType === "Import my app" && !!appUrl && isBlockedAppUrl(appUrl);
                         const contentIssues = appName && tokenSymbol ? contentValidation.errors : [];
                         const allClear = eligibilityStatus.eligible && contentIssues.length === 0 && !appUrlBlocked;
@@ -3394,6 +3397,15 @@ export default function CreateSection({
                           </div>
                         );
                       })()}
+
+                      {/* Attach-flow inline App URL warning (since the readiness
+                          panel above is skipped). The blocked-list still applies
+                          — we don't want social/messaging URLs on app cards. */}
+                      {appType === "Import my app" && (importTarget === "existing" || importTarget === "external") && appUrl && isBlockedAppUrl(appUrl) && (
+                        <div className="rounded-xl px-3 py-2 text-xs border space-y-1 bg-amber-50 text-amber-700 border-amber-200">
+                          <p>✗ App URL: Social media and messaging links are not allowed — use a real app URL.</p>
+                        </div>
+                      )}
 
                       <div className="p-6 rounded-[2rem] border border-[#34C759] space-y-4">
                         <p className="text-sm text-foreground leading-relaxed">
@@ -3453,18 +3465,22 @@ export default function CreateSection({
                         onClick={handleLaunch}
                         disabled={
                           launching ||
-                          eligibilityLoading ||
-                          eligibilityStatus === null ||
-                          !eligibilityStatus.eligible ||
+                          // Skip eligibility/content/network gates when attaching
+                          // an app to an existing/imported token (no token deploy).
+                          (!(appType === "Import my app" && (importTarget === "existing" || importTarget === "external")) && (
+                            eligibilityLoading ||
+                            eligibilityStatus === null ||
+                            !eligibilityStatus.eligible ||
+                            !tokenSymbol ||
+                            !network ||
+                            !creatorEmail ||
+                            !isCorrectNetwork ||
+                            (!!appName && !!tokenSymbol && !contentValidation.valid)
+                          )) ||
                           !appName ||
-                          !tokenSymbol ||
                           !appIdea ||
                           !agreedToTerms ||
-                          !network ||
-                          !creatorEmail ||
-                          !isCorrectNetwork ||
                           (!farcasterAccount && !twitterAccount) ||
-                          (!!appName && !!tokenSymbol && !contentValidation.valid) ||
                           (appType === "Build it for me" &&
                             buildMethod === "template" &&
                             (!appPrompt || !template || !audience)) ||
@@ -3477,7 +3493,7 @@ export default function CreateSection({
                           ? deployTxHash
                             ? "Confirming..."
                             : "Deploying..."
-                          : eligibilityLoading
+                          : eligibilityLoading && !(appType === "Import my app" && (importTarget === "existing" || importTarget === "external"))
                             ? "Checking eligibility..."
                             : "Launch"}
                       </button>
