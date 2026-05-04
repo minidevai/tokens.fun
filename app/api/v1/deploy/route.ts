@@ -15,7 +15,7 @@ import { base } from "viem/chains";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { nanoid } from "nanoid";
-import { eq } from "drizzle-orm";
+import { eq, and, gte, count } from "drizzle-orm";
 import {
   checkRateLimit,
   getClientIp,
@@ -160,6 +160,36 @@ export async function POST(request: NextRequest) {
 
   try {
     const body: PublicDeployRequest = await request.json();
+
+    // ── Cumulative daily limit (shared with website) ──────────────────────
+    const maxPerDay = parseInt(process.env.MAX_TOKENS_PER_USER_PER_DAY ?? "2", 10);
+    const walletLower = (body as any).creatorWallet?.toLowerCase();
+    if (walletLower) {
+      const userByWallet = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.walletAddress, walletLower))
+        .limit(1);
+      if (userByWallet.length > 0) {
+        const startOfDay = new Date();
+        startOfDay.setUTCHours(0, 0, 0, 0);
+        const todayRows = await db
+          .select({ total: count() })
+          .from(deployedTokens)
+          .where(
+            and(
+              eq(deployedTokens.userId, userByWallet[0].id),
+              gte(deployedTokens.createdAt, startOfDay)
+            )
+          );
+        if ((todayRows[0]?.total ?? 0) >= maxPerDay) {
+          return NextResponse.json(
+            { error: `Daily token limit reached (${maxPerDay}/day). Try again tomorrow.` },
+            { status: 429 }
+          );
+        }
+      }
+    }
 
     // Validate required fields
     if (!body.name || typeof body.name !== "string" || body.name.trim().length === 0) {
@@ -386,10 +416,12 @@ export async function POST(request: NextRequest) {
       const privySocials = await getVerifiedSocialsByWallet(body.creatorWallet);
       console.log("[API v1] Privy socials for", body.creatorWallet, ":", privySocials ? { twitter: privySocials.twitter?.username, farcaster: privySocials.farcaster?.username } : "not found");
 
+      const walletNorm = body.creatorWallet.toLowerCase();
+
       const existingUser = await db
         .select()
         .from(users)
-        .where(eq(users.walletAddress, body.creatorWallet))
+        .where(eq(users.walletAddress, walletNorm))
         .limit(1);
 
       if (existingUser.length > 0) {
@@ -399,7 +431,7 @@ export async function POST(request: NextRequest) {
         const apiUserId = `api_${body.source || "external"}_${nanoid(8)}`;
         const newUser = await db
           .insert(users)
-          .values({ id: apiUserId, walletAddress: body.creatorWallet, lastLoginAt: new Date() })
+          .values({ id: apiUserId, walletAddress: walletNorm, lastLoginAt: new Date() })
           .returning();
         userId = newUser[0].id;
       }
