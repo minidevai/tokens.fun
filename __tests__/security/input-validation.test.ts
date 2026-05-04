@@ -139,7 +139,9 @@ describe("Security: blockNumber validation in save-deployment", () => {
 
     // Must test the format with a regex before calling BigInt
     // Look for a digit-only regex applied to blockNumber
-    expect(route).toMatch(/blockNumber.*\/\^\\d\+\$\/|\/\^\\d\+\$\/.*blockNumber/s);
+    expect(route).toMatch(
+      /blockNumber[\s\S]*\/\^\\d\+\$\/|\/\^\\d\+\$\/[\s\S]*blockNumber/,
+    );
   });
 
   it("save-deployment should return 400 for invalid blockNumber", () => {
@@ -160,7 +162,9 @@ describe("Security: Error message sanitization", () => {
 
     // The final catch block must NOT forward the raw error.message to the client
     // Check the catch block at the end of the POST handler
-    const catchBlockMatch = route!.match(/catch\s*\(error\)[^}]*?return NextResponse\.json[^}]*?\}/s);
+    const catchBlockMatch = route!.match(
+      /catch\s*\(error\)[\s\S]*?return NextResponse\.json[\s\S]*?\}/,
+    );
     if (catchBlockMatch) {
       expect(catchBlockMatch[0]).not.toContain("error.message");
     }

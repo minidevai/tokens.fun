@@ -1,22 +1,23 @@
-import Footer from "@/components/Footer";
-import Header from "@/components/Header";
-import Navbar from "@/components/NavBar";
-import Section from "@/components/sections/Section";
-import LeaderboardClient from "./leaderboard/LeaderboardClient";
+import Footer from "@/components/layout/Footer";
+import Header from "@/components/home/Header";
+import Navbar from "@/components/layout/NavBar";
+import Section from "@/components/home/Section";
 import { CardData } from "@/types/card";
 import { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
-import { deployedTokens, users } from "@/db/schema";
-import { desc, eq, and, or, isNull, sql } from "drizzle-orm";
+import { deployedTokens, tokenApps, users } from "@/db/schema";
+import { desc, eq, and, or, isNull, inArray, sql } from "drizzle-orm";
 import {
   getRevenueByWallet,
   getTotalPlatformRevenue,
 } from "@/lib/dune-revenue";
-import CountdownOverlay from "@/components/CountdownOverlay";
+import CountdownOverlay from "@/components/home/CountdownOverlay";
+import { getSocialProfile } from "@/lib/social-profile";
+import LeaderboardClient from "@/components/home/LeaderboardClient";
 
-// Force dynamic rendering - no caching
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+// ISR: revalidate every 60 seconds — home page reads from cached DB columns so
+// data is already bounded-stale by design. Full CDN caching benefit applies.
+export const revalidate = 60;
 
 // Helper to format money
 const formatMoney = (n: number) => {
@@ -63,7 +64,7 @@ async function getOurTokens(
     // Use cached market data — no per-token DexScreener calls
     const tokensWithSocial = await Promise.all(
       tokens.map(async (row) => {
-        const social = await fetchSocialProfile(
+        const social = await getSocialProfile(
           row.token.creatorFarcasterUsername,
           row.token.creatorTwitterHandle,
         );
@@ -81,9 +82,9 @@ async function getOurTokens(
             : 0);
 
         const creatorAvatar =
+          row.user?.avatarUrl ||
           social?.farcaster?.avatarUrl ||
           social?.twitter?.avatarUrl ||
-          row.user?.avatarUrl ||
           undefined;
         const displayHandle =
           row.token.creatorFarcasterUsername ||
@@ -146,6 +147,12 @@ function toLeaderboard(cards: CardData[]): Leaderboard[] {
     name: t.appName,
     symbol: t.symbol || "???",
     image: t.tokenImage,
+    token: {
+      address: t.tokenAddress || t.id,
+      symbol: t.symbol || "???",
+      name: t.appName,
+      image: t.tokenImage,
+    },
     creator: {
       handle: t.authorHandle || "anon",
       avatar: t.creatorAvatar || t.authorAvatar,
@@ -162,31 +169,184 @@ function toLeaderboard(cards: CardData[]): Leaderboard[] {
   }));
 }
 
-async function fetchSocialProfile(
-  farcasterUsername?: string | null,
-  twitterHandle?: string | null,
-) {
-  if (!farcasterUsername && !twitterHandle) return null;
+// ---------------------------------------------------------------------------
+// Lean leaderboard fetch — reads from DB and fetches social avatars efficiently.
+// Uses a deduplication map so if a single creator deployed 20 tokens, we only
+// hit the social API once instead of 20 times.
+// ---------------------------------------------------------------------------
+async function getLeaderboardTokens(
+  limit: number = 100,
+  revenueMap?: Map<string, number>,
+  sortBy: "volume" | "marketCap" | "revenue" = "volume",
+): Promise<Leaderboard[]> {
   try {
-    const params = new URLSearchParams();
-    if (farcasterUsername) params.set("farcasterUsername", farcasterUsername);
-    if (twitterHandle) params.set("twitterHandle", twitterHandle);
+    const orderByExpr =
+      sortBy === "marketCap"
+        ? desc(sql`COALESCE(${deployedTokens.cachedMarketCap}::numeric, 0)`)
+        : sortBy === "revenue"
+          ? desc(sql`COALESCE(${deployedTokens.duneRevenueCached}::numeric, 0)`)
+          : desc(sql`COALESCE(${deployedTokens.cachedVolume24h}::numeric, 0)`);
 
-    const res = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/social-profile?${params.toString()}`,
-      { next: { revalidate: 3600 } },
+    const rows = await db
+      .select({ token: deployedTokens, user: users })
+      .from(deployedTokens)
+      .leftJoin(users, eq(deployedTokens.userId, users.id))
+      .orderBy(orderByExpr)
+      .limit(limit);
+
+    // Batch-load token_apps for all tokens in the result so we can fan each
+    // token out into one leaderboard row per attached app. Fallback to a
+    // single legacy-synthetic row when a token has no token_apps rows yet.
+    const tokenAddressesLower = rows.map((r) =>
+      r.token.tokenAddress.toLowerCase(),
     );
-    if (!res.ok) return null;
-    const json = await res.json();
-    return json.success ? json.data : null;
+    const appsByTokenLower = new Map<
+      string,
+      Array<{
+        id: string;
+        name: string;
+        imageUrl: string | null;
+        isPrimary: boolean;
+        sortOrder: number;
+      }>
+    >();
+    if (tokenAddressesLower.length > 0) {
+      try {
+        const appRows = await db
+          .select({
+            id: tokenApps.id,
+            name: tokenApps.name,
+            imageUrl: tokenApps.imageUrl,
+            isPrimary: tokenApps.isPrimary,
+            sortOrder: tokenApps.sortOrder,
+            tokenAddressLower: sql<string>`lower(${tokenApps.tokenAddress})`,
+          })
+          .from(tokenApps)
+          .where(
+            inArray(sql`lower(${tokenApps.tokenAddress})`, tokenAddressesLower),
+          )
+          .orderBy(
+            sql`${tokenApps.isPrimary} DESC`,
+            sql`${tokenApps.sortOrder} ASC`,
+            sql`${tokenApps.createdAt} ASC`,
+          );
+        for (const a of appRows) {
+          const list = appsByTokenLower.get(a.tokenAddressLower) ?? [];
+          list.push(a);
+          appsByTokenLower.set(a.tokenAddressLower, list);
+        }
+      } catch (appErr) {
+        console.warn(
+          "[homepage leaderboard] token_apps query failed — falling back to per-token rows:",
+          appErr,
+        );
+      }
+    }
+
+    // Deduplicate social fetches across the 100 tokens
+    const socialCache = new Map<string, Promise<any>>();
+    const getSocial = (
+      fc: string | null | undefined,
+      tw: string | null | undefined,
+    ) => {
+      const key = `${fc || ""}|${tw || ""}`;
+      if (key === "|") return Promise.resolve(null);
+      if (!socialCache.has(key)) socialCache.set(key, getSocialProfile(fc, tw));
+      return socialCache.get(key);
+    };
+
+    const leaderboardRows = await Promise.all(
+      rows.map(async (row) => {
+        const social = await getSocial(
+          row.token.creatorFarcasterUsername,
+          row.token.creatorTwitterHandle,
+        );
+
+        const mcap = parseFloat(row.token.cachedMarketCap || "0");
+        const vol = parseFloat(row.token.cachedVolume24h || "0");
+        const change = parseFloat(row.token.cachedPriceChange24h || "0");
+        const miniAddress = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
+        const isMini = row.token.tokenAddress.toLowerCase() === miniAddress;
+        const liveRev = row.token.tokenAdmin
+          ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0)
+          : 0;
+        const revenue = isMini
+          ? liveRev || parseFloat(row.token.duneRevenueCached || "0")
+          : parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
+
+        const avatar =
+          row.user?.avatarUrl ||
+          social?.farcaster?.avatarUrl ||
+          social?.twitter?.avatarUrl ||
+          undefined;
+
+        // Apply the high-res fix if it's a twitter image
+        const resolvedTwitterAvatar = social?.twitter?.avatarUrl?.includes(
+          "twimg.com",
+        )
+          ? social.twitter.avatarUrl.replace("_normal.", "_400x400.")
+          : social?.twitter?.avatarUrl;
+
+        const tokenInfo = {
+          address: row.token.tokenAddress,
+          symbol: row.token.symbol || "TOKEN",
+          name: row.token.name || "Unknown Token",
+          image: row.token.imageUrl || undefined,
+        };
+        const creator = {
+          handle:
+            row.token.creatorFarcasterUsername ||
+            row.token.creatorTwitterHandle ||
+            "anon",
+          avatar,
+          address: row.token.tokenAdmin || row.token.tokenAddress || "",
+          twitterAvatar: resolvedTwitterAvatar,
+        };
+        const metrics = {
+          priceChange: { h1: 0, h6: 0, h24: change },
+          volume: vol,
+          marketCap: mcap,
+          revenue,
+        };
+
+        const apps =
+          appsByTokenLower.get(row.token.tokenAddress.toLowerCase()) ?? [];
+
+        if (apps.length === 0) {
+          return [
+            {
+              id: row.token.tokenAddress,
+              name: tokenInfo.name,
+              symbol: tokenInfo.symbol,
+              image: tokenInfo.image,
+              token: tokenInfo,
+              creator,
+              ...metrics,
+            } satisfies Leaderboard,
+          ];
+        }
+        return apps.map<Leaderboard>((app) => ({
+          id: app.id,
+          name: app.name,
+          symbol: tokenInfo.symbol,
+          image: app.imageUrl ?? tokenInfo.image,
+          token: tokenInfo,
+          creator,
+          ...metrics,
+        }));
+      }),
+    );
+
+    return leaderboardRows.flat();
   } catch (error) {
-    console.error("Social fetch error:", error);
-    return null;
+    console.error("Error fetching leaderboard tokens:", error);
+    return [];
   }
 }
 
 export default async function Home() {
-  // Fetch revenue map first (needed by getOurTokens for per-token revenue)
+  const miniAddress = "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07";
+
   let revenueMap: Map<string, number> | undefined;
   try {
     revenueMap = await getRevenueByWallet();
@@ -194,32 +354,103 @@ export default async function Home() {
     console.error("[Home] Failed to fetch Dune revenue map:", err);
   }
 
-  // Fetch tokens (DexScreener) + total platform revenue concurrently
-  // getTotalPlatformRevenue is only needed for the MINI override, so it
-  // must not block the market-data fetches (avoids Vercel timeout issues).
-  const [allTokens, totalPlatformRevenue] = await Promise.all([
-    getOurTokens(100, undefined, revenueMap, "volume"), // All tokens for leaderboard
-    getTotalPlatformRevenue(),
-  ]);
+  const [rowsByVolume, rowsByMarketCap, rowsByRevenue, totalPlatformRevenue] =
+    await Promise.all([
+      getLeaderboardTokens(100, revenueMap, "volume"),
+      getLeaderboardTokens(100, revenueMap, "marketCap"),
+      getLeaderboardTokens(100, revenueMap, "revenue"),
+      getTotalPlatformRevenue(),
+    ]);
 
-  // Fetch featured tokens (is_featured = true) from DB
+  // Post-fan-out: Leaderboard.id is the APP id (uuid), not the token
+  // address. Match on token.token.address so every app row on the MINI
+  // token gets the platform-total override, not zero. Also format the
+  // stats map value for consistency with the featured card's formatter.
+  const applyMiniOverride = (rows: Leaderboard[]) =>
+    rows.map((row) =>
+      row.token.address.toLowerCase() === miniAddress.toLowerCase() &&
+      totalPlatformRevenue > 0
+        ? { ...row, revenue: totalPlatformRevenue }
+        : row,
+    );
+
+  const tokensByVolume = applyMiniOverride(rowsByVolume);
+  const tokensByMarketCap = applyMiniOverride(rowsByMarketCap);
+  const tokensByRevenue = applyMiniOverride(rowsByRevenue);
+
+  // ----- Featured section (social fetches only for these ~8 tokens) ----------
+  // Fetch featured rows from DB, then enrich with social profiles.
+  // This is intentionally separate and can afford the extra latency since
+  // featured is a curated small set.
+  // Post multi-app: we fan out each featured token into one card per attached
+  // app. A token with 2+ apps produces 2+ featured cards; tokens without any
+  // token_apps rows fall back to a single synthetic card so they still show.
   const featuredRows = await db
     .select({ token: deployedTokens, user: users })
     .from(deployedTokens)
     .leftJoin(users, eq(deployedTokens.userId, users.id))
     .where(eq(deployedTokens.isFeatured, true));
 
-  // Build featured CardData list from DB rows
-  const miniAddress = "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07";
-  const featuredCards: CardData[] = [];
+  // Batch-load token_apps for all featured tokens. Done once up front so we
+  // don't N+1 per token.
+  const featuredAddressesLower = featuredRows.map((r) =>
+    r.token.tokenAddress.toLowerCase(),
+  );
+  const featuredAppsByTokenLower = new Map<
+    string,
+    Array<{
+      id: string;
+      name: string;
+      imageUrl: string | null;
+      description: string | null;
+      url: string;
+      isPrimary: boolean;
+      sortOrder: number;
+    }>
+  >();
+  if (featuredAddressesLower.length > 0) {
+    try {
+      const appRows = await db
+        .select({
+          id: tokenApps.id,
+          name: tokenApps.name,
+          imageUrl: tokenApps.imageUrl,
+          description: tokenApps.description,
+          url: tokenApps.url,
+          isPrimary: tokenApps.isPrimary,
+          sortOrder: tokenApps.sortOrder,
+          tokenAddressLower: sql<string>`lower(${tokenApps.tokenAddress})`,
+        })
+        .from(tokenApps)
+        .where(
+          inArray(
+            sql`lower(${tokenApps.tokenAddress})`,
+            featuredAddressesLower,
+          ),
+        )
+        .orderBy(
+          sql`${tokenApps.isPrimary} DESC`,
+          sql`${tokenApps.sortOrder} ASC`,
+          sql`${tokenApps.createdAt} ASC`,
+        );
+      for (const a of appRows) {
+        const list = featuredAppsByTokenLower.get(a.tokenAddressLower) ?? [];
+        list.push(a);
+        featuredAppsByTokenLower.set(a.tokenAddressLower, list);
+      }
+    } catch (err) {
+      console.warn(
+        "[homepage featured] token_apps fan-out failed — rendering per-token only:",
+        err,
+      );
+    }
+  }
 
-  for (const row of featuredRows) {
-    let card = allTokens.find(
-      (t) => t.id?.toLowerCase() === row.token.tokenAddress.toLowerCase(),
-    );
-
-    if (!card) {
-      const social = await fetchSocialProfile(
+  // Enrich featured tokens with social profiles in parallel, then fan out
+  // each token into one or more app-centric cards.
+  const featuredCardsNested: CardData[][] = await Promise.all(
+    featuredRows.map(async (row) => {
+      const social = await getSocialProfile(
         row.token.creatorFarcasterUsername,
         row.token.creatorTwitterHandle,
       );
@@ -229,32 +460,30 @@ export default async function Home() {
       const liveRevenue = row.token.tokenAdmin
         ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0)
         : 0;
+      const isMini =
+        row.token.tokenAddress.toLowerCase() === miniAddress.toLowerCase();
+      const rawRevenue =
+        liveRevenue || parseFloat(row.token.duneRevenueCached || "0");
       const revenue =
-        liveRevenue ||
-        (row.token.duneRevenueCached
-          ? parseFloat(row.token.duneRevenueCached)
-          : 0);
+        isMini && totalPlatformRevenue > 0 ? totalPlatformRevenue : rawRevenue;
+
       const creatorAvatar =
+        row.user?.avatarUrl ||
         social?.farcaster?.avatarUrl ||
         social?.twitter?.avatarUrl ||
-        row.user?.avatarUrl ||
         undefined;
       const displayHandle =
         row.token.creatorFarcasterUsername ||
         row.token.creatorTwitterHandle ||
         "";
 
-      card = {
-        id: row.token.tokenAddress,
+      const sharedFields = {
         position: 0,
-        appName: row.token.name || "Unknown Token",
         symbol: row.token.symbol || "TOKEN",
         tokenAddress: row.token.tokenAddress,
         poolAddress: row.token.poolId || undefined,
         authorHandle: displayHandle,
         authorAvatar: creatorAvatar,
-        tokenImage: row.token.imageUrl || undefined,
-        description: row.token.description || "Deployed with Minidev",
         stats: [
           { id: "mktcap", label: "Market Cap", value: formatMoney(mcap) },
           { id: "24h", label: "Volume", value: formatMoney(vol) },
@@ -275,61 +504,60 @@ export default async function Home() {
         creatorAvatar,
         farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
         twitterAvatarUrl: social?.twitter?.avatarUrl || creatorAvatar,
-        marketData: {
-          marketCap: mcap,
-          volume: { h24: vol },
-          priceChange: { h24: change },
-        },
-        tokenAdmin: row.token.tokenAdmin,
-        revenue,
-      } as CardData;
-    }
-
-    // Override MINI revenue with total platform revenue
-    if (
-      row.token.tokenAddress.toLowerCase() === miniAddress.toLowerCase() &&
-      totalPlatformRevenue > 0
-    ) {
-      card = {
-        ...card,
-        stats: card.stats?.map((s) =>
-          s.id === "revenue"
-            ? { ...s, value: formatMoney(totalPlatformRevenue) }
-            : s,
-        ),
+        // Builder avatars on featured cards link to our own profile page,
+        // not to Farcaster/Twitter. Keyed by tokenAdmin so public profiles
+        // can be linked even when the builder hasn't connected socials.
+        builderHref: row.token.tokenAdmin
+          ? `/profile/${row.token.tokenAdmin}`
+          : undefined,
       };
-    }
 
-    featuredCards.push(card);
-  }
+      const apps =
+        featuredAppsByTokenLower.get(row.token.tokenAddress.toLowerCase()) ??
+        [];
 
-  // Pin MINI first, then the rest of featured
-  const miniToken = featuredCards.find(
-    (t) => t.id?.toLowerCase() === miniAddress.toLowerCase(),
+      // No apps yet → render a single legacy-synthetic card keyed to the
+      // token. Click goes to /coin/[tokenAddress] (the token overview).
+      if (apps.length === 0) {
+        return [
+          {
+            ...sharedFields,
+            id: row.token.tokenAddress,
+            appName: row.token.name || "Unknown Token",
+            tokenImage: row.token.imageUrl || undefined,
+            description: row.token.description || "Deployed with Minidev",
+          } as CardData,
+        ];
+      }
+
+      // Multi-app: one card per attached app. Click goes to /app/[appId],
+      // the app-focused page. Each card carries its own name, image, and
+      // description while sharing the token-level stats. linkedTokenImage
+      // is the backing token's own image — shown small inside the ticker
+      // pill so the token's identity stays visible even though the large
+      // card icon is the app's image.
+      return apps.map<CardData>((app) => ({
+        ...sharedFields,
+        id: app.id,
+        appName: app.name,
+        tokenImage: app.imageUrl || row.token.imageUrl || undefined,
+        linkedTokenImage: row.token.imageUrl || undefined,
+        description:
+          app.description || row.token.description || "Deployed with Minidev",
+        href: `/app/${app.id}`,
+      }));
+    }),
   );
-  const featuredTokens = miniToken
-    ? [
-        miniToken,
-        ...featuredCards.filter(
-          (t) => t.id?.toLowerCase() !== miniAddress.toLowerCase(),
-        ),
-      ]
-    : featuredCards;
+  const featuredCards: CardData[] = featuredCardsNested.flat();
 
-  const baseLeaderboard = toLeaderboard(allTokens).map((token) =>
-    token.id.toLowerCase() === miniAddress.toLowerCase() &&
-    totalPlatformRevenue > 0
-      ? { ...token, revenue: totalPlatformRevenue }
-      : token,
+  // Pin MINI's apps first (preserving their relative order), then the rest.
+  const miniCards = featuredCards.filter(
+    (c) => c.tokenAddress?.toLowerCase() === miniAddress.toLowerCase(),
   );
-
-  const initialData = {
-    "tx-h24": [...baseLeaderboard].sort((a, b) => b.volume - a.volume),
-    "market-cap": [...baseLeaderboard].sort(
-      (a, b) => b.marketCap - a.marketCap,
-    ),
-    "deployed-at": [...baseLeaderboard].sort((a, b) => b.revenue - a.revenue),
-  };
+  const otherCards = featuredCards.filter(
+    (c) => c.tokenAddress?.toLowerCase() !== miniAddress.toLowerCase(),
+  );
+  const featuredTokens = [...miniCards, ...otherCards];
 
   return (
     <div className="min-h-screen w-full">
@@ -349,7 +577,11 @@ export default async function Home() {
         /> */}
         <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
           <CountdownOverlay>
-            <LeaderboardClient initialData={initialData} />
+            <LeaderboardClient
+              tokensByVolume={tokensByVolume}
+              tokensByMarketCap={tokensByMarketCap}
+              tokensByRevenue={tokensByRevenue}
+            />
           </CountdownOverlay>
         </div>
       </main>

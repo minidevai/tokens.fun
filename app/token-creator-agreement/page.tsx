@@ -1,5 +1,5 @@
-import Navbar from "@/components/NavBar";
-import Footer from "@/components/Footer";
+import Navbar from "@/components/layout/NavBar";
+import Footer from "@/components/layout/Footer";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -20,44 +20,44 @@ export const metadata: Metadata = {
 
 export default function TokenCreatorAgreementPage() {
   return (
-    <div className="min-h-screen bg-bg text-text">
+    <div className="min-h-screen bg-background text-foreground">
       <Navbar />
 
       <main className="max-w-4xl mx-auto px-4 py-16 md:py-24">
         {/* Header */}
         <div className="mb-12">
-          <h1 className="text-4xl md:text-5xl font-bold mb-3 font-title">
+          <h1 className="text-4xl md:text-5xl font-bold mb-3 font-funnel-display">
             TOKEN CREATOR AGREEMENT
           </h1>
-          <p className="text-text-subtle text-md">
+          <p className="text-subtle-foreground text-md">
             Last updated: January 29, 2026
           </p>
         </div>
 
         {/* Intro */}
         <div className="mb-12 pb-8 border-b border-border">
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             This Token Creator Agreement ("Agreement") is entered into by and
             between:
           </p>
-          <p className="text-text-muted leading-relaxed mb-4">
-            <span className="font-semibold text-text">TokenFi Inc.</span>, a
-            Delaware corporation, together with its products tokens.fun and
+          <p className="text-muted-foreground leading-relaxed mb-4">
+            <span className="font-semibold text-foreground">TokenFi Inc.</span>,
+            a Delaware corporation, together with its products tokens.fun and
             Minidev (collectively, "TokenFi," "we," "us"), and
           </p>
-          <p className="text-text-muted leading-relaxed mb-4">
-            <span className="font-semibold text-text">You</span>, the individual
-            or entity creating, deploying, or publishing a token using the
-            tokens.fun platform ("Creator," "you").
+          <p className="text-muted-foreground leading-relaxed mb-4">
+            <span className="font-semibold text-foreground">You</span>, the
+            individual or entity creating, deploying, or publishing a token
+            using the tokens.fun platform ("Creator," "you").
           </p>
-          <p className="text-text-muted leading-relaxed mb-6">
+          <p className="text-muted-foreground leading-relaxed mb-6">
             This Agreement supplements and forms part of the TokenFi Inc. Terms
             & Conditions ("Master Terms"). In the event of any conflict, this
             Agreement shall prevail with respect to token creation and creator
             obligations.
           </p>
-          <p className="text-text-muted leading-relaxed">
-            <span className="font-semibold text-text">
+          <p className="text-muted-foreground leading-relaxed">
+            <span className="font-semibold text-foreground">
               By creating, deploying, or publishing a token using tokens.fun,
               you agree to be bound by this Agreement.
             </span>
@@ -67,7 +67,7 @@ export default function TokenCreatorAgreementPage() {
         {/* Section 1 */}
         <section className="mb-10">
           <h2 className="text-2xl font-bold mb-6 text-position">1. SCOPE</h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             This Agreement applies to any ERC-20 token or similar digital asset
             created, configured, deployed, or published by you (or by an AI
             agent deployed by you) using:
@@ -79,13 +79,16 @@ export default function TokenCreatorAgreementPage() {
               "Minidev",
               "any integrated smart contracts, interfaces, or tooling",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             Each such token is referred to as a "Token".
           </p>
         </section>
@@ -95,7 +98,7 @@ export default function TokenCreatorAgreementPage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             2. ROLE OF TOKENFI (NO ISSUER / NO CONTROL)
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             You expressly acknowledge and agree that:
           </p>
           <ul className="space-y-3 mb-6">
@@ -106,18 +109,21 @@ export default function TokenCreatorAgreementPage() {
               "TokenFi provides non-custodial software tools only",
               "All decisions, representations, and consequences relating to your Token are solely your responsibility",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span
                   dangerouslySetInnerHTML={{
                     __html: item
                       .replace(
                         /not/g,
-                        '<span class="font-semibold text-text">not</span>',
+                        '<span class="font-semibold text-foreground">not</span>',
                       )
                       .replace(
                         /solely your responsibility/g,
-                        '<span class="font-semibold text-text">solely your responsibility</span>',
+                        '<span class="font-semibold text-foreground">solely your responsibility</span>',
                       ),
                   }}
                 />
@@ -131,11 +137,11 @@ export default function TokenCreatorAgreementPage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             3. CREATOR REPRESENTATIONS & WARRANTIES
           </h2>
-          <p className="text-text-muted leading-relaxed mb-6">
+          <p className="text-muted-foreground leading-relaxed mb-6">
             You represent, warrant, and covenant that:
           </p>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             3.1 Authority
           </h3>
           <ul className="space-y-3 mb-6">
@@ -145,14 +151,17 @@ export default function TokenCreatorAgreementPage() {
               "You are at least 18 years old",
               "You are not located in a sanctioned jurisdiction",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             3.2 Intellectual Property
           </h3>
           <ul className="space-y-3 mb-6">
@@ -161,17 +170,22 @@ export default function TokenCreatorAgreementPage() {
               "The Token does not infringe any intellectual property, publicity, or privacy rights",
               "You are not impersonating any person, company, or project",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             3.3 No Misrepresentation
           </h3>
-          <p className="text-text-muted mb-4 font-medium">You will not:</p>
+          <p className="text-muted-foreground mb-4 font-medium">
+            You will not:
+          </p>
           <ul className="space-y-3 mb-6">
             {[
               "represent the Token as an investment, security, or profit-generating instrument",
@@ -180,19 +194,24 @@ export default function TokenCreatorAgreementPage() {
               "make false or misleading statements about the Token",
               "engage in pump-and-dump or market manipulation schemes",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             3.4 Legal & Regulatory Compliance
           </h3>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             You are{" "}
-            <span className="font-semibold text-text">solely responsible</span>{" "}
+            <span className="font-semibold text-foreground">
+              solely responsible
+            </span>{" "}
             for compliance with:
           </p>
           <ul className="space-y-3 mb-4">
@@ -204,13 +223,18 @@ export default function TokenCreatorAgreementPage() {
               "tax obligations",
               "anti-money laundering laws",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">in all applicable jurisdictions.</p>
+          <p className="text-muted-foreground">
+            in all applicable jurisdictions.
+          </p>
         </section>
 
         {/* Section 4 */}
@@ -218,12 +242,12 @@ export default function TokenCreatorAgreementPage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             4. AI AGENT-CREATED TOKENS
           </h2>
-          <p className="text-text-muted leading-relaxed mb-6">
+          <p className="text-muted-foreground leading-relaxed mb-6">
             Where a Token is created by or associated with an AI agent deployed
             through Minidev:
           </p>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             4.1 Creator Responsibility
           </h3>
           <ul className="space-y-3 mb-6">
@@ -233,17 +257,20 @@ export default function TokenCreatorAgreementPage() {
               "Agent-generated content, marketing, or representations are deemed your conduct",
               "You cannot disclaim responsibility by blaming agent behavior",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             4.2 Agent Monitoring
           </h3>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             You are responsible for:
           </p>
           <ul className="space-y-3 mb-6">
@@ -253,17 +280,20 @@ export default function TokenCreatorAgreementPage() {
               "disabling agents that violate this Agreement",
               "consequences of all agent actions",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             4.3 TokenFi's Role
           </h3>
-          <p className="text-text-muted mb-4 font-medium">TokenFi:</p>
+          <p className="text-muted-foreground mb-4 font-medium">TokenFi:</p>
           <ul className="space-y-3 mb-6">
             {[
               "does not control AI agents",
@@ -271,7 +301,10 @@ export default function TokenCreatorAgreementPage() {
               "may suspend agents that violate Terms",
               "has no liability for agent-initiated token activities",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
@@ -284,7 +317,7 @@ export default function TokenCreatorAgreementPage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             5. NO SECURITIES OR FINANCIAL PROMISES
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             You acknowledge and agree that:
           </p>
           <ul className="space-y-3 mb-6">
@@ -293,13 +326,16 @@ export default function TokenCreatorAgreementPage() {
               "Token classification depends on your conduct, marketing, and usage",
               "You assume all regulatory and legal risk arising from the Token",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             TokenFi expressly disclaims any responsibility for:
           </p>
           <ul className="space-y-3 mb-6">
@@ -309,7 +345,10 @@ export default function TokenCreatorAgreementPage() {
               "regulatory filings or approvals",
               "financial advice or guidance",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
@@ -323,10 +362,10 @@ export default function TokenCreatorAgreementPage() {
             6. TRADING, FEES & REVENUE SPLITS
           </h2>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             6.1 Third-Party Trading
           </h3>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             You acknowledge that:
           </p>
           <ul className="space-y-3 mb-6">
@@ -334,21 +373,24 @@ export default function TokenCreatorAgreementPage() {
               "Token trading occurs via third-party decentralized protocols, including Uniswap (v4 pools)",
               "TokenFi does not control liquidity, pricing, execution, or market behavior",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             6.2 Protocol-Level Fees
           </h3>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             Certain trades may generate protocol-enforced fees (e.g., 1% Uniswap
             v4 pool fee).
           </p>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             You acknowledge and agree that:
           </p>
           <ul className="space-y-3 mb-6">
@@ -359,17 +401,20 @@ export default function TokenCreatorAgreementPage() {
               "TokenFi does not guarantee fee amounts, frequency, or continuity",
               "protocol upgrades or governance decisions may alter fee mechanics without notice",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
 
-          <h3 className="text-xl font-semibold mb-4 text-text">
+          <h3 className="text-xl font-semibold mb-4 text-foreground">
             6.3 Token Burns
           </h3>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             Certain platform or agent mechanics may result in automatic token
             burns:
           </p>
@@ -379,13 +424,16 @@ export default function TokenCreatorAgreementPage() {
               "fee-based burns",
               "protocol-level burns",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             You acknowledge that:
           </p>
           <ul className="space-y-3 mb-6">
@@ -395,7 +443,10 @@ export default function TokenCreatorAgreementPage() {
               "TokenFi does not control burn mechanics once deployed",
               "you accept burns as part of platform functionality",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
@@ -408,7 +459,7 @@ export default function TokenCreatorAgreementPage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             7. IRREVERSIBILITY & PUBLICATION
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             You acknowledge that:
           </p>
           <ul className="space-y-3 mb-6">
@@ -419,7 +470,10 @@ export default function TokenCreatorAgreementPage() {
               "TokenFi bears no responsibility for post-deployment outcomes",
               'You cannot "undo" a token launch',
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
@@ -432,7 +486,7 @@ export default function TokenCreatorAgreementPage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             8. DISCLAIMER OF RESPONSIBILITY
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             To the maximum extent permitted by law:
           </p>
           <ul className="space-y-3 mb-4">
@@ -440,13 +494,16 @@ export default function TokenCreatorAgreementPage() {
               "TokenFi does not verify creator identity, claims, or legitimacy",
               "TokenFi does not audit or validate Tokens",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             TokenFi is not responsible for:
           </p>
           <ul className="space-y-3 mb-6">
@@ -460,7 +517,10 @@ export default function TokenCreatorAgreementPage() {
               "market manipulation by others",
               "regulatory enforcement",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
@@ -473,7 +533,7 @@ export default function TokenCreatorAgreementPage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             9. INDEMNIFICATION (CRITICAL)
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             You agree to indemnify, defend, and hold harmless:
           </p>
           <ul className="space-y-3 mb-6">
@@ -484,13 +544,16 @@ export default function TokenCreatorAgreementPage() {
               "Doppler",
               "all affiliates, officers, directors, employees, contractors, and agents",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             from and against any and all claims, damages, losses, liabilities,
             costs, and expenses (including reasonable attorneys' fees) arising
             out of or relating to:
@@ -506,14 +569,17 @@ export default function TokenCreatorAgreementPage() {
               "AI agent actions related to your Token",
               "any violation of this Agreement",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
-            <span className="font-semibold text-text">
+          <p className="text-muted-foreground">
+            <span className="font-semibold text-foreground">
               This indemnification survives termination of this Agreement.
             </span>
           </p>
@@ -524,7 +590,7 @@ export default function TokenCreatorAgreementPage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             10. PLATFORM ENFORCEMENT
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             TokenFi reserves the right, in its sole discretion, to:
           </p>
           <ul className="space-y-3 mb-6">
@@ -534,13 +600,16 @@ export default function TokenCreatorAgreementPage() {
               "block Creator accounts",
               "suspend AI agents associated with Tokens",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             where necessary to:
           </p>
           <ul className="space-y-3 mb-6">
@@ -550,14 +619,17 @@ export default function TokenCreatorAgreementPage() {
               "respond to credible complaints",
               "enforce these Terms",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
-            <span className="font-semibold text-text">
+          <p className="text-muted-foreground">
+            <span className="font-semibold text-foreground">
               Because the platform is non-custodial, TokenFi cannot seize Tokens
               or funds.
             </span>
@@ -569,7 +641,7 @@ export default function TokenCreatorAgreementPage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             11. PROHIBITED TOKEN ACTIVITIES
           </h2>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             You may not create Tokens that:
           </p>
           <ul className="space-y-3 mb-6">
@@ -581,13 +653,16 @@ export default function TokenCreatorAgreementPage() {
               "promote illegal activities",
               "contain offensive or harmful metadata",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">
             TokenFi may remove such Tokens from the interface without notice.
           </p>
         </section>
@@ -597,11 +672,11 @@ export default function TokenCreatorAgreementPage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             12. GOVERNING LAW & ARBITRATION
           </h2>
-          <p className="text-text-muted leading-relaxed mb-6">
+          <p className="text-muted-foreground leading-relaxed mb-6">
             This Agreement is governed by the laws of India for arbitration
             matters, and Delaware, USA for other matters.
           </p>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             Any dispute arising out of or relating to this Agreement shall be
             resolved exclusively by final and binding arbitration:
           </p>
@@ -612,18 +687,23 @@ export default function TokenCreatorAgreementPage() {
               "Language: English",
               "Arbitrator: Sole arbitrator appointed under GCCI bye-laws",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span className="font-semibold">{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             For users in jurisdictions where this arbitration clause is
             unenforceable, disputes shall be resolved in the courts of Delaware,
             USA.
           </p>
-          <p className="text-text-muted">This clause survives termination.</p>
+          <p className="text-muted-foreground">
+            This clause survives termination.
+          </p>
         </section>
 
         {/* Section 13 */}
@@ -631,7 +711,7 @@ export default function TokenCreatorAgreementPage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             13. SURVIVAL
           </h2>
-          <p className="text-text-muted mb-4 font-medium">
+          <p className="text-muted-foreground mb-4 font-medium">
             The following sections survive termination:
           </p>
           <ul className="space-y-3 mb-6">
@@ -641,7 +721,10 @@ export default function TokenCreatorAgreementPage() {
               "Disclaimers",
               "Governing Law & Arbitration",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
@@ -654,7 +737,7 @@ export default function TokenCreatorAgreementPage() {
           <h2 className="text-2xl font-bold mb-6 text-position">
             14. ACKNOWLEDGEMENT & ACCEPTANCE
           </h2>
-          <p className="text-text-muted leading-relaxed mb-4">
+          <p className="text-muted-foreground leading-relaxed mb-4">
             By creating or publishing a Token, you acknowledge and agree that:
           </p>
           <ul className="space-y-3 mb-6">
@@ -665,14 +748,17 @@ export default function TokenCreatorAgreementPage() {
               "you have read and understood the Risk Disclosure",
               "you accept responsibility for AI agent actions related to your Token",
             ].map((item, index) => (
-              <li key={index} className="flex items-start text-text-muted">
+              <li
+                key={index}
+                className="flex items-start text-muted-foreground"
+              >
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
-          <p className="text-text-muted">
-            <span className="font-semibold text-text">
+          <p className="text-muted-foreground">
+            <span className="font-semibold text-foreground">
               IF YOU DO NOT AGREE, DO NOT CREATE A TOKEN.
             </span>
           </p>
@@ -680,8 +766,8 @@ export default function TokenCreatorAgreementPage() {
 
         {/* Company Info */}
         <section className="mb-10 pb-8 border-t border-border italic pt-8">
-          <p className="text-text-muted">TokenFi Inc. - Delaware, USA</p>
-          <p className="text-text-muted">
+          <p className="text-muted-foreground">TokenFi Inc. - Delaware, USA</p>
+          <p className="text-muted-foreground">
             Contact:{" "}
             <a
               href="mailto:j@earnkit.com"

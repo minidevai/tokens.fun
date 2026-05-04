@@ -1,7 +1,7 @@
-import NavBar from "@/components/NavBar";
-import Footer from "@/components/Footer";
+import NavBar from "@/components/layout/NavBar";
+import Footer from "@/components/layout/Footer";
 import { Metadata } from "next";
-import FoundersSection from "@/components/FoundersSection";
+import FoundersSection from "@/components/founders/FoundersSection";
 
 export const metadata: Metadata = {
   title: "Token Founders | Get Your App Built Free and Launch on Demo Day",

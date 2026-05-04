@@ -1,155 +1,154 @@
 import Link from "next/link";
 import { IoArrowBack } from "react-icons/io5";
 import { LuRefreshCw } from "react-icons/lu";
-import Navbar from "@/components/NavBar";
+import Navbar from "@/components/layout/NavBar";
 import { notFound } from "next/navigation";
-import Footer from "@/components/Footer";
-import AdminPageClient from "@/components/AdminPageClient";
+import Footer from "@/components/layout/Footer";
+import AdminPageClient from "@/components/admin/AdminPageClient";
+import ManageAppsSection from "@/components/admin/ManageAppsSection";
 import { Metadata } from "next";
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { id } = await params;
-  const token = await getOurTokenData(id);
-
-  // If token is missing, let the page component handle the 404
-  if (!token) {
-    return { title: "Token Admin" };
-  }
-
-  const title = `${token.name} admin | Tokens`;
-
-  return {
-    title: title,
-    description: `Manage settings and configuration for ${token.name} on Tokens.`,
-    openGraph: {
-      title: title,
-      description: `Manage settings and configuration for ${token.name} on Tokens.`,
-      images: [token.imageUrl || "https://tokens.fun/og-image.png"],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: title,
-      images: [token.imageUrl || "https://tokens.fun/og-image.png"],
-    },
-  };
-}
+import { getTokenWithUserByAddress } from "@/lib/server/token-read-model";
+import { getSocialProfile } from "@/lib/social-profile";
 
 type ParamsPromise = Promise<{ id: string }>;
 type Props = { params: ParamsPromise };
 
-async function fetchSocialProfile(
-  farcasterUsername?: string | null,
-  twitterHandle?: string | null,
-) {
-  if (!farcasterUsername && !twitterHandle) return null;
-  const params = new URLSearchParams();
-  if (farcasterUsername) params.set("farcasterUsername", farcasterUsername);
-  if (twitterHandle) params.set("twitterHandle", twitterHandle);
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const row = await getTokenWithUserByAddress(id);
 
-  const res = await fetch(
-    `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/social-profile?${params.toString()}`,
-    { next: { revalidate: 3600 } },
-  );
-  if (!res.ok) return null;
-  const json = await res.json();
-  return json.success ? json.data : null;
-}
-
-// Fetch token data from our database first (for ClankerV4 tokens)
-async function getOurTokenData(tokenAddress: string) {
-  try {
-    const res = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/our-token?contractAddress=${tokenAddress}`,
-      { next: { revalidate: 60 } },
-    );
-
-    if (!res.ok) return null;
-
-    const json = await res.json();
-    if (!json.success || !json.data) return null;
-
-    const token = json.data;
-
-    const handle = token.creatorFarcasterUsername || token.creatorTwitterHandle;
-    const avatar = token.imageUrl;
-
-    // Parse social media URLs if available
-    let websiteUrl, twitterUrl, farcasterUrl, telegramUrl;
-    // Social URLs might be stored in the description or as separate fields
-
-    const socialProfile = await fetchSocialProfile(
-      token.creatorFarcasterUsername,
-      token.creatorTwitterHandle,
-    );
-
-    return {
-      name: token.name || "Unknown Token",
-      symbol: token.symbol || "TOKEN",
-      imageUrl: token.imageUrl || undefined,
-      description: token.description || undefined,
-      tokenAdmin: token.tokenAdmin || undefined,
-      deployerAddress: token.deployerAddress || undefined,
-      poolId: token.poolId || undefined,
-      poolHook: token.poolHook || undefined,
-      locker: token.locker || token.poolId || undefined,
-      feeType: token.feeType || undefined,
-      txHash: token.txHash || undefined,
-      rewardRecipients: token.rewardRecipients || undefined,
-      creatorHandle: handle || null,
-      farcasterUsername: token.creatorFarcasterUsername,
-      twitterHandle: token.creatorTwitterHandle,
-      creatorAvatar:
-        socialProfile?.avatarUrl ||
-        socialProfile?.farcaster?.avatarUrl ||
-        socialProfile?.twitter?.avatarUrl ||
-        token.imageUrl ||
-        undefined,
-      isOurToken: true,
-    };
-  } catch (error) {
-    console.error("Failed to fetch token from our database:", error);
-    return null;
+  if (!row) {
+    return { title: "Token Admin" };
   }
+
+  const title = `${row.token.name} admin | Tokens`;
+
+  return {
+    title,
+    description: `Manage settings and configuration for ${row.token.name} on Tokens.`,
+    openGraph: {
+      title,
+      description: `Manage settings and configuration for ${row.token.name} on Tokens.`,
+      images: [row.token.imageUrl || "https://tokens.fun/og-image.png"],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      images: [row.token.imageUrl || "https://tokens.fun/og-image.png"],
+    },
+  };
 }
 
 export default async function AdminPage({ params }: Props) {
   const { id } = await params;
+  const row = await getTokenWithUserByAddress(id);
 
-  if (!id) notFound();
-
-  // Fetch token data from our database
-  const tokenData = await getOurTokenData(id);
-
-  // If token not found in our database, show not found
-  if (!tokenData) {
+  if (!id || !row) {
     notFound();
   }
 
-  console.log("[AdminPage] Token data:", tokenData);
+  const { token, user } = row;
+
+  const social = await getSocialProfile(
+    token.creatorFarcasterUsername,
+    token.creatorTwitterHandle,
+  );
+
+  const creatorHandle =
+    token.creatorFarcasterUsername ||
+    token.creatorTwitterHandle ||
+    user?.displayName ||
+    undefined;
+
+  const creatorAvatar =
+    user?.avatarUrl ||
+    social?.farcaster?.avatarUrl ||
+    social?.twitter?.avatarUrl ||
+    undefined;
+
+  const tokenData = {
+    name: token.name || "Unknown Token",
+    symbol: token.symbol || "TOKEN",
+    imageUrl: token.imageUrl || undefined,
+    description: token.description || undefined,
+    tokenAdmin: token.tokenAdmin || undefined,
+    deployerAddress: token.deployerAddress || undefined,
+    poolId: token.poolId || undefined,
+    poolHook: token.poolHook || undefined,
+    locker: token.locker || token.poolId || undefined,
+    feeType: token.feeType || undefined,
+    txHash: token.txHash || undefined,
+    rewardRecipients: token.rewardRecipients || undefined,
+    creatorHandle,
+    farcasterUsername: token.creatorFarcasterUsername,
+    twitterHandle: token.creatorTwitterHandle,
+    creatorAvatar: creatorAvatar || undefined,
+    isOurToken: true,
+  };
 
   return (
-    <div className="min-h-screen w-full font-title bg-bg text-slate-800 pb-10">
-      <Navbar />
+    <div className="min-h-screen w-full font-title bg-background text-foreground pb-10">
+      <Navbar authMode="context" />
 
       <div className="flex justify-between px-5 pt-3">
         <Link href={`/coin/${id}`}>
           <button
-            className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh]
-        inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-gray-400"
+            className="font-normal text-foreground bg-background border border-border rounded-full w-[7rem] h-[6vh]
+        inline-flex items-center justify-center gap-1 pr-1 leading-none hover:border-border-hover cursor-pointer"
           >
             <IoArrowBack /> Back
           </button>
         </Link>
 
         <button
-          className="font-normal text-text bg-bg border rounded-full w-[7rem] h-[6vh]
-      inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-gray-400"
+          className="font-normal text-foreground bg-background border border-border rounded-full w-[7rem] h-[6vh]
+      inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-border-hover cursor-pointer"
         >
           Refresh <LuRefreshCw />
         </button>
       </div>
 
-      <AdminPageClient tokenAddress={id} tokenData={tokenData} />
+      {/* External tokens (imported via /tokens/import, or seeded like
+          MINI) weren't deployed through the tokens.fun Clanker pipeline,
+          so they don't have poolHook / rewardRecipients / vault — the
+          Doppler admin UI rendered by AdminPageClient would just show
+          empty/broken state and push ManageAppsSection below the fold.
+          Render a trimmed admin for them: header + app management, with a
+          note that Clanker admin features aren't available here. Native
+          tokens.fun tokens get the full AdminPageClient. */}
+      {token.tokenSource === "external" ? (
+        <div className="w-full max-w-3xl mx-auto mt-10 px-4">
+          <div className="rounded-3xl border border-border bg-background p-6 mb-4">
+            <div className="flex items-center gap-4">
+              {token.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={token.imageUrl}
+                  alt={token.name}
+                  className="w-14 h-14 rounded-2xl object-cover border border-border"
+                />
+              ) : null}
+              <div className="min-w-0">
+                <h1 className="text-xl font-bold text-foreground truncate">
+                  {token.name}{" "}
+                  <span className="text-sm text-muted-foreground font-medium">
+                    ({token.symbol})
+                  </span>
+                </h1>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Imported external token — Clanker admin (fee claims, reward
+                  recipients, vault) is managed on the source platform, not
+                  here. You can add and manage apps under this token below.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <AdminPageClient tokenAddress={id} tokenData={tokenData} />
+      )}
+
+      <ManageAppsSection tokenAddress={id} />
 
       <footer className="mt-5">
         <Footer />

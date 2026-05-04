@@ -45,12 +45,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
     }
 
-    // Validate file type
-    const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
-    if (!allowedTypes.includes(file.type)) {
-      return NextResponse.json({ error: "File must be an image (JPEG, PNG, GIF, or WebP)" }, { status: 400 });
-    }
-
     // Validate file size (max 5MB)
     if (file.size > 5 * 1024 * 1024) {
       return NextResponse.json({ error: "File size must be less than 5MB" }, { status: 400 });
@@ -58,6 +52,18 @@ export async function POST(request: NextRequest) {
 
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
+
+    // Validate file type by magic bytes (don't trust client-declared MIME type)
+    const magicBytes = buffer.subarray(0, 16);
+    const isJPEG = magicBytes[0] === 0xFF && magicBytes[1] === 0xD8 && magicBytes[2] === 0xFF;
+    const isPNG = magicBytes[0] === 0x89 && magicBytes[1] === 0x50 && magicBytes[2] === 0x4E && magicBytes[3] === 0x47;
+    const isGIF = magicBytes[0] === 0x47 && magicBytes[1] === 0x49 && magicBytes[2] === 0x46 && magicBytes[3] === 0x38;
+    const isWebP = magicBytes[0] === 0x52 && magicBytes[1] === 0x49 && magicBytes[2] === 0x46 && magicBytes[3] === 0x46
+      && magicBytes[8] === 0x57 && magicBytes[9] === 0x45 && magicBytes[10] === 0x42 && magicBytes[11] === 0x50;
+
+    if (!isJPEG && !isPNG && !isGIF && !isWebP) {
+      return NextResponse.json({ error: "File must be a valid image (JPEG, PNG, GIF, or WebP)" }, { status: 400 });
+    }
 
     // Get token name/symbol from form data for metadata JSON
     const tokenName = formData.get("name") as string || "";

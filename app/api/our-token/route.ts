@@ -35,9 +35,6 @@ export async function GET(request: NextRequest) {
 
     const token = tokens[0];
     
-    console.log("[our-token API] Found token:", token.tokenAddress);
-    console.log("[our-token API] deployerAddress from DB:", token.deployerAddress);
-
     return NextResponse.json({
       success: true,
       data: {
@@ -72,6 +69,8 @@ export async function GET(request: NextRequest) {
         category: token.category,
         // Minidev build tracking
         minidevIdeaId: token.minidevIdeaId,
+        minidevBuildStatus: token.minidevBuildStatus,
+        minidevPreviewUrl: token.minidevPreviewUrl,
         // Token source & Dune revenue
         tokenSource: token.tokenSource,
         duneQueryIds: token.duneQueryIds,

@@ -1,0 +1,6 @@
+[build]
+builder = "NIXPACKS"
+buildCommand = "npm install --include=dev --legacy-peer-deps"
+
+[deploy]
+startCommand = "npm run cron:refresh-revenue"

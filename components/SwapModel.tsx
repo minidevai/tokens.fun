@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { Web3Provider } from "@ethersproject/providers";
 import {
@@ -10,12 +11,13 @@ import {
   FiAlertCircle,
   FiExternalLink,
 } from "react-icons/fi";
-import { IoChevronDown, IoChevronUp, IoWallet } from "react-icons/io5";
+import { IoChevronDown, IoChevronUp } from "react-icons/io5";
 import { executeBaseSwap, getBaseQuote } from "@/app/lib/uniswap/baseSwap";
-import type { SwapTokenInfo } from "@/app/providers/ModalProvider";
+import type { SwapTokenInfo } from "@/types/trade";
 import { ethers } from "ethers";
 import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 import { ReportIssueModal } from "./ReportIssueModal";
+import ConnectWalletButton from "./ConnectWallet";
 
 interface Props {
   open: boolean;
@@ -38,14 +40,6 @@ const ETH_TOKEN: TokenOption = {
   symbol: "ETH",
   address: ethers.constants.AddressZero,
   name: "Ethereum",
-  decimals: 18,
-};
-
-// WETH token (received when selling tokens)
-const WETH_TOKEN: TokenOption = {
-  symbol: "WETH",
-  address: "0x4200000000000000000000000000000000000006",
-  name: "Wrapped Ether",
   decimals: 18,
 };
 
@@ -97,7 +91,7 @@ const playSuccessSound = () => {
 /* -------------------------------------------------------------------------- */
 
 export function SwapModal({ open, onClose, targetToken }: Props) {
-  const { authenticated, login } = usePrivy();
+  const { authenticated } = usePrivy();
   const { wallets } = useWallets();
   const modalRef = useRef<HTMLDivElement>(null);
   const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } =
@@ -129,10 +123,6 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const sellBalance = isBuyMode ? ethBalance : tokenBalance;
   const buyBalance = isBuyMode ? tokenBalance : ethBalance;
 
-  // States for Terms Popup
-  const [showTermsModal, setShowTermsModal] = useState(false);
-  const [agreed, setAgreed] = useState(false);
-
   // Fetch balances
   const fetchBalances = useCallback(async () => {
     if (!wallets.length || !tokenInfo) return;
@@ -140,7 +130,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     setLoadingBalances(true);
     try {
       const baseProvider = getBaseProvider();
-      const userAddress = await wallets[0].address;
+      const userAddress = wallets[0].address;
 
       // Fetch ETH and token balance in parallel
       if (tokenInfo.address !== ethers.constants.AddressZero) {
@@ -519,55 +509,48 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   };
 
   if (!open) return null;
+  if (typeof window === "undefined") return null;
 
   const actionLabel = isBuyMode ? "Buy" : "Sell";
 
-  // Terms and Conditions logic
-  const handleConnectClick = () => {
-    setShowTermsModal(true);
-  };
-
-  const handleTermsProceed = () => {
-    if (agreed) {
-      setShowTermsModal(false);
-      login();
-    }
-  };
-
-  return (
+  // Portal to document.body so the fixed-position modal isn't trapped by
+  // any ancestor that creates a containing block (transform, filter,
+  // backdrop-filter, will-change). The coin page's sticky CTA uses
+  // backdrop-blur which would otherwise pin the modal inline.
+  return createPortal(
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-[2.5rem] lg:rounded-[3rem] bg-bg p-6"
+        className="w-full max-w-md rounded-[2.5rem] lg:rounded-[3rem] bg-background p-6"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-1">
-          <h2 className="text-lg font-semibold">
+          <h2 className="text-lg font-semibold text-foreground">
             Trade ${tokenInfo?.symbol || "Token"}
           </h2>
           <button
             onClick={handleClose}
-            className="p-1 hover:text-text text-text-muted rounded-full transition-colors"
+            className="p-1 hover:text-foreground text-muted-foreground rounded-full transition-colors cursor-pointer"
           >
             ✕
           </button>
         </div>
 
         {!tokenInfo ? (
-          <div className="text-center text-gray-500 py-8">
+          <div className="text-center text-muted-foreground py-8">
             <p>Select a token to trade</p>
           </div>
         ) : (
           <>
             {/* Sell Section */}
-            <div className="mt-4 rounded-[2rem] bg-gray-50 p-6 border border-gray-100">
+            <div className="mt-4 rounded-[2rem] bg-secondary p-6 border border-border">
               <div className="flex justify-between items-center">
-                <p className="text-sm text-gray-500">Sell</p>
+                <p className="text-sm text-muted-foreground">Sell</p>
                 <div className="flex items-center gap-1">
                   <button
                     onClick={toggleSwapDirection}
-                    className="flex items-center gap-0.5 rounded-full bg-white px-3 py-1 text-sm border hover:border-gray-400"
+                    className="flex items-center gap-0.5 rounded-full bg-background px-3 py-1 text-sm border border-border hover:border-border-hover cursor-pointer"
                   >
                     <IoChevronUp size={12} />
                     <IoChevronDown size={12} />
@@ -583,14 +566,14 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                 value={inputAmount}
                 onChange={(e) => setInputAmount(e.target.value)}
                 placeholder="0.0"
-                className="mt-2 w-full bg-transparent text-3xl font-medium outline-none placeholder:text-gray-300"
+                className="mt-2 w-full bg-transparent text-3xl font-medium outline-none placeholder:text-muted-subtle text-foreground"
                 min="0"
                 step="any"
               />
 
               {/* Suggested amounts */}
               <div className="flex items-center justify-between mt-3">
-                <div className="flex gap-2 text-sm text-gray-500">
+                <div className="flex gap-2 text-sm text-muted-foreground">
                   {isBuyMode ? (
                     // ETH suggested amounts
                     <>
@@ -598,14 +581,14 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                         <button
                           key={amt}
                           onClick={() => handleSuggestedEthAmount(amt)}
-                          className="hover:text-primary transition-colors font-medium"
+                          className="hover:text-primary transition-colors font-medium cursor-pointer"
                         >
                           {amt}
                         </button>
                       ))}
                       <button
                         onClick={() => handleSuggestedEthAmount("max")}
-                        className="hover:text-primary transition-colors font-medium"
+                        className="hover:text-primary transition-colors font-medium cursor-pointer"
                       >
                         Max
                       </button>
@@ -617,14 +600,14 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                         <button
                           key={pct}
                           onClick={() => handleSuggestedTokenPercentage(pct)}
-                          className="hover:text-primary transition-colors font-medium"
+                          className="hover:text-primary transition-colors font-medium cursor-pointer"
                         >
                           {pct}%
                         </button>
                       ))}
                       <button
                         onClick={() => handleSuggestedTokenPercentage("max")}
-                        className="hover:text-primary transition-colors font-medium"
+                        className="hover:text-primary transition-colors font-medium cursor-pointer"
                       >
                         Max
                       </button>
@@ -639,15 +622,15 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                         (isBuyMode
                           ? parseFloat(rawEthBalance)
                           : parseFloat(rawTokenBalance))
-                        ? "text-red-500"
-                        : "text-gray-500"
+                        ? "text-error-500"
+                        : "text-muted-foreground"
                     }
                   >
                     {loadingBalances ? "Loading..." : `Balance ${sellBalance}`}
                   </span>
                   <button
                     onClick={fetchBalances}
-                    className="p-1 hover:text-primary transition-colors"
+                    className="p-1 hover:text-primary transition-colors cursor-pointer"
                     disabled={loadingBalances}
                   >
                     <FiRefreshCw
@@ -663,17 +646,17 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
             <div className="flex justify-center -my-3 z-10 relative">
               <button
                 onClick={toggleSwapDirection}
-                className="rounded-full bg-white p-2 shadow-md border border-gray-100 hover:shadow-lg transition-shadow text-primary"
+                className="rounded-full bg-background p-2 shadow-md border border-border hover:shadow-lg transition-shadow text-primary cursor-pointer"
               >
                 <FiArrowDown size={20} />
               </button>
             </div>
 
             {/* Buy Section */}
-            <div className="rounded-[2rem] bg-gray-50 p-6 border border-gray-100">
+            <div className="rounded-[2rem] bg-secondary p-6 border border-border">
               <div className="flex justify-between items-center">
-                <p className="text-sm text-gray-500">Buy</p>
-                <div className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm border border-none">
+                <p className="text-sm text-muted-foreground">Buy</p>
+                <div className="flex items-center gap-1 rounded-full bg-background px-3 py-1 text-sm border border-none">
                   <span className="font-semibold">{buyToken?.symbol}</span>
                 </div>
               </div>
@@ -682,17 +665,17 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                 value={quoting ? "..." : outputAmount}
                 disabled
                 placeholder="0.0"
-                className="mt-2 w-full bg-transparent text-3xl font-medium outline-none placeholder:text-gray-300 text-gray-500"
+                className="mt-2 w-full bg-transparent text-3xl font-medium outline-none placeholder:text-muted-subtle text-muted-foreground"
               />
 
               {quoting && (
-                <p className="mt-2 text-xs text-gray-500">
+                <p className="mt-2 text-xs text-muted-foreground">
                   Fetching best price…
                 </p>
               )}
 
               {isDynamicFeePool && !quoting && outputAmount && (
-                <p className="mt-2 text-xs text-yellow-600">
+                <p className="mt-2 text-xs text-warning-600">
                   Dynamic fee pool - output is estimated. Actual amount may
                   vary.
                 </p>
@@ -700,12 +683,12 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
               {/* Buy token balance */}
               <div className="flex items-center justify-between mt-3">
-                <div className="flex gap-2 text-sm text-gray-400">
+                <div className="flex gap-2 text-sm text-muted-subtle">
                   {!isBuyMode ? (
                     // When selling token, show ETH amounts for output reference
                     <>
                       {ETH_SUGGESTED_AMOUNTS.map((amt) => (
-                        <span key={amt} className="text-gray-400">
+                        <span key={amt} className="text-muted-subtle">
                           {amt}
                         </span>
                       ))}
@@ -714,21 +697,21 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                     // When buying token, show percentage buttons
                     <>
                       {TOKEN_SUGGESTED_PERCENTAGES.map((pct) => (
-                        <span key={pct} className="text-gray-400">
+                        <span key={pct} className="text-muted-subtle">
                           {pct}%
                         </span>
                       ))}
                     </>
                   )}
-                  <span className="text-gray-400">Max</span>
+                  <span className="text-muted-subtle">Max</span>
                 </div>
-                <div className="flex items-center gap-1 text-sm text-gray-500">
+                <div className="flex items-center gap-1 text-sm text-muted-foreground">
                   <span>
                     {loadingBalances ? "Loading..." : `Balance ${buyBalance}`}
                   </span>
                   <button
                     onClick={fetchBalances}
-                    className="p-1 hover:text-primary transition-colors"
+                    className="p-1 hover:text-primary transition-colors cursor-pointer"
                     disabled={loadingBalances}
                   >
                     <FiRefreshCw
@@ -742,16 +725,16 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
             {/* Success Message */}
             {txHash && (
-              <div className="mt-4 p-4 rounded-2xl bg-green-50 border border-green-200">
+              <div className="mt-4 p-4 rounded-2xl bg-success-50 border border-success-100">
                 <div className="flex items-center gap-3">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-green-100 flex items-center justify-center">
-                    <FiCheckCircle className="w-6 h-6 text-green-600" />
+                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-success-100 flex items-center justify-center">
+                    <FiCheckCircle className="w-6 h-6 text-success-600" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-base font-semibold text-green-700">
+                    <p className="text-base font-semibold text-success-700">
                       Transaction Successful!
                     </p>
-                    <p className="text-xs text-green-600 mt-0.5">
+                    <p className="text-xs text-success-600 mt-0.5">
                       Your swap has been confirmed on Base
                     </p>
                   </div>
@@ -760,7 +743,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   href={`https://basescan.org/tx/${txHash}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-3 flex items-center justify-center gap-2 w-full py-2 rounded-xl bg-green-100 hover:bg-green-200 transition-colors text-green-700 text-sm font-medium"
+                  className="mt-3 flex items-center justify-center gap-2 w-full py-2 rounded-xl bg-success-100 hover:opacity-80 transition-colors text-success-700 text-sm font-medium"
                 >
                   <span>View on BaseScan</span>
                   <FiExternalLink className="w-4 h-4" />
@@ -770,26 +753,26 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
             {/* Error Message */}
             {error && (
-              <div className="mt-4 p-4 rounded-2xl bg-red-50 border border-red-200">
+              <div className="mt-4 p-4 rounded-2xl bg-error-50 border border-error-100">
                 <ReportIssueModal
-                  errorDescription="Execution Reverted: Insufficient Liquidity"
+                  errorDescription={error}
                   trigger={
-                    <span className="text-red-500 cursor-pointer underline text-xs">
+                    <span className="text-error-500 cursor-pointer underline text-xs">
                       Transaction failed. Report this?
                     </span>
                   }
                 />
                 <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
-                    <FiAlertCircle className="w-6 h-6 text-red-600" />
+                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-error-100 flex items-center justify-center">
+                    <FiAlertCircle className="w-6 h-6 text-error-600" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-base font-semibold text-red-700">
+                    <p className="text-base font-semibold text-error-700">
                       {error.toLowerCase().includes("insufficient")
                         ? "Insufficient Balance"
                         : "Transaction Failed"}
                     </p>
-                    <p className="text-xs text-red-600 mt-0.5 break-words">
+                    <p className="text-xs text-error-600 mt-0.5 break-words">
                       {error.toLowerCase().includes("insufficient")
                         ? "You don't have enough tokens to complete this swap. Try a smaller amount."
                         : error.length > 100
@@ -803,16 +786,16 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
             {/* Network Warning */}
             {authenticated && wallets.length > 0 && !isCorrectNetwork && (
-              <div className="mt-4 p-4 rounded-2xl bg-orange-50 border border-orange-200">
+              <div className="mt-4 p-4 rounded-2xl bg-warning-50 border border-warning-100">
                 <div className="flex items-start gap-3">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center">
-                    <FiAlertCircle className="w-6 h-6 text-orange-600" />
+                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-warning-100 flex items-center justify-center">
+                    <FiAlertCircle className="w-6 h-6 text-warning-600" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-base font-semibold text-orange-700">
+                    <p className="text-base font-semibold text-warning-700">
                       Wrong Network
                     </p>
-                    <p className="text-xs text-orange-600 mt-0.5">
+                    <p className="text-xs text-warning-600 mt-0.5">
                       {isSwitching
                         ? "Switching to Base network..."
                         : switchError
@@ -825,7 +808,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   <button
                     onClick={retrySwitchNetwork}
                     disabled={isSwitching}
-                    className="mt-3 w-full py-2 rounded-xl bg-orange-100 hover:bg-orange-200 transition-colors text-orange-700 text-sm font-medium disabled:opacity-50"
+                    className="mt-3 w-full py-2 rounded-xl bg-warning-100 hover:opacity-80 transition-colors text-warning-700 text-sm font-medium disabled:opacity-50"
                   >
                     {isSwitching ? "Switching..." : "Retry Switch to Base"}
                   </button>
@@ -835,37 +818,12 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
             {/* Action Button */}
             {!authenticated ? (
-              // <div className="mt-4">
-              //   <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 mb-3">
-              //     <div className="flex items-center gap-3">
-              //       <div className="flex-shrink-0 w-10 h-10 rounded-full bg-white shadow-sm flex items-center justify-center">
-              //         <IoWallet className="w-5 h-5 text-primary" />
-              //       </div>
-              //       <div>
-              //         <p className="text-sm font-semibold text-gray-800">
-              //           Wallet Not Connected
-              //         </p>
-              //         <p className="text-xs text-gray-500">
-              //           Connect your wallet to start trading
-              //         </p>
-              //       </div>
-              //     </div>
-              //   </div>
-              //   <button
-              //     onClick={login}
-              //     className="w-full rounded-full bg-primary py-4 text-white font-bold text-lg hover:opacity-90 transition-all shadow-lg shadow-primary/20 flex items-center justify-center gap-2"
-              //   >
-              //     Connect Wallet
-              //   </button>
-              // </div>
-              <div className="mt-5">
-                <button
-                  onClick={handleConnectClick}
-                  className="w-full rounded-full bg-primary py-4 text-white font-bold text-lg hover:bg-[#28a84d] transition-all flex items-center justify-center gap-2"
-                >
-                  Connect Wallet
-                </button>
-                <p className="text-center text-sm text-gray-500 mt-3">
+              <div className="mt-3.5">
+                <ConnectWalletButton
+                  className="w-full rounded-full bg-primary py-4 text-primary-foreground font-bold text-lg hover:opacity-90 transition-all flex items-center justify-center gap-2"
+                  variant="primary"
+                />
+                <p className="text-center text-sm text-muted-foreground mt-3">
                   Connect your wallet to start trading
                 </p>
               </div>
@@ -882,7 +840,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   return (
                     <button
                       disabled
-                      className="mt-5 w-full rounded-full bg-gray-300 py-4 text-gray-500 font-bold text-lg cursor-not-allowed"
+                      className="mt-3.5 w-full rounded-full bg-muted py-4 text-muted-foreground font-bold text-lg cursor-not-allowed"
                     >
                       Enter an amount
                     </button>
@@ -893,7 +851,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   return (
                     <button
                       disabled
-                      className="mt-5 w-full rounded-full bg-gray-300 py-4 text-gray-500 font-bold text-lg cursor-not-allowed"
+                      className="mt-3.5 w-full rounded-full bg-muted py-4 text-muted-foreground font-bold text-lg cursor-not-allowed"
                     >
                       No liquidity available
                     </button>
@@ -904,7 +862,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   return (
                     <button
                       disabled
-                      className="mt-5 w-full rounded-full bg-gray-300 py-4 text-gray-500 font-bold text-lg cursor-not-allowed border border-red-300"
+                      className="mt-3.5 w-full rounded-full bg-muted py-4 text-muted-foreground font-bold text-lg cursor-not-allowed border border-error-500"
                     >
                       Insufficient Funds
                     </button>
@@ -915,7 +873,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   return (
                     <button
                       disabled
-                      className="mt-5 w-full rounded-full bg-gray-300 py-4 text-gray-500 font-bold text-lg cursor-not-allowed"
+                      className="mt-3.5 w-full rounded-full bg-muted py-4 text-muted-foreground font-bold text-lg cursor-not-allowed"
                     >
                       {validationError}
                     </button>
@@ -927,7 +885,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   <button
                     onClick={handleSwap}
                     disabled={isDisabled}
-                    className="mt-5 w-full rounded-full bg-primary py-4 text-white font-bold text-lg disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[#28a84d] transition-all"
+                    className="mt-3.5 w-full rounded-full bg-primary py-4 text-primary-foreground font-bold text-lg disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90 transition-all cursor-pointer"
                   >
                     {loading ? (
                       <span className="flex items-center justify-center gap-2">
@@ -961,8 +919,8 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
             )}
 
             {/* Passive Risk Disclosure Footer */}
-            <div className="mt-6 px-2 text-center">
-              <p className="text-xs text-gray-500 leading-relaxed">
+            <div className="mt-2 px-2 text-center">
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 Trading tokens involves risk. Review the{" "}
                 <a
                   href="/risk-disclosure"
@@ -978,67 +936,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
           </>
         )}
       </div>
-      {/* TERMS AND CONDITIONS POPUP */}
-      {showTermsModal && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-[3rem] p-8 shadow-2xl w-full max-w-lg text-center border border-gray-100">
-            <h2 className="text-2xl font-bold mb-6">Connect Wallet</h2>
-
-            <div className="flex-col items-end justify-center gap-3 mb-8 text-center">
-              <div className="mb-8">
-                By connecting your wallet, you agree to the{" "}
-                <a href="/terms" className="text-black underline font-medium">
-                  Terms of Service
-                </a>{" "}
-                and{" "}
-                <a href="/privacy" className="text-black underline font-medium">
-                  Privacy Policy
-                </a>
-                .
-              </div>
-              <div className=" flex gap-4 bg-gray-100 px-4 py-5 rounded-[1.75rem] items-start">
-                <input
-                  type="checkbox"
-                  id="terms-popup"
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  className="h-7 w-7 rounded border-gray-300 accent-black cursor-pointer"
-                />
-                <label
-                  htmlFor="terms-popup"
-                  className="text-sm text-left text-gray-600 cursor-pointer select-none leading-relaxed"
-                >
-                  I am not a U.S. Person and am not located in the United States
-                  or any Prohibited Jurisdiction
-                </label>
-              </div>
-            </div>
-
-            <div className="flex flex-row justify-center items-center gap-3">
-              <button
-                onClick={() => {
-                  setShowTermsModal(false);
-                  setAgreed(false);
-                }}
-                className="px-8 py-4 text-gray-500 rounded-full border border-gray-200 text-sm font-medium hover:text-negative transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleTermsProceed}
-                disabled={!agreed}
-                className={`px-8 py-4 rounded-full font-semibold transition-all ${
-                  agreed
-                    ? "bg-primary text-white hover:bg-opacity-90"
-                    : "bg-gray-100 text-gray-400 cursor-not-allowed"
-                }`}
-              >
-                Connect Wallet
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    </div>,
+    document.body,
   );
 }

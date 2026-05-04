@@ -1,8 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { db } from "@/db";
-import { deployedTokens } from "@/db/schema";
+import { deployedTokens, tokenApps } from "@/db/schema";
 import { eq } from "drizzle-orm";
+
+// Forward-only state rank used to reject webhook writes that would regress a
+// live app back to a preview state (e.g. duplicate/retry webhooks arriving
+// out of order). Higher = more progressed. Terminal state `failed` is handled
+// separately — `failed` can be re-entered only via an explicit retry path.
+const STATUS_RANK: Record<string, number> = {
+  pending: 0,
+  building: 1,
+  preview_ready: 2,
+  completed: 3,
+  live: 4,
+};
 
 const WEBHOOK_SECRET = process.env.MINIDEV_INTERNAL_API_KEY || "";
 
@@ -47,7 +59,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Validate status enum
-  const validStatuses = ["building", "preview_ready", "completed", "failed"];
+  const validStatuses = ["building", "preview_ready", "completed", "failed", "live"];
   if (!validStatuses.includes(status)) {
     return NextResponse.json({ error: `Invalid status. Must be one of: ${validStatuses.join(", ")}` }, { status: 400 });
   }
@@ -69,19 +81,92 @@ export async function POST(request: NextRequest) {
     if (appUrl) updateFields.appUrl = appUrl;
     if (setupUrl) updateFields.minidevSetupUrl = setupUrl;
 
-    const result = await db
+    // Path 1 — legacy: update the 1:1 fields on deployed_tokens. Kept for
+    // backward compat during the rollback window; primary apps that were
+    // migrated into token_apps still have deployed_tokens.minidev_idea_id set.
+    const legacyResult = await db
       .update(deployedTokens)
       .set(updateFields)
       .where(eq(deployedTokens.minidevIdeaId, ideaId))
       .returning({ tokenAddress: deployedTokens.tokenAddress });
 
-    if (result.length === 0) {
-      console.warn("[webhook/build-complete] no token found for ideaId:", ideaId);
+    // Path 2 — multi-app: update the matching token_apps row. This is how
+    // non-primary minidev apps (and post-migration primary apps) receive
+    // build progress. Keyed by minidev_project_id which POST /apps sets
+    // after the idea-generation call succeeds.
+    // Applies the forward-only state transition invariant to reject
+    // duplicate/late webhooks that would regress live back to preview.
+    const existingApp = await db.query.tokenApps.findFirst({
+      where: eq(tokenApps.minidevProjectId, ideaId),
+      columns: { id: true, minidevBuildStatus: true, url: true, isLive: true },
+    });
+
+    let appResult: Array<{ id: string; tokenAddress: string }> = [];
+    if (existingApp) {
+      const currentRank = STATUS_RANK[existingApp.minidevBuildStatus ?? "pending"] ?? 0;
+      const incomingRank = STATUS_RANK[status] ?? 0;
+      // `failed` can only apply to apps that haven't yet reached a finished
+      // state. Once an app is `completed` or `live`, a late `failed` webhook
+      // (retry from minidev, out-of-order delivery) must be dropped — otherwise
+      // a live app regresses to minidevBuildStatus='failed' and the admin UI
+      // hides it as broken. The forward-only rank check already handles
+      // non-failed transitions; here we gate `failed` explicitly.
+      const currentIsFinished =
+        existingApp.minidevBuildStatus === "completed" ||
+        existingApp.minidevBuildStatus === "live";
+      const canAdvance =
+        status === "failed"
+          ? !currentIsFinished
+          : incomingRank >= currentRank;
+
+      if (!canAdvance) {
+        console.warn(
+          "[webhook/build-complete] rejecting backward state transition on token_apps",
+          { ideaId, current: existingApp.minidevBuildStatus, incoming: status },
+        );
+      } else {
+        const appUpdate: Record<string, string | boolean | Date | null> = {
+          minidevBuildStatus: status,
+          updatedAt: new Date(),
+        };
+        if (previewUrl) appUpdate.minidevPreviewUrl = previewUrl;
+        if (setupUrl) appUpdate.minidevSetupUrl = setupUrl;
+        // `url` on token_apps is the currently displayable link. Prefer appUrl
+        // (production) over previewUrl (preview env) — matches the semantic on
+        // deployed_tokens.app_url.
+        if (appUrl) appUpdate.url = appUrl;
+        else if (previewUrl && !existingApp.url) appUpdate.url = previewUrl;
+
+        // Only treat `live` as the creator-owned production state. `completed`
+        // is a pre-live finished-build state — the existing token flow at
+        // /coin/[id]/go-live treats it the same way. Flipping isLive on
+        // `completed` would hide the admin's Go Live button while the app is
+        // still on platform keys, and the AppGoLiveForm polling would
+        // redirect the creator too early.
+        if (status === "live") appUpdate.isLive = true;
+
+        appResult = await db
+          .update(tokenApps)
+          .set(appUpdate)
+          .where(eq(tokenApps.minidevProjectId, ideaId))
+          .returning({ id: tokenApps.id, tokenAddress: tokenApps.tokenAddress });
+      }
+    }
+
+    if (legacyResult.length === 0 && appResult.length === 0 && !existingApp) {
+      console.warn("[webhook/build-complete] no token or token_app found for ideaId:", ideaId);
       return NextResponse.json({ error: "Token not found" }, { status: 404 });
     }
 
-    console.log("[webhook/build-complete] updated token:", result[0].tokenAddress, "status:", status);
-    return NextResponse.json({ success: true, tokenAddress: result[0].tokenAddress });
+    console.log(
+      "[webhook/build-complete] updated",
+      { legacy: legacyResult.length, apps: appResult.length, status },
+    );
+    return NextResponse.json({
+      success: true,
+      tokenAddress: legacyResult[0]?.tokenAddress ?? appResult[0]?.tokenAddress,
+      updated: { legacy: legacyResult.length, apps: appResult.length },
+    });
   } catch (error) {
     console.error("[webhook/build-complete] DB error:", error);
     return NextResponse.json({ error: "Database update failed" }, { status: 500 });

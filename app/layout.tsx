@@ -1,49 +1,31 @@
 import type { Metadata } from "next";
 import {
   Funnel_Display,
-  Inter,
   Instrument_Serif,
   JetBrains_Mono,
-  Space_Grotesk,
 } from "next/font/google";
 import "./globals.css";
 import { ReactNode } from "react";
 import { Providers } from "./providers/providers";
-import { ModalProvider } from "./providers/ModalProvider";
-import localFont from "next/font/local";
+import Script from "next/script";
 
 const funnelDisplay = Funnel_Display({
   variable: "--font-funnel-display",
   subsets: ["latin"],
+  display: "swap",
 });
 
 const instrumentSerif = Instrument_Serif({
   variable: "--font-instrument-serif",
   subsets: ["latin"],
   weight: "400",
-});
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  weight: "400",
+  display: "swap",
 });
 
 const jetBrains = JetBrains_Mono({
   variable: "--font-jetBrains-mono",
   subsets: ["latin"],
   weight: "400",
-});
-
-const spaceGrotesk = Space_Grotesk({
-  variable: "--font-space-grotesk",
-  subsets: ["latin"],
-  weight: "400",
-});
-
-const awesomeSerif = localFont({
-  src: "../public/fonts/Awesome-serif-VAR-VF.ttf",
-  variable: "--font-awesome-serif",
   display: "swap",
 });
 
@@ -102,7 +84,7 @@ export const metadata: Metadata = {
       "Bring an idea. We build the app, launch the token, and your community backs you from day one. Free to launch, live in minutes.",
     images: [
       {
-        url: "https://tokens.fun/og-image.png",
+        url: "https://tokens.fun/og-image.webp",
         width: 1200,
         height: 630,
         alt: "Tokens | Launch Your Onchain Startup",
@@ -121,7 +103,7 @@ export const metadata: Metadata = {
       "Bring an idea. We build the app, launch the token, and your community backs you from day one.",
     images: [
       {
-        url: "https://tokens.fun/og-image.png",
+        url: "https://tokens.fun/og-image.webp",
         alt: "Tokens | Launch Your Onchain Startup",
       },
     ],
@@ -134,12 +116,22 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <meta name="apple-mobile-web-app-title" content="Tokens.fun" />
       </head>
+      <Script
+        src="https://www.googletagmanager.com/gtag/js?id=G-82B1MX4KS6"
+        strategy="afterInteractive"
+      />
+      <Script id="google-analytics" strategy="afterInteractive">
+        {`
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-82B1MX4KS6');
+        `}
+      </Script>
       <body
-        className={`${funnelDisplay.variable} ${spaceGrotesk.variable}  ${jetBrains.variable} ${awesomeSerif.variable} ${instrumentSerif.variable} ${inter.variable} font-title antialiased selection:text-bg selection:bg-text`}
+        className={`${funnelDisplay.variable} ${jetBrains.variable} ${instrumentSerif.variable} font-funnel-display antialiased selection:text-background selection:bg-foreground`}
       >
-        <Providers>
-          <ModalProvider>{children}</ModalProvider>
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

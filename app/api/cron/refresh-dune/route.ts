@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { refreshPerTokenQueries, refreshMasterQuery } from "@/lib/dune-refresh";
+import {
+  refreshPerTokenQueries,
+  refreshMasterQuery,
+} from "@/lib/dune-refresh";
 
 /**
  * GET /api/cron/refresh-dune
- * Manual trigger — refreshes both per-token and master Dune revenue.
+ * Manual trigger — refreshes Dune-backed revenue caches.
  * Protected by CRON_SECRET.
  */
 export async function GET(request: NextRequest) {
