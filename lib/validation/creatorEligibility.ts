@@ -77,7 +77,7 @@ async function checkTwitter(twitterUserId: string): Promise<SocialCheckResult> {
 async function checkFarcaster(fid: number): Promise<SocialCheckResult> {
   const apiKey = process.env.NEYNAR_API_KEY;
   if (!apiKey) {
-    console.warn("[eligibility] NEYNAR_API_KEY not set, skipping Farcaster check");
+    // Silently skip when key is unset — Neynar is optional infra.
     return { passed: true };
   }
 
