@@ -115,7 +115,10 @@ export default function LeaderboardClient({
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<TokenSortOption>("tx-h24");
   const [currentPage, setCurrentPage] = useState(1);
-  const [loadingTokenId, setLoadingTokenId] = useState<string | null>(null);
+
+  // const [loadingTokenId, setLoadingTokenId] = useState<string | null>(null);
+
+  const [loadingRowId, setLoadingRowId] = useState<string | null>(null);
 
   const allTokens =
     activeTab === "market-cap"
@@ -167,9 +170,10 @@ export default function LeaderboardClient({
     setCurrentPage(1);
   };
 
-  const handleTokenClick = (tokenId: string) => {
-    setLoadingTokenId(tokenId);
-    router.push(`/coin/${tokenId}`);
+  const handleTokenClick = (rowId: string, tokenAddress: string) => {
+    // setLoadingTokenId(tokenAddress);
+    setLoadingRowId(rowId);
+    router.push(`/coin/${tokenAddress}`);
   };
 
   const handleTokenHover = (tokenId: string) => {
@@ -200,8 +204,6 @@ export default function LeaderboardClient({
   };
 
   return (
-    // <div className="relative border border-border rounded-[2.5rem] lg:rounded-[3rem] bg-background shadow-sm overflow-hidden">
-    //   <div className="p-4 sm:p-8">
     <div className="w-full max-w-full overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between gap-2 mb-8 w-full">
@@ -248,20 +250,26 @@ export default function LeaderboardClient({
                   );
                 }
 
+                // Boolean check for this specific row's identity
+                const isThisRowLoading = loadingRowId === token.id;
+                // const isTokenLoading = loadingTokenId === token.token.address;
+
                 return (
                   <tr
                     key={token.id}
-                    onClick={() => handleTokenClick(token.token.address)}
+                    onClick={() =>
+                      handleTokenClick(token.id, token.token.address)
+                    }
                     onMouseEnter={() => handleTokenHover(token.token.address)}
                     className={`transition-all duration-150 group cursor-pointer relative select-none ${
-                      loadingTokenId === token.token.address
+                      isThisRowLoading
                         ? ""
                         : "hover:bg-background/20 active:bg-background/70"
                     }`}
                   >
                     <td className="py-4 text-center">
                       <div className="flex justify-center items-center relative">
-                        {loadingTokenId === token.token.address ? (
+                        {isThisRowLoading ? (
                           <FiLoader className="w-4 h-4 animate-spin text-primary" />
                         ) : position === 1 ? (
                           <Image
@@ -306,16 +314,10 @@ export default function LeaderboardClient({
                         )}
                         <div className="truncate">
                           <div
-                            className={`font-bold text-sm truncate transition-colors ${loadingTokenId === token.token.address ? "text-primary" : ""}`}
+                            className={`font-bold text-sm truncate transition-colors ${isThisRowLoading ? "text-primary" : ""}`}
                           >
                             {token.name}
                           </div>
-                          {/* Linked-token pill: shows which coin this app is
-                              attached to. When the app name matches the token
-                              name (legacy synthetic rows), just show the
-                              ticker; when they differ (multi-app tokens),
-                              show the full "on TICKER" label so it's clear
-                              which coin the app is anchored to. */}
                           <div className="text-xs text-subtle-foreground uppercase truncate flex items-center gap-1">
                             {token.name === token.token.name ? (
                               <span>{token.symbol}</span>
@@ -339,10 +341,6 @@ export default function LeaderboardClient({
                       </div>
                     </td>
                     <td className="py-4 truncate text-sm">
-                      {/* Builder link → /profile/[walletAddress]. stopPropagation
-                          keeps the row's token-navigation click from firing when
-                          a user clicks the builder. Falls back to a plain span
-                          when the creator row has no wallet (legacy rows). */}
                       {token.creator.address ? (
                         <a
                           href={`/profile/${token.creator.address}`}
@@ -453,7 +451,5 @@ export default function LeaderboardClient({
         </div>
       )}
     </div>
-    //   </div>
-    // </div>
   );
 }
