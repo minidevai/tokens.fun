@@ -52,20 +52,20 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withSentryConfig(nextConfig, {
-  // Upload source maps for readable stack traces in production
-  org: process.env.SENTRY_ORG,
-  project: process.env.SENTRY_PROJECT,
-  authToken: process.env.SENTRY_AUTH_TOKEN,
-
-  // Only upload source maps in CI/production builds
-  silent: !process.env.CI,
-
-  // Automatically tree-shake Sentry logger statements for smaller bundles
-  disableLogger: true,
-
-  // Route handler & middleware are auto-instrumented
-  autoInstrumentServerFunctions: true,
-  autoInstrumentMiddleware: true,
-  autoInstrumentAppDirectory: true,
-});
+// ⚠️ TEMPORARY LOCAL CHANGE — REVERT BEFORE COMMITTING ⚠️
+// Sentry's webpack plugin (instrumentation + source maps) adds 30-90s per
+// route compile in dev. Skipping it locally for fast iteration; production
+// builds keep full Sentry. Restore the unconditional `export default
+// withSentryConfig(...)` before staging this file.
+export default process.env.NODE_ENV === "production"
+  ? withSentryConfig(nextConfig, {
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      silent: !process.env.CI,
+      disableLogger: true,
+      autoInstrumentServerFunctions: true,
+      autoInstrumentMiddleware: true,
+      autoInstrumentAppDirectory: true,
+    })
+  : nextConfig;

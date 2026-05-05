@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { PrivyProvider } from "@privy-io/react-auth";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "react-hot-toast";
 import { TwitterLinker } from "./TwitterLinker";
 import { useSessionTracking } from "@/hooks/useSessionTracking";
 
@@ -107,6 +108,19 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <TwitterLinker />
         <SessionTracker />
         {children}
+        {/* Toaster for react-hot-toast — used by TopUpDialog for tx feedback. */}
+        <Toaster
+          position="top-center"
+          toastOptions={{
+            style: {
+              background: "var(--background)",
+              color: "var(--foreground)",
+              border: "1px solid var(--border)",
+              borderRadius: "999px",
+              fontSize: "14px",
+            },
+          }}
+        />
       </PrivyProvider>
     </QueryClientProvider>
   );

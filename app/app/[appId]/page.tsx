@@ -18,6 +18,7 @@ import {
 import { db } from "@/db";
 import { deployedTokens, tokenApps, users } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
+import ContinueBuildingButton from "@/components/build/ContinueBuildingButton";
 
 export const revalidate = 60;
 
@@ -67,6 +68,21 @@ async function fetchAppWithToken(appId: string) {
   return row ?? null;
 }
 
+/**
+ * The wallet that ADDED this app (via save-idea or POST /apps). Distinct
+ * from the token's deployer for cases where someone added an external app
+ * to a token they don't own. Continue Building gates on this wallet.
+ */
+async function fetchAppCreatorWallet(appId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ wallet: users.walletAddress })
+    .from(tokenApps)
+    .innerJoin(users, eq(tokenApps.addedByUserId, users.id))
+    .where(eq(tokenApps.id, appId))
+    .limit(1);
+  return row?.wallet ?? null;
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { appId } = await params;
   const row = await fetchAppWithToken(appId);
@@ -105,7 +121,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function AppFocusPage({ params }: Props) {
   const { appId } = await params;
-  const row = await fetchAppWithToken(appId);
+  const [row, appCreatorWallet] = await Promise.all([
+    fetchAppWithToken(appId),
+    fetchAppCreatorWallet(appId),
+  ]);
   if (!row) notFound();
 
   const { app, token, user } = row;
@@ -254,6 +273,7 @@ export default async function AppFocusPage({ params }: Props) {
       description: app.description,
       imageUrl: app.imageUrl,
       url: app.url,
+      minidevPreviewUrl: app.minidevPreviewUrl,
       minidevBuildStatus: app.minidevBuildStatus,
       isPrimary: false,
       sortOrder: app.sortOrder,
@@ -275,16 +295,28 @@ export default async function AppFocusPage({ params }: Props) {
             <IoArrowBack /> Back
           </button>
         </Link>
-        {/* Admin button gated the same way as /coin/[id] — MINI token has
-            no admin page exposed to creators. */}
-        {token.tokenAddress.toLowerCase() !==
-        DOPPLER_CONTRACTS.MINI.toLowerCase() ? (
-          <Link href={`/coin/${token.tokenAddress}/admin`}>
-            <button className="font-normal text-foreground bg-background border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-border-hover cursor-pointer">
-              Admin <FiArrowUpRight />
-            </button>
-          </Link>
-        ) : null}
+        <div className="flex items-center gap-2">
+          {/* Continue Building — creator-only, only for new chat-style apps. */}
+          <ContinueBuildingButton
+            appId={app.id}
+            creatorWallet={appCreatorWallet}
+            enabled={
+              app.source === "minidev" &&
+              !!app.minidevProjectId &&
+              app.buildExperienceEnabled === true
+            }
+          />
+          {/* Admin button gated the same way as /coin/[id] — MINI token has
+              no admin page exposed to creators. */}
+          {token.tokenAddress.toLowerCase() !==
+          DOPPLER_CONTRACTS.MINI.toLowerCase() ? (
+            <Link href={`/coin/${token.tokenAddress}/admin`}>
+              <button className="font-normal text-foreground bg-background border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-border-hover cursor-pointer">
+                Admin <FiArrowUpRight />
+              </button>
+            </Link>
+          ) : null}
+        </div>
       </div>
 
       <main className="grid grid-cols-1 lg:grid-cols-[1fr_480px] gap-6 w-full p-2.5 md:p-5 pt-4 flex-1 lg:overflow-hidden">

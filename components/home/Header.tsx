@@ -37,13 +37,8 @@ export default function Header() {
             </p>
             <div className="w-full flex justify-center items-center gap-4">
               {/* Launch → the "build it for me" path (default /create flow). */}
-              {/* Landing-hero Launch → points to the Add-my-app flow for now.
-                  The new-token launch path is still password-gated while we
-                  iterate, so the primary CTA routes everyone through the
-                  already-usable /create?mode=import entry. Swap back to
-                  plain /create once the token-launch flow opens up. */}
               <Link
-                href="/create?mode=import"
+                href="/create"
                 className="
                   inline-flex bg-primary border border-primary text-primary-foreground font-semibold text-lg rounded-full
                   py-3 md:py-4 px-8 md:px-10

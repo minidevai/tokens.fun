@@ -502,6 +502,14 @@ function IdeaGoLiveForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  // If the project is already live (creator already submitted keys, or arrived
+  // at this URL after a successful Go Live), short-circuit the form and tell
+  // them so. The check happens server-side too — the redeploy is gated on
+  // project.isLive — but surfacing it here avoids the user retyping keys
+  // they've already provided.
+  const [alreadyLive, setAlreadyLive] = useState<{
+    previewUrl?: string;
+  } | null>(null);
 
   // Fetch required keys from minidev (auth required to get requiredKeys)
   useEffect(() => {
@@ -513,6 +521,10 @@ function IdeaGoLiveForm({
     })()
       .then((r) => r.json())
       .then((data) => {
+        if (data.isLive === true || data.status === "live") {
+          setAlreadyLive({ previewUrl: data.previewUrl });
+          return;
+        }
         const keys = data.requiredKeys || [];
         setRequiredKeys(keys);
         // Pre-fill empty values
@@ -627,6 +639,42 @@ function IdeaGoLiveForm({
   if (loadingKeys) {
     return (
       <FaCircleNotch className="w-6 h-6 text-muted-foreground animate-spin" />
+    );
+  }
+
+  if (alreadyLive) {
+    // Project already deployed with the creator's keys. Don't show the form
+    // again — they'd just retype keys we already have, and the redeploy gate
+    // would refuse anyway. Offer the live URL + a back link instead.
+    return (
+      <div className="flex flex-col items-center justify-center text-center py-16 px-6 max-w-sm mx-auto">
+        <div className="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center mb-5">
+          <FaCheckCircle className="w-8 h-8 text-green-500" />
+        </div>
+        <h2 className="text-xl font-bold text-foreground mb-2">
+          Your app is already live
+        </h2>
+        <p className="text-sm text-muted-foreground leading-relaxed mb-8">
+          You&apos;ve already gone live with your production keys. There&apos;s
+          nothing more to do here.
+        </p>
+        {alreadyLive.previewUrl ? (
+          <a
+            href={alreadyLive.previewUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm font-semibold text-foreground bg-secondary border border-border rounded-full px-5 py-2 hover:border-border-hover transition-colors mb-4"
+          >
+            Open live app
+          </a>
+        ) : null}
+        <button
+          onClick={() => router.push(`/coin/${contractAddress}`)}
+          className="text-sm text-muted-foreground hover:text-foreground underline transition-colors"
+        >
+          Back to token page
+        </button>
+      </div>
     );
   }
 

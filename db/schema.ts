@@ -264,6 +264,14 @@ export const tokenApps = pgTable(
     cachedRevenueUsd: text("cached_revenue_usd"),
     duneLastFetchedAt: timestamp("dune_last_fetched_at"),
 
+    // True only for apps created via the new chat-style build-experience flow
+    // (added 2026-05). Gates the Continue Building button on /app/[appId] and
+    // the build page itself, so legacy form-only apps don't see UI for a flow
+    // they were never given. Backfill leaves all existing rows false.
+    buildExperienceEnabled: boolean("build_experience_enabled")
+      .default(false)
+      .notNull(),
+
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },

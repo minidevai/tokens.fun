@@ -39,6 +39,7 @@ async function fetchTokenApps(address: string): Promise<TokenAppSummary[]> {
         description: tokenApps.description,
         imageUrl: tokenApps.imageUrl,
         url: tokenApps.url,
+        minidevPreviewUrl: tokenApps.minidevPreviewUrl,
         minidevBuildStatus: tokenApps.minidevBuildStatus,
         isPrimary: tokenApps.isPrimary,
         sortOrder: tokenApps.sortOrder,

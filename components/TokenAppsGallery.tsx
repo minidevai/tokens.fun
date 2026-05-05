@@ -17,7 +17,15 @@ export interface TokenAppSummary {
   name: string;
   description: string | null;
   imageUrl: string | null;
+  /** Currently displayable URL. Set by the multi-app POST endpoint or by
+   *  webhook on go-live. For tokens.fun-launched minidev apps that haven't
+   *  hit go-live yet, this is the placeholder seeded by save-idea — UI
+   *  should prefer minidevPreviewUrl while build is pre-live. */
   url: string;
+  /** Vercel preview URL set on the first 'preview_ready' webhook. Reliable
+   *  during build/preview phase; null until then. UI should use this in
+   *  preference to `url` until status === 'live'. */
+  minidevPreviewUrl?: string | null;
   minidevBuildStatus: string | null;
   // True once the minidev app has been deployed with the creator's own keys
   // (post-go-live). Gates the "Go live" affordance in the admin UI.
