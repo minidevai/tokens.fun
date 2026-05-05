@@ -30,6 +30,75 @@ import { base } from "viem/chains";
 // MINI token contract address on Base
 const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
 
+/**
+ * Map a thrown error from the top-up flow (viem / wagmi / wallet provider)
+ * into a short, actionable user-facing string. Never returns the raw
+ * `error.message` — viem's messages embed Request Arguments, Contract Call
+ * details, the docs link, and SDK version, all of which overflow a toast
+ * and read like a stack trace to non-technical users.
+ *
+ * Order matters: more-specific patterns checked before generic ones.
+ * Falls back to "Transaction failed — please try again" so the toast is
+ * always a single short line. The full error is still logged via
+ * `logger.error` for devtools debugging.
+ */
+function friendlyTopUpError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  const msg = raw.toLowerCase();
+
+  if (
+    msg.includes("user rejected") ||
+    msg.includes("user denied") ||
+    msg.includes("user cancel") ||
+    msg.includes("rejected the request") ||
+    msg.includes("rejected by user") ||
+    /\brejected\b/.test(msg) // bare "rejected" — viem uses this for cancels
+  ) {
+    return "Transaction cancelled";
+  }
+  if (
+    msg.includes("insufficient funds") ||
+    msg.includes("insufficient balance") ||
+    msg.includes("exceeds the balance")
+  ) {
+    return "Insufficient ETH balance — top up your wallet";
+  }
+  if (
+    msg.includes("wrong network") ||
+    msg.includes("chain mismatch") ||
+    msg.includes("unsupported chain") ||
+    msg.includes("chain id") && msg.includes("does not match")
+  ) {
+    return "Wrong network — switch to Base in your wallet";
+  }
+  if (
+    msg.includes("connector") ||
+    msg.includes("not connected") ||
+    msg.includes("no provider") ||
+    msg.includes("provider is not")
+  ) {
+    return "Wallet connection issue — reconnect and try again";
+  }
+  if (msg.includes("nonce")) {
+    return "Pending transaction in your wallet — confirm or cancel it first";
+  }
+  if (
+    msg.includes("gas") &&
+    (msg.includes("estimate") ||
+      msg.includes("required exceeds") ||
+      msg.includes("intrinsic"))
+  ) {
+    return "Transaction would fail — try a different amount";
+  }
+  if (msg.includes("allowance") || msg.includes("approve")) {
+    return "Token approval failed — please try again";
+  }
+  if (msg.includes("timeout")) {
+    return "Transaction timed out — check your wallet for status";
+  }
+  return "Transaction failed — please try again";
+}
+
 // Public client for waiting for transaction confirmations and reading contract state
 const publicClient = createPublicClient({
   chain: base,
@@ -534,22 +603,12 @@ export default function TopUpDialog({
         },
       });
     } catch (error: unknown) {
+      // Always log the FULL error so we can debug from the console — but
+      // never put viem's giant stack (request args, contract call, docs link,
+      // version, etc.) in a user-facing toast. Categorize and show a short,
+      // actionable message instead.
       logger.error("Top-up error:", error);
-
-      if (error instanceof Error) {
-        if (
-          error.message.includes("rejected") ||
-          error.message.includes("denied")
-        ) {
-          toast.error("Transaction was rejected");
-        } else if (error.message.includes("insufficient")) {
-          toast.error("Insufficient funds for transaction");
-        } else {
-          toast.error(`Transaction failed: ${error.message}`);
-        }
-      } else {
-        toast.error("Top-up failed. See console for details.");
-      }
+      toast.error(friendlyTopUpError(error));
     } finally {
       setProcessingOption(null);
     }
@@ -564,7 +623,7 @@ export default function TopUpDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-w-2xl h-[92vh] bg-white">
+      <DialogContent className="max-w-md w-[calc(100vw-2rem)] max-h-[85vh] overflow-y-auto bg-white p-0 gap-0">
         {/* Header Section - Styled like API Key Modal */}
         <div className="bg-gray-50/80 px-6 py-4 border-b border-black-5">
           <div className="flex items-center gap-3">

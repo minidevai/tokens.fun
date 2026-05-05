@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { usePrivy } from "@privy-io/react-auth";
@@ -102,6 +102,18 @@ export default function BuildExperienceClient({
     initialBuildStatus ||
     null;
 
+  // When a follow-up job lands terminal, the worker has just persisted the
+  // AI summary to the chat history table. Pull a fresh copy so the panel
+  // reflects what the assistant did. Without this, only the user's
+  // optimistic bubble shows and the AI side appears blank until refresh.
+  const lastReloadedJobIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!job?.id || !isTerminal) return;
+    if (lastReloadedJobIdRef.current === job.id) return;
+    lastReloadedJobIdRef.current = job.id;
+    void chat.reload();
+  }, [job?.id, isTerminal, chat]);
+
   // ---- Auth states ----
   if (!ready) {
     return (
@@ -200,9 +212,9 @@ export default function BuildExperienceClient({
         </button>
       </div>
 
-      <main className="grid grid-cols-1 lg:grid-cols-[440px_1fr] gap-4 w-full p-2.5 md:p-5 pt-4 flex-1 lg:overflow-hidden">
+      <main className="grid grid-cols-1 lg:grid-cols-[440px_1fr] gap-4 w-full px-2.5 md:px-5 pt-4 pb-5 flex-1 lg:overflow-hidden">
         <section
-          className={`order-1 h-fit lg:h-full ${
+          className={`order-1 h-[calc(100dvh-220px)] ${
             mobilePane === "chat" ? "block" : "hidden lg:block"
           }`}
         >
@@ -218,14 +230,20 @@ export default function BuildExperienceClient({
             jobProgress={job?.result?.progress ?? null}
             jobStatusMessage={job?.result?.statusMessage ?? null}
             onSend={async (text, attachments) => {
-              const result = await chat.sendMessage(text, attachments);
+              // The build experience IS a follow-up surface — the project
+              // is already deployed. Route through PATCH /generate (which
+              // creates an isFollowUp:true job) instead of POST /chat
+              // (which runs the new-project intent classifier and rejects
+              // edits like "remove this line" with the patronizing
+              // "I'm designed to analyze NEW Web3 apps" reply).
+              const result = await chat.sendFollowUp(text, attachments);
               if (result.jobId) setActiveJobId(result.jobId);
             }}
           />
         </section>
 
         <section
-          className={`order-2 h-fit lg:h-full ${
+          className={`order-2 h-[calc(100dvh-220px)] ${
             mobilePane === "preview" ? "block" : "hidden lg:block"
           }`}
         >

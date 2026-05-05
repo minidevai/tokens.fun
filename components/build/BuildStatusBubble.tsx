@@ -1,6 +1,6 @@
 "use client";
 
-import { FaCircleNotch, FaCheckCircle } from "react-icons/fa";
+import { FaCircleNotch } from "react-icons/fa";
 import { FaTriangleExclamation } from "react-icons/fa6";
 
 /**
@@ -25,25 +25,31 @@ export default function BuildStatusBubble({
   error: string | null;
 }) {
   if (!status && !isPolling && !error) return null;
+  // Once a job has reached terminal success, hide the bubble entirely.
+  // The chat shows the AI's "ready" message; the persistent "Ready." pill
+  // adds noise without information. Failed/lookupFailed states still show
+  // because they communicate something the user needs to act on.
+  if (status === "completed" || status === "done") {
+    return null;
+  }
 
   const failed = status === "failed";
-  const done = status === "completed" || status === "done";
+  // Polling stopped + no status + error set: the job poll bailed out (most
+  // commonly a 404 from a stale localStorage jobId pointing at a job that
+  // was deleted). Without this branch the bubble fell through to the
+  // generic spinner forever — opposite of the truth.
+  const lookupFailed = !!error && !status && !isPolling;
 
   let label: string;
   let Icon = FaCircleNotch;
   let spin = true;
   let tone = "text-foreground/70 border-border";
 
-  if (failed) {
-    label = error || "Build failed";
+  if (failed || lookupFailed) {
+    label = error || (failed ? "Build failed" : "Lost track of this build");
     Icon = FaTriangleExclamation;
     spin = false;
     tone = "text-red-500 border-red-500/30";
-  } else if (done) {
-    label = "Ready.";
-    Icon = FaCheckCircle;
-    spin = false;
-    tone = "text-foreground/70 border-border";
   } else if (message) {
     label = message;
   } else if (status === "processing") {
@@ -51,7 +57,10 @@ export default function BuildStatusBubble({
   } else if (status === "pending") {
     label = "Queued…";
   } else {
-    label = "Working on it…";
+    // status null + isPolling true → first poll hasn't returned yet.
+    // "Checking status…" is honest about what's happening; the previous
+    // generic "Working on it…" implied an active build that wasn't there.
+    label = isPolling ? "Checking status…" : "Working on it…";
   }
 
   return (

@@ -66,7 +66,7 @@ export function HowItWorksButton() {
     else {
       // fee model → Launch
       setOpen(false);
-      router.push("/create?mode=import");
+      router.push("/create");
     }
   };
 

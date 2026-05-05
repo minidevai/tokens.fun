@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { IoSend } from "react-icons/io5";
 import { ImAttachment } from "react-icons/im";
 import { IoClose } from "react-icons/io5";
+import { FaCircleNotch } from "react-icons/fa";
 import type { ChatMessage } from "@/hooks/useMinidevChat";
 import MessageBubble from "./MessageBubble";
 import BuildStatusBubble from "./BuildStatusBubble";
@@ -51,6 +51,7 @@ export default function ChatPanel({
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Auto-scroll to bottom on new messages or status changes.
   useEffect(() => {
@@ -58,6 +59,18 @@ export default function ChatPanel({
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages.length, buildStatus, isPolling]);
+
+  // Auto-grow the composer textarea so multi-line drafts don't get clipped.
+  // useLayoutEffect avoids a one-frame flicker between content change and
+  // resize. We reset to 'auto' first so the next scrollHeight measurement
+  // reflects the SHRUNK content size when the user deletes lines.
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const next = Math.min(el.scrollHeight, 180); // cap ~6 lines
+    el.style.height = `${next}px`;
+  }, [draft]);
 
   const handleFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -106,19 +119,29 @@ export default function ChatPanel({
     const text = draft.trim();
     if (!text && attachments.length === 0) return;
     if (isSending || isUploading) return;
+    // Clear the composer optimistically so the user gets immediate
+    // feedback that their message went out. If the send fails (credits,
+    // network, server), restore the draft + attachments so they can
+    // retry without retyping. The chatError prop surfaces the reason.
+    const sentText = text;
+    const sentAttachments = attachments;
+    setDraft("");
+    setAttachments([]);
     try {
-      await onSend(text, attachments);
-      setDraft("");
-      setAttachments([]);
+      await onSend(sentText, sentAttachments);
     } catch {
-      // error surfaces via chatError prop
+      setDraft(sentText);
+      setAttachments(sentAttachments);
     }
   };
 
   return (
     <div className="flex flex-col h-full bg-background border border-border rounded-2xl overflow-hidden">
-      {/* History */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 min-h-[400px]">
+      {/* History — `flex-1 min-h-0` is the standard incantation that lets a
+          flex child actually scroll instead of pushing siblings off-screen.
+          Without min-h-0 the child defaults to min-height:auto (content size),
+          so overflow-y-auto silently does nothing once history grows tall. */}
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto p-4">
         {isLoadingHistory ? (
           <p className="text-sm text-foreground/50">Loading conversation…</p>
         ) : messages.length === 0 ? (
@@ -146,26 +169,62 @@ export default function ChatPanel({
         ) : null}
       </div>
 
-      {/* Composer */}
-      <div className="border-t border-border p-3">
-        {attachments.length > 0 ? (
-          <div className="flex gap-2 mb-2">
+      {/* Composer — flex-shrink-0 pins it at the bottom of the panel so a
+          long history (or a tall multi-line draft) can't push it off-screen. */}
+      <div className="border-t border-border p-3 flex-shrink-0">
+        {attachments.length > 0 || isUploading ? (
+          <div className="flex gap-2 mb-2 flex-wrap">
+            {/* Upload-in-progress placeholder: pinned ahead of any
+                already-uploaded thumbnails so the user sees activity the
+                instant they pick a file. Without this they were staring at
+                an empty composer wondering if the upload took. */}
+            {isUploading ? (
+              <div className="relative w-16 h-16 rounded-lg overflow-hidden border border-border bg-background/40 flex items-center justify-center">
+                <FaCircleNotch className="w-5 h-5 animate-spin text-foreground/60" />
+                <span className="absolute bottom-1 left-1 right-1 text-[9px] text-foreground/60 text-center leading-tight">
+                  uploading…
+                </span>
+              </div>
+            ) : null}
             {attachments.map((url) => (
-              <div key={url} className="relative w-14 h-14 rounded-md overflow-hidden border border-border">
-                <Image
+              <div
+                key={url}
+                className="relative group w-16 h-16 rounded-lg overflow-hidden border border-border bg-background/40"
+              >
+                {/* Plain <img> avoids next/image remote-pattern config (the
+                    upload returns whatever URL the storage backend gives us
+                    — could be cloudinary, ipfs, etc. — which would 404 or
+                    silently render blank through next/image without an
+                    explicit images.remotePatterns entry). */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
                   src={url}
-                  alt="attached"
-                  width={56}
-                  height={56}
-                  className="w-full h-full object-cover"
-                  unoptimized
+                  alt="attached screenshot"
+                  className="w-full h-full object-cover cursor-zoom-in"
+                  onClick={() => window.open(url, "_blank", "noopener,noreferrer")}
+                  onError={(e) => {
+                    // If the image truly failed to load, surface the URL
+                    // as text so the user isn't staring at a blank square
+                    // wondering what they uploaded.
+                    const img = e.currentTarget;
+                    img.style.display = "none";
+                    const parent = img.parentElement;
+                    if (parent && !parent.querySelector(".upload-broken")) {
+                      const span = document.createElement("span");
+                      span.className =
+                        "upload-broken absolute inset-0 flex items-center justify-center text-[9px] text-red-500 px-1 text-center leading-tight";
+                      span.textContent = "image failed to load";
+                      parent.appendChild(span);
+                    }
+                  }}
                 />
                 <button
                   type="button"
                   onClick={() =>
                     setAttachments((prev) => prev.filter((u) => u !== url))
                   }
-                  className="absolute -top-1 -right-1 bg-foreground text-background rounded-full w-4 h-4 flex items-center justify-center text-xs"
+                  className="absolute top-1 right-1 bg-foreground/90 text-background rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity hover:bg-foreground"
+                  aria-label="Remove attachment"
                 >
                   <IoClose />
                 </button>
@@ -201,6 +260,7 @@ export default function ChatPanel({
           </button>
 
           <textarea
+            ref={textareaRef}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -209,10 +269,32 @@ export default function ChatPanel({
                 void handleSend();
               }
             }}
+            onPaste={(e) => {
+              // Pull image files out of the clipboard (Cmd-V on a screenshot,
+              // drag-drop into a copy buffer, etc.). DataTransferItemList
+              // includes string fields too — filter to kind==='file' before
+              // building the FileList equivalent. If no images, fall through
+              // to the default text-paste behavior.
+              const items = e.clipboardData?.items;
+              if (!items || items.length === 0) return;
+              const files: File[] = [];
+              for (let i = 0; i < items.length; i++) {
+                const it = items[i];
+                if (it.kind === "file" && it.type.startsWith("image/")) {
+                  const f = it.getAsFile();
+                  if (f) files.push(f);
+                }
+              }
+              if (files.length === 0) return;
+              e.preventDefault();
+              const dt = new DataTransfer();
+              for (const f of files) dt.items.add(f);
+              void handleFiles(dt.files);
+            }}
             placeholder="Describe a change or attach a screenshot…"
-            rows={1}
-            className="flex-1 resize-none bg-background border border-border rounded-2xl px-3 py-2 text-sm text-foreground focus:outline-none focus:border-foreground/40 max-h-32"
-            style={{ minHeight: "36px" }}
+            rows={2}
+            className="flex-1 resize-none bg-background border border-border rounded-2xl px-3 py-2.5 text-sm text-foreground placeholder:text-foreground/40 focus:outline-none focus:border-foreground/40 leading-relaxed overflow-y-auto"
+            style={{ minHeight: "60px", maxHeight: "180px" }}
             disabled={isSending}
           />
 

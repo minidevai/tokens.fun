@@ -273,6 +273,7 @@ export default async function AppFocusPage({ params }: Props) {
       description: app.description,
       imageUrl: app.imageUrl,
       url: app.url,
+      minidevPreviewUrl: app.minidevPreviewUrl,
       minidevBuildStatus: app.minidevBuildStatus,
       isPrimary: false,
       sortOrder: app.sortOrder,

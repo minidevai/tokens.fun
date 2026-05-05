@@ -20,6 +20,10 @@ const NavConnectWalletButton = dynamic(
 const NavAuthControls = dynamic(() => import("../NavAuthControls"), {
   ssr: false,
 });
+// EarnKit credits chip — uses Privy + EarnKit SDK, both browser-only.
+const BalanceChip = dynamic(() => import("../credits/BalanceChip"), {
+  ssr: false,
+});
 const HowItWorksButton = dynamic(
   () =>
     import("../navbar/HowItWorksButton").then((m) => ({
@@ -77,12 +81,14 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
               <NavAuthControls authMode={authMode} />
               <HowItWorksButton />
               <CreateButton />
+              <BalanceChip />
               <NavConnectWalletButton authMode={authMode} />
             </div>
           </div>
 
           <div className="flex lg:hidden items-center gap-2">
             <CreateButton />
+            <BalanceChip />
             <NavConnectWalletButton authMode={authMode} />
             <button
               onClick={toggleMenu}

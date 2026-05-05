@@ -120,6 +120,11 @@ export function useMinidevJob({ appId, jobId, enabled = true }: UseMinidevJobOpt
             // 401/403/404 are terminal — stop polling. 5xx are transient.
             if (res.status === 404 || res.status === 403 || res.status === 401) {
               setError(`Job lookup failed: HTTP ${res.status}`);
+              // Clear the stored jobId so a page refresh doesn't immediately
+              // re-poll the same dead id and re-trigger the same 404. Without
+              // this, the build page enters a permanent broken state on
+              // every visit until the user manually clears localStorage.
+              setStoredJobId(appId, null);
               break;
             }
             setError(`HTTP ${res.status}`);

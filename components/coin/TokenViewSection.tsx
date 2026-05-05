@@ -227,14 +227,9 @@ export default function TokenViewSection({
           </a>
         </div>
       )}
-      {buildStatus === "building" && (
-        <div className="flex items-center gap-2.5 px-5 py-3 mb-3 rounded-2xl border border-yellow-200 bg-yellow-50">
-          <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
-          <span className="text-sm font-medium text-yellow-700">
-            Building your app...
-          </span>
-        </div>
-      )}
+      {/* Yellow "Building your app..." banner removed 2026-05 — the iframe
+          area now renders its own loading state with the same info, so the
+          double-render of "still building" was redundant noise. */}
 
       {/* Tabs / Select Container — also hosts the multi-app chip bar on the
           left side so the two pill rows share one visual line instead of
@@ -451,81 +446,105 @@ export default function TokenViewSection({
                  for the source of the p-4 / max-w-5xl / rounded-border
                  pattern we're mirroring here. ── */
           <div className="rounded-[2.25rem] h-[70vh] overflow-hidden bg-background">
-            {selectedApp && !selectedApp.isPrimary ? (
-              <div className="w-full h-full p-4 rounded-[2.25rem] border border-border overflow-hidden flex items-center justify-center bg-background/50">
-                <div className="w-full max-w-5xl">
-                  <div className="w-full">
-                    {selectedApp.url ? (
-                      <>
-                        <div className="hidden lg:block w-full mt-2 select-none">
+            {selectedApp && !selectedApp.isPrimary ? (() => {
+              // Gate by build status, NOT raw `url`. tokens.fun-launched
+              // minidev apps get a placeholder URL written to tokenApps.url
+              // at save-idea time so the schema's NOT NULL constraint is
+              // satisfied — but that placeholder (e.g. localhost:3002/app/<id>)
+              // would render as the iframe src if we used it. The webhook
+              // fills in the real URL on minidevPreviewUrl on first
+              // preview_ready callback; we prefer that, fall through to
+              // url only when it doesn't smell like a placeholder.
+              const isPlaceholder = (u: string | null | undefined): boolean =>
+                !u ||
+                /\/\/(?:localhost|127\.0\.0\.1)/i.test(u) ||
+                /tokens\.fun\/app\//i.test(u);
+              const realUrl =
+                selectedApp.minidevPreviewUrl && !isPlaceholder(selectedApp.minidevPreviewUrl)
+                  ? selectedApp.minidevPreviewUrl
+                  : !isPlaceholder(selectedApp.url)
+                    ? selectedApp.url
+                    : null;
+              const status = selectedApp.minidevBuildStatus;
+              // Codex P2: `status === null` was incorrectly treated as
+              // building. For external / legacy apps that aren't minidev
+              // builds, minidevBuildStatus is always null even though
+              // their URL is live. Only the explicit pending/building
+              // states mean "in progress" — null means "not applicable,
+              // just render the URL."
+              const isBuilding = status === "pending" || status === "building";
+              const showIframe = !isBuilding && !!realUrl;
+
+              return (
+                <div className="w-full h-full p-4 rounded-[2.25rem] border border-border overflow-hidden flex items-center justify-center bg-background/50">
+                  <div className="w-full max-w-5xl">
+                    <div className="w-full">
+                      {showIframe ? (
+                        <>
+                          <div className="hidden lg:block w-full mt-2 select-none">
+                            <Safari
+                              url={realUrl!}
+                              className="hidden lg:block w-full"
+                            >
+                              <div className="relative w-full h-full bg-white">
+                                <iframe
+                                  key={selectedApp.id}
+                                  title={selectedApp.name}
+                                  src={realUrl!}
+                                  className="w-full h-full border-none select-none"
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                                />
+                              </div>
+                            </Safari>
+                          </div>
+                          <div className="lg:hidden block h-[60vh] mt-5 select-none">
+                            <Ipad
+                              url={realUrl!}
+                              className="lg:hidden block h-[60vh]"
+                            >
+                              <div className="relative w-full h-full bg-white">
+                                <iframe
+                                  key={selectedApp.id}
+                                  title={selectedApp.name}
+                                  src={realUrl!}
+                                  className="w-full h-full border-none select-none"
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                                />
+                              </div>
+                            </Ipad>
+                          </div>
+                        </>
+                      ) : (
+                        <>
                           <Safari
-                            url={selectedApp.url}
-                            className="hidden lg:block w-full"
+                            url=""
+                            className="hidden lg:block w-full mt-2 select-none"
                           >
-                            <div className="relative w-full h-full bg-white">
-                              <iframe
-                                // key forces remount when switching apps; avoids
-                                // stale state in the iframe from the previous one.
-                                key={selectedApp.id}
-                                title={selectedApp.name}
-                                src={selectedApp.url}
-                                className="w-full h-full border-none select-none"
-                                loading="lazy"
-                                referrerPolicy="no-referrer"
-                                sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-                              />
+                            <div className="flex flex-col items-center justify-center w-full h-full bg-background text-muted-foreground text-sm gap-2">
+                              <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
+                              <span>{isBuilding ? "Building your app…" : "Preview not ready"}</span>
                             </div>
                           </Safari>
-                        </div>
-                        <div className="lg:hidden block h-[60vh] mt-5 select-none">
                           <Ipad
-                            url={selectedApp.url}
-                            className="lg:hidden block h-[60vh]"
+                            url=""
+                            className="lg:hidden block h-[60vh] mt-5 select-none"
                           >
-                            <div className="relative w-full h-full bg-white">
-                              <iframe
-                                // key forces remount when switching apps; avoids
-                                // stale state in the iframe from the previous one.
-                                key={selectedApp.id}
-                                title={selectedApp.name}
-                                src={selectedApp.url}
-                                className="w-full h-full border-none select-none"
-                                loading="lazy"
-                                referrerPolicy="no-referrer"
-                                sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-                              />
+                            <div className="flex flex-col items-center justify-center w-full h-full bg-background text-muted-foreground text-sm gap-2">
+                              <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
+                              <span>{isBuilding ? "Building your app…" : "Preview not ready"}</span>
                             </div>
                           </Ipad>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <Safari
-                          url=""
-                          className="hidden lg:block w-full mt-2 select-none"
-                        >
-                          <div className="flex items-center justify-center w-full h-full bg-background text-muted-foreground text-sm">
-                            {selectedApp.minidevBuildStatus === "building"
-                              ? "Building…"
-                              : "No preview available yet"}
-                          </div>
-                        </Safari>
-                        <Ipad
-                          url=""
-                          className="lg:hidden block h-[60vh] mt-5 select-none"
-                        >
-                          <div className="flex items-center justify-center w-full h-full bg-background text-muted-foreground text-sm">
-                            {selectedApp.minidevBuildStatus === "building"
-                              ? "Building…"
-                              : "No preview available yet"}
-                          </div>
-                        </Ipad>
-                      </>
-                    )}
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ) : (
+              );
+            })() : (
               <AppPreview
                 url={selectedApp?.url || localAppUrl || ""}
                 contractAddress={contractAddress}

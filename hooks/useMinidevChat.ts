@@ -27,8 +27,8 @@ export type ChatMessage = {
   timestamp: string;
   phase?: string | null;
   changedFiles?: string[] | null;
-  /** Local-only: attachments echoed back to the UI. Server doesn't store
-   * attachment URLs alongside the message body in v1. */
+  /** Image URLs attached to the message. Persisted server-side as
+   * chat_messages.attachments (jsonb) so they survive a history reload. */
   attachments?: string[];
 };
 
@@ -54,60 +54,62 @@ export function useMinidevChat({ appId, sessionId, enabled = true }: UseMinidevC
   const [error, setError] = useState<string | null>(null);
   const cancelledRef = useRef(false);
 
+  // Single source of truth for fetching chat history. Used both on mount
+  // and on demand (e.g. after a follow-up job completes — the AI summary
+  // was just saved server-side and we need to pull it in).
+  //
+  // Codex P2: every state-write checks `cancelledRef` so a slow response
+  // for a previous appId can't overwrite the current app's chat after
+  // navigation. Without this guard, navigating App A → App B while App A's
+  // /messages request is in flight would clobber B's freshly-loaded chat.
+  const loadHistory = useCallback(async () => {
+    if (!enabled || !appId) return;
+    if (!cancelledRef.current) setError(null);
+    try {
+      const token = await getAccessToken();
+      if (cancelledRef.current) return;
+      if (!token) return;
+      const res = await fetch(`/api/minidev/apps/${appId}/messages`, {
+        headers: { authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (cancelledRef.current) return;
+      if (!res.ok) {
+        if (res.status === 404) setMessages([]);
+        else setError(`Failed to load chat: HTTP ${res.status}`);
+        return;
+      }
+      const data = (await res.json()) as { messages: any[] };
+      if (cancelledRef.current) return;
+      setMessages(
+        (data.messages ?? []).map((m: any) => ({
+          id: m.id,
+          role: m.role === "ai" ? "ai" : "user",
+          content: m.content,
+          timestamp: m.timestamp,
+          phase: m.phase ?? null,
+          changedFiles: Array.isArray(m.changedFiles) ? m.changedFiles : null,
+          attachments: Array.isArray(m.attachments) ? m.attachments : undefined,
+        })),
+      );
+    } catch (e) {
+      if (cancelledRef.current) return;
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }, [appId, enabled, getAccessToken]);
+
   // Load history on mount / appId change.
   useEffect(() => {
     cancelledRef.current = false;
     if (!enabled || !appId) return;
     setIsLoadingHistory(true);
-    setError(null);
-
-    (async () => {
-      try {
-        const token = await getAccessToken();
-        if (!token) {
-          if (!cancelledRef.current) setIsLoadingHistory(false);
-          return;
-        }
-        const res = await fetch(`/api/minidev/apps/${appId}/messages`, {
-          headers: { authorization: `Bearer ${token}` },
-          cache: "no-store",
-        });
-        if (cancelledRef.current) return;
-
-        if (!res.ok) {
-          // 404 = legacy app or wrong app — don't crash, just empty history.
-          if (res.status === 404) {
-            setMessages([]);
-          } else {
-            setError(`Failed to load chat: HTTP ${res.status}`);
-          }
-          return;
-        }
-
-        const data = (await res.json()) as { messages: any[] };
-        if (cancelledRef.current) return;
-        setMessages(
-          (data.messages ?? []).map((m: any) => ({
-            id: m.id,
-            role: m.role === "ai" ? "ai" : "user",
-            content: m.content,
-            timestamp: m.timestamp,
-            phase: m.phase ?? null,
-            changedFiles: Array.isArray(m.changedFiles) ? m.changedFiles : null,
-          })),
-        );
-      } catch (e) {
-        if (cancelledRef.current) return;
-        setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        if (!cancelledRef.current) setIsLoadingHistory(false);
-      }
-    })();
-
+    void loadHistory().finally(() => {
+      if (!cancelledRef.current) setIsLoadingHistory(false);
+    });
     return () => {
       cancelledRef.current = true;
     };
-  }, [appId, enabled, getAccessToken]);
+  }, [appId, enabled, loadHistory]);
 
   const sendMessage = useCallback(
     async (text: string, attachments: string[] = []): Promise<SendMessageResult> => {
@@ -189,6 +191,21 @@ export function useMinidevChat({ appId, sessionId, enabled = true }: UseMinidevC
       setIsSending(true);
       setError(null);
 
+      // Optimistic user bubble — same shape as sendMessage. Without this
+      // the user types, hits send, and watches their text vanish until the
+      // backend's persisted copy comes back on the next history reload.
+      const optimisticId = `local-${Date.now()}`;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: optimisticId,
+          role: "user",
+          content: prompt,
+          timestamp: new Date().toISOString(),
+          attachments: attachments.length > 0 ? attachments : undefined,
+        },
+      ]);
+
       try {
         const token = await getAccessToken();
         if (!token) throw new Error("Not authenticated");
@@ -206,14 +223,32 @@ export function useMinidevChat({ appId, sessionId, enabled = true }: UseMinidevC
         });
 
         if (!res.ok) {
-          const body = await res.text();
-          throw new Error(`Generate failed: HTTP ${res.status} ${body.slice(0, 200)}`);
+          // Parse the body once so we can surface a clean message instead of
+          // dumping raw JSON into the chat error pill. 402 is the common one
+          // (insufficient credits) — make it human.
+          let detail = "";
+          try {
+            const j = await res.json();
+            if (res.status === 402) {
+              const cur = j?.currentCredits ?? "0";
+              detail = `Out of credits (${cur} available). Top up and try again.`;
+            } else if (typeof j?.error === "string") {
+              detail = j.error;
+            } else {
+              detail = `HTTP ${res.status}`;
+            }
+          } catch {
+            detail = `HTTP ${res.status}`;
+          }
+          throw new Error(detail);
         }
 
         const data = await res.json();
         return { jobId: data.jobId };
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
+        // Roll back the optimistic bubble so the user can retry.
+        setMessages((prev) => prev.filter((m) => m.id !== optimisticId));
         throw e;
       } finally {
         setIsSending(false);
@@ -229,5 +264,6 @@ export function useMinidevChat({ appId, sessionId, enabled = true }: UseMinidevC
     error,
     sendMessage,
     sendFollowUp,
+    reload: loadHistory,
   };
 }

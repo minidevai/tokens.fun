@@ -167,13 +167,25 @@ export default function LeaderboardClient({
     setCurrentPage(1);
   };
 
-  const handleTokenClick = (tokenId: string) => {
-    setLoadingTokenId(tokenId);
-    router.push(`/coin/${tokenId}`);
+  // Route logic: rows backed by tokenApps get an app id (≠ tokenAddress) and
+  // should open the app-focused page. Legacy synthetic rows (tokens with no
+  // tokenApps row attached) keep id == tokenAddress and open the coin page.
+  // See lib/server/leaderboard-read-model.ts:165 / 176 for where this gets
+  // populated. Loading-spinner key remains the row id either way so the
+  // exact row (not the whole token) flashes the spinner.
+  const rowHref = (row: Leaderboard): string => {
+    const isApp =
+      row.id.toLowerCase() !== row.token.address.toLowerCase();
+    return isApp ? `/app/${row.id}` : `/coin/${row.token.address}`;
   };
 
-  const handleTokenHover = (tokenId: string) => {
-    router.prefetch(`/coin/${tokenId}`);
+  const handleTokenClick = (row: Leaderboard) => {
+    setLoadingTokenId(row.id);
+    router.push(rowHref(row));
+  };
+
+  const handleTokenHover = (row: Leaderboard) => {
+    router.prefetch(rowHref(row));
   };
 
   const getPageNumbers = () => {
@@ -251,17 +263,17 @@ export default function LeaderboardClient({
                 return (
                   <tr
                     key={token.id}
-                    onClick={() => handleTokenClick(token.token.address)}
-                    onMouseEnter={() => handleTokenHover(token.token.address)}
+                    onClick={() => handleTokenClick(token)}
+                    onMouseEnter={() => handleTokenHover(token)}
                     className={`transition-all duration-150 group cursor-pointer relative select-none ${
-                      loadingTokenId === token.token.address
+                      loadingTokenId === token.id
                         ? ""
                         : "hover:bg-background/20 active:bg-background/70"
                     }`}
                   >
                     <td className="py-4 text-center">
                       <div className="flex justify-center items-center relative">
-                        {loadingTokenId === token.token.address ? (
+                        {loadingTokenId === token.id ? (
                           <FiLoader className="w-4 h-4 animate-spin text-primary" />
                         ) : position === 1 ? (
                           <Image
@@ -306,7 +318,7 @@ export default function LeaderboardClient({
                         )}
                         <div className="truncate">
                           <div
-                            className={`font-bold text-sm truncate transition-colors ${loadingTokenId === token.token.address ? "text-primary" : ""}`}
+                            className={`font-bold text-sm truncate transition-colors ${loadingTokenId === token.id ? "text-primary" : ""}`}
                           >
                             {token.name}
                           </div>
