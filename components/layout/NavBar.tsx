@@ -9,6 +9,7 @@ import Link from "next/link";
 import CreateButton from "../navbar/CreateButton";
 import AboutButton from "../navbar/AboutButton";
 import FoundersButton from "../navbar/FoundersButton";
+import BotButton from "../navbar/BotButton";
 
 const SearchBar = dynamic(() => import("../navbar/SearchBar"), { ssr: false });
 const NavConnectWalletButton = dynamic(
@@ -78,6 +79,7 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
 
           <div className="hidden lg:flex items-center justify-end flex-1 gap-2 lg:gap-3">
             <div className="flex items-center gap-2 lg:gap-2.5 mr-2">
+              <BotButton />
               <NavAuthControls authMode={authMode} />
               <HowItWorksButton />
               <CreateButton />
@@ -135,6 +137,9 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
             </div>
             <div className="flex justify-center">
               <FoundersButton />
+            </div>
+            <div className="flex justify-center">
+              <BotButton />
             </div>
             <NavAuthControls authMode={authMode} mobile />
             <div className="flex justify-center">

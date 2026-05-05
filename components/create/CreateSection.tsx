@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
+import { validateTokenContent } from "@/lib/validation/tokenContent";
+import { isBlockedAppUrl } from "@/lib/validation/appUrl";
 import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "../ui/FieldBits";
 import { IoCheckmarkOutline, IoInformationCircle } from "react-icons/io5";
@@ -285,6 +287,20 @@ export default function CreateSection({
   const [creatorWallet, setCreatorWallet] = useState("");
   const [creatorEmail, setCreatorEmail] = useState("");
 
+  // ── Eligibility state ────────────────────────────────────────────────────
+  const [eligibilityStatus, setEligibilityStatus] = useState<{
+    eligible: boolean;
+    todayCount?: number;
+    maxPerDay?: number;
+    checks: {
+      twitter?: { passed: boolean; reason?: string };
+      farcaster?: { passed: boolean; reason?: string };
+      onchain?: { passed: boolean; reason?: string };
+      dailyLimit?: { passed: boolean; reason?: string };
+    };
+  } | null>(null);
+  const [eligibilityLoading, setEligibilityLoading] = useState(false);
+
   // ---- localStorage persistence for form draft ----
   const DRAFT_KEY = "crystals_create_draft";
 
@@ -510,6 +526,34 @@ export default function CreateSection({
     }).catch(() => {});
   }, [user?.id, user?.wallet?.address, twitterAccount]);
 
+  // Run eligibility check when social accounts change OR when entering the token section
+  useEffect(() => {
+    if (!farcasterAccount && !twitterAccount) {
+      setEligibilityStatus(null);
+      return;
+    }
+    // Always re-check when entering the token section — ensures daily limit is fresh
+    let cancelled = false;
+    setEligibilityStatus(null);
+    setEligibilityLoading(true);
+    getAccessToken().then(async (token) => {
+      try {
+        const res = await fetch("/api/check-eligibility", {
+          method: "POST",
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!cancelled && res.ok) {
+          setEligibilityStatus(await res.json());
+        }
+      } catch {
+        // Non-fatal — server gate still enforces hard block
+      } finally {
+        if (!cancelled) setEligibilityLoading(false);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [farcasterAccount, twitterAccount, activeSection, getAccessToken]);
+
   const [imageUploading, setImageUploading] = useState(false);
 
   const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -565,6 +609,31 @@ export default function CreateSection({
     const params = new URLSearchParams({ ticker });
     return `/api/token-image?${params.toString()}`;
   }, [tokenSymbol]);
+
+  // ── Content validation (derived) ─────────────────────────────────────────
+  const contentValidation = useMemo(
+    () => validateTokenContent({ name: appName, symbol: tokenSymbol, description: appIdea }),
+    [appName, tokenSymbol, appIdea]
+  );
+  const symbolErrors = tokenSymbol
+    ? contentValidation.errors.filter((e) => e.includes("symbol") || e.includes("ticker") || e.includes("$"))
+    : [];
+  const nameErrors = appName
+    ? contentValidation.errors.filter(
+        (e) =>
+          e.includes("name") ||
+          e.includes("URL") ||
+          e.includes("address") ||
+          e.includes("trademarked") ||
+          e.includes("impersonation signal") ||
+          e.includes("language")
+      )
+    : [];
+  const descriptionErrors = appIdea
+    ? contentValidation.errors.filter(
+        (e) => e.includes("Description") || e.includes("financial") || e.includes("impersonation language")
+      )
+    : [];
 
   const getWordCount = (str: string) =>
     str.trim() === "" ? 0 : str.trim().split(/\s+/).length;
@@ -1039,6 +1108,18 @@ export default function CreateSection({
       setLaunching(false);
       setLaunchStatus("");
       setShowToast(true);
+      // Re-check eligibility so the daily limit badge reflects the new count
+      setEligibilityStatus(null);
+      setEligibilityLoading(true);
+      getAccessToken().then(async (token) => {
+        try {
+          const res = await fetch("/api/check-eligibility", {
+            method: "POST",
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          });
+          if (res.ok) setEligibilityStatus(await res.json());
+        } catch { /* non-fatal */ } finally { setEligibilityLoading(false); }
+      });
 
       // Reset form data and flush draft
       clearDraft();
@@ -1324,6 +1405,15 @@ export default function CreateSection({
                           Your app&apos;s public name, this will also be the
                           name of your token.
                         </p>
+                        {nameErrors.length > 0 && (
+                          <ul className="mt-1 space-y-0.5">
+                            {nameErrors.map((e) => (
+                              <li key={e} className="text-xs text-red-600 flex items-center gap-1">
+                                <span>⚠</span> {e}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
 
                       <div className="space-y-1.5">
@@ -1347,6 +1437,15 @@ export default function CreateSection({
                           A short description shown on your token page. Tells
                           visitors what your app does.
                         </p>
+                        {descriptionErrors.length > 0 && (
+                          <ul className="mt-1 space-y-0.5">
+                            {descriptionErrors.map((e) => (
+                              <li key={e} className="text-xs text-red-600 flex items-center gap-1">
+                                <span>⚠</span> {e}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
 
                       {appType === "Build it for me" &&
@@ -1927,6 +2026,11 @@ export default function CreateSection({
                               onChange={(e) => setAppUrl(e.target.value)}
                               className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
                             />
+                            {appUrl && isBlockedAppUrl(appUrl) && (
+                              <p className="text-xs text-red-600 flex items-center gap-1 mt-1">
+                                <span>⚠</span> App URL must be a real app or website — social media and messaging links are not allowed.
+                              </p>
+                            )}
                           </div>
 
                           {/* App image — optional, lands on token_apps.image_url.
@@ -2766,6 +2870,15 @@ export default function CreateSection({
                           }
                           className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
                         />
+                        {symbolErrors.length > 0 && (
+                          <ul className="mt-1 space-y-0.5">
+                            {symbolErrors.map((e) => (
+                              <li key={e} className="text-xs text-red-600 flex items-center gap-1">
+                                <span>⚠</span> {e}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
                     </div>
 
@@ -3235,6 +3348,65 @@ export default function CreateSection({
                         </div>
                       )}
 
+                      {/* Launch readiness panel — eligibility/daily-limit/content
+                          checks only apply when a NEW token is being deployed.
+                          Attaching an app to an existing or imported token
+                          (Import my app + existing/external) skips those gates. */}
+                      {!(appType === "Import my app" && (importTarget === "existing" || importTarget === "external")) && (farcasterAccount || twitterAccount) && eligibilityLoading && (
+                        <p className="text-xs text-muted-foreground">Checking account eligibility…</p>
+                      )}
+                      {!(appType === "Import my app" && (importTarget === "existing" || importTarget === "external")) && (farcasterAccount || twitterAccount) && !eligibilityLoading && eligibilityStatus && (() => {
+                        const appUrlBlocked = appType === "Import my app" && !!appUrl && isBlockedAppUrl(appUrl);
+                        const contentIssues = appName && tokenSymbol ? contentValidation.errors : [];
+                        const allClear = eligibilityStatus.eligible && contentIssues.length === 0 && !appUrlBlocked;
+
+                        return (
+                          <div className={`rounded-xl px-3 py-2 text-xs border space-y-1 ${allClear ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
+                            {allClear ? (
+                              <span>✓ All checks passed — ready to launch</span>
+                            ) : (
+                              <>
+                                <p className="font-semibold">Fix the following before launching:</p>
+
+                                {/* Account checks */}
+                                {Object.entries(eligibilityStatus.checks)
+                                  .filter(([, c]) => !c.passed && c.reason)
+                                  .map(([platform, c]) => (
+                                    <p key={platform}>
+                                      ✗ {platform === "twitter" ? "X account" : platform === "farcaster" ? "Farcaster account" : platform === "dailyLimit" ? "Daily limit" : "Wallet"}: {c.reason}
+                                    </p>
+                                  ))}
+                                {eligibilityStatus.checks.twitter && !eligibilityStatus.checks.farcaster && !eligibilityStatus.checks.twitter.passed && (
+                                  <p className="opacity-75 pl-3">→ Try connecting your Farcaster account instead.</p>
+                                )}
+                                {eligibilityStatus.checks.farcaster && !eligibilityStatus.checks.twitter && !eligibilityStatus.checks.farcaster.passed && (
+                                  <p className="opacity-75 pl-3">→ Try connecting your X account instead.</p>
+                                )}
+
+                                {/* Content issues */}
+                                {contentIssues.map((e) => (
+                                  <p key={e}>✗ {e}</p>
+                                ))}
+
+                                {/* App URL */}
+                                {appUrlBlocked && (
+                                  <p>✗ App URL: Social media and messaging links are not allowed — use a real app URL.</p>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {/* Attach-flow inline App URL warning (since the readiness
+                          panel above is skipped). The blocked-list still applies
+                          — we don't want social/messaging URLs on app cards. */}
+                      {appType === "Import my app" && (importTarget === "existing" || importTarget === "external") && appUrl && isBlockedAppUrl(appUrl) && (
+                        <div className="rounded-xl px-3 py-2 text-xs border space-y-1 bg-amber-50 text-amber-700 border-amber-200">
+                          <p>✗ App URL: Social media and messaging links are not allowed — use a real app URL.</p>
+                        </div>
+                      )}
+
                       <div className="p-6 rounded-[2rem] border border-[#34C759] space-y-4">
                         <p className="text-sm text-foreground leading-relaxed">
                           <span className="font-bold">
@@ -3291,29 +3463,39 @@ export default function CreateSection({
 
                       <button
                         onClick={handleLaunch}
-                        disabled={launching}
-                        className={`w-full mt-4 py-4 text-xl bg-primary text-primary-foreground rounded-full font-bold disabled:cursor-not-allowed transition-all ${
+                        disabled={
+                          launching ||
+                          // Skip eligibility/content/network gates when attaching
+                          // an app to an existing/imported token (no token deploy).
+                          (!(appType === "Import my app" && (importTarget === "existing" || importTarget === "external")) && (
+                            eligibilityLoading ||
+                            eligibilityStatus === null ||
+                            !eligibilityStatus.eligible ||
+                            !tokenSymbol ||
+                            !network ||
+                            !creatorEmail ||
+                            !isCorrectNetwork ||
+                            (!!appName && !!tokenSymbol && !contentValidation.valid)
+                          )) ||
                           !appName ||
-                          !tokenSymbol ||
                           !appIdea ||
                           !agreedToTerms ||
-                          !network ||
-                          !creatorEmail ||
-                          !isCorrectNetwork ||
                           (!farcasterAccount && !twitterAccount) ||
                           (appType === "Build it for me" &&
                             buildMethod === "template" &&
                             (!appPrompt || !template || !audience)) ||
-                          (appType === "Import my app" && !appUrl)
-                            ? "opacity-50 cursor-not-allowed"
-                            : "cursor-pointer"
-                        }`}
+                          (appType === "Import my app" && !appUrl) ||
+                          (appType === "Import my app" && !!appUrl && isBlockedAppUrl(appUrl))
+                        }
+                        className="w-full mt-4 py-4 text-xl bg-primary text-primary-foreground rounded-full font-bold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
                       >
                         {launching
                           ? deployTxHash
                             ? "Confirming..."
                             : "Deploying..."
-                          : "Launch"}
+                          : eligibilityLoading && !(appType === "Import my app" && (importTarget === "existing" || importTarget === "external"))
+                            ? "Checking eligibility..."
+                            : "Launch"}
                       </button>
                     </div>
                   </div>
