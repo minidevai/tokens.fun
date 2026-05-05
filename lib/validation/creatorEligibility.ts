@@ -15,7 +15,7 @@ export interface EligibilityResult {
 function getConfig() {
   return {
     minXAgeDays: parseFloat(process.env.MIN_X_ACCOUNT_AGE_DAYS ?? "7"),
-    minXFollowers: parseInt(process.env.MIN_X_FOLLOWERS ?? "5", 10),
+    minXFollowers: parseInt(process.env.MIN_X_FOLLOWERS ?? "30", 10),
     minNeynarScore: parseFloat(process.env.MIN_NEYNAR_SCORE ?? "0.8"),
     minOnchainTx: parseInt(process.env.MIN_ONCHAIN_TX_COUNT ?? "3", 10),
   };
