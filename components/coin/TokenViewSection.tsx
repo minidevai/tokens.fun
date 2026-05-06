@@ -7,6 +7,7 @@ import { Safari } from "@/components/ui/safari";
 import { ChevronDown } from "lucide-react";
 import type { TokenAppSummary } from "@/components/TokenAppsGallery";
 import AnnouncementFeed from "@/components/coin/AnnouncementFeed";
+import AppPreviewLogs from "@/components/coin/AppPreviewLogs";
 import { Ipad } from "../ui/ipad";
 
 const panelLoadingClass =
@@ -22,8 +23,6 @@ const AppPreview = dynamic(() => import("@/components/coin/AppPreview"), {
   loading: () => <div className={panelLoadingClass}>Loading preview...</div>,
 });
 
-const VOLUME_REFRESH_MS = 2 * 60 * 1000;
-
 interface TokenViewSectionProps {
   poolAddress: string | null;
   chainId: number;
@@ -35,7 +34,6 @@ interface TokenViewSectionProps {
   tokenSource?: string | null;
   tokenAdmin?: string | null;
   deployerAddress?: string | null;
-  volume24h: number;
   // When 2+ apps are attached to this token, pass them here. The component
   // renders a chip bar above the preview iframe; clicking a chip swaps the
   // iframe source. Omit or pass [] for single-app tokens — behaviour is
@@ -59,7 +57,6 @@ export default function TokenViewSection({
   tokenSource,
   tokenAdmin,
   deployerAddress,
-  volume24h: initialVolume24h,
   apps,
   goLiveHref,
 }: TokenViewSectionProps) {
@@ -179,29 +176,8 @@ export default function TokenViewSection({
   );
 
   const [activeTab, setActiveTab] = useState<"gecko" | "preview">("preview");
-  const [volume24h, setVolume24h] = useState(initialVolume24h);
   const [isSelectOpen, setIsSelectOpen] = useState(false);
   const [isAppSelectOpen, setIsAppSelectOpen] = useState(false);
-
-  useEffect(() => {
-    const fetchVolume = async () => {
-      try {
-        const res = await fetch(
-          `/api/market-data?tokenAddress=${contractAddress}&live=true`,
-        );
-        if (!res.ok) return;
-        const json = await res.json();
-        if (json.success && json.data?.volume?.h24 !== undefined) {
-          setVolume24h(json.data.volume.h24);
-        }
-      } catch {
-        /* silent */
-      }
-    };
-
-    const interval = setInterval(fetchVolume, VOLUME_REFRESH_MS);
-    return () => clearInterval(interval);
-  }, [contractAddress]);
 
   const tabs = [
     { id: "preview", label: "App Preview" },
@@ -519,23 +495,32 @@ export default function TokenViewSection({
                           </div>
                         </>
                       ) : (
+                        // Match the primary-app branch (AppPreview): whenever
+                        // the iframe can't render, show AppPreviewLogs. This
+                        // keeps the building/loading experience consistent
+                        // across primary and secondary apps and across
+                        // /coin/[id] and /app/[appId].
                         <>
                           <Safari
                             url=""
                             className="hidden lg:block w-full mt-2 select-none"
                           >
-                            <div className="flex flex-col items-center justify-center w-full h-full bg-background text-muted-foreground text-sm gap-2">
-                              <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
-                              <span>{isBuilding ? "Building your app…" : "Preview not ready"}</span>
+                            <div className="flex relative items-center justify-center h-full w-full bg-background">
+                              <AppPreviewLogs
+                                isCompleted={false}
+                                hasPreview={false}
+                              />
                             </div>
                           </Safari>
                           <Ipad
                             url=""
                             className="lg:hidden block h-[60vh] mt-5 select-none"
                           >
-                            <div className="flex flex-col items-center justify-center w-full h-full bg-background text-muted-foreground text-sm gap-2">
-                              <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
-                              <span>{isBuilding ? "Building your app…" : "Preview not ready"}</span>
+                            <div className="flex relative items-center justify-center h-full w-full bg-background">
+                              <AppPreviewLogs
+                                isCompleted={false}
+                                hasPreview={false}
+                              />
                             </div>
                           </Ipad>
                         </>
@@ -549,7 +534,6 @@ export default function TokenViewSection({
                 url={selectedApp?.url || localAppUrl || ""}
                 contractAddress={contractAddress}
                 minidevIdeaId={minidevIdeaId}
-                volume24h={volume24h}
                 tokenAdmin={tokenAdmin}
               />
             )}

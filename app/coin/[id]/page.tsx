@@ -291,7 +291,6 @@ export default async function CoinPage({ params }: Props) {
             tokenSource={token.tokenSource}
             tokenAdmin={token.tokenAdmin}
             deployerAddress={token.deployerAddress}
-            volume24h={market.volume24h}
             apps={apps}
           />
         </section>

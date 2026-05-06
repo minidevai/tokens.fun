@@ -11,7 +11,6 @@ interface AppPreviewProps {
   url: string;
   contractAddress: string;
   minidevIdeaId?: string;
-  volume24h: number;
   tokenAdmin?: string | null;
 }
 
@@ -19,7 +18,6 @@ export default function AppPreview({
   url,
   contractAddress,
   minidevIdeaId,
-  volume24h,
   tokenAdmin,
 }: AppPreviewProps) {
   const router = useRouter();
@@ -173,15 +171,8 @@ export default function AppPreview({
             /* 3. Condition: Fallback to Logs */
             <div className="flex relative items-center justify-center h-full w-full bg-background">
               <AppPreviewLogs
-                volume24h={volume24h}
                 isCompleted={isCompleted}
                 hasPreview={!!previewUrl}
-                // setupUrl={setupUrl}
-                onGoLive={
-                  isOwner && minidevIdeaId && !isDeploying
-                    ? handleGoLive
-                    : undefined
-                }
                 isDeploying={isDeploying}
               />
             </div>

@@ -343,7 +343,6 @@ export default async function AppFocusPage({ params }: Props) {
             minidevPreviewUrl={heroPreviewUrl}
             tokenSource={token.tokenSource}
             tokenAdmin={token.tokenAdmin}
-            volume24h={market.volume24h}
             apps={apps}
             // If a creator somehow lands here on a preview-state app, the
             // banner (rendered by TokenViewSection only when minidevIdeaId
