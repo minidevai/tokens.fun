@@ -18,6 +18,15 @@ interface SupabaseConnection {
   organization: { id: string; name: string } | null;
 }
 
+interface SupabaseHealth {
+  authValid: boolean;
+  quotaUsed: number | null;
+  quotaLimit: number | null;
+  quotaExceeded: boolean;
+  plan: 'free' | 'pro' | 'team' | 'enterprise' | 'unknown';
+  unreachable: boolean;
+}
+
 function GoLiveForm({
   contractAddress,
   minidevIdeaId,
@@ -51,6 +60,7 @@ function GoLiveForm({
   const [privyAppSecret, setPrivyAppSecret] = useState("");
   const [supabase, setSupabase] = useState<SupabaseConnection | null>(null);
   const [supabaseConnecting, setSupabaseConnecting] = useState(false);
+  const [supabaseHealth, setSupabaseHealth] = useState<SupabaseHealth | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -113,6 +123,11 @@ function GoLiveForm({
               ? { id: data.organization.id, name: data.organization.name }
               : null,
           });
+          // Health probe runs on the backend against Supabase Management API.
+          // Surfaces "your token expired" or "you've hit the free-tier project
+          // cap" BEFORE the user clicks Go Live and gets a confusing failure
+          // deep inside generation. Null when backend couldn't probe.
+          if (data.health) setSupabaseHealth(data.health as SupabaseHealth);
         }
       } catch (err) {
         console.error("[go-live] supabase-status check failed:", err);
@@ -257,12 +272,22 @@ function GoLiveForm({
     }
   }
 
+  // Block submission when we know the connect→provision step will fail:
+  //   - authValid=false: stored token is expired/revoked, OAuth flow needs a re-do
+  //   - quotaExceeded: free tier already at 2 projects, auto-provision will 402
+  // unreachable=true means we couldn't probe — don't block (might be a flaky
+  // Supabase API), but the soft-warn banner still shows.
+  const supabaseHealthOk =
+    !supabaseHealth ||
+    (supabaseHealth.authValid && !supabaseHealth.quotaExceeded);
+
   const canSubmit =
     !!externalWallet &&
     isCorrectWallet &&
     privyAppId.trim().length > 0 &&
     privyAppSecret.trim().length > 0 &&
     !!supabase &&
+    supabaseHealthOk &&
     !submitting;
 
   if (success) {
@@ -399,20 +424,70 @@ function GoLiveForm({
         </label>
         <div className="bg-secondary border border-border rounded-2xl px-4 py-3.5">
           {supabase ? (
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FaCheckCircle className="w-3.5 h-3.5 text-green-500 shrink-0" />
-                <span className="text-sm font-medium text-foreground">
-                  {supabase.organization?.name ?? "Connected"}
-                </span>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FaCheckCircle className="w-3.5 h-3.5 text-green-500 shrink-0" />
+                  <span className="text-sm font-medium text-foreground">
+                    {supabase.organization?.name ?? "Connected"}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSupabase(null)}
+                  className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  Disconnect
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setSupabase(null)}
-                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-              >
-                Disconnect
-              </button>
+              {/* Health banner — shows BEFORE user hits Go Live so they
+                  fix the issue (quota / auth) without a deep failure. */}
+              {supabaseHealth && !supabaseHealth.authValid && (
+                <div className="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-3 py-2">
+                  <p className="text-xs text-red-600 dark:text-red-400">
+                    <strong>Your Supabase session expired.</strong>{" "}
+                    <button
+                      type="button"
+                      onClick={connectSupabase}
+                      className="underline font-medium hover:no-underline"
+                    >
+                      Reconnect
+                    </button>{" "}
+                    to continue.
+                  </p>
+                </div>
+              )}
+              {supabaseHealth?.authValid && supabaseHealth.quotaExceeded && (
+                <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-3 py-2">
+                  <p className="text-xs text-amber-700 dark:text-amber-400">
+                    <strong>
+                      Supabase free tier limit reached ({supabaseHealth.quotaUsed}/
+                      {supabaseHealth.quotaLimit} projects).
+                    </strong>{" "}
+                    Delete an unused project at{" "}
+                    <a
+                      href="https://supabase.com/dashboard/projects"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline font-medium hover:no-underline"
+                    >
+                      supabase.com/dashboard
+                    </a>{" "}
+                    or upgrade your plan before going live.
+                  </p>
+                </div>
+              )}
+              {supabaseHealth?.authValid &&
+                !supabaseHealth.quotaExceeded &&
+                supabaseHealth.unreachable && (
+                  <div className="rounded-lg bg-muted/50 border border-border px-3 py-2">
+                    <p className="text-xs text-muted-foreground">
+                      Couldn't verify Supabase quota right now. You can still
+                      proceed; if you're at the free-tier limit, deploy will
+                      surface that error.
+                    </p>
+                  </div>
+                )}
             </div>
           ) : (
             <button
