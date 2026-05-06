@@ -1067,6 +1067,14 @@ export default function CreateSection({
 
       const tokenAddress = deployResult.tokenAddress;
 
+      // Captured from /api/save-idea response below. Used for the
+      // post-launch redirect: when an idea/build is created, route to
+      // /app/[id] (the deployed-app surface) instead of /coin/[token]
+      // (the token-market surface). Only the Build-it-for-me + idea
+      // paths populate this — Import-my-app for an existing token still
+      // falls back to /coin/[token] since there's no minidev project.
+      let createdMinidevProjectId: string | null = null;
+
       if (appType === "Build it for me") {
         const isImmediateGeneration = buildMethod === "prompt";
         setLaunchStatus(
@@ -1115,9 +1123,22 @@ export default function CreateSection({
           }),
         });
 
+        // Read the response either way — on success we want the projectId
+        // to drive the post-launch redirect; on error we want the message.
+        const ideaData = (await ideaRes.json().catch(() => null)) as
+          | { projectId?: string; ideaId?: string; error?: string }
+          | null;
+
         if (!ideaRes.ok) {
-          const errData = await ideaRes.json().catch(() => ({}));
-          console.error("Failed to save idea:", errData);
+          console.error("Failed to save idea:", ideaData);
+        } else if (ideaData?.projectId || ideaData?.ideaId) {
+          // Capture the minidev project id so the redirect below can land
+          // on the new /app/[appId] page (where the iframe + Continue
+          // Building / Go Live live) instead of the token's coin page.
+          // Build-it-for-me + idea flows return projectId; legacy
+          // launchpad flow returns ideaId.
+          createdMinidevProjectId =
+            ideaData.projectId ?? ideaData.ideaId ?? null;
         }
       }
 
@@ -1161,9 +1182,16 @@ export default function CreateSection({
       setBuildMethod("");
       setActiveSection("none");
 
-      // Redirect after showing the toast briefly
+      // Redirect after showing the toast briefly. Prefer the new
+      // /app/[id] surface — that's where the iframe + Continue Building +
+      // Go Live live for newly-created apps. Fall back to /coin/[token]
+      // when no minidev project exists (e.g. Import-my-app for an
+      // existing token without a generated app).
+      const redirectPath = createdMinidevProjectId
+        ? `/app/${createdMinidevProjectId}`
+        : `/coin/${tokenAddress}`;
       setTimeout(() => {
-        window.location.href = `https://tokens.fun/coin/${tokenAddress}`;
+        window.location.href = `https://tokens.fun${redirectPath}`;
       }, 2000);
     } catch (error) {
       console.error("Launch failed:", error);
