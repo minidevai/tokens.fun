@@ -12,16 +12,14 @@ import {
 import { Button } from "./ui/button";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useQueryClient } from "@tanstack/react-query";
-import type { EarnKit, TopUpOption, UserBalance } from "@earnkit/earn";
+import type { EarnKit, TopUpOption, UserBalance } from "earnkit-sdk";
 import { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import {
   createWalletClient,
   createPublicClient,
   custom,
-  keccak256,
   parseAbi,
-  toBytes,
   encodeFunctionData,
   http,
 } from "viem";
@@ -210,39 +208,6 @@ export default function TopUpDialog({
     }
   }, [open, activeAgent, paymentMethods]);
 
-  // Helper to approve token spending
-  const approveToken = async (
-    tokenAddress: string,
-    spender: string,
-    amount: string,
-    eip1193: Awaited<ReturnType<(typeof wallets)[0]["getEthereumProvider"]>>,
-  ): Promise<string> => {
-    const abi = parseAbi([
-      "function approve(address spender, uint256 amount) external returns (bool)",
-    ]);
-
-    const data = encodeFunctionData({
-      abi,
-      functionName: "approve",
-      args: [spender as `0x${string}`, BigInt(amount)],
-    });
-
-    logger.log("🔄 Approving token:", { tokenAddress, spender, amount });
-
-    const hash = (await eip1193.request({
-      method: "eth_sendTransaction",
-      params: [
-        {
-          from: walletAddress as `0x${string}`,
-          to: tokenAddress as `0x${string}`,
-          data,
-        },
-      ],
-    })) as string;
-
-    return hash;
-  };
-
   // Core Logic - handle ETH top-up transaction
   const handleEthTopUp = async (option: TopUpOption) => {
     if (!ready || !authenticated) {
@@ -279,23 +244,11 @@ export default function TopUpDialog({
         account: wallet.address as `0x${string}`,
       });
 
-      // Parse ABI for deposit function
-      const abi = parseAbi([
-        "function deposit(bytes32 agentId) external payable",
-      ]);
-
       toast.loading("Sending ETH transaction...", { id: txToast });
 
-      const agentId = keccak256(
-        toBytes(escrowContract.depositFunction.agentIdParam),
-      );
-
-      // Call the deposit function with agentId
-      const hash = await walletClient.writeContract({
-        address: escrowContract.address as `0x${string}`,
-        abi,
-        functionName: "deposit",
-        args: [agentId],
+      // Plain ETH transfer to the split address.
+      const hash = await walletClient.sendTransaction({
+        to: escrowContract.address as `0x${string}`,
         value: BigInt(option.value),
       });
 
@@ -351,7 +304,7 @@ export default function TopUpDialog({
         required: requiredAmount.toString(),
       });
 
-      txToast = toast.loading("Step 1/2: Approving MINI tokens...");
+      txToast = toast.loading("Sending MINI tokens...");
 
       // Switch to Base network
       await wallet.switchChain(base.id);
@@ -359,157 +312,29 @@ export default function TopUpDialog({
       // Get Ethereum provider
       const eip1193 = await wallet.getEthereumProvider();
 
-      // Step 1: Approve token
-      const approveHash = await approveToken(
-        MINI_TOKEN_ADDRESS,
-        escrowContract.address,
-        option.amountInToken,
-        eip1193,
-      );
-
-      logger.log("✅ Approval tx sent:", approveHash);
-      toast.loading("Waiting for approval confirmation...", { id: txToast });
-
-      // Wait for approval transaction to be confirmed on-chain
-      let approvalConfirmed = false;
-      try {
-        const receipt = await publicClient.waitForTransactionReceipt({
-          hash: approveHash as `0x${string}`,
-          confirmations: 1,
-          timeout: 60_000, // 60 second timeout
-        });
-
-        if (receipt.status === "success") {
-          logger.log("✅ Approval confirmed on-chain, status: success");
-          approvalConfirmed = true;
-        } else {
-          logger.error("❌ Approval transaction failed on-chain");
-          throw new Error("Approval transaction failed");
-        }
-      } catch (waitError) {
-        logger.error("Error waiting for approval:", waitError);
-        if (!approvalConfirmed) {
-          // Fallback: wait longer and hope it confirms
-          logger.log("Falling back to 15 second delay...");
-          await new Promise((resolve) => setTimeout(resolve, 15000));
-        }
-      }
-
-      // Verify allowance before deposit
-      try {
-        const allowance = await publicClient.readContract({
-          address: MINI_TOKEN_ADDRESS as `0x${string}`,
-          abi: parseAbi([
-            "function allowance(address owner, address spender) view returns (uint256)",
-          ]),
-          functionName: "allowance",
-          args: [
-            walletAddress as `0x${string}`,
-            escrowContract.address as `0x${string}`,
-          ],
-        });
-        logger.log("📊 Current allowance:", allowance.toString());
-
-        if (allowance < BigInt(option.amountInToken)) {
-          logger.error("❌ Insufficient allowance:", {
-            allowance: allowance.toString(),
-            required: option.amountInToken,
-          });
-          throw new Error("Approval not yet reflected. Please try again.");
-        }
-      } catch (allowanceError) {
-        logger.error("Error checking allowance:", allowanceError);
-        // Continue anyway, let the contract handle it
-      }
-
-      // Step 2: Deposit token
-      toast.loading("Step 2/2: Depositing MINI tokens...", { id: txToast });
-
-      const agentId = keccak256(
-        toBytes(escrowContract.depositFunction.agentIdParam),
-      );
-
-      // Verify agent is registered on the contract
-      try {
-        const developer = await publicClient.readContract({
-          address: escrowContract.address as `0x${string}`,
-          abi: parseAbi([
-            "function developerOf(bytes32 agentId) view returns (address)",
-          ]),
-          functionName: "developerOf",
-          args: [agentId as `0x${string}`],
-        });
-        logger.log("✅ Agent is registered, developer:", developer);
-      } catch (agentError) {
-        logger.error("❌ Agent not registered on contract:", agentError);
-        logger.error("AgentId used:", agentId);
-        logger.error(
-          "AgentIdParam:",
-          escrowContract.depositFunction.agentIdParam,
-        );
-        throw new Error(
-          "Agent not registered on escrow contract. Contact support.",
-        );
-      }
-
-      const depositAbi = parseAbi([
-        "function depositToken(bytes32 agentId, address token, uint256 amount) external",
+      // Direct ERC-20 transfer to the split address — no approve needed.
+      const splitAddress = escrowContract.address as `0x${string}`;
+      const transferAbi = parseAbi([
+        "function transfer(address to, uint256 amount) external returns (bool)",
       ]);
-
       const data = encodeFunctionData({
-        abi: depositAbi,
-        functionName: "depositToken",
-        args: [
-          agentId as `0x${string}`,
-          MINI_TOKEN_ADDRESS as `0x${string}`,
-          BigInt(option.amountInToken),
-        ],
+        abi: transferAbi,
+        functionName: "transfer",
+        args: [splitAddress, BigInt(option.amountInToken)],
       });
 
-      logger.log("🔄 Preparing MINI deposit:", {
-        to: escrowContract.address,
-        agentId,
-        agentIdParam: escrowContract.depositFunction.agentIdParam,
-        token: MINI_TOKEN_ADDRESS,
+      logger.log("🔄 MINI transfer:", {
+        to: splitAddress,
         amount: option.amountInToken,
       });
-
-      // Pre-flight: estimate gas to get better error messages
-      let gasEstimate: bigint | undefined;
-      try {
-        gasEstimate = await publicClient.estimateContractGas({
-          address: escrowContract.address as `0x${string}`,
-          abi: depositAbi,
-          functionName: "depositToken",
-          args: [
-            agentId as `0x${string}`,
-            MINI_TOKEN_ADDRESS as `0x${string}`,
-            BigInt(option.amountInToken),
-          ],
-          account: walletAddress as `0x${string}`,
-        });
-        logger.log("✅ Gas estimation successful:", gasEstimate.toString());
-      } catch (gasError: unknown) {
-        logger.error("❌ Gas estimation failed:", gasError);
-        if (gasError instanceof Error) {
-          logger.error("Error message:", gasError.message);
-          if ("cause" in gasError) {
-            logger.error("Error cause:", gasError.cause);
-          }
-        }
-        throw new Error(
-          `Transaction would fail: ${gasError instanceof Error ? gasError.message : "Unknown error"}`,
-        );
-      }
 
       const hash = (await eip1193.request({
         method: "eth_sendTransaction",
         params: [
           {
             from: walletAddress as `0x${string}`,
-            to: escrowContract.address as `0x${string}`,
+            to: MINI_TOKEN_ADDRESS as `0x${string}`,
             data,
-            gas: gasEstimate ? `0x${gasEstimate.toString(16)}` : undefined,
           },
         ],
       })) as string;

@@ -6,7 +6,7 @@ import { useEarnKit } from "@/hooks/useEarnKit";
 import { Button } from "@/components/ui/button";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useQueryClient } from "@tanstack/react-query";
-import type { TopUpOption, UserBalance } from "@earnkit/earn";
+import type { TopUpOption, UserBalance } from "earnkit-sdk";
 import { toast } from "react-hot-toast";
 import { logger } from "@/lib/logger";
 import {

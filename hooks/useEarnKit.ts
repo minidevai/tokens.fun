@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
-import { EarnKit, type UserBalance } from "@earnkit/earn";
+import { EarnKit, type UserBalance } from "earnkit-sdk";
 
 /**
  * Lazily-instantiated EarnKit singleton scoped to the tokens.fun agent.
