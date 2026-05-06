@@ -577,6 +577,25 @@ function IdeaGoLiveForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+
+  // Supabase health is shown read-only on this form. For tokens-idea
+  // projects, Supabase is auto-provisioned during generation (via the user's
+  // pre-existing OAuth connection at the user level, not per-project). Here
+  // we just surface the CURRENT health so the user can see if their token
+  // expired or they're at the free-tier project cap before hitting Go Live.
+  // The actual connect flow lives elsewhere (account settings); this form
+  // only displays state + warns if state is bad.
+  const [supabaseConnected, setSupabaseConnected] = useState<{
+    organizationName: string | null;
+  } | null>(null);
+  const [supabaseHealth, setSupabaseHealth] = useState<{
+    authValid: boolean;
+    quotaUsed: number | null;
+    quotaLimit: number | null;
+    quotaExceeded: boolean;
+    plan: 'free' | 'pro' | 'team' | 'enterprise' | 'unknown';
+    unreachable: boolean;
+  } | null>(null);
   // If the project is already live (creator already submitted keys, or arrived
   // at this URL after a successful Go Live), short-circuit the form and tell
   // them so. The check happens server-side too — the redeploy is gated on
@@ -612,6 +631,37 @@ function IdeaGoLiveForm({
       .catch(() => setError("Failed to load required keys"))
       .finally(() => setLoadingKeys(false));
   }, [minidevIdeaId]);
+
+  // Probe Supabase health alongside the requiredKeys fetch. The same backend
+  // endpoint that GoLiveForm uses — keeps both forms in sync. Failures here
+  // are non-fatal (UI silently hides the banner); we don't want a flaky
+  // Supabase API to block the user from going live.
+  useEffect(() => {
+    if (!externalWallet) return;
+    (async () => {
+      try {
+        const authToken = await getAccessToken();
+        const res = await fetch(
+          `/api/v1/coin/${contractAddress}/go-live/supabase-status`,
+          {
+            headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+          },
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.connected) {
+          setSupabaseConnected({
+            organizationName: data.organization?.name ?? null,
+          });
+          if (data.health) {
+            setSupabaseHealth(data.health);
+          }
+        }
+      } catch (err) {
+        console.error("[idea-go-live] supabase-status check failed:", err);
+      }
+    })();
+  }, [externalWallet, contractAddress, getAccessToken]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -796,6 +846,71 @@ function IdeaGoLiveForm({
         )}
       </div>
 
+      {/* Supabase Status — read-only display + health banner. Auto-provisioned
+          per project during generation; this section just shows the current
+          state. If health is bad (auth expired, quota exhausted) the user is
+          warned BEFORE they hit Go Live so they can resolve in their Supabase
+          dashboard rather than have the redeploy fail mid-pipeline. */}
+      {supabaseConnected && (
+        <div>
+          <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2 block">
+            Supabase
+          </label>
+          <div className="bg-secondary border border-border rounded-2xl px-4 py-3.5 space-y-2">
+            <div className="flex items-center gap-2">
+              <FaCheckCircle className="w-3.5 h-3.5 text-green-500 shrink-0" />
+              <span className="text-sm font-medium text-foreground">
+                {supabaseConnected.organizationName ?? "Connected"}
+                {supabaseHealth?.plan && supabaseHealth.plan !== "unknown" ? (
+                  <span className="ml-2 text-xs text-muted-foreground capitalize">
+                    ({supabaseHealth.plan} plan)
+                  </span>
+                ) : null}
+              </span>
+            </div>
+            {supabaseHealth && !supabaseHealth.authValid && (
+              <div className="rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-3 py-2">
+                <p className="text-xs text-red-600 dark:text-red-400">
+                  <strong>Your Supabase session expired.</strong> Reconnect
+                  your Supabase account in settings before going live.
+                </p>
+              </div>
+            )}
+            {supabaseHealth?.authValid && supabaseHealth.quotaExceeded && (
+              <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 px-3 py-2">
+                <p className="text-xs text-amber-700 dark:text-amber-400">
+                  <strong>
+                    Supabase free tier limit reached ({supabaseHealth.quotaUsed}/
+                    {supabaseHealth.quotaLimit} projects).
+                  </strong>{" "}
+                  Delete an unused project at{" "}
+                  <a
+                    href="https://supabase.com/dashboard/projects"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline font-medium hover:no-underline"
+                  >
+                    supabase.com/dashboard
+                  </a>{" "}
+                  or upgrade before going live.
+                </p>
+              </div>
+            )}
+            {supabaseHealth?.authValid &&
+              !supabaseHealth.quotaExceeded &&
+              supabaseHealth.unreachable && (
+                <div className="rounded-lg bg-muted/50 border border-border px-3 py-2">
+                  <p className="text-xs text-muted-foreground">
+                    Couldn&apos;t verify Supabase quota right now. Proceeding
+                    is fine; if you&apos;re at the free-tier limit, the deploy
+                    will surface that error.
+                  </p>
+                </div>
+              )}
+          </div>
+        </div>
+      )}
+
       {/* Dynamic API Key Fields */}
       {requiredKeys.map((key) => (
         <div key={key.envVarName}>
@@ -838,7 +953,17 @@ function IdeaGoLiveForm({
 
       <button
         type="submit"
-        disabled={!externalWallet || !isCorrectWallet || submitting}
+        disabled={
+          !externalWallet ||
+          !isCorrectWallet ||
+          submitting ||
+          // If Supabase is connected but unhealthy (auth expired or quota
+          // exhausted), block submit. unreachable=true does NOT block — the
+          // probe might just be flaky.
+          (supabaseConnected !== null &&
+            supabaseHealth !== null &&
+            (!supabaseHealth.authValid || supabaseHealth.quotaExceeded))
+        }
         className="w-full py-3.5 rounded-2xl bg-text text-bg text-sm font-bold disabled:opacity-40 disabled:cursor-not-allowed transition-opacity"
       >
         {submitting ? (
