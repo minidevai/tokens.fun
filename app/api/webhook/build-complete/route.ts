@@ -134,8 +134,20 @@ export async function POST(request: NextRequest) {
         // `url` on token_apps is the currently displayable link. Prefer appUrl
         // (production) over previewUrl (preview env) — matches the semantic on
         // deployed_tokens.app_url.
+        //
+        // The save-idea route seeds `url` with a placeholder
+        // `https://tokens.fun/app/<id>` so the NOT-NULL column has a value
+        // before the first webhook arrives. Without this carve-out, the
+        // earlier `!existingApp.url` check meant the placeholder NEVER got
+        // overwritten — every iframe pointed at tokens.fun's own /app/<id>
+        // route, which renders the token's coin view, so users saw "the
+        // token page in the iframe" instead of their actual deployed app.
+        // Treat the placeholder as empty for the purposes of preview URL
+        // overwrites.
+        const isPlaceholderAppUrl =
+          !existingApp.url || existingApp.url.startsWith("https://tokens.fun/app/");
         if (appUrl) appUpdate.url = appUrl;
-        else if (previewUrl && !existingApp.url) appUpdate.url = previewUrl;
+        else if (previewUrl && isPlaceholderAppUrl) appUpdate.url = previewUrl;
 
         // Only treat `live` as the creator-owned production state. `completed`
         // is a pre-live finished-build state — the existing token flow at
