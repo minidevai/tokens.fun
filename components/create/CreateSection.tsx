@@ -1123,22 +1123,28 @@ export default function CreateSection({
           }),
         });
 
-        // Read the response either way — on success we want the projectId
-        // to drive the post-launch redirect; on error we want the message.
+        // Read the response either way — on success we want the
+        // tokenAppId / projectId to drive the post-launch redirect;
+        // on error we want the message.
         const ideaData = (await ideaRes.json().catch(() => null)) as
-          | { projectId?: string; ideaId?: string; error?: string }
+          | { tokenAppId?: string | null; projectId?: string; ideaId?: string; error?: string }
           | null;
 
         if (!ideaRes.ok) {
           console.error("Failed to save idea:", ideaData);
-        } else if (ideaData?.projectId || ideaData?.ideaId) {
-          // Capture the minidev project id so the redirect below can land
-          // on the new /app/[appId] page (where the iframe + Continue
-          // Building / Go Live live) instead of the token's coin page.
-          // Build-it-for-me + idea flows return projectId; legacy
-          // launchpad flow returns ideaId.
+        } else {
+          // Prefer the canonical tokenApps.id (returned as `tokenAppId`)
+          // for the redirect — that's what /app/[appId] uses as its
+          // primary identifier and what other links across tokens.fun
+          // point at. Fall back to the minidev project id when no
+          // tokenApps row was created (legacy paths). Both forms resolve
+          // via the OR lookup in fetchAppWithToken (47b7625) but the
+          // tokenAppId form is the canonical URL.
           createdMinidevProjectId =
-            ideaData.projectId ?? ideaData.ideaId ?? null;
+            ideaData?.tokenAppId ??
+            ideaData?.projectId ??
+            ideaData?.ideaId ??
+            null;
         }
       }
 

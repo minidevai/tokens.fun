@@ -108,6 +108,12 @@ export async function POST(request: NextRequest) {
 
     // Persist the ideaId so we can poll build status later (minidev returns ideaId OR projectId)
     const resolvedIdeaId = data.ideaId || data.projectId;
+    // Captured below when we insert a tokenApps row. Returned in the
+    // response so the create-form caller can redirect to /app/[id] (where
+    // [id] is the canonical tokenApps.id, NOT the minidev project id —
+    // both work as URL params via the OR lookup, but the canonical id is
+    // what other tokens.fun pages link to).
+    let createdTokenAppId: string | null = null;
     if (resolvedIdeaId && body.tokenAddress) {
       console.log("[save-idea] saving ideaId to DB:", resolvedIdeaId, "for token:", body.tokenAddress);
       try {
@@ -165,11 +171,12 @@ export async function POST(request: NextRequest) {
               lowerWallet,
             );
           } else {
-            const placeholderUrl = `${BASE_URL}/app/${resolvedIdeaId}`;
-            await db
+            const newAppId = randomUUID();
+            const placeholderUrl = `${BASE_URL}/app/${newAppId}`;
+            const insertResult = await db
               .insert(tokenApps)
               .values({
-                id: randomUUID(),
+                id: newAppId,
                 tokenAddress: lowerAddress,
                 addedByUserId: creator.id,
                 source: "minidev",
@@ -185,10 +192,29 @@ export async function POST(request: NextRequest) {
                 sortOrder: 0,
                 buildExperienceEnabled: true,
               })
-              .onConflictDoNothing({ target: tokenApps.minidevProjectId });
+              .onConflictDoNothing({ target: tokenApps.minidevProjectId })
+              .returning({ id: tokenApps.id });
+
+            // Capture tokenAppId for the response. onConflictDoNothing returns
+            // an empty array when the row already existed for this
+            // minidevProjectId (re-submitting the same idea); look up the
+            // existing id in that case so the caller still gets a valid
+            // /app/[id] redirect target.
+            if (insertResult.length > 0) {
+              createdTokenAppId = insertResult[0].id;
+            } else {
+              const [existing] = await db
+                .select({ id: tokenApps.id })
+                .from(tokenApps)
+                .where(eq(tokenApps.minidevProjectId, resolvedIdeaId))
+                .limit(1);
+              if (existing) createdTokenAppId = existing.id;
+            }
             console.log(
               "[save-idea] tokenApps row created (build experience enabled)",
               resolvedIdeaId,
+              "tokenAppId=",
+              createdTokenAppId,
             );
           }
         } catch (appErr) {
@@ -213,7 +239,15 @@ export async function POST(request: NextRequest) {
       console.warn("[save-idea] no ideaId/projectId in response:", data);
     }
 
-    return NextResponse.json(data);
+    // Surface the canonical tokenApps.id so the caller can redirect to
+    // /app/[tokenAppId] post-launch. Falls back to undefined when no
+    // tokenApps row was created (e.g. legacy launchpad without
+    // immediateGeneration), in which case the caller redirects to the
+    // coin page.
+    return NextResponse.json({
+      ...data,
+      tokenAppId: createdTokenAppId,
+    });
   } catch (error) {
     Sentry.captureException(error, {
       tags: { route: "save-idea", phase: "unhandled" },
