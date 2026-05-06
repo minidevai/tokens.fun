@@ -17,7 +17,7 @@ import {
 } from "@/lib/server/token-read-model";
 import { db } from "@/db";
 import { deployedTokens, tokenApps, users } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { eq, or, sql } from "drizzle-orm";
 import ContinueBuildingButton from "@/components/build/ContinueBuildingButton";
 
 export const revalidate = 60;
@@ -50,6 +50,13 @@ const formatMoney = (n: number) => {
   return "$0";
 };
 
+// Lookup matches EITHER tokens.fun's tokenApps.id OR the minidev-backend's
+// project id stored on tokenApps.minidevProjectId. Both columns are unique,
+// and Crystals constructs `/app/<id>/build` Links with the minidev project
+// id (because that's the ID the rest of the build flow keys on); the
+// build-page back button then navigates to `/app/<id>` which has to resolve
+// the same row. Without the OR, that back-link 404s on every minidev-flow
+// app and Next.js's auto-prefetch fires the 404 even before the user clicks.
 async function fetchAppWithToken(appId: string) {
   const [row] = await db
     .select({
@@ -63,7 +70,7 @@ async function fetchAppWithToken(appId: string) {
       sql`lower(${deployedTokens.tokenAddress}) = lower(${tokenApps.tokenAddress})`,
     )
     .leftJoin(users, eq(deployedTokens.userId, users.id))
-    .where(eq(tokenApps.id, appId))
+    .where(or(eq(tokenApps.id, appId), eq(tokenApps.minidevProjectId, appId)))
     .limit(1);
   return row ?? null;
 }
@@ -72,13 +79,16 @@ async function fetchAppWithToken(appId: string) {
  * The wallet that ADDED this app (via save-idea or POST /apps). Distinct
  * from the token's deployer for cases where someone added an external app
  * to a token they don't own. Continue Building gates on this wallet.
+ *
+ * Same id-format flexibility as fetchAppWithToken — accepts either
+ * tokenApps.id or tokenApps.minidevProjectId.
  */
 async function fetchAppCreatorWallet(appId: string): Promise<string | null> {
   const [row] = await db
     .select({ wallet: users.walletAddress })
     .from(tokenApps)
     .innerJoin(users, eq(tokenApps.addedByUserId, users.id))
-    .where(eq(tokenApps.id, appId))
+    .where(or(eq(tokenApps.id, appId), eq(tokenApps.minidevProjectId, appId)))
     .limit(1);
   return row?.wallet ?? null;
 }
@@ -339,16 +349,16 @@ export default async function AppFocusPage({ params }: Props) {
             // primary fields. Build-state management for this specific
             // app lives on /coin/[id]/admin.
             minidevIdeaId={undefined}
-            minidevBuildStatus={undefined}
+            // Pass the per-app build status through so the Preview-mode /
+            // Go Live banner can render on /app/[appId]. minidevIdeaId stays
+            // undefined to keep token-scoped polling off (see comment above);
+            // the banner gate now also accepts goLiveHref so it lights up on
+            // this route.
+            minidevBuildStatus={app.minidevBuildStatus || undefined}
             minidevPreviewUrl={heroPreviewUrl}
             tokenSource={token.tokenSource}
             tokenAdmin={token.tokenAdmin}
             apps={apps}
-            // If a creator somehow lands here on a preview-state app, the
-            // banner (rendered by TokenViewSection only when minidevIdeaId
-            // is set — which isn't now, but kept for forward-compat) would
-            // route to this app's per-app go-live page, not the token-
-            // primary one.
             goLiveHref={`/app/${app.id}/go-live`}
           />
         </section>

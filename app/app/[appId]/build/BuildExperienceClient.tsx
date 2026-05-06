@@ -146,6 +146,13 @@ export default function BuildExperienceClient({
           </p>
           <Link
             href={`/app/${appId}`}
+            // No prefetch on a back-link — it fires a wasted GET on every
+            // editor-page load (Next.js auto-prefetches links in viewport),
+            // and that GET hits `/app/[appId]` which the editor only needs
+            // when the user actually clicks Back. Cuts an unnecessary 404
+            // when appId is a minidev project id (lookup falls through OR
+            // user navigates away before the prefetch resolves).
+            prefetch={false}
             className="inline-flex items-center gap-1 px-4 py-2 rounded-full border border-border hover:border-border-hover bg-background text-foreground"
           >
             <IoArrowBack /> Back to app
