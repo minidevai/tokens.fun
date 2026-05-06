@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { Safari } from "@/components/ui/safari";
 import { ChevronDown } from "lucide-react";
@@ -86,6 +86,28 @@ export default function TokenViewSection({
 
   // Poll for build status updates (so "building" → "preview_ready" updates in real-time)
   const [buildStatus, setBuildStatus] = useState(minidevBuildStatus);
+
+  // Pull fresh build status from the server. Used both by the polling loop
+  // below AND by the visibility/focus listeners further down. Defined once
+  // so the two code paths share semantics.
+  const refreshBuildStatus = useCallback(async () => {
+    try {
+      const res = await fetch(
+        `/api/our-token?contractAddress=${contractAddress}`,
+        { cache: "no-store" },
+      );
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json.success && json.data?.minidevBuildStatus) {
+        setBuildStatus(json.data.minidevBuildStatus);
+      }
+    } catch {
+      /* silent */
+    }
+  }, [contractAddress]);
+
+  // Active polling loop — runs while build is in flight, stops once we hit
+  // a terminal-ish state.
   useEffect(() => {
     if (
       !minidevIdeaId ||
@@ -96,25 +118,32 @@ export default function TokenViewSection({
     )
       return;
 
-    const pollStatus = async () => {
-      try {
-        const res = await fetch(
-          `/api/our-token?contractAddress=${contractAddress}`,
-          { cache: "no-store" },
-        );
-        if (!res.ok) return;
-        const json = await res.json();
-        if (json.success && json.data?.minidevBuildStatus) {
-          setBuildStatus(json.data.minidevBuildStatus);
-        }
-      } catch {
-        /* silent */
+    const interval = setInterval(refreshBuildStatus, 10000);
+    return () => clearInterval(interval);
+  }, [minidevIdeaId, buildStatus, refreshBuildStatus]);
+
+  // Re-fetch on visibility / focus return. The polling loop stops once
+  // status is preview_ready (or terminal). But the Router Cache can serve
+  // stale HTML when the user comes back from another route (e.g. Continue
+  // Building → /app/[appId]/build → browser back → /coin/[id]). The
+  // Go Live banner depends on buildStatus matching live DB state, and
+  // without this re-fetch the UI freezes on whatever value was cached at
+  // the time of the last poll. Listening on visibility AND focus catches
+  // browser-back, tab-switch, and minimise/restore in one go.
+  useEffect(() => {
+    if (!minidevIdeaId) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refreshBuildStatus();
       }
     };
-
-    const interval = setInterval(pollStatus, 10000);
-    return () => clearInterval(interval);
-  }, [contractAddress, minidevIdeaId, buildStatus]);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [minidevIdeaId, refreshBuildStatus]);
 
   // True only when connected wallet is the token creator
   const isOwner =
@@ -186,8 +215,11 @@ export default function TokenViewSection({
 
   return (
     <section className="flex flex-col">
-      {/* Preview mode banner — above everything */}
-      {isOwner && buildStatus === "preview_ready" && minidevIdeaId && (
+      {/* Preview mode banner — above everything. Gate accepts either a token-
+          scoped minidevIdeaId (legacy /coin/[id] path) or an explicit
+          goLiveHref (the /app/[appId] path, where minidevIdeaId is
+          deliberately undefined to suppress token-scoped polling). */}
+      {isOwner && buildStatus === "preview_ready" && (minidevIdeaId || goLiveHref) && (
         <div className="flex items-center justify-between px-5 py-3 mb-3 rounded-2xl border border-primary/20 bg-primary/5">
           <span className="text-sm font-medium text-foreground">
             Preview mode{" "}

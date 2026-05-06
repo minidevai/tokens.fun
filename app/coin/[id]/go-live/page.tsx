@@ -752,10 +752,14 @@ function IdeaGoLiveForm({
           to redeploy.
         </p>
         <button
-          onClick={() => router.push(`/coin/${contractAddress}`)}
+          // Land on the app page, not the coin page. The user just deployed
+          // their app — they want to see it running, not the token's market
+          // surface. /app/<minidevIdeaId> resolves via the lookup widened in
+          // 47b7625 (matches both tokenApps.id and minidevProjectId).
+          onClick={() => router.push(`/app/${minidevIdeaId}`)}
           className="text-sm text-muted-foreground hover:text-foreground underline transition-colors"
         >
-          Back to token page
+          Open app page
         </button>
       </div>
     );
@@ -794,10 +798,12 @@ function IdeaGoLiveForm({
           </a>
         ) : null}
         <button
-          onClick={() => router.push(`/coin/${contractAddress}`)}
+          // App page, not coin page — the user already went live, they want
+          // to see their deployed app, not jump back to the token market view.
+          onClick={() => router.push(`/app/${minidevIdeaId}`)}
           className="text-sm text-muted-foreground hover:text-foreground underline transition-colors"
         >
-          Back to token page
+          Open app page
         </button>
       </div>
     );
