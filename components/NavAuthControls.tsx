@@ -1,8 +1,6 @@
 "use client";
 
 import { SkillButton } from "./navbar/SkillButton";
-import { ReferButton } from "./navbar/ReferButton";
-import { SocialsButton } from "./navbar/SocialsButton";
 
 interface NavAuthControlsProps {
   authMode?: "context" | "isolated";
@@ -12,28 +10,16 @@ interface NavAuthControlsProps {
 function Controls({ mobile = false }: { mobile?: boolean }) {
   if (mobile) {
     return (
-      <>
-        <div className="flex justify-center">
-          <ReferButton />
-        </div>
-        <div className="flex justify-center">
-          <SkillButton />
-        </div>
-        <SocialsButton />
-      </>
+      <div className="flex justify-center">
+        <SkillButton />
+      </div>
     );
   }
 
-  return (
-    <>
-      <ReferButton />
-      <SkillButton />
-    </>
-  );
+  return <SkillButton />;
 }
 
 export default function NavAuthControls({
-  authMode = "isolated",
   mobile = false,
 }: NavAuthControlsProps) {
   return <Controls mobile={mobile} />;

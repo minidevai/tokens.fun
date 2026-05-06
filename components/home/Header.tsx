@@ -33,7 +33,7 @@ export default function Header() {
               Launch your onchain startup
             </h1>
             <p className="my-4 lg:my-5 px-1 text-sm md:text-lg text-muted-foreground">
-              Launch a token for your app.
+              Describe your idea. We build the app and launch the token.
             </p>
             <div className="w-full flex justify-center items-center gap-4">
               {/* Launch → the "build it for me" path (default /create flow). */}
