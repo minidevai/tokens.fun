@@ -16,9 +16,7 @@ import type { EarnKit, TopUpOption, UserBalance } from "earnkit-sdk";
 import { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import {
-  createWalletClient,
   createPublicClient,
-  custom,
   parseAbi,
   encodeFunctionData,
   http,
@@ -237,20 +235,19 @@ export default function TopUpDialog({
       // Get Ethereum provider
       const eip1193 = await wallet.getEthereumProvider();
 
-      // Create wallet client
-      const walletClient = createWalletClient({
-        chain: base,
-        transport: custom(eip1193),
-        account: wallet.address as `0x${string}`,
-      });
-
       toast.loading("Sending ETH transaction...", { id: txToast });
 
       // Plain ETH transfer to the split address.
-      const hash = await walletClient.sendTransaction({
-        to: escrowContract.address as `0x${string}`,
-        value: BigInt(option.value),
-      });
+      const hash = (await eip1193.request({
+        method: "eth_sendTransaction",
+        params: [
+          {
+            from: wallet.address as `0x${string}`,
+            to: escrowContract.address as `0x${string}`,
+            value: `0x${BigInt(option.value).toString(16)}`,
+          },
+        ],
+      })) as string;
 
       return { hash, txToast };
     } catch (error) {
@@ -493,17 +490,6 @@ export default function TopUpDialog({
 
         {/* Body Section */}
         <div className="px-6 justify-center pt-2 pb-5">
-          {/* Discount Badge - only show for MINI */}
-          {selectedPayment === "mini" &&
-            paymentMethods &&
-            paymentMethods.length > 0 && (
-              //   <div className="mb-2 p-3">
-              //     <p className="text-sm text-primary-hover font-medium text-center">
-              //       50% discount when paying with MINI !
-              //     </p>
-              //   </div>
-              <></>
-            )}
           {/* Payment Method Selector */}
           {paymentMethods && paymentMethods.length > 0 && (
             <div className="flex gap-2 mb-4">
@@ -589,19 +575,7 @@ export default function TopUpDialog({
                             : "Buy"}
                         </Button>
                       </div>
-                      <div>
-                        {/* Token Info for MINI */}
-                        {selectedPayment === "mini" &&
-                          paymentMethods &&
-                          paymentMethods.length > 0 && (
-                            <div className="-mt-2 mb-4 p-3">
-                              <p className="text-[0.8rem] text-black/60 font-medium flex justify-center gap-2">
-                                MINI payments require 2 transactions: approve +
-                                deposit
-                              </p>
-                            </div>
-                          )}
-                      </div>
+                      <div />
                     </>
                   );
                 })}
