@@ -219,22 +219,24 @@ export default function TokenViewSection({
           scoped minidevIdeaId (legacy /coin/[id] path) or an explicit
           goLiveHref (the /app/[appId] path, where minidevIdeaId is
           deliberately undefined to suppress token-scoped polling). */}
-      {isOwner && buildStatus === "preview_ready" && (minidevIdeaId || goLiveHref) && (
-        <div className="flex items-center justify-between px-5 py-3 mb-3 rounded-2xl border border-primary/20 bg-primary/5">
-          <span className="text-sm font-medium text-foreground">
-            Preview mode{" "}
-            <span className="text-muted-foreground font-normal">
-              — using platform keys
+      {isOwner &&
+        buildStatus === "preview_ready" &&
+        (minidevIdeaId || goLiveHref) && (
+          <div className="flex items-center justify-between px-5 py-3 mb-3 rounded-2xl border border-primary/20 bg-primary/5">
+            <span className="text-sm font-medium text-foreground">
+              Preview mode{" "}
+              <span className="text-muted-foreground font-normal">
+                — using platform keys
+              </span>
             </span>
-          </span>
-          <a
-            href={goLiveHref ?? `/coin/${contractAddress}/go-live`}
-            className="px-5 py-2 bg-foreground text-background text-sm font-semibold rounded-full hover:opacity-90 transition-opacity"
-          >
-            Go Live
-          </a>
-        </div>
-      )}
+            <a
+              href={goLiveHref ?? `/coin/${contractAddress}/go-live`}
+              className="px-5 py-2 bg-foreground text-background text-sm font-semibold rounded-full hover:opacity-90 transition-opacity"
+            >
+              Go Live
+            </a>
+          </div>
+        )}
       {/* Yellow "Building your app..." banner removed 2026-05 — the iframe
           area now renders its own loading state with the same info, so the
           double-render of "still building" was redundant noise. */}
@@ -454,114 +456,122 @@ export default function TokenViewSection({
                  for the source of the p-4 / max-w-5xl / rounded-border
                  pattern we're mirroring here. ── */
           <div className="rounded-[2.25rem] h-[70vh] overflow-hidden bg-background">
-            {selectedApp && !selectedApp.isPrimary ? (() => {
-              // Gate by build status, NOT raw `url`. tokens.fun-launched
-              // minidev apps get a placeholder URL written to tokenApps.url
-              // at save-idea time so the schema's NOT NULL constraint is
-              // satisfied — but that placeholder (e.g. localhost:3002/app/<id>)
-              // would render as the iframe src if we used it. The webhook
-              // fills in the real URL on minidevPreviewUrl on first
-              // preview_ready callback; we prefer that, fall through to
-              // url only when it doesn't smell like a placeholder.
-              const isPlaceholder = (u: string | null | undefined): boolean =>
-                !u ||
-                /\/\/(?:localhost|127\.0\.0\.1)/i.test(u) ||
-                /tokens\.fun\/app\//i.test(u);
-              const realUrl =
-                selectedApp.minidevPreviewUrl && !isPlaceholder(selectedApp.minidevPreviewUrl)
-                  ? selectedApp.minidevPreviewUrl
-                  : !isPlaceholder(selectedApp.url)
-                    ? selectedApp.url
-                    : null;
-              const status = selectedApp.minidevBuildStatus;
-              // Codex P2: `status === null` was incorrectly treated as
-              // building. For external / legacy apps that aren't minidev
-              // builds, minidevBuildStatus is always null even though
-              // their URL is live. Only the explicit pending/building
-              // states mean "in progress" — null means "not applicable,
-              // just render the URL."
-              const isBuilding = status === "pending" || status === "building";
-              const showIframe = !isBuilding && !!realUrl;
+            {selectedApp && !selectedApp.isPrimary ? (
+              (() => {
+                // Gate by build status, NOT raw `url`. tokens.fun-launched
+                // minidev apps get a placeholder URL written to tokenApps.url
+                // at save-idea time so the schema's NOT NULL constraint is
+                // satisfied — but that placeholder (e.g. localhost:3002/app/<id>)
+                // would render as the iframe src if we used it. The webhook
+                // fills in the real URL on minidevPreviewUrl on first
+                // preview_ready callback; we prefer that, fall through to
+                // url only when it doesn't smell like a placeholder.
+                const isPlaceholder = (u: string | null | undefined): boolean =>
+                  !u ||
+                  /\/\/(?:localhost|127\.0\.0\.1)/i.test(u) ||
+                  /tokens\.fun\/app\//i.test(u);
+                const realUrl =
+                  selectedApp.minidevPreviewUrl &&
+                  !isPlaceholder(selectedApp.minidevPreviewUrl)
+                    ? selectedApp.minidevPreviewUrl
+                    : !isPlaceholder(selectedApp.url)
+                      ? selectedApp.url
+                      : null;
+                const status = selectedApp.minidevBuildStatus;
+                // Codex P2: `status === null` was incorrectly treated as
+                // building. For external / legacy apps that aren't minidev
+                // builds, minidevBuildStatus is always null even though
+                // their URL is live. Only the explicit pending/building
+                // states mean "in progress" — null means "not applicable,
+                // just render the URL."
+                const isBuilding =
+                  status === "pending" || status === "building";
+                const showIframe = !isBuilding && !!realUrl;
 
-              return (
-                <div className="w-full h-full p-4 rounded-[2.25rem] border border-border overflow-hidden flex items-center justify-center bg-background/50">
-                  <div className="w-full max-w-5xl">
-                    <div className="w-full">
-                      {showIframe ? (
-                        <>
-                          <div className="hidden lg:block w-full mt-2 select-none">
-                            <Safari
-                              url={realUrl!}
-                              className="hidden lg:block w-full"
-                            >
-                              <div className="relative w-full h-full bg-white">
-                                <iframe
-                                  key={selectedApp.id}
-                                  title={selectedApp.name}
-                                  src={realUrl!}
-                                  className="w-full h-full border-none select-none"
-                                  loading="lazy"
-                                  referrerPolicy="no-referrer"
-                                  sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-                                />
-                              </div>
-                            </Safari>
-                          </div>
-                          <div className="lg:hidden block h-[60vh] mt-5 select-none">
-                            <Ipad
-                              url={realUrl!}
-                              className="lg:hidden block h-[60vh]"
-                            >
-                              <div className="relative w-full h-full bg-white">
-                                <iframe
-                                  key={selectedApp.id}
-                                  title={selectedApp.name}
-                                  src={realUrl!}
-                                  className="w-full h-full border-none select-none"
-                                  loading="lazy"
-                                  referrerPolicy="no-referrer"
-                                  sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-                                />
-                              </div>
-                            </Ipad>
-                          </div>
-                        </>
-                      ) : (
-                        // Match the primary-app branch (AppPreview): whenever
-                        // the iframe can't render, show AppPreviewLogs. This
-                        // keeps the building/loading experience consistent
-                        // across primary and secondary apps and across
-                        // /coin/[id] and /app/[appId].
-                        <>
-                          <Safari
-                            url=""
-                            className="hidden lg:block w-full mt-2 select-none"
-                          >
-                            <div className="flex relative items-center justify-center h-full w-full bg-background">
-                              <AppPreviewLogs
-                                isCompleted={false}
-                                hasPreview={false}
-                              />
+                return (
+                  <div className="w-full h-full p-4 rounded-[2.25rem] border border-border overflow-hidden flex items-center justify-center bg-background/50">
+                    <div className="w-full max-w-5xl">
+                      <div className="w-full">
+                        {showIframe ? (
+                          <>
+                            <div className="hidden lg:block w-full mt-2 select-none">
+                              <Safari
+                                url={realUrl!}
+                                className="hidden lg:block w-full"
+                              >
+                                <div className="relative w-full h-full bg-white">
+                                  <iframe
+                                    key={selectedApp.id}
+                                    title={selectedApp.name}
+                                    src={realUrl!}
+                                    className="w-full h-full border-none select-none"
+                                    loading="lazy"
+                                    referrerPolicy="no-referrer"
+                                    sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                                  />
+                                </div>
+                              </Safari>
                             </div>
-                          </Safari>
-                          <Ipad
-                            url=""
-                            className="lg:hidden block h-[60vh] mt-5 select-none"
-                          >
-                            <div className="flex relative items-center justify-center h-full w-full bg-background">
-                              <AppPreviewLogs
-                                isCompleted={false}
-                                hasPreview={false}
-                              />
+                            <div className="lg:hidden block h-[60vh] mt-5 select-none">
+                              <Ipad
+                                url={realUrl!}
+                                className="lg:hidden block h-[60vh]"
+                              >
+                                <div className="relative w-full h-full bg-white">
+                                  <iframe
+                                    key={selectedApp.id}
+                                    title={selectedApp.name}
+                                    src={realUrl!}
+                                    className="w-full h-full border-none select-none"
+                                    loading="lazy"
+                                    referrerPolicy="no-referrer"
+                                    sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                                  />
+                                </div>
+                              </Ipad>
                             </div>
-                          </Ipad>
-                        </>
-                      )}
+                          </>
+                        ) : (
+                          // Match the primary-app branch (AppPreview): whenever
+                          // the iframe can't render, show AppPreviewLogs. This
+                          // keeps the building/loading experience consistent
+                          // across primary and secondary apps and across
+                          // /coin/[id] and /app/[appId].
+                          <>
+                            <div className="hidden lg:block w-full mt-2 select-none">
+                              <Safari
+                                url=""
+                                className="hidden lg:block w-full mt-2 select-none"
+                              >
+                                <div className="flex relative items-center justify-center h-full w-full bg-background">
+                                  <AppPreviewLogs
+                                    isCompleted={false}
+                                    hasPreview={false}
+                                  />
+                                </div>
+                              </Safari>
+                            </div>
+                            <div className="lg:hidden block h-[60vh] mt-5 select-none">
+                              <Ipad
+                                url=""
+                                className="lg:hidden block h-[60vh] mt-5 select-none"
+                              >
+                                <div className="flex relative items-center justify-center h-full w-full bg-background">
+                                  <AppPreviewLogs
+                                    isCompleted={false}
+                                    hasPreview={false}
+                                  />
+                                </div>
+                              </Ipad>
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })() : (
+                );
+              })()
+            ) : (
               <AppPreview
                 url={selectedApp?.url || localAppUrl || ""}
                 contractAddress={contractAddress}

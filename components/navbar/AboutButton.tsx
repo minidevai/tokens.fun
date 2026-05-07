@@ -8,7 +8,7 @@ export default function AboutButton() {
         <CircleHelp className="w-5 h-5" />
       </span>
       <span className="flex items-center gap-2 text-xl lg:hidden hover:text-muted-foreground">
-        <CircleHelp className="w-5 h-5" />
+        {/* <CircleHelp className="w-5 h-5" /> */}
         About
       </span>
     </Link>
