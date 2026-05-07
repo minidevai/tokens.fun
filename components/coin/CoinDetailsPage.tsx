@@ -522,7 +522,7 @@ export default function CoinDetailsPage({
                             <SiFarcaster className="w-3.5 h-3.5 rounded-full text-purple-700" />
                           </div>
                         </div>
-                        <span className="hidden md:block text-sm font-medium text-muted-foreground truncate max-w-[120px]">
+                        <span className="hidden md:block text-sm font-medium text-muted-foreground truncate max-w-[100px]">
                           @{data.creatorFarcasterUsername}
                         </span>
 
@@ -608,7 +608,7 @@ export default function CoinDetailsPage({
                             <FaXTwitter className="w-2.5 h-2.5 rounded-full text-white" />
                           </div>
                         </div>
-                        <span className="hidden md:block text-sm font-bold text-muted-foreground truncate max-w-[120px]">
+                        <span className="hidden md:block text-sm font-medium text-muted-foreground truncate max-w-[100px]">
                           @{data.creatorTwitterHandle}
                         </span>
 
