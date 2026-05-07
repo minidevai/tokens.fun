@@ -9,12 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { TopUpOption, UserBalance } from "earnkit-sdk";
 import { toast } from "react-hot-toast";
 import { logger } from "@/lib/logger";
-import {
-  createPublicClient,
-  parseAbi,
-  encodeFunctionData,
-  http,
-} from "viem";
+import { createPublicClient, parseAbi, encodeFunctionData, http } from "viem";
 import { base } from "viem/chains";
 
 const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
@@ -97,14 +92,22 @@ function friendlyTopUpError(error: unknown): string {
 }
 
 export default function BalanceChip() {
-  const { earnKit, walletAddress: earnKitAddress, balance, isBalanceLoading, refetchBalance } =
-    useEarnKit();
+  const {
+    earnKit,
+    walletAddress: earnKitAddress,
+    balance,
+    isBalanceLoading,
+    refetchBalance,
+  } = useEarnKit();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Top-up state
-  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[] | null>(null);
-  const [escrowContract, setEscrowContract] = useState<EscrowContract | null>(null);
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[] | null>(
+    null,
+  );
+  const [escrowContract, setEscrowContract] = useState<EscrowContract | null>(
+    null,
+  );
   const [loadingOptions, setLoadingOptions] = useState(false);
   const [processingOption, setProcessingOption] = useState<string | null>(null);
   const [selectedPayment, setSelectedPayment] = useState<PaymentType>("eth");
@@ -124,7 +127,6 @@ export default function BalanceChip() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isOpen]);
 
-  // Fetch top-up details when dropdown opens
   useEffect(() => {
     if (isOpen && earnKit && walletAddress && !paymentMethods) {
       const fetchTopUpDetails = async () => {
@@ -159,7 +161,10 @@ export default function BalanceChip() {
   };
 
   const handleEthTopUp = async (option: TopUpOption) => {
-    if (!escrowContract) { toast.error("Escrow contract not loaded"); return; }
+    if (!escrowContract) {
+      toast.error("Escrow contract not loaded");
+      return;
+    }
     const wallet = wallets[0];
     let txToast: string | undefined;
     try {
@@ -167,14 +172,15 @@ export default function BalanceChip() {
       await wallet.switchChain(base.id);
       const eip1193 = await wallet.getEthereumProvider();
       toast.loading("Sending ETH transaction...", { id: txToast });
-      // Plain ETH transfer to the split address — no contract call needed.
       const hash = (await eip1193.request({
         method: "eth_sendTransaction",
-        params: [{
-          from: wallet.address as `0x${string}`,
-          to: escrowContract.address as `0x${string}`,
-          value: `0x${BigInt(option.value).toString(16)}`,
-        }],
+        params: [
+          {
+            from: wallet.address as `0x${string}`,
+            to: escrowContract.address as `0x${string}`,
+            value: `0x${BigInt(option.value).toString(16)}`,
+          },
+        ],
       })) as string;
       return { hash, txToast };
     } catch (error) {
@@ -184,7 +190,10 @@ export default function BalanceChip() {
   };
 
   const handleMiniTopUp = async (option: TokenPaymentOption) => {
-    if (!escrowContract) { toast.error("Escrow contract not loaded"); return; }
+    if (!escrowContract) {
+      toast.error("Escrow contract not loaded");
+      return;
+    }
     const wallet = wallets[0];
     let txToast: string | undefined;
     try {
@@ -198,24 +207,32 @@ export default function BalanceChip() {
       if (bal < requiredAmount) {
         const balFmt = (Number(bal) / 1e18).toLocaleString();
         const reqFmt = (Number(requiredAmount) / 1e18).toLocaleString();
-        toast.error(`Insufficient MINI balance. You have ${balFmt} MINI but need ${reqFmt} MINI.`);
+        toast.error(
+          `Insufficient MINI balance. You have ${balFmt} MINI but need ${reqFmt} MINI.`,
+        );
         return;
       }
       txToast = toast.loading("Sending MINI tokens...");
       await wallet.switchChain(base.id);
       const eip1193 = await wallet.getEthereumProvider();
-      // Direct ERC-20 transfer to the split address — no approve needed.
       const splitAddress = escrowContract.address as `0x${string}`;
-      const transferAbi = parseAbi(["function transfer(address to, uint256 amount) external returns (bool)"]);
+      const transferAbi = parseAbi([
+        "function transfer(address to, uint256 amount) external returns (bool)",
+      ]);
       const data = encodeFunctionData({
         abi: transferAbi,
         functionName: "transfer",
         args: [splitAddress, BigInt(option.amountInToken)],
       });
-      logger.log("🔄 MINI transfer:", { to: splitAddress, amount: option.amountInToken });
       const hash = (await eip1193.request({
         method: "eth_sendTransaction",
-        params: [{ from: walletAddress as `0x${string}`, to: MINI_TOKEN_ADDRESS as `0x${string}`, data }],
+        params: [
+          {
+            from: walletAddress as `0x${string}`,
+            to: MINI_TOKEN_ADDRESS as `0x${string}`,
+            data,
+          },
+        ],
       })) as string;
       return { hash, txToast };
     } catch (error) {
@@ -225,10 +242,14 @@ export default function BalanceChip() {
   };
 
   const handleTopUp = async (option: TopUpOption | TokenPaymentOption) => {
-    if (!ready || !authenticated) { toast.error("Please connect your wallet first"); return; }
-    if (!walletAddress) { toast.error("No wallet connected"); return; }
-    if (!escrowContract) { toast.error("Escrow contract not loaded"); return; }
-    if (!earnKit) return;
+    if (
+      !ready ||
+      !authenticated ||
+      !walletAddress ||
+      !escrowContract ||
+      !earnKit
+    )
+      return;
 
     setProcessingOption(option.label);
     try {
@@ -238,7 +259,10 @@ export default function BalanceChip() {
       } else {
         result = await handleMiniTopUp(option as TokenPaymentOption);
       }
-      if (!result?.hash) { toast.error("Transaction was not completed"); return; }
+      if (!result?.hash) {
+        toast.error("Transaction was not completed");
+        return;
+      }
       const { hash, txToast } = result;
       const wallet = wallets[0];
       toast.success("Transaction sent! Processing...", { id: txToast });
@@ -256,7 +280,9 @@ export default function BalanceChip() {
           amountInToken: tokenOption.amountInToken,
         }),
       });
-      const currentBalance = await earnKit.getBalance({ walletAddress: wallet.address });
+      const currentBalance = await earnKit.getBalance({
+        walletAddress: wallet.address,
+      });
       earnKit.pollForBalanceUpdate({
         walletAddress: wallet.address,
         initialBalance: currentBalance,
@@ -267,7 +293,10 @@ export default function BalanceChip() {
           setIsOpen(false);
         },
         onTimeout: () => {
-          toast.error("Transaction timeout. Please check your balance manually.", { id: txToast });
+          toast.error(
+            "Transaction timeout. Please check your balance manually.",
+            { id: txToast },
+          );
         },
       });
     } catch (error) {
@@ -278,7 +307,7 @@ export default function BalanceChip() {
     }
   };
 
-  const credits = earnKit && earnKitAddress ? balance?.credits ?? "0" : "0";
+  const credits = earnKit && earnKitAddress ? (balance?.credits ?? "0") : "0";
   const display = isBalanceLoading ? "..." : credits;
   const compactDisplay = formatCredits(display);
   const selectedMethod = getSelectedMethod();
@@ -289,19 +318,26 @@ export default function BalanceChip() {
       <button
         type="button"
         onClick={() => setIsOpen((open) => !open)}
-        className="inline-flex h-[44px] items-center gap-2 rounded-full border border-border bg-background px-4 text-foreground transition-colors hover:border-border-hover cursor-pointer"
+        className="px-3 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] bg-background border border-border rounded-full flex gap-1.5 md:gap-2 items-center justify-center text-sm md:text-base hover:border-border-hover cursor-pointer transition-colors active:scale-95"
       >
-        <span className="flex shrink-0 items-center justify-center text-foreground">
-          <Sparkles className="h-4 w-4" strokeWidth={2.2} />
-        </span>
-        <span className="text-[18px] font-semibold leading-none tracking-[-0.02em] text-foreground">
+        <Sparkles
+          className="h-4 w-4 shrink-0 text-foreground"
+          strokeWidth={2.2}
+        />
+        <span className="font-medium">
           {earnKitAddress ? compactDisplay : "Credits"}
         </span>
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-[320px] rounded-[2rem] border border-border bg-background shadow-2xl overflow-hidden z-40">
-          {/* Header */}
+        <div
+          className={`
+            fixed left-1/2 -translate-x-1/2 top-20 sm:absolute sm:left-auto sm:right-0 sm:translate-x-0 sm:top-full sm:mt-2
+            z-[100] w-[calc(100vw-1.5rem)] sm:w-[340px] max-w-full
+            rounded-[2rem] border border-border bg-background shadow-2xl overflow-hidden
+            animate-in fade-in zoom-in-95 duration-150
+          `}
+        >
           <div className="px-4 py-4 border-b border-border bg-secondary/30">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground text-background">
@@ -309,82 +345,83 @@ export default function BalanceChip() {
               </span>
               <div>
                 <p className="text-sm font-semibold text-foreground">Credits</p>
-                <p className="text-xs text-foreground/60">Top up with ETH or MINI</p>
+                <p className="text-xs text-foreground/60">
+                  Top up with ETH or MINI
+                </p>
               </div>
             </div>
           </div>
 
-          <div className="p-4 space-y-3">
-            {/* Balance */}
+          <div className="p-4 space-y-3 max-h-[60vh] sm:max-h-[70vh] overflow-y-auto">
             <div className="rounded-[1.5rem] border border-border bg-secondary/40 px-4 py-3">
               <p className="text-[11px] uppercase tracking-[0.16em] text-foreground/50">
                 Available
               </p>
               <p className="mt-1 text-xl font-semibold text-foreground">
-                {earnKitAddress ? `${compactDisplay} Credits` : "Connect wallet"}
+                {earnKitAddress
+                  ? `${compactDisplay} Credits`
+                  : "Connect wallet"}
               </p>
             </div>
 
             {earnKit && walletAddress ? (
               <>
-                {/* Payment method tabs */}
                 {paymentMethods && paymentMethods.length > 0 && (
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 p-1 bg-secondary/20 rounded-full border border-border">
                     <button
                       onClick={() => setSelectedPayment("eth")}
-                      className={`flex-1 py-2.5 px-4 rounded-full font-semibold transition-all flex items-center justify-center gap-2 text-sm border border-border ${
+                      className={`flex-1 py-2 px-4 rounded-full font-semibold transition-all flex items-center justify-center gap-2 text-xs border ${
                         selectedPayment === "eth"
-                          ? "bg-secondary"
-                          : "text-gray-500 bg-background hover:bg-gray-200 hover:opacity-80"
+                          ? "bg-background shadow-sm border-border text-foreground"
+                          : "border-transparent text-foreground/50 hover:text-foreground"
                       }`}
                     >
                       <img
                         src="https://res.cloudinary.com/dzr8cn56i/image/upload/v1764953338/ethereum-eth-logo_txcjrb.png"
                         alt="ETH"
-                        className="w-4 h-4 rounded-full object-cover"
+                        className="w-3.5 h-3.5 rounded-full"
                       />
                       ETH
                     </button>
                     <button
                       onClick={() => setSelectedPayment("mini")}
-                      className={`flex-1 py-2.5 px-4 rounded-full font-medium transition-all flex items-center justify-center gap-2 text-sm border border-border ${
+                      className={`flex-1 py-2 px-4 rounded-full font-semibold transition-all flex items-center justify-center gap-2 text-xs border ${
                         selectedPayment === "mini"
-                          ? "bg-secondary"
-                          : "text-gray-500 bg-background hover:bg-gray-200 hover:opacity-80"
+                          ? "bg-background shadow-sm border-border text-foreground"
+                          : "border-transparent text-foreground/50 hover:text-foreground"
                       }`}
                     >
                       <img
                         src="https://res.cloudinary.com/dzr8cn56i/image/upload/v1764841549/minidev-apps/ecgsobcs5a96lwq5tzby.jpg"
                         alt="MINI"
-                        className="w-4 h-4 rounded-full object-cover"
+                        className="w-3.5 h-3.5 rounded-full"
                       />
                       MINI
                     </button>
                   </div>
                 )}
 
-                {/* Options list */}
-                {loadingOptions ? (
-                  <div className="flex items-center justify-center gap-2 py-4 text-sm text-foreground/60">
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-foreground/20 border-t-foreground/60" />
-                    Loading options...
-                  </div>
-                ) : displayOptions.length > 0 ? (
-                  <div className="space-y-2">
-                    {displayOptions.map((option, index) => {
+                <div className="space-y-2">
+                  {loadingOptions ? (
+                    <div className="flex items-center justify-center gap-2 py-8 text-sm text-foreground/60">
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-foreground/20 border-t-foreground/60" />
+                      Loading options...
+                    </div>
+                  ) : displayOptions.length > 0 ? (
+                    displayOptions.map((option, index) => {
                       const isTokenOption = selectedPayment === "mini";
                       const tokenOpt = option as TokenPaymentOption;
                       const ethOpt = option as TopUpOption;
                       return (
                         <div
                           key={`${option.label}-${index}`}
-                          className="flex items-center justify-between px-4 py-3 border border-border rounded-2xl bg-white hover:border-foreground/20 hover:bg-gray-50/50 transition-colors"
+                          className="flex items-center justify-between px-4 py-3 border border-border rounded-2xl bg-card hover:border-foreground/20 transition-colors"
                         >
                           <div className="flex flex-col">
                             <span className="font-medium text-foreground text-sm">
                               {option.label}
                             </span>
-                            <span className="text-xs text-foreground/50 mt-0.5">
+                            <span className="text-[10px] text-foreground/50 mt-0.5">
                               {isTokenOption
                                 ? `≈ ${tokenOpt.amountInTokenHumanReadable || parseFloat(tokenOpt.amountInToken).toLocaleString()} MINI`
                                 : `≈ ${ethOpt.amountInEth ? parseFloat(ethOpt.amountInEth).toFixed(5) : 0} ETH`}
@@ -392,28 +429,25 @@ export default function BalanceChip() {
                           </div>
                           <Button
                             onClick={() => handleTopUp(option)}
-                            disabled={processingOption === option.label}
-                            className="shrink-0 px-5 py-2 text-sm font-semibold rounded-full bg-foreground hover:opacity-90 text-background disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed transition-all"
+                            disabled={!!processingOption}
+                            size="sm"
+                            className="h-8 px-4 rounded-full text-xs"
                           >
-                            {processingOption === option.label ? "Processing..." : "Buy"}
+                            {processingOption === option.label ? "..." : "Buy"}
                           </Button>
                         </div>
                       );
-                    })}
-                  </div>
-                ) : !loadingOptions && paymentMethods !== null ? (
-                  <p className="text-sm text-foreground/60 text-center py-3">
-                    No top-up options available.
-                  </p>
-                ) : null}
+                    })
+                  ) : paymentMethods !== null ? (
+                    <p className="text-xs text-foreground/50 text-center py-4">
+                      No options available
+                    </p>
+                  ) : null}
+                </div>
               </>
-            ) : earnKit ? (
-              <p className="rounded-[1.25rem] border border-border bg-secondary/30 px-4 py-3 text-sm text-foreground/70">
-                Connect your wallet to view your balance and top up credits.
-              </p>
             ) : (
-              <p className="rounded-[1.25rem] border border-border bg-secondary/30 px-4 py-3 text-sm text-foreground/70">
-                Credits are currently unavailable here, but the button stays in place in the navbar.
+              <p className="rounded-2xl border border-border bg-secondary/20 px-4 py-4 text-xs text-foreground/60 leading-relaxed text-center">
+                Connect your wallet to view your balance and top up credits.
               </p>
             )}
           </div>

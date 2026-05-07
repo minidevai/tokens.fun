@@ -145,10 +145,19 @@ export default function ConnectWalletButton({
                 : "hover:border-border-hover cursor-pointer"
             } ${className}`}
           >
-            {formatAddress(walletAddress)}
+            <span className="hidden sm:flex sm:gap-2 items-center justify-center">
+              {formatAddress(walletAddress)}
+
+              {/* Down Arrow */}
+              <IoChevronDown
+                className={`w-4 h-4 transition-transform ${
+                  showDropdown ? "rotate-180" : ""
+                }`}
+              />
+            </span>
             {/* Down Arrow */}
             <IoChevronDown
-              className={`w-4 h-4 transition-transform ${
+              className={`block sm:hidden mx-0.5 w-4 h-4 transition-transform ${
                 showDropdown ? "rotate-180" : ""
               }`}
             />
