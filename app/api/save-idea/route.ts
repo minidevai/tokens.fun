@@ -172,7 +172,20 @@ export async function POST(request: NextRequest) {
             );
           } else {
             const newAppId = randomUUID();
-            const placeholderUrl = `${BASE_URL}/app/${newAppId}`;
+            // Set the canonical preview URL directly. The minidev-backend's
+            // deploy pipeline always reserves `https://<projectId>.minidev.fun`
+            // as the project's predictable URL (generationWorker.ts:2616 sets
+            // it as the initial URL even before deploy starts; line 3062
+            // uses it as the fallback when nothing else is returned). So
+            // this URL is valid the moment we have a project id, no
+            // placeholder pointing back to tokens.fun needed.
+            //
+            // Avoiding the placeholder also closes the bug where
+            // tokens.fun/app/<id> stayed in the row forever (the webhook's
+            // overwrite logic gated on existingApp.url being empty, so the
+            // placeholder locked it in). With the real URL on insert, the
+            // iframe loads the actual deployed app from the start.
+            const canonicalAppUrl = `https://${resolvedIdeaId}.minidev.fun`;
             const insertResult = await db
               .insert(tokenApps)
               .values({
@@ -183,9 +196,9 @@ export async function POST(request: NextRequest) {
                 name: (body.tokenName as string) || "App",
                 description: (body.description as string) || null,
                 imageUrl: (body.imageUrl as string) || null,
-                // url is NOT NULL in schema; webhook overwrites on first
-                // preview_ready callback.
-                url: placeholderUrl,
+                // Real preview URL from the start (was a placeholder before).
+                url: canonicalAppUrl,
+                minidevPreviewUrl: canonicalAppUrl,
                 minidevProjectId: resolvedIdeaId,
                 minidevBuildStatus: "building",
                 isPrimary: false,
