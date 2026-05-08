@@ -332,13 +332,13 @@ export default function BalanceChip() {
       {isOpen && (
         <div
           className={`
-            fixed left-1/2 -translate-x-1/2 top-20 sm:absolute sm:left-auto sm:right-0 sm:translate-x-0 sm:top-full sm:mt-2
-            z-[100] w-[calc(100vw-1.5rem)] sm:w-[340px] max-w-full
+            fixed left-1/2 -translate-x-1/2 top-[76px] lg:absolute lg:left-auto lg:right-0 lg:translate-x-0 lg:top-full lg:mt-3
+            z-[100] w-[94vw] max-w-[420px] lg:w-[360px]
             rounded-[2rem] border border-border bg-background shadow-2xl overflow-hidden
             animate-in fade-in zoom-in-95 duration-150
           `}
         >
-          <div className="px-4 py-4 border-b border-border bg-secondary/30">
+          <div className="px-4 py-5 border-b border-border bg-secondary/30">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground text-background">
                 <Sparkles className="h-4 w-4" />
@@ -352,12 +352,12 @@ export default function BalanceChip() {
             </div>
           </div>
 
-          <div className="p-4 space-y-3 max-h-[60vh] sm:max-h-[70vh] overflow-y-auto">
-            <div className="rounded-[1.5rem] border border-border bg-secondary/40 px-4 py-3">
+          <div className="p-4 space-y-4 max-h-[70vh] overflow-y-auto">
+            <div className="rounded-[1.5rem] border border-border bg-secondary/40 px-5 py-4">
               <p className="text-[11px] uppercase tracking-[0.16em] text-foreground/50">
                 Available
               </p>
-              <p className="mt-1 text-xl font-semibold text-foreground">
+              <p className="mt-1 text-2xl font-bold text-foreground">
                 {earnKitAddress
                   ? `${compactDisplay} Credits`
                   : "Connect wallet"}
@@ -367,7 +367,7 @@ export default function BalanceChip() {
             {earnKit && walletAddress ? (
               <>
                 {paymentMethods && paymentMethods.length > 0 && (
-                  <div className="flex gap-2 p-1 bg-secondary/20 rounded-full border border-border">
+                  <div className="flex gap-2 p-1.5 bg-secondary/20 rounded-full border border-border">
                     <button
                       onClick={() => setSelectedPayment("eth")}
                       className={`flex-1 py-2 px-4 rounded-full font-semibold transition-all flex items-center justify-center gap-2 text-xs border ${
@@ -379,7 +379,7 @@ export default function BalanceChip() {
                       <img
                         src="https://res.cloudinary.com/dzr8cn56i/image/upload/v1764953338/ethereum-eth-logo_txcjrb.png"
                         alt="ETH"
-                        className="w-3.5 h-3.5 rounded-full"
+                        className="w-4 h-4 rounded-full"
                       />
                       ETH
                     </button>
@@ -394,16 +394,16 @@ export default function BalanceChip() {
                       <img
                         src="https://res.cloudinary.com/dzr8cn56i/image/upload/v1764841549/minidev-apps/ecgsobcs5a96lwq5tzby.jpg"
                         alt="MINI"
-                        className="w-3.5 h-3.5 rounded-full"
+                        className="w-4 h-4 rounded-full"
                       />
                       MINI
                     </button>
                   </div>
                 )}
 
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {loadingOptions ? (
-                    <div className="flex items-center justify-center gap-2 py-8 text-sm text-foreground/60">
+                    <div className="flex items-center justify-center gap-2 py-10 text-sm text-foreground/60">
                       <div className="h-4 w-4 animate-spin rounded-full border-2 border-foreground/20 border-t-foreground/60" />
                       Loading options...
                     </div>
@@ -415,13 +415,13 @@ export default function BalanceChip() {
                       return (
                         <div
                           key={`${option.label}-${index}`}
-                          className="flex items-center justify-between px-4 py-3 border border-border rounded-2xl bg-card hover:border-foreground/20 transition-colors"
+                          className="flex items-center justify-between px-4 py-3.5 border border-border rounded-2xl bg-card hover:border-foreground/20 transition-colors"
                         >
                           <div className="flex flex-col">
-                            <span className="font-medium text-foreground text-sm">
+                            <span className="font-semibold text-foreground text-sm">
                               {option.label}
                             </span>
-                            <span className="text-[10px] text-foreground/50 mt-0.5">
+                            <span className="text-[11px] text-foreground/50 mt-0.5">
                               {isTokenOption
                                 ? `≈ ${tokenOpt.amountInTokenHumanReadable || parseFloat(tokenOpt.amountInToken).toLocaleString()} MINI`
                                 : `≈ ${ethOpt.amountInEth ? parseFloat(ethOpt.amountInEth).toFixed(5) : 0} ETH`}
@@ -431,7 +431,7 @@ export default function BalanceChip() {
                             onClick={() => handleTopUp(option)}
                             disabled={!!processingOption}
                             size="sm"
-                            className="h-8 px-4 rounded-full text-xs"
+                            className="h-8 px-5 rounded-full text-xs font-semibold"
                           >
                             {processingOption === option.label ? "..." : "Buy"}
                           </Button>
@@ -439,16 +439,18 @@ export default function BalanceChip() {
                       );
                     })
                   ) : paymentMethods !== null ? (
-                    <p className="text-xs text-foreground/50 text-center py-4">
+                    <p className="text-xs text-foreground/50 text-center py-6">
                       No options available
                     </p>
                   ) : null}
                 </div>
               </>
             ) : (
-              <p className="rounded-2xl border border-border bg-secondary/20 px-4 py-4 text-xs text-foreground/60 leading-relaxed text-center">
-                Connect your wallet to view your balance and top up credits.
-              </p>
+              <div className="rounded-2xl border border-border bg-secondary/20 px-6 py-8 text-center">
+                <p className="text-xs text-foreground/60 leading-relaxed">
+                  Connect your wallet to view your balance and top up credits.
+                </p>
+              </div>
             )}
           </div>
         </div>
