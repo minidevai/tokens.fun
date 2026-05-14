@@ -11,11 +11,11 @@ function BotIcon() {
 export default function BotButton() {
   return (
     <Link href="/bot">
-      <span className="hidden lg:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-border-hover transition-all duration-200 md:text-sm font-medium items-center gap-2">
+      <span className="hidden min-[1100px]:flex px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] rounded-full md:border md:border-border md:hover:border-border-hover transition-all duration-200 md:text-sm font-medium items-center gap-2">
         <BotIcon />
         <span>Bot</span>
       </span>
-      <span className="flex gap-2 text-xl lg:hidden items-center hover:text-text-muted">
+      <span className="flex gap-2 text-xl min-[1100px]:hidden items-center hover:text-text-muted">
         <BotIcon />
         <span>Bot</span>
       </span>
