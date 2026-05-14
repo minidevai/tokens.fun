@@ -12,7 +12,12 @@ import {
 import { Button } from "./ui/button";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useQueryClient } from "@tanstack/react-query";
-import type { EarnKit, TopUpOption, UserBalance } from "earnkit-sdk";
+import type {
+  EarnKit,
+  SplitsPaymentConfig,
+  TopUpOption,
+  UserBalance,
+} from "earnkit-sdk";
 import { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import {
@@ -22,6 +27,7 @@ import {
   http,
 } from "viem";
 import { base } from "viem/chains";
+import { createPaymentIntent, recordPayment } from "@/lib/payment-intents";
 
 // MINI token contract address on Base
 const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
@@ -102,8 +108,13 @@ const publicClient = createPublicClient({
 });
 
 interface TokenPaymentOption extends TopUpOption {
+  packageId?: string;
   amountInToken: string;
   amountInTokenHumanReadable?: string;
+}
+
+interface EthPaymentOption extends TopUpOption {
+  packageId?: string;
 }
 
 interface PaymentMethod {
@@ -112,7 +123,7 @@ interface PaymentMethod {
     symbol: string;
     address: string;
   };
-  options: (TopUpOption | TokenPaymentOption)[];
+  options: (EthPaymentOption | TokenPaymentOption)[];
 }
 
 interface EscrowContract {
@@ -155,6 +166,9 @@ export default function TopUpDialog({
   const [escrowContract, setEscrowContract] = useState<EscrowContract | null>(
     null,
   );
+  const [splitsConfig, setSplitsConfig] = useState<SplitsPaymentConfig | null>(
+    null,
+  );
   const [loading, setLoading] = useState<boolean>(false);
   const [open, setOpen] = useState<boolean>(false);
   const [processingOption, setProcessingOption] = useState<string | null>(null);
@@ -189,11 +203,13 @@ export default function TopUpDialog({
           const response = (await activeAgent.getTopUpDetails()) as {
             paymentMethods?: PaymentMethod[];
             escrowContract?: EscrowContract;
+            splitsConfig?: SplitsPaymentConfig;
           };
           logger.log(response, "api response top up details");
 
           setPaymentMethods(response.paymentMethods || []);
           setEscrowContract(response.escrowContract || null);
+          setSplitsConfig(response.splitsConfig || null);
         } catch (error) {
           logger.error("Error fetching top-up details:", error);
           toast.error("Failed to load top-up options. Please try again.");
@@ -206,145 +222,91 @@ export default function TopUpDialog({
     }
   }, [open, activeAgent, paymentMethods]);
 
-  // Core Logic - handle ETH top-up transaction
-  const handleEthTopUp = async (option: TopUpOption) => {
-    if (!ready || !authenticated) {
-      toast.error("Please connect your wallet first");
-      return;
-    }
-
-    if (!wallets[0]?.address) {
-      toast.error("No wallet connected");
-      return;
-    }
-
-    if (!escrowContract) {
-      toast.error("Escrow contract not loaded");
-      return;
-    }
-
+  // Core Logic - sign an ETH transfer for `atomicAmount` wei to `destination`.
+  const signEthTransfer = async (
+    atomicAmount: string,
+    destination: string,
+    txToast: string,
+  ) => {
     const wallet = wallets[0];
-    let txToast: string | undefined;
-
-    try {
-      txToast = toast.loading("Preparing ETH transaction...");
-
-      // Switch to Base network
-      await wallet.switchChain(base.id);
-
-      // Get Ethereum provider
-      const eip1193 = await wallet.getEthereumProvider();
-
-      toast.loading("Sending ETH transaction...", { id: txToast });
-
-      // Plain ETH transfer to the split address.
-      const hash = (await eip1193.request({
-        method: "eth_sendTransaction",
-        params: [
-          {
-            from: wallet.address as `0x${string}`,
-            to: escrowContract.address as `0x${string}`,
-            value: `0x${BigInt(option.value).toString(16)}`,
-          },
-        ],
-      })) as string;
-
-      return { hash, txToast };
-    } catch (error) {
-      if (txToast) toast.dismiss(txToast);
-      throw error;
-    }
+    await wallet.switchChain(base.id);
+    const eip1193 = await wallet.getEthereumProvider();
+    toast.loading("Sending ETH transaction...", { id: txToast });
+    const hash = (await eip1193.request({
+      method: "eth_sendTransaction",
+      params: [
+        {
+          from: wallet.address as `0x${string}`,
+          to: destination as `0x${string}`,
+          value: `0x${BigInt(atomicAmount).toString(16)}`,
+        },
+      ],
+    })) as string;
+    return hash;
   };
 
-  // Core Logic - handle MINI token top-up transaction
-  const handleMiniTopUp = async (option: TokenPaymentOption) => {
-    if (!ready || !authenticated) {
-      toast.error("Please connect your wallet first");
-      return;
-    }
-
-    if (!wallets[0]?.address) {
-      toast.error("No wallet connected");
-      return;
-    }
-
-    if (!escrowContract) {
-      toast.error("Escrow contract not loaded");
-      return;
-    }
-
+  // Core Logic - sign an ERC-20 transfer of `atomicAmount` MINI to `destination`.
+  const signMiniTransfer = async (
+    atomicAmount: string,
+    destination: string,
+    txToast: string,
+  ) => {
     const wallet = wallets[0];
-    let txToast: string | undefined;
 
-    try {
-      // Check MINI token balance first
-      const balance = await publicClient.readContract({
-        address: MINI_TOKEN_ADDRESS as `0x${string}`,
-        abi: parseAbi(["function balanceOf(address) view returns (uint256)"]),
-        functionName: "balanceOf",
-        args: [walletAddress as `0x${string}`],
-      });
-
-      const requiredAmount = BigInt(option.amountInToken);
-      if (balance < requiredAmount) {
-        const balanceFormatted = (Number(balance) / 1e18).toLocaleString();
-        const requiredFormatted = (
-          Number(requiredAmount) / 1e18
-        ).toLocaleString();
-        toast.error(
-          `Insufficient MINI balance. You have ${balanceFormatted} MINI but need ${requiredFormatted} MINI.`,
-        );
-        return;
-      }
-      logger.log("✅ MINI balance check passed:", {
-        balance: balance.toString(),
-        required: requiredAmount.toString(),
-      });
-
-      txToast = toast.loading("Sending MINI tokens...");
-
-      // Switch to Base network
-      await wallet.switchChain(base.id);
-
-      // Get Ethereum provider
-      const eip1193 = await wallet.getEthereumProvider();
-
-      // Direct ERC-20 transfer to the split address — no approve needed.
-      const splitAddress = escrowContract.address as `0x${string}`;
-      const transferAbi = parseAbi([
-        "function transfer(address to, uint256 amount) external returns (bool)",
-      ]);
-      const data = encodeFunctionData({
-        abi: transferAbi,
-        functionName: "transfer",
-        args: [splitAddress, BigInt(option.amountInToken)],
-      });
-
-      logger.log("🔄 MINI transfer:", {
-        to: splitAddress,
-        amount: option.amountInToken,
-      });
-
-      const hash = (await eip1193.request({
-        method: "eth_sendTransaction",
-        params: [
-          {
-            from: walletAddress as `0x${string}`,
-            to: MINI_TOKEN_ADDRESS as `0x${string}`,
-            data,
-          },
-        ],
-      })) as string;
-
-      return { hash, txToast };
-    } catch (error) {
-      if (txToast) toast.dismiss(txToast);
-      throw error;
+    const balance = await publicClient.readContract({
+      address: MINI_TOKEN_ADDRESS as `0x${string}`,
+      abi: parseAbi(["function balanceOf(address) view returns (uint256)"]),
+      functionName: "balanceOf",
+      args: [walletAddress as `0x${string}`],
+    });
+    const requiredAmount = BigInt(atomicAmount);
+    if (balance < requiredAmount) {
+      const balanceFormatted = (Number(balance) / 1e18).toLocaleString();
+      const requiredFormatted = (
+        Number(requiredAmount) / 1e18
+      ).toLocaleString();
+      throw new Error(
+        `Insufficient MINI balance. You have ${balanceFormatted} MINI but need ${requiredFormatted} MINI.`,
+      );
     }
+    logger.log("✅ MINI balance check passed:", {
+      balance: balance.toString(),
+      required: requiredAmount.toString(),
+    });
+
+    await wallet.switchChain(base.id);
+    const eip1193 = await wallet.getEthereumProvider();
+    toast.loading("Sending MINI tokens...", { id: txToast });
+
+    const transferAbi = parseAbi([
+      "function transfer(address to, uint256 amount) external returns (bool)",
+    ]);
+    const data = encodeFunctionData({
+      abi: transferAbi,
+      functionName: "transfer",
+      args: [destination as `0x${string}`, requiredAmount],
+    });
+
+    logger.log("🔄 MINI transfer:", {
+      to: destination,
+      amount: atomicAmount,
+    });
+
+    const hash = (await eip1193.request({
+      method: "eth_sendTransaction",
+      params: [
+        {
+          from: walletAddress as `0x${string}`,
+          to: MINI_TOKEN_ADDRESS as `0x${string}`,
+          data,
+        },
+      ],
+    })) as string;
+    return hash;
   };
 
   // Main handler for top-up
-  const handleTopUp = async (option: TopUpOption | TokenPaymentOption) => {
+  const handleTopUp = async (option: EthPaymentOption | TokenPaymentOption) => {
     if (!ready || !authenticated) {
       toast.error("Please connect your wallet first");
       return;
@@ -361,31 +323,101 @@ export default function TopUpDialog({
     }
 
     setProcessingOption(option.label);
+    const isToken = selectedPayment === "mini";
+    const wallet = wallets[0];
+
+    // New payment-intents flow only runs for splits-mode agents with a
+    // server-issued packageId. Anything else (escrow-mode, or legacy
+    // hardcoded fallback options without a packageId) keeps the original
+    // submit-after-sign flow so unconfigured agents still work.
+    const useIntentsFlow = !!splitsConfig && !!option.packageId;
+
+    let txToast: string | undefined;
 
     try {
-      let result: { hash: string; txToast: string } | undefined;
+      if (useIntentsFlow) {
+        const agentId = process.env.NEXT_PUBLIC_EARNKIT_AGENT_ID;
+        if (!agentId) throw new Error("NEXT_PUBLIC_EARNKIT_AGENT_ID is not set");
 
-      if (selectedPayment === "eth") {
-        result = await handleEthTopUp(option as TopUpOption);
-      } else {
-        result = await handleMiniTopUp(option as TokenPaymentOption);
-      }
+        txToast = toast.loading("Quoting price...");
 
-      if (!result?.hash) {
-        toast.error("Transaction was not completed");
+        const intent = await createPaymentIntent({
+          agentId,
+          packageId: option.packageId!,
+          tokenAddress: isToken ? MINI_TOKEN_ADDRESS : "eth",
+          customerWalletAddress: wallet.address,
+          chainId: base.id,
+        });
+        logger.log("created payment intent", intent);
+
+        const destination = splitsConfig!.paymentAddress;
+        toast.loading(
+          isToken
+            ? "Preparing MINI transaction..."
+            : "Preparing ETH transaction...",
+          { id: txToast },
+        );
+
+        const hash = isToken
+          ? await signMiniTransfer(intent.amountAtomic, destination, txToast)
+          : await signEthTransfer(intent.amountAtomic, destination, txToast);
+
+        logger.log("Transaction hash:", hash);
+        toast.loading(
+          `Top-up sent — ${intent.creditsToTopUp} credits processing...`,
+          { id: txToast },
+        );
+
+        await recordPayment({
+          intentId: intent.id,
+          txHash: hash,
+          customerWalletAddress: wallet.address,
+        });
+        logger.log("recordPayment ok");
+
+        const currentBalance = await activeAgent.getBalance({
+          walletAddress: wallet.address,
+        });
+        activeAgent.pollForBalanceUpdate({
+          walletAddress: wallet.address,
+          initialBalance: currentBalance,
+          onConfirmation: (newBalance: UserBalance) => {
+            toast.success(
+              `Top-up successful! +${intent.creditsToTopUp} credits`,
+              { id: txToast },
+            );
+            queryClient.invalidateQueries({ queryKey: ["balance"] });
+            onSuccess(newBalance);
+            setOpen(false);
+          },
+          onTimeout: () => {
+            toast.error(
+              "Transaction timeout. Please check your balance manually.",
+              { id: txToast },
+            );
+          },
+        });
         return;
       }
 
-      const { hash, txToast } = result;
-      const wallet = wallets[0];
+      // Legacy flow — escrow-mode agents or hardcoded-fallback options.
+      txToast = toast.loading(
+        isToken ? "Preparing MINI transaction..." : "Preparing ETH transaction...",
+      );
+
+      const destination = escrowContract.address;
+      const atomicAmount = isToken
+        ? (option as TokenPaymentOption).amountInToken
+        : (option as EthPaymentOption).value;
+
+      const hash = isToken
+        ? await signMiniTransfer(atomicAmount, destination, txToast)
+        : await signEthTransfer(atomicAmount, destination, txToast);
 
       logger.log("Transaction hash:", hash);
       toast.success("Transaction sent! Processing...", { id: txToast });
 
-      // Submit transaction to SDK
-      const isToken = selectedPayment === "mini";
       const tokenOption = option as TokenPaymentOption;
-
       await activeAgent.submitTopUpTransaction({
         txHash: hash,
         walletAddress: wallet.address,
@@ -400,19 +432,14 @@ export default function TopUpDialog({
       });
       logger.log("submitTopUpTransaction");
 
-      // Get current balance for polling comparison
       const currentBalance = await activeAgent.getBalance({
         walletAddress: wallet.address,
       });
-      logger.log(currentBalance, "currentBalance");
-
-      // Poll for balance update
       activeAgent.pollForBalanceUpdate({
         walletAddress: wallet.address,
         initialBalance: currentBalance,
         onConfirmation: (newBalance: UserBalance) => {
           toast.success("Top-up successful! Balance updated.", { id: txToast });
-          // Invalidate balance query to trigger refetch
           queryClient.invalidateQueries({ queryKey: ["balance"] });
           onSuccess(newBalance);
           setOpen(false);
@@ -430,6 +457,7 @@ export default function TopUpDialog({
       // version, etc.) in a user-facing toast. Categorize and show a short,
       // actionable message instead.
       logger.error("Top-up error:", error);
+      if (txToast) toast.dismiss(txToast);
       toast.error(friendlyTopUpError(error));
     } finally {
       setProcessingOption(null);
