@@ -95,6 +95,9 @@ export default async function BuildPage({ params }: Props) {
         creatorWallet={row.creatorWallet ?? ""}
         previewUrl={previewUrl}
         initialBuildStatus={row.app.minidevBuildStatus ?? null}
+        // Needed by the keys side panel + the required-keys polling that
+        // detects newly-surfaced API keys after follow-up generations.
+        minidevProjectId={row.app.minidevProjectId ?? ""}
       />
     </div>
   );
