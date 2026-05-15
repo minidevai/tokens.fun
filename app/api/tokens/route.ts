@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { desc, like } from "drizzle-orm";
+import { withDbRetry } from "@/lib/db-retry";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -11,21 +12,20 @@ export async function GET(request: NextRequest) {
 
   try {
     // Fetch from our database
-    let tokens;
-    if (query) {
-      tokens = await db
-        .select()
-        .from(deployedTokens)
-        .where(like(deployedTokens.tokenAddress, `%${query}%`))
-        .orderBy(desc(deployedTokens.createdAt))
-        .limit(limit);
-    } else {
-      tokens = await db
-        .select()
-        .from(deployedTokens)
-        .orderBy(desc(deployedTokens.createdAt))
-        .limit(limit);
-    }
+    const tokens = await withDbRetry(() =>
+      query
+        ? db
+            .select()
+            .from(deployedTokens)
+            .where(like(deployedTokens.tokenAddress, `%${query}%`))
+            .orderBy(desc(deployedTokens.createdAt))
+            .limit(limit)
+        : db
+            .select()
+            .from(deployedTokens)
+            .orderBy(desc(deployedTokens.createdAt))
+            .limit(limit),
+    );
 
     // Format response
     const formattedTokens = tokens.map((t) => ({

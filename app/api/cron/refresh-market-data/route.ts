@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { withDbRetry } from "@/lib/db-retry";
 
 /**
  * GET /api/cron/refresh-market-data
@@ -17,13 +18,15 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const tokens = await db
-      .select({
-        id: deployedTokens.id,
-        tokenAddress: deployedTokens.tokenAddress,
-      })
-      .from(deployedTokens)
-      .where(eq(deployedTokens.isActive, true));
+    const tokens = await withDbRetry(() =>
+      db
+        .select({
+          id: deployedTokens.id,
+          tokenAddress: deployedTokens.tokenAddress,
+        })
+        .from(deployedTokens)
+        .where(eq(deployedTokens.isActive, true)),
+    );
 
     if (tokens.length === 0) {
       return NextResponse.json({ success: true, updated: 0, total: 0 });
@@ -80,17 +83,19 @@ export async function GET(request: NextRequest) {
         // Update each token in this batch
         for (const token of batch) {
           const pair = pairMap.get(token.tokenAddress.toLowerCase());
-          await db
-            .update(deployedTokens)
-            .set({
-              cachedPriceUsd: pair?.priceUsd || "0",
-              cachedMarketCap: String(pair?.marketCap || 0),
-              cachedVolume24h: String(pair?.volume?.h24 || 0),
-              cachedPriceChange24h: String(pair?.priceChange?.h24 || 0),
-              cachedLiquidityUsd: String(pair?.liquidity?.usd || 0),
-              marketDataUpdatedAt: new Date(),
-            })
-            .where(eq(deployedTokens.id, token.id));
+          await withDbRetry(() =>
+            db
+              .update(deployedTokens)
+              .set({
+                cachedPriceUsd: pair?.priceUsd || "0",
+                cachedMarketCap: String(pair?.marketCap || 0),
+                cachedVolume24h: String(pair?.volume?.h24 || 0),
+                cachedPriceChange24h: String(pair?.priceChange?.h24 || 0),
+                cachedLiquidityUsd: String(pair?.liquidity?.usd || 0),
+                marketDataUpdatedAt: new Date(),
+              })
+              .where(eq(deployedTokens.id, token.id)),
+          );
           updated++;
         }
       } catch (err) {
