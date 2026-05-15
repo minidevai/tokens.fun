@@ -306,7 +306,12 @@ export default async function AppFocusPage({ params }: Props) {
           </button>
         </Link>
         <div className="flex items-center gap-2">
-          {/* Continue Building — creator-only, only for new chat-style apps. */}
+          {/* Continue Building — creator-only, only for new chat-style apps.
+              `keysMissing` shows a notification dot on the button when the
+              app is in preview_ready state (running on platform keys; the
+              creator hasn't added their own API keys yet). The dot is a
+              passive signal — clicking just navigates to the build chat;
+              the actual keys editor opens via the banner inside the chat. */}
           <ContinueBuildingButton
             appId={app.id}
             creatorWallet={appCreatorWallet}
@@ -315,6 +320,7 @@ export default async function AppFocusPage({ params }: Props) {
               !!app.minidevProjectId &&
               app.buildExperienceEnabled === true
             }
+            keysMissing={app.minidevBuildStatus === "preview_ready"}
           />
           {/* Admin button gated the same way as /coin/[id] — MINI token has
               no admin page exposed to creators. */}
@@ -349,17 +355,17 @@ export default async function AppFocusPage({ params }: Props) {
             // primary fields. Build-state management for this specific
             // app lives on /coin/[id]/admin.
             minidevIdeaId={undefined}
-            // Pass the per-app build status through so the Preview-mode /
-            // Go Live banner can render on /app/[appId]. minidevIdeaId stays
-            // undefined to keep token-scoped polling off (see comment above);
-            // the banner gate now also accepts goLiveHref so it lights up on
-            // this route.
+            // Per-app build status is still passed so any consumer of
+            // TokenViewSection that wants to render off this signal can.
+            // The "Preview mode — using platform keys" banner this used to
+            // gate was removed 2026-05-15; the keys-setup affordance now
+            // lives in the Continue Building flow (notification dot on the
+            // button + chat banner + side panel).
             minidevBuildStatus={app.minidevBuildStatus || undefined}
             minidevPreviewUrl={heroPreviewUrl}
             tokenSource={token.tokenSource}
             tokenAdmin={token.tokenAdmin}
             apps={apps}
-            goLiveHref={`/app/${app.id}/go-live`}
           />
         </section>
       </main>

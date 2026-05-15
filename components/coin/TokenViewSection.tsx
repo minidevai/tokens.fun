@@ -39,11 +39,11 @@ interface TokenViewSectionProps {
   // iframe source. Omit or pass [] for single-app tokens — behaviour is
   // then identical to the pre-multi-app era.
   apps?: TokenAppSummary[];
-  // Optional go-live URL override for the "Preview mode" banner. On
-  // /app/[appId] this is `/app/[appId]/go-live` so the creator lands on
-  // the per-app go-live flow instead of the token-primary one. Falls back
-  // to /coin/[contractAddress]/go-live.
-  goLiveHref?: string;
+  // goLiveHref prop removed 2026-05-15 alongside the "Preview mode — using
+  // platform keys" banner it powered. The keys-setup affordance now lives
+  // in the Continue Building flow (notification dot on the button + chat
+  // banner + side panel), so the token page no longer needs to know about
+  // the go-live URL.
 }
 
 export default function TokenViewSection({
@@ -58,7 +58,6 @@ export default function TokenViewSection({
   tokenAdmin,
   deployerAddress,
   apps,
-  goLiveHref,
 }: TokenViewSectionProps) {
   const hasMultipleApps = (apps?.length ?? 0) >= 2;
   // The chip bar drives which app's iframe is shown. Default to primary
@@ -215,28 +214,15 @@ export default function TokenViewSection({
 
   return (
     <section className="flex flex-col">
-      {/* Preview mode banner — above everything. Gate accepts either a token-
-          scoped minidevIdeaId (legacy /coin/[id] path) or an explicit
-          goLiveHref (the /app/[appId] path, where minidevIdeaId is
-          deliberately undefined to suppress token-scoped polling). */}
-      {isOwner &&
-        buildStatus === "preview_ready" &&
-        (minidevIdeaId || goLiveHref) && (
-          <div className="flex items-center justify-between px-5 py-3 mb-3 rounded-2xl border border-primary/20 bg-primary/5">
-            <span className="text-sm font-medium text-foreground">
-              Preview mode{" "}
-              <span className="text-muted-foreground font-normal">
-                — using platform keys
-              </span>
-            </span>
-            <a
-              href={goLiveHref ?? `/coin/${contractAddress}/go-live`}
-              className="px-5 py-2 bg-foreground text-background text-sm font-semibold rounded-full hover:opacity-90 transition-opacity"
-            >
-              Go Live
-            </a>
-          </div>
-        )}
+      {/* Preview-mode banner removed 2026-05-15 — the "using platform keys /
+          Go Live" affordance moved into the Continue Building flow itself
+          (a notification dot on the Continue Building button + a dismissible
+          banner above the chat input → opens the always-on API keys side
+          panel). The banner here was easy to ignore because the user had
+          already left the chat context that produced it; pulling the
+          affordance into the place where the user is actually working
+          increases the chance they finish setup. See ContinueBuildingButton
+          and ChatPanel for the new placements. */}
       {/* Yellow "Building your app..." banner removed 2026-05 — the iframe
           area now renders its own loading state with the same info, so the
           double-render of "still building" was redundant noise. */}

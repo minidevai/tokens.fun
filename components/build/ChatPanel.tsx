@@ -2,9 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
-import { IoSend } from "react-icons/io5";
+import { IoSend, IoClose, IoKeyOutline, IoChevronForward } from "react-icons/io5";
 import { ImAttachment } from "react-icons/im";
-import { IoClose } from "react-icons/io5";
 import { FaCircleNotch } from "react-icons/fa";
 import type { ChatMessage } from "@/hooks/useMinidevChat";
 import MessageBubble from "./MessageBubble";
@@ -31,6 +30,9 @@ export default function ChatPanel({
   isPolling,
   isTerminal,
   onSend,
+  keysMissing = false,
+  keysGlow = false,
+  onOpenKeysPanel,
 }: {
   messages: ChatMessage[];
   isLoadingHistory: boolean;
@@ -43,6 +45,12 @@ export default function ChatPanel({
   isPolling: boolean;
   isTerminal: boolean;
   onSend: (text: string, attachments: string[]) => Promise<void>;
+  /** True when the app is in preview-mode (platform keys); creator hasn't added their own keys yet. */
+  keysMissing?: boolean;
+  /** Pulse/glow the banner to draw attention — set when a generation requires a NEW key the creator hasn't added yet. */
+  keysGlow?: boolean;
+  /** Click handler for the banner — parent renders the side-panel keys editor. Optional so the panel can be wired up in a follow-up PR without breaking this component. */
+  onOpenKeysPanel?: () => void;
 }) {
   const { getAccessToken } = usePrivy();
   const [draft, setDraft] = useState("");
@@ -52,7 +60,6 @@ export default function ChatPanel({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-
   // Auto-scroll to bottom on new messages or status changes.
   useEffect(() => {
     if (scrollRef.current) {
@@ -143,7 +150,39 @@ export default function ChatPanel({
           so overflow-y-auto silently does nothing once history grows tall. */}
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto p-4">
         {isLoadingHistory ? (
-          <p className="text-sm text-foreground/50">Loading conversation…</p>
+          // Skeleton chat bubbles — alternates left/right to suggest a real
+          // conversation shape. Subtle pulse + staggered widths so the eye
+          // reads it as "loading content" not "empty page". Pure CSS, no
+          // extra deps. Stops at 4 rows; if history is longer the real
+          // bubbles will fill in on top of the empty space below.
+          <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading conversation">
+            {[
+              { side: "right", width: "w-[55%]" },
+              { side: "left", width: "w-[78%]" },
+              { side: "right", width: "w-[42%]" },
+              { side: "left", width: "w-[68%]" },
+            ].map((row, i) => (
+              <div
+                key={i}
+                className={`flex ${row.side === "right" ? "justify-end" : "justify-start"}`}
+              >
+                <div
+                  className={`${row.width} max-w-[80%] rounded-2xl px-4 py-3 ${
+                    row.side === "right"
+                      ? "bg-foreground/[0.06]"
+                      : "bg-foreground/[0.04] border border-border/40"
+                  } animate-pulse`}
+                  style={{ animationDelay: `${i * 120}ms` }}
+                >
+                  <div className="h-2.5 rounded bg-foreground/10" />
+                  <div
+                    className="mt-2 h-2.5 rounded bg-foreground/10"
+                    style={{ width: i % 2 === 0 ? "70%" : "85%" }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : messages.length === 0 ? (
           <div className="text-center text-foreground/50 py-12">
             <p className="text-sm">Start the conversation.</p>
@@ -168,6 +207,44 @@ export default function ChatPanel({
           <div className="text-xs text-red-500 mt-2">{chatError}</div>
         ) : null}
       </div>
+
+      {/* "Set your API keys" banner — sits between the chat history and the
+          composer. Visible whenever `keysMissing` is true (app is running on
+          platform keys). Clicking opens the side-panel editor. The `keysGlow`
+          prop swaps to an alternate copy when the parent has detected that a
+          NEW required key was surfaced by the latest generation (e.g. "now
+          also add CryptoPanic" → CryptoPanic key missing → glow + new copy). */}
+      {keysMissing ? (
+        <button
+          type="button"
+          onClick={() => onOpenKeysPanel?.()}
+          aria-label="Open API keys editor"
+          className={`group mx-3 mb-2 mt-1 flex items-start gap-3 rounded-xl border border-amber-500/40 bg-gradient-to-br from-amber-500/[0.09] to-amber-500/[0.04] px-3 py-2.5 text-left shadow-sm shadow-amber-500/5 cursor-pointer transition-colors hover:bg-amber-500/[0.08] ${
+            keysGlow ? "ring-2 ring-amber-400/50 ring-offset-1 ring-offset-background" : ""
+          }`}
+        >
+          <span className="relative mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-amber-500/15 ring-1 ring-amber-500/20">
+            <IoKeyOutline className="text-amber-600 dark:text-amber-400 text-[15px]" />
+            {keysGlow ? (
+              <span className="absolute -right-0.5 -top-0.5 flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500 ring-2 ring-background" />
+              </span>
+            ) : null}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-semibold leading-tight text-foreground">
+              Set your API keys
+            </span>
+            <span className="mt-1 block text-[11px] leading-snug text-foreground/55">
+              {keysGlow
+                ? "A new service needs its own key — add it to keep your app running."
+                : "Currently using platform keys. Add yours to deploy under your own credentials."}
+            </span>
+          </span>
+          <IoChevronForward className="mt-1.5 flex-shrink-0 text-[13px] text-foreground/30 transition-all group-hover:translate-x-0.5 group-hover:text-amber-600 dark:group-hover:text-amber-400" />
+        </button>
+      ) : null}
 
       {/* Composer — flex-shrink-0 pins it at the bottom of the panel so a
           long history (or a tall multi-line draft) can't push it off-screen. */}

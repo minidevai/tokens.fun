@@ -88,15 +88,13 @@ export async function POST(
       { status: 409 },
     );
   }
-  if (app.isLive) {
-    return NextResponse.json(
-      {
-        error:
-          "This app is already live. To update keys, redeploy from the admin page.",
-      },
-      { status: 409 },
-    );
-  }
+  // The previous 409-on-already-live gate was removed 2026-05-15. The new
+  // always-on keys side-panel (in the Continue Building flow) needs to be
+  // able to UPDATE keys on apps that are already live — every save triggers
+  // a redeploy with the new keys, per the spec. The minidev-backend's
+  // /api/internal/go-live route is the source of truth for whether a given
+  // request is acceptable; we forward all valid creator-authorized requests
+  // and let the backend handle idempotency / redeploy logic.
 
   try {
     const res = await fetch(`${MINIDEV_API_URL}/api/internal/go-live`, {

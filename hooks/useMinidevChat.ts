@@ -66,16 +66,41 @@ export function useMinidevChat({ appId, sessionId, enabled = true }: UseMinidevC
     if (!enabled || !appId) return;
     if (!cancelledRef.current) setError(null);
     try {
-      const token = await getAccessToken();
+      // 401-on-first-call is a common Privy race: the cached access token is
+      // expired but Privy hasn't auto-refreshed yet (clock skew, key rotation,
+      // tab waking from sleep). Force-refresh once and retry before surfacing
+      // an error — the user just sees a brief loading state instead of a
+      // scary "HTTP 401" toast.
+      let token = await getAccessToken();
       if (cancelledRef.current) return;
       if (!token) return;
-      const res = await fetch(`/api/minidev/apps/${appId}/messages`, {
+      let res = await fetch(`/api/minidev/apps/${appId}/messages`, {
         headers: { authorization: `Bearer ${token}` },
         cache: "no-store",
       });
       if (cancelledRef.current) return;
+
+      if (res.status === 401) {
+        // Small backoff so Privy's internal refresh has a chance to land,
+        // then ask for a fresh token. getAccessToken() goes through the
+        // refresh path when the cached token is rejected upstream.
+        await new Promise((r) => setTimeout(r, 200));
+        if (cancelledRef.current) return;
+        token = await getAccessToken();
+        if (cancelledRef.current) return;
+        if (token) {
+          res = await fetch(`/api/minidev/apps/${appId}/messages`, {
+            headers: { authorization: `Bearer ${token}` },
+            cache: "no-store",
+          });
+          if (cancelledRef.current) return;
+        }
+      }
+
       if (!res.ok) {
         if (res.status === 404) setMessages([]);
+        else if (res.status === 401)
+          setError("Your session expired. Refresh the page to continue.");
         else setError(`Failed to load chat: HTTP ${res.status}`);
         return;
       }

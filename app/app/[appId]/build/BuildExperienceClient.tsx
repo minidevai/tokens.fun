@@ -11,6 +11,7 @@ import { useMinidevChat } from "@/hooks/useMinidevChat";
 import ChatPanel from "@/components/build/ChatPanel";
 import PreviewPanel from "@/components/build/PreviewPanel";
 import DownloadCodeButton from "@/components/build/DownloadCodeButton";
+import AppKeysSidePanel from "@/components/build/AppKeysSidePanel";
 
 /**
  * Top-level client wrapper for the build experience. Handles:
@@ -31,6 +32,9 @@ export type BuildExperienceClientProps = {
   creatorWallet: string;
   previewUrl: string | null;
   initialBuildStatus: string | null;
+  /** Minidev project id — used by the keys side panel to fetch required-keys
+   *  and by the follow-up key-diff detector that drives the glow signal. */
+  minidevProjectId: string;
 };
 
 function getOrCreateSessionId(appId: string): string {
@@ -56,14 +60,33 @@ export default function BuildExperienceClient({
   creatorWallet,
   previewUrl,
   initialBuildStatus,
+  minidevProjectId,
 }: BuildExperienceClientProps) {
   const router = useRouter();
-  const { ready, authenticated, user } = usePrivy();
+  const { ready, authenticated, user, getAccessToken } = usePrivy();
   const connectedWallet = user?.wallet?.address?.toLowerCase() ?? null;
 
   const [activeJobId, setActiveJobIdState] = useState<string | null>(null);
   const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
   const sessionId = useMemo(() => getOrCreateSessionId(appId), [appId]);
+
+  // Keys side panel state — opened from the chat banner OR (future) from
+  // the Continue Building button. Closed by default; we never auto-open.
+  const [isKeysPanelOpen, setIsKeysPanelOpen] = useState(false);
+
+  // Glow state for newly-surfaced required keys. The set holds envVarNames
+  // that appeared in /api/idea-status?projectId= after a terminal job but
+  // weren't in the previous snapshot. When non-empty, the chat banner
+  // pulses; the side panel highlights the matching fields with a "new"
+  // pill + amber ring. The set clears when the panel is opened (user has
+  // seen the signal) OR when a save succeeds (problem resolved).
+  const [glowingEnvVars, setGlowingEnvVars] = useState<Set<string>>(new Set());
+  const prevRequiredKeysRef = useRef<Set<string> | null>(null);
+
+  // Track whether we've ever seen this job complete, so we don't re-fire
+  // the key-diff check on every render. Same pattern as the chat reload
+  // ref above — keyed on job.id.
+  const keyDiffCheckedJobIdRef = useRef<string | null>(null);
 
   // Restore in-flight job on mount.
   useEffect(() => {
@@ -96,11 +119,17 @@ export default function BuildExperienceClient({
     previewUrl ||
     null;
 
+  // `buildStatus` feeds the live status chip and the preview overlay — it
+  // MUST only reflect an in-flight generation job, not the DB-level app
+  // lifecycle. Falling back to `initialBuildStatus` ("preview_ready" / "live")
+  // when no job is active was the cause of the perpetual "Working on it…"
+  // bubble: BuildStatusBubble saw a non-empty `status` it didn't recognize
+  // (not "processing"/"pending"/"failed" and not in TERMINAL_STATUSES) so it
+  // fell through to the generic fallback and stayed visible forever after
+  // the user navigated back to an already-built app. Drop the fallback —
+  // when there's no live job, the bubble should not render at all.
   const buildStatus =
-    job?.status ||
-    job?.result?.statusMessage ||
-    initialBuildStatus ||
-    null;
+    job?.status || job?.result?.statusMessage || null;
 
   // When a follow-up job lands terminal, the worker has just persisted the
   // AI summary to the chat history table. Pull a fresh copy so the panel
@@ -113,6 +142,97 @@ export default function BuildExperienceClient({
     lastReloadedJobIdRef.current = job.id;
     void chat.reload();
   }, [job?.id, isTerminal, chat]);
+
+  // (E) Detect NEW required API keys surfaced by the most recent
+  // generation and glow the banner + side-panel field for each one.
+  //
+  // Approach: fetch /api/idea-status after every terminal job and diff
+  // against the previously-known set of envVarName values. Names that
+  // appear NOW but weren't there before are "new" — the user just asked
+  // for a service that needs a key they haven't added yet. Frontend-only
+  // detection (no backend change required) — the price is one small
+  // network call per terminal job.
+  //
+  // The diff is intentionally insensitive to keys being REMOVED — a key
+  // disappearing from the required list isn't a glow-worthy event for
+  // the creator, just a no-op. Only additions glow.
+  useEffect(() => {
+    if (!job?.id || !isTerminal || !minidevProjectId) return;
+    if (keyDiffCheckedJobIdRef.current === job.id) return;
+    keyDiffCheckedJobIdRef.current = job.id;
+    let cancelled = false;
+    (async () => {
+      try {
+        const authToken = await getAccessToken();
+        const res = await fetch(
+          `/api/idea-status?projectId=${encodeURIComponent(minidevProjectId)}`,
+          { headers: authToken ? { Authorization: `Bearer ${authToken}` } : {} },
+        );
+        const data = await res.json();
+        if (cancelled) return;
+        const currentNames = new Set<string>(
+          (data.requiredKeys || []).map((k: { envVarName: string }) => k.envVarName),
+        );
+
+        if (prevRequiredKeysRef.current === null) {
+          // First-ever snapshot for this mount; we can't diff anything yet,
+          // just seed the baseline so the NEXT terminal job's diff is
+          // meaningful.
+          prevRequiredKeysRef.current = currentNames;
+          return;
+        }
+
+        const newKeys = Array.from(currentNames).filter(
+          (name) => !prevRequiredKeysRef.current?.has(name),
+        );
+        prevRequiredKeysRef.current = currentNames;
+
+        if (newKeys.length > 0) {
+          setGlowingEnvVars((prev) => {
+            const next = new Set(prev);
+            for (const k of newKeys) next.add(k);
+            return next;
+          });
+        }
+      } catch {
+        // Diff is best-effort; failure here just means no glow this round.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [job?.id, isTerminal, minidevProjectId, getAccessToken]);
+
+  // Seed prevRequiredKeysRef on first mount so the very first follow-up
+  // job after the panel opens can detect newly-added keys (vs treating
+  // the initial fetch as "all of these are new").
+  useEffect(() => {
+    if (prevRequiredKeysRef.current !== null || !minidevProjectId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const authToken = await getAccessToken();
+        const res = await fetch(
+          `/api/idea-status?projectId=${encodeURIComponent(minidevProjectId)}`,
+          { headers: authToken ? { Authorization: `Bearer ${authToken}` } : {} },
+        );
+        const data = await res.json();
+        if (cancelled) return;
+        const currentNames = new Set<string>(
+          (data.requiredKeys || []).map((k: { envVarName: string }) => k.envVarName),
+        );
+        if (prevRequiredKeysRef.current === null) {
+          prevRequiredKeysRef.current = currentNames;
+        }
+      } catch {
+        // best-effort seed; falls through to the per-job effect on the
+        // next terminal job
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [minidevProjectId, getAccessToken]);
 
   // ---- Auth states ----
   if (!ready) {
@@ -236,6 +356,26 @@ export default function BuildExperienceClient({
             isTerminal={isTerminal}
             jobProgress={job?.result?.progress ?? null}
             jobStatusMessage={job?.result?.statusMessage ?? null}
+            // keysMissing comes from the DB-persisted app build-status, NOT
+            // from the live `buildStatus` (which fluctuates during a fresh
+            // job's processing/completed cycle). `initialBuildStatus` is
+            // "preview_ready" when the app is running on platform keys; it
+            // stays that way until the creator saves their own keys and
+            // triggers a redeploy that flips the row to "live".
+            keysMissing={initialBuildStatus === "preview_ready"}
+            // keysGlow fires when the most recent generation surfaced one
+            // or more newly-required API keys the creator hasn't added
+            // yet — see the diff effect above. Clears when the user opens
+            // the panel (consumed the signal) or saves successfully.
+            keysGlow={glowingEnvVars.size > 0}
+            // Opens the side-panel keys editor. Clearing the glow on open
+            // is intentional: the user has now seen the call-to-action;
+            // they're either going to act on it or close the panel and
+            // the steady banner remains as the persistent reminder.
+            onOpenKeysPanel={() => {
+              setIsKeysPanelOpen(true);
+              setGlowingEnvVars(new Set());
+            }}
             onSend={async (text, attachments) => {
               // The build experience IS a follow-up surface — the project
               // is already deployed. Route through PATCH /generate (which
@@ -261,6 +401,31 @@ export default function BuildExperienceClient({
           />
         </section>
       </main>
+
+      {/* Keys side panel — slides in from the right when the chat banner
+          is clicked. Stays mounted but invisible when closed (so an
+          in-progress save isn't unmounted accidentally by the parent
+          re-rendering). The component handles its own open=false → no-op
+          render. */}
+      <AppKeysSidePanel
+        open={isKeysPanelOpen}
+        onClose={() => setIsKeysPanelOpen(false)}
+        tokenAddress={tokenAddress}
+        appId={appId}
+        minidevProjectId={minidevProjectId}
+        glowingEnvVars={glowingEnvVars}
+        onSaveSuccess={() => {
+          // Successful save → keys are no longer missing. Clear the glow
+          // set; the panel itself will show its own success state and the
+          // creator can dismiss it manually. The `initialBuildStatus` prop
+          // won't refresh on this page mount (it was read at server-render
+          // time), so the chat banner / Continue Building dot still show
+          // until next navigation. Acceptable for now; a follow-up could
+          // refresh the page or use router.refresh().
+          setGlowingEnvVars(new Set());
+          router.refresh();
+        }}
+      />
     </>
   );
 }

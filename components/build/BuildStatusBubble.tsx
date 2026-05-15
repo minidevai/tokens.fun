@@ -25,11 +25,23 @@ export default function BuildStatusBubble({
   error: string | null;
 }) {
   if (!status && !isPolling && !error) return null;
-  // Once a job has reached terminal success, hide the bubble entirely.
-  // The chat shows the AI's "ready" message; the persistent "Ready." pill
-  // adds noise without information. Failed/lookupFailed states still show
-  // because they communicate something the user needs to act on.
-  if (status === "completed" || status === "done") {
+  // Once the parent considers this job terminal AND it didn't fail, hide
+  // the bubble entirely. The chat already shows the AI's "ready" message;
+  // a persistent chip alongside it is noise.
+  //
+  // We trust the parent's `isTerminal` flag here rather than hardcoding
+  // a status-string match — the bug we just hit: when the backend writes
+  // a terminal status that ISN'T literally "completed" or "done" (e.g.
+  // a fresh statusMessage string flowing through `job.result.statusMessage`
+  // → `buildStatus`), the old `status === "completed" || "done"` check
+  // missed it and the bubble persisted forever with "Working on it…"
+  // showing AFTER the AI had already replied "Done!". `isTerminal` is
+  // computed upstream from useMinidevJob's TERMINAL_STATUSES set and
+  // reflects the canonical "job is over" state.
+  //
+  // Failed terminal states keep the bubble visible — the user needs to
+  // act on those. Same for lookupFailed (status null + error set).
+  if (isTerminal && status !== "failed" && !error) {
     return null;
   }
 
