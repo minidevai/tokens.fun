@@ -122,7 +122,7 @@ export default function ConnectWalletButton({
           >
             <button
               onClick={handleConnectClick}
-              className="hidden lg:block cursor-pointer"
+              className="hidden text-nowrap lg:block cursor-pointer"
             >
               Connect Wallet
             </button>

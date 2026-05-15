@@ -38,10 +38,15 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
 
   return (
     <nav className="sticky top-0 z-40 border-b border-border bg-background">
-      <div className="mx-auto w-full px-2 sm:px-4 lg:px-4">
-        <div className="flex h-16 items-center justify-between gap-3 lg:h-[12vh]">
-          <div className="flex min-w-0 items-center gap-2 lg:gap-3">
-            <div className="relative flex-shrink-0 select-none lg:mb-1.5">
+      <div className="mx-auto w-full px-2 sm:px-4">
+        {/* 
+          Main Desktop & Mobile Header 
+          The h-[12vh] now triggers at 1100px to match the desktop layout appearance.
+        */}
+        <div className="flex h-16 items-center justify-between gap-3 min-[1100px]:h-[12vh]">
+          {/* LEFT SECTION: Logo and Main Nav */}
+          <div className="flex min-w-0 items-center gap-2 min-[1100px]:gap-3">
+            <div className="relative flex-shrink-0 select-none min-[1100px]:mb-1.5">
               <Link href="/">
                 <div className="hidden cursor-pointer items-center gap-2 px-2 md:flex">
                   <Image
@@ -50,7 +55,7 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
                     height={32}
                     alt="Tokens.fun logo"
                     priority
-                    className="h-6 w-auto lg:h-8"
+                    className="h-6 w-auto min-[1100px]:h-8"
                   />
                 </div>
                 <div className="flex cursor-pointer items-center gap-2 px-1 md:hidden">
@@ -66,23 +71,38 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
               </Link>
             </div>
 
-            <div className="hidden items-center gap-2 lg:flex lg:gap-2.5">
-              <FoundersButton />
-              <ReferButton />
-              <AboutButton />
-              <SearchBar />
+            {/* Desktop Navigation Links - Hidden until 1100px */}
+            <div className="hidden items-center gap-2 min-[1100px]:flex min-[1100px]:gap-2.5">
+              <div className="flex-shrink-0">
+                <FoundersButton />
+              </div>
+              <div className="flex-shrink-0">
+                <ReferButton />
+              </div>
+              <div className="flex-shrink-0">
+                <AboutButton />
+              </div>
+              <div className="w-48 min-[1300px]:w-64 transition-all">
+                <SearchBar />
+              </div>
             </div>
           </div>
 
-          <div className="hidden flex-1 items-center justify-end gap-2 lg:flex lg:gap-2.5">
-            <BotButton />
+          {/* RIGHT SECTION: Action Buttons (Desktop) */}
+          <div className="hidden flex-1 items-center justify-end gap-2 min-[1100px]:flex min-[1100px]:gap-2.5">
+            <div className="flex-shrink-0">
+              <BotButton />
+            </div>
             <NavAuthControls authMode={authMode} />
             <BalanceChip />
-            <CreateButton />
+            <div className="flex-shrink-0">
+              <CreateButton />
+            </div>
             <NavConnectWalletButton authMode={authMode} />
           </div>
 
-          <div className="flex items-center gap-2 lg:hidden">
+          {/* MOBILE ACTIONS: Visible below 1100px */}
+          <div className="flex items-center gap-2 min-[1100px]:hidden">
             <BalanceChip />
             <CreateButton />
             <NavConnectWalletButton authMode={authMode} />
@@ -97,15 +117,17 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
         </div>
       </div>
 
+      {/* MOBILE MENU OVERLAY */}
       <div
-        className={`fixed inset-0 z-50 bg-black/40 backdrop-blur-sm transition-opacity duration-300 lg:hidden ${
+        className={`fixed inset-0 z-50 bg-black/40 backdrop-blur-sm transition-opacity duration-300 min-[1100px]:hidden ${
           isMenuOpen ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
         onClick={toggleMenu}
       />
 
+      {/* MOBILE SIDEBAR */}
       <div
-        className={`fixed right-0 top-0 z-50 h-full w-[100%] transform border-l bg-background shadow-2xl transition-transform duration-300 ease-in-out lg:hidden ${
+        className={`fixed right-0 top-0 z-50 h-full w-full transform border-l bg-background shadow-2xl transition-transform duration-300 ease-in-out min-[1100px]:hidden ${
           isMenuOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
@@ -125,7 +147,7 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
             </div>
           </div>
 
-          <div className="flex w-full flex-col items-center gap-3">
+          <div className="flex w-full flex-col items-center gap-6">
             <Link
               href="/"
               onClick={closeMenu}
@@ -133,19 +155,21 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
             >
               Tokens
             </Link>
-            <div onClick={closeMenu} className="flex justify-center">
+            <div onClick={closeMenu} className="flex justify-center w-full">
               <FoundersButton />
             </div>
-            <div onClick={closeMenu} className="flex justify-center">
+            <div onClick={closeMenu} className="flex justify-center w-full">
               <ReferButton />
             </div>
-            <div onClick={closeMenu} className="flex justify-center">
+            <div onClick={closeMenu} className="flex justify-center w-full">
               <AboutButton />
             </div>
-            <div onClick={closeMenu} className="flex justify-center">
+            <div onClick={closeMenu} className="flex justify-center w-full">
               <BotButton />
             </div>
-            <NavAuthControls authMode={authMode} mobile />
+            <div>
+              <NavAuthControls authMode={authMode} mobile />
+            </div>
           </div>
         </div>
       </div>

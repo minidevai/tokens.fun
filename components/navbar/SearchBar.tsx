@@ -88,7 +88,7 @@ export default function SearchBar() {
       {/* 1. MOBILE/TABLET UI (Stays the same) */}
       <div
         ref={containerRef}
-        className={`w-full mx-auto transition-all duration-200 lg:hidden ${
+        className={`w-full mx-auto transition-all duration-200 min-[1100px]:hidden ${
           isOpen ? "fixed inset-0 z-[100] bg-background" : "relative"
         }`}
       >
@@ -119,7 +119,7 @@ export default function SearchBar() {
       </div>
 
       {/* 2. DESKTOP UI (Dialog Trigger) */}
-      <div className="hidden lg:block relative w-full mx-auto">
+      <div className="hidden min-[1100px]:block relative w-full mx-auto">
         {/* Desktop Search Dialog */}
         <Dialog
           open={isOpen && window.innerWidth >= 1024}
@@ -132,7 +132,7 @@ export default function SearchBar() {
             >
               <Search className="w-5 h-5" />
             </div>
-            <div className="lg:hidden relative group">
+            <div className="min-[1100px]:hidden relative group">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-subtle-foreground group-focus-within:text-foreground transition-colors" />
               <input
                 type="text"
