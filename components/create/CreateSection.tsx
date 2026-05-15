@@ -2412,7 +2412,7 @@ export default function CreateSection({
                           </div>
                         )}
 
-                      {appType === "Build it for me" &&
+                      {/* {appType === "Build it for me" &&
                         buildMethod === "prompt" && (
                           <div className="p-5 bg-info-50 border border-info-100 rounded-2xl flex items-start gap-4 text-info-700">
                             <IoInformationCircle className="w-6 h-6 mt-0.5 shrink-0 text-info-500" />
@@ -2428,7 +2428,7 @@ export default function CreateSection({
                               </p>
                             </div>
                           </div>
-                        )}
+                        )} */}
                     </>
                   )}
                 </div>
@@ -2612,7 +2612,7 @@ export default function CreateSection({
                         </p>
                       </div>
 
-                      <div className="space-y-1.5">
+                      {/* <div className="space-y-1.5">
                         <FieldLabel label="App Revenue" />
                         <p className="text-xs text-muted-foreground mb-2">
                           Revenue splits for tokens launched within your
@@ -2648,7 +2648,7 @@ export default function CreateSection({
                           These splits apply to all tokens launched within your
                           launchpad.
                         </p>
-                      </div>
+                      </div> */}
                     </>
                   ) : (
                     <div className="space-y-4">
