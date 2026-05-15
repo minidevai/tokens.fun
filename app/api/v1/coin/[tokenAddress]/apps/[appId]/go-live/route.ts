@@ -48,11 +48,76 @@ export async function POST(
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  if (!body.apiKeys || typeof body.apiKeys !== "object") {
+  if (!body.apiKeys || typeof body.apiKeys !== "object" || Array.isArray(body.apiKeys)) {
     return NextResponse.json(
       { error: "apiKeys object required" },
       { status: 400 },
     );
+  }
+
+  // Validate every key in the apiKeys map. Without this a creator can
+  // submit env var names that collide with platform secrets (e.g.
+  // INTERNAL_API_KEY, DATABASE_URL, SUPABASE_SERVICE_ROLE_KEY) and have
+  // them spread-merged into the deployed app's environment, overwriting
+  // values the backend relies on. The backend has its own defense-in-depth
+  // check, but the financial-product rule per CLAUDE.md is "never trust
+  // the client" — validate at every server boundary.
+  //
+  // Rules:
+  //  - name must match SCREAMING_SNAKE_CASE starting with a letter
+  //  - name must not collide with a denylist of platform-reserved keys
+  //  - value must be a non-empty string, capped at 8 KB
+  //  - at most 50 keys (defense against pathological payloads)
+  const KEY_NAME_RE = /^[A-Z][A-Z0-9_]*$/;
+  const RESERVED_KEY_NAMES = new Set([
+    "INTERNAL_API_KEY",
+    "MINIDEV_INTERNAL_API_KEY",
+    "DATABASE_URL",
+    "DIRECT_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_DB_PASSWORD",
+    "VERCEL_TOKEN",
+    "VERCEL_API_TOKEN",
+    "CRON_SECRET",
+    "PINATA_JWT",
+    "CLOUDINARY_API_SECRET",
+    "PRIVY_APP_SECRET",
+    "ENCRYPTION_KEY",
+  ]);
+  const MAX_VALUE_BYTES = 8 * 1024;
+  const MAX_KEY_COUNT = 50;
+  const entries = Object.entries(body.apiKeys);
+  if (entries.length > MAX_KEY_COUNT) {
+    return NextResponse.json(
+      { error: `Too many keys (max ${MAX_KEY_COUNT})` },
+      { status: 400 },
+    );
+  }
+  for (const [key, value] of entries) {
+    if (!KEY_NAME_RE.test(key)) {
+      return NextResponse.json(
+        { error: `Invalid env var name: ${key}. Must match /^[A-Z][A-Z0-9_]*$/` },
+        { status: 400 },
+      );
+    }
+    if (RESERVED_KEY_NAMES.has(key)) {
+      return NextResponse.json(
+        { error: `${key} is a platform-reserved env var and cannot be set` },
+        { status: 400 },
+      );
+    }
+    if (typeof value !== "string" || value.length === 0) {
+      return NextResponse.json(
+        { error: `Value for ${key} must be a non-empty string` },
+        { status: 400 },
+      );
+    }
+    if (Buffer.byteLength(value, "utf8") > MAX_VALUE_BYTES) {
+      return NextResponse.json(
+        { error: `Value for ${key} exceeds ${MAX_VALUE_BYTES} bytes` },
+        { status: 400 },
+      );
+    }
   }
 
   // Load the app. Must belong to this token, must be minidev-source, and

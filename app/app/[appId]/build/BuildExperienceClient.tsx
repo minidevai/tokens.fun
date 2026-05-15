@@ -74,6 +74,17 @@ export default function BuildExperienceClient({
   // the Continue Building button. Closed by default; we never auto-open.
   const [isKeysPanelOpen, setIsKeysPanelOpen] = useState(false);
 
+  // `keysMissing` is normally derived from `initialBuildStatus` (the
+  // server-rendered DB enum). After a successful save the backend flips
+  // is_live=true and the DB enum follows, but the webhook → DB update can
+  // lag the redeploy by 60-90s. Without this local override, the chat
+  // banner would briefly re-appear after the panel's success screen closes,
+  // because the server prop is still "preview_ready". Set this true when
+  // the side-panel reports a save succeeded; once true it sticks for the
+  // mount lifetime (router.refresh() reloads the page, which resets it
+  // alongside the now-updated initialBuildStatus).
+  const [hasSavedKeys, setHasSavedKeys] = useState(false);
+
   // Glow state for newly-surfaced required keys. The set holds envVarNames
   // that appeared in /api/idea-status?projectId= after a terminal job but
   // weren't in the previous snapshot. When non-empty, the chat banner
@@ -362,7 +373,13 @@ export default function BuildExperienceClient({
             // "preview_ready" when the app is running on platform keys; it
             // stays that way until the creator saves their own keys and
             // triggers a redeploy that flips the row to "live".
-            keysMissing={initialBuildStatus === "preview_ready"}
+            //
+            // We also AND with `!hasSavedKeys` so the banner disappears
+            // immediately after a successful save, even though the backend
+            // webhook hasn't yet flipped the DB enum to "live" (the redeploy
+            // → webhook → DB lag is 60-90s). Without this, the chat banner
+            // briefly reappears once the side-panel success screen closes.
+            keysMissing={initialBuildStatus === "preview_ready" && !hasSavedKeys}
             // keysGlow fires when the most recent generation surfaced one
             // or more newly-required API keys the creator hasn't added
             // yet — see the diff effect above. Clears when the user opens
@@ -416,13 +433,14 @@ export default function BuildExperienceClient({
         glowingEnvVars={glowingEnvVars}
         onSaveSuccess={() => {
           // Successful save → keys are no longer missing. Clear the glow
-          // set; the panel itself will show its own success state and the
-          // creator can dismiss it manually. The `initialBuildStatus` prop
-          // won't refresh on this page mount (it was read at server-render
-          // time), so the chat banner / Continue Building dot still show
-          // until next navigation. Acceptable for now; a follow-up could
-          // refresh the page or use router.refresh().
+          // set and flip the local hasSavedKeys flag so the chat banner +
+          // Continue Building dot drop out immediately (without waiting for
+          // the backend webhook to flip the DB enum, which can take 60-90s
+          // after the redeploy completes). The router.refresh() below pulls
+          // a fresh server payload so initialBuildStatus also updates once
+          // the DB does catch up.
           setGlowingEnvVars(new Set());
+          setHasSavedKeys(true);
           router.refresh();
         }}
       />
