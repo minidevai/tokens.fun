@@ -35,11 +35,63 @@ export async function GET(request: Request) {
 
   // This stays null if we don't pass it, triggering the conditional render below
   const revenue = getParam("revenue");
-  const imageUrl = getParam("image");
+  const rawImageUrl = getParam("image");
 
-  const [boldFont, bgDataUrl] = await Promise.all([
+  // Pre-fetch + validate the user-supplied image. Satori's image decoder returns
+  // undefined for unreachable URLs or non-image content (Pinata gateway slow/down,
+  // HTML error pages, unsupported formats), which then throws "b is not iterable"
+  // inside the streaming response and surfaces as "failed to pipe response".
+  // Converting to a same-origin data URL keeps satori out of the network entirely.
+  //
+  // SSRF hardening: only allow https on an explicit image-host allowlist (Pinata,
+  // Cloudinary, common IPFS gateways). This endpoint is reachable to anyone and
+  // the `image` param flows here from links/crawlers, so unrestricted fetch would
+  // let an attacker probe Railway-internal services or cloud metadata endpoints.
+  const ALLOWED_IMAGE_HOSTS = /^([a-z0-9-]+\.)?(pinata\.cloud|mypinata\.cloud|cloudinary\.com|ipfs\.io|nftstorage\.link|w3s\.link|dweb\.link)$/i;
+  const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+  async function safeImageDataUrl(url: string | null): Promise<string | null> {
+    if (!url) return null;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "https:") return null;
+      if (!ALLOWED_IMAGE_HOSTS.test(parsed.hostname)) return null;
+      const res = await fetch(parsed.toString(), {
+        signal: AbortSignal.timeout(3000),
+        redirect: "error", // upstream allowlisted hosts shouldn't redirect off-host
+      });
+      if (!res.ok || !res.body) return null;
+      const ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (!/^image\/(png|jpe?g|webp|gif)/.test(ct)) return null;
+      const declaredLen = Number(res.headers.get("content-length"));
+      if (Number.isFinite(declaredLen) && declaredLen > MAX_IMAGE_BYTES) return null;
+      // Stream-read with a hard cap so a missing/lying content-length cannot
+      // exhaust memory before the post-read size check.
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        total += value.byteLength;
+        if (total > MAX_IMAGE_BYTES) {
+          await reader.cancel();
+          return null;
+        }
+        chunks.push(value);
+      }
+      if (total === 0) return null;
+      const buf = Buffer.concat(chunks.map((c) => Buffer.from(c)), total);
+      return `data:${ct.split(";")[0]};base64,${buf.toString("base64")}`;
+    } catch {
+      return null;
+    }
+  }
+
+  const [boldFont, bgDataUrl, imageUrl] = await Promise.all([
     fontPromise,
     bgImagePromise,
+    safeImageDataUrl(rawImageUrl),
   ]);
 
   const isNegative = change.includes("-");
