@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { Sparkles, Gift } from "lucide-react";
 import { useEarnKit } from "@/hooks/useEarnKit";
 import { Button } from "@/components/ui/button";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useQueryClient } from "@tanstack/react-query";
-import type { SplitsPaymentConfig, TopUpOption } from "earnkit-sdk";
+import { EarnKitApiError, type SplitsPaymentConfig, type TopUpOption } from "earnkit-sdk";
 import { toast } from "react-hot-toast";
 import { logger } from "@/lib/logger";
 import { createPublicClient, parseAbi, encodeFunctionData, http } from "viem";
@@ -120,6 +120,8 @@ export default function BalanceChip() {
   const [loadingOptions, setLoadingOptions] = useState(false);
   const [processingOption, setProcessingOption] = useState<string | null>(null);
   const [selectedPayment, setSelectedPayment] = useState<PaymentType>("eth");
+  const [redeemCode, setRedeemCode] = useState("");
+  const [redeeming, setRedeeming] = useState(false);
 
   const { ready, authenticated } = usePrivy();
   const { wallets } = useWallets();
@@ -376,6 +378,39 @@ export default function BalanceChip() {
     }
   };
 
+  const handleRedeem = async () => {
+    if (!earnKit || !walletAddress) return;
+    const code = redeemCode.trim().toUpperCase();
+    if (!code) {
+      toast.error("Enter a code");
+      return;
+    }
+    setRedeeming(true);
+    const redeemToast = toast.loading("Redeeming code...");
+    try {
+      const result = await earnKit.redeemGiftCode({ code, walletAddress });
+      const newCredits = formatCredits(result.balance.credits);
+      toast.success(
+        `+${result.creditsAdded.toLocaleString()} credits added — balance: ${newCredits}`,
+        { id: redeemToast },
+      );
+      setRedeemCode("");
+      queryClient.invalidateQueries({ queryKey: ["balance"] });
+      refetchBalance();
+    } catch (error) {
+      logger.error("Redeem gift code error:", error);
+      const message =
+        error instanceof EarnKitApiError
+          ? extractApiErrorMessage(error) ?? error.message
+          : error instanceof Error
+            ? error.message
+            : "Failed to redeem code";
+      toast.error(message, { id: redeemToast });
+    } finally {
+      setRedeeming(false);
+    }
+  };
+
   const credits = earnKit && earnKitAddress ? (balance?.credits ?? "0") : "0";
   const display = isBalanceLoading ? "..." : credits;
   const compactDisplay = formatCredits(display);
@@ -513,6 +548,45 @@ export default function BalanceChip() {
                     </p>
                   ) : null}
                 </div>
+
+                <div className="rounded-2xl border border-border bg-card px-4 py-3.5">
+                  <div className="flex items-center gap-2 mb-2.5">
+                    <Gift className="h-3.5 w-3.5 text-foreground/70" />
+                    <p className="text-xs font-semibold text-foreground">
+                      Have an invite code?
+                    </p>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={redeemCode}
+                      onChange={(e) =>
+                        setRedeemCode(e.target.value.toUpperCase())
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !redeeming) {
+                          e.preventDefault();
+                          handleRedeem();
+                        }
+                      }}
+                      placeholder="EK-XXXX-XXXX-XXXX"
+                      maxLength={32}
+                      disabled={redeeming}
+                      spellCheck={false}
+                      autoCapitalize="characters"
+                      autoCorrect="off"
+                      className="flex-1 min-w-0 h-9 px-3 rounded-full border border-border bg-background text-xs font-mono text-foreground placeholder:text-foreground/30 focus:outline-none focus:border-foreground/40 disabled:opacity-50"
+                    />
+                    <Button
+                      onClick={handleRedeem}
+                      disabled={redeeming || !redeemCode.trim()}
+                      size="sm"
+                      className="h-9 px-5 rounded-full text-xs font-semibold shrink-0"
+                    >
+                      {redeeming ? "Redeeming..." : "Redeem"}
+                    </Button>
+                  </div>
+                </div>
               </>
             ) : (
               <div className="rounded-2xl border border-border bg-secondary/20 px-6 py-8 text-center">
@@ -534,4 +608,16 @@ function formatCredits(value: string) {
   return numeric.toLocaleString("en-US", {
     maximumFractionDigits: numeric % 1 === 0 ? 0 : 2,
   });
+}
+
+// EarnKitApiError.message is the HTTP status line; the actionable text
+// lives in responseBody.error (or .message). Surface that to the toast.
+function extractApiErrorMessage(error: EarnKitApiError): string | null {
+  const body = error.responseBody;
+  if (body && typeof body === "object") {
+    const obj = body as Record<string, unknown>;
+    if (typeof obj.error === "string") return obj.error;
+    if (typeof obj.message === "string") return obj.message;
+  }
+  return null;
 }
