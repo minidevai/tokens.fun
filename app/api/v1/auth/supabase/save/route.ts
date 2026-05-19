@@ -89,3 +89,47 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+/**
+ * DELETE /api/v1/auth/supabase/save
+ *
+ * Remove the caller's Supabase OAuth connection so they can reconnect a
+ * different org/account. Per-wallet — every future app the caller builds
+ * will land on the "Connect Supabase" empty state again until they
+ * re-authorize.
+ */
+export async function DELETE(request: NextRequest) {
+  const authHeader = request.headers.get("authorization");
+  const privyUser = await verifyPrivyToken(authHeader);
+  if (!privyUser?.walletAddress) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const res = await fetch(
+      `${MINIDEV_API_URL}/api/internal/save-supabase-connection`,
+      {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+          "x-internal-api-key": MINIDEV_API_KEY,
+        },
+        body: JSON.stringify({
+          userId: `wallet_${privyUser.walletAddress.toLowerCase()}`,
+        }),
+      },
+    );
+    const data = await res.json().catch(() => ({}));
+    return NextResponse.json(data, { status: res.ok ? 200 : res.status });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Failed to disconnect Supabase",
+      },
+      { status: 502 },
+    );
+  }
+}
