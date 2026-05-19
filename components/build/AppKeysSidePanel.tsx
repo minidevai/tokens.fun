@@ -178,6 +178,43 @@ export default function AppKeysSidePanel({
     };
   }, [open, tokenAddress, getAccessToken]);
 
+  // Disconnect the current Supabase connection so the user can reconnect
+  // a different org/account. Per-wallet: this clears it for every future
+  // app the creator builds. Does NOT delete previously-provisioned
+  // Supabase projects (those stay tied to the apps they were created for).
+  const [supabaseDisconnecting, setSupabaseDisconnecting] = useState(false);
+  async function disconnectSupabase() {
+    if (supabaseDisconnecting) return;
+    if (!window.confirm(
+      "Disconnect Supabase? Every future app you build will need a Supabase connection to auto-provision a database. Existing app databases are NOT affected."
+    )) {
+      return;
+    }
+    setSupabaseDisconnecting(true);
+    setError(null);
+    try {
+      const authToken = await getAccessToken();
+      if (!authToken) {
+        setError("Not signed in.");
+        return;
+      }
+      const res = await fetch("/api/v1/auth/supabase/save", {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || "Failed to disconnect Supabase.");
+        return;
+      }
+      setSupabaseConnected(false);
+    } catch {
+      setError("Failed to disconnect Supabase.");
+    } finally {
+      setSupabaseDisconnecting(false);
+    }
+  }
+
   // Kick off the Supabase OAuth flow. Stores the PKCE code-verifier + a
   // return URL so the callback handler in BuildExperienceClient can finish
   // the exchange and re-open this panel.
@@ -403,7 +440,22 @@ export default function AppKeysSidePanel({
                 <div className="rounded-2xl border border-green-500/30 bg-green-500/5 p-3 flex items-center gap-2 text-xs">
                   <FaCheckCircle className="w-4 h-4 text-green-500 flex-shrink-0" />
                   <span className="text-foreground">Supabase connected.</span>
-                  <span className="text-muted-foreground">A project will be provisioned on next redeploy if needed.</span>
+                  <span className="text-muted-foreground flex-1">
+                    Future apps will auto-provision a project on first
+                    deploy if needed.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={disconnectSupabase}
+                    disabled={
+                      supabaseDisconnecting ||
+                      phase === "saving" ||
+                      phase === "redeploying"
+                    }
+                    className="text-[11px] font-medium text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
+                  >
+                    {supabaseDisconnecting ? "Disconnecting…" : "Disconnect"}
+                  </button>
                 </div>
               ) : null}
 
