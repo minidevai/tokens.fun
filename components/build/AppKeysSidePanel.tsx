@@ -437,25 +437,28 @@ export default function AppKeysSidePanel({
                   </button>
                 </div>
               ) : supabaseConnected === true ? (
-                <div className="rounded-2xl border border-green-500/30 bg-green-500/5 p-3 flex items-center gap-2 text-xs">
-                  <FaCheckCircle className="w-4 h-4 text-green-500 flex-shrink-0" />
-                  <span className="text-foreground">Supabase connected.</span>
-                  <span className="text-muted-foreground flex-1">
-                    Future apps will auto-provision a project on first
-                    deploy if needed.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={disconnectSupabase}
-                    disabled={
-                      supabaseDisconnecting ||
-                      phase === "saving" ||
-                      phase === "redeploying"
-                    }
-                    className="text-[11px] font-medium text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
-                  >
-                    {supabaseDisconnecting ? "Disconnecting…" : "Disconnect"}
-                  </button>
+                <div className="rounded-2xl border border-green-500/30 bg-green-500/5 px-3.5 py-3">
+                  <div className="flex items-center gap-2">
+                    <FaCheckCircle className="w-4 h-4 text-green-500 flex-shrink-0" />
+                    <span className="text-xs font-semibold text-foreground flex-1">
+                      Supabase connected
+                    </span>
+                    <button
+                      type="button"
+                      onClick={disconnectSupabase}
+                      disabled={
+                        supabaseDisconnecting ||
+                        phase === "saving" ||
+                        phase === "redeploying"
+                      }
+                      className="text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex-shrink-0"
+                    >
+                      {supabaseDisconnecting ? "Disconnecting…" : "Disconnect"}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1 ml-6 leading-snug">
+                    Future apps will auto-provision a database on first deploy.
+                  </p>
                 </div>
               ) : null}
 
