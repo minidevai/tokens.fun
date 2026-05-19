@@ -115,25 +115,63 @@ export default function BuildExperienceClient({
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/auth/supabase/callback", {
+        // Step 1: exchange the OAuth code for tokens (legacy callback —
+        // returns tokens to the client, does NOT persist server-side).
+        const exchangeRes = await fetch("/api/auth/supabase/callback", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ code, state, codeVerifier }),
         });
         if (cancelled) return;
-        // Regardless of success/failure, strip the OAuth params from the URL
-        // so a refresh doesn't re-attempt the exchange.
+        const exchangeData = await exchangeRes.json().catch(() => ({}));
+
+        // Strip the OAuth params from the URL regardless of outcome so a
+        // refresh doesn't re-attempt the exchange (the code is one-shot).
         const url = new URL(window.location.href);
         url.searchParams.delete("supabase_code");
         url.searchParams.delete("supabase_state");
         url.searchParams.delete("keys");
         window.history.replaceState({}, "", url.toString());
-        // Re-open the panel so the user lands back where they were.
-        setIsKeysPanelOpen(true);
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          console.warn("[supabase-callback] exchange failed:", data);
+
+        if (!exchangeRes.ok) {
+          console.warn("[supabase-callback] exchange failed:", exchangeData);
+          setIsKeysPanelOpen(true);
+          return;
         }
+
+        // Step 2: persist the connection to the minidev-backend so the next
+        // supabase-status check returns connected:true (and so future apps
+        // by this same wallet skip the OAuth entirely). Without this, the
+        // panel re-opens still showing "Connect Supabase".
+        try {
+          const authToken = await getAccessToken();
+          if (authToken) {
+            const persistRes = await fetch("/api/v1/auth/supabase/save", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${authToken}`,
+              },
+              body: JSON.stringify({
+                accessToken: exchangeData.accessToken,
+                refreshToken: exchangeData.refreshToken,
+                expiresIn: exchangeData.expiresIn,
+                organization: exchangeData.organization ?? null,
+              }),
+            });
+            if (!persistRes.ok) {
+              const errData = await persistRes.json().catch(() => ({}));
+              console.warn("[supabase-callback] persist failed:", errData);
+            }
+          }
+        } catch (persistErr) {
+          console.warn("[supabase-callback] persist threw:", persistErr);
+        }
+
+        if (cancelled) return;
+        // Re-open the panel so the user lands back where they were; the
+        // status useEffect inside the panel will now see connected:true.
+        setIsKeysPanelOpen(true);
       } catch (err) {
         console.warn("[supabase-callback] exchange threw:", err);
       }
