@@ -94,6 +94,56 @@ export default function BuildExperienceClient({
   const [glowingEnvVars, setGlowingEnvVars] = useState<Set<string>>(new Set());
   const prevRequiredKeysRef = useRef<Set<string> | null>(null);
 
+  // Supabase OAuth callback handler. When the user clicks "Connect Supabase"
+  // in the keys side panel, we redirect them through Supabase's PKCE OAuth
+  // flow. On return, Supabase appends ?supabase_code=...&supabase_state=...
+  // to the URL. The panel-side code stashed the PKCE code_verifier in
+  // localStorage; we exchange it here and re-open the panel so the creator
+  // lands back where they left off with the green "Connected" indicator.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("supabase_code");
+    const state = params.get("supabase_state");
+    if (!code || !state) return;
+
+    const cvKey = `crystals_supabase_cv_${tokenAddress}`;
+    const codeVerifier = localStorage.getItem(cvKey);
+    if (!codeVerifier) return;
+    localStorage.removeItem(cvKey);
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/auth/supabase/callback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code, state, codeVerifier }),
+        });
+        if (cancelled) return;
+        // Regardless of success/failure, strip the OAuth params from the URL
+        // so a refresh doesn't re-attempt the exchange.
+        const url = new URL(window.location.href);
+        url.searchParams.delete("supabase_code");
+        url.searchParams.delete("supabase_state");
+        url.searchParams.delete("keys");
+        window.history.replaceState({}, "", url.toString());
+        // Re-open the panel so the user lands back where they were.
+        setIsKeysPanelOpen(true);
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          console.warn("[supabase-callback] exchange failed:", data);
+        }
+      } catch (err) {
+        console.warn("[supabase-callback] exchange threw:", err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tokenAddress]);
+
   // Track whether we've ever seen this job complete, so we don't re-fire
   // the key-diff check on every render. Same pattern as the chat reload
   // ref above — keyed on job.id.
