@@ -68,17 +68,15 @@ export function useEarnKit(): UseEarnKitResult {
     earnKit && walletAddress && ready && authenticated,
   );
 
+  const normalizedAddress = walletAddress?.toLowerCase();
+
   const { data, isLoading, refetch } = useQuery<UserBalance>({
-    queryKey: ["earnkit-balance", walletAddress],
+    queryKey: ["earnkit-balance", normalizedAddress],
     queryFn: async () => {
-      if (!earnKit || !walletAddress) {
+      if (!earnKit || !normalizedAddress) {
         throw new Error("EarnKit or wallet not available");
       }
-      // EarnKit's getBalance is case-sensitive on wallet address. Privy's
-      // useWallets() returns the EIP-55 checksum form, which is what
-      // EarnKit indexes by, so we pass it through verbatim. (Lowercasing
-      // here would silently return 0 for accounts funded via the UI.)
-      return earnKit.getBalance({ walletAddress });
+      return earnKit.getBalance({ walletAddress: normalizedAddress });
     },
     enabled,
     placeholderData: { eth: "0", credits: "0" },

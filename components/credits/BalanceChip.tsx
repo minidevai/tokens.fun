@@ -308,7 +308,7 @@ export default function BalanceChip() {
               `Top-up successful! +${intent.creditsToTopUp} credits`,
               { id: txToast },
             );
-            queryClient.invalidateQueries({ queryKey: ["balance"] });
+            queryClient.invalidateQueries({ queryKey: ["earnkit-balance"] });
             refetchBalance();
             setIsOpen(false);
           },
@@ -358,7 +358,7 @@ export default function BalanceChip() {
         initialBalance: currentBalance,
         onConfirmation: () => {
           toast.success("Top-up successful! Balance updated.", { id: txToast });
-          queryClient.invalidateQueries({ queryKey: ["balance"] });
+          queryClient.invalidateQueries({ queryKey: ["earnkit-balance"] });
           refetchBalance();
           setIsOpen(false);
         },
@@ -395,7 +395,7 @@ export default function BalanceChip() {
         { id: redeemToast },
       );
       setRedeemCode("");
-      queryClient.invalidateQueries({ queryKey: ["balance"] });
+      queryClient.invalidateQueries({ queryKey: ["earnkit-balance"] });
       refetchBalance();
     } catch (error) {
       logger.error("Redeem gift code error:", error);
