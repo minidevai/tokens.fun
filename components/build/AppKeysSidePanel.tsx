@@ -75,6 +75,16 @@ export default function AppKeysSidePanel({
   );
   const [error, setError] = useState<string | null>(null);
 
+  // Supabase connection state. Auto-provisioning at deploy time requires the
+  // creator's Supabase OAuth connection on their wallet (per-wallet, not
+  // per-project). Without it the backend can't spin up a Supabase project →
+  // any deployed app that needs DB will fail at the keys → redeploy step.
+  // This block surfaces the Connect button inline so creators don't have to
+  // hunt for it under the legacy /coin/[id]/go-live page.
+  const [supabaseConnected, setSupabaseConnected] = useState<boolean | null>(null);
+  const [supabaseConnecting, setSupabaseConnecting] = useState(false);
+  const SUPABASE_CV_KEY = `crystals_supabase_cv_${tokenAddress}`;
+
   // Close on Esc — only when the panel is open, so we don't intercept Esc
   // from other components when the panel is hidden.
   useEffect(() => {
@@ -136,6 +146,64 @@ export default function AppKeysSidePanel({
       cancelled = true;
     };
   }, [open, minidevProjectId, getAccessToken]);
+
+  // Check whether the user's wallet has Supabase OAuth connected. Reuses
+  // the legacy /coin/[tokenAddress]/go-live/supabase-status endpoint — same
+  // per-wallet check, just exposed through a different surface here. Runs
+  // every time the panel opens so the indicator reflects post-OAuth state
+  // when the user comes back from a connect redirect.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const authToken = await getAccessToken();
+        if (!authToken) return;
+        const res = await fetch(
+          `/api/v1/coin/${tokenAddress}/go-live/supabase-status`,
+          { headers: { Authorization: `Bearer ${authToken}` } },
+        );
+        if (!res.ok) {
+          if (!cancelled) setSupabaseConnected(false);
+          return;
+        }
+        const data = await res.json();
+        if (!cancelled) setSupabaseConnected(!!data.connected);
+      } catch {
+        if (!cancelled) setSupabaseConnected(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, tokenAddress, getAccessToken]);
+
+  // Kick off the Supabase OAuth flow. Stores the PKCE code-verifier + a
+  // return URL so the callback handler in BuildExperienceClient can finish
+  // the exchange and re-open this panel.
+  async function connectSupabase() {
+    if (supabaseConnecting) return;
+    setSupabaseConnecting(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/supabase");
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to initiate Supabase connection.");
+        setSupabaseConnecting(false);
+        return;
+      }
+      localStorage.setItem(SUPABASE_CV_KEY, data.codeVerifier);
+      localStorage.setItem(
+        "supabase_return_url",
+        `/app/${appId}/build?keys=open`,
+      );
+      window.location.href = data.authorizationUrl;
+    } catch {
+      setError("Failed to initiate Supabase connection.");
+      setSupabaseConnecting(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -300,6 +368,45 @@ export default function AppKeysSidePanel({
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Supabase connection block. Auto-provisioning fails silently
+                  with "Failed to provision Supabase project" if the wallet
+                  hasn't OAuth-connected Supabase, so we surface the connect
+                  CTA right here above the API-keys form. */}
+              {supabaseConnected === false ? (
+                <div className="rounded-2xl border border-amber-500/40 bg-amber-500/5 p-4 space-y-3">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">
+                      Connect Supabase
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Required to spin up a database for this app. We'll
+                      auto-provision a fresh Supabase project under your org
+                      on the next redeploy.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={connectSupabase}
+                    disabled={supabaseConnecting || phase === "saving" || phase === "redeploying"}
+                    className="w-full px-4 py-2.5 rounded-lg bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    {supabaseConnecting ? (
+                      <>
+                        <FaCircleNotch className="animate-spin" /> Redirecting…
+                      </>
+                    ) : (
+                      "Connect Supabase →"
+                    )}
+                  </button>
+                </div>
+              ) : supabaseConnected === true ? (
+                <div className="rounded-2xl border border-green-500/30 bg-green-500/5 p-3 flex items-center gap-2 text-xs">
+                  <FaCheckCircle className="w-4 h-4 text-green-500 flex-shrink-0" />
+                  <span className="text-foreground">Supabase connected.</span>
+                  <span className="text-muted-foreground">A project will be provisioned on next redeploy if needed.</span>
+                </div>
+              ) : null}
+
               {requiredKeys.length === 0 ? (
                 <div className="rounded-2xl border border-border bg-background p-4 text-sm text-muted-foreground">
                   This app doesn't require any external API keys yet.
