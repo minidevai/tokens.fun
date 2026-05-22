@@ -5,7 +5,6 @@ import { Sparkles, Gift } from "lucide-react";
 import { useEarnKit } from "@/hooks/useEarnKit";
 import { Button } from "@/components/ui/button";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
-import { useQueryClient } from "@tanstack/react-query";
 import { EarnKitApiError, type SplitsPaymentConfig, type TopUpOption } from "earnkit-sdk";
 import { toast } from "react-hot-toast";
 import { logger } from "@/lib/logger";
@@ -125,7 +124,6 @@ export default function BalanceChip() {
 
   const { ready, authenticated } = usePrivy();
   const { wallets } = useWallets();
-  const queryClient = useQueryClient();
   const walletAddress = wallets[0]?.address;
 
   useEffect(() => {
@@ -308,7 +306,6 @@ export default function BalanceChip() {
               `Top-up successful! +${intent.creditsToTopUp} credits`,
               { id: txToast },
             );
-            queryClient.invalidateQueries({ queryKey: ["earnkit-balance"] });
             refetchBalance();
             setIsOpen(false);
           },
@@ -358,7 +355,6 @@ export default function BalanceChip() {
         initialBalance: currentBalance,
         onConfirmation: () => {
           toast.success("Top-up successful! Balance updated.", { id: txToast });
-          queryClient.invalidateQueries({ queryKey: ["earnkit-balance"] });
           refetchBalance();
           setIsOpen(false);
         },
@@ -395,7 +391,6 @@ export default function BalanceChip() {
         { id: redeemToast },
       );
       setRedeemCode("");
-      queryClient.invalidateQueries({ queryKey: ["earnkit-balance"] });
       refetchBalance();
     } catch (error) {
       logger.error("Redeem gift code error:", error);

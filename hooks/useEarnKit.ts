@@ -80,8 +80,8 @@ export function useEarnKit(): UseEarnKitResult {
     },
     enabled,
     placeholderData: { eth: "0", credits: "0" },
-    staleTime: 1000 * 30, // 30s
-    refetchInterval: 1000 * 60, // 1min
+    staleTime: 0,
+    refetchInterval: 1000 * 15, // 15s — matches PIVerifier poll cadence
   });
 
   return {
