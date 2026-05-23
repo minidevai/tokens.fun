@@ -1,8 +1,9 @@
+import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { db } from "@/db";
 import { deployedTokens, tokenApps } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 // Forward-only state rank used to reject webhook writes that would regress a
 // live app back to a preview state (e.g. duplicate/retry webhooks arriving
@@ -100,6 +101,45 @@ export async function POST(request: NextRequest) {
       where: eq(tokenApps.minidevProjectId, ideaId),
       columns: { id: true, minidevBuildStatus: true, url: true, isLive: true },
     });
+
+    // Self-heal: if no tokenApps row exists yet (e.g. x-bot builds that ran
+    // before link-idea was updated), create one now from the deployedTokens row.
+    // This also retroactively fixes existing apps as their next webhook fires.
+    if (!existingApp && legacyResult.length > 0) {
+      try {
+        const [token] = await db
+          .select({ userId: deployedTokens.userId, name: deployedTokens.name, description: deployedTokens.description, imageUrl: deployedTokens.imageUrl })
+          .from(deployedTokens)
+          .where(sql`lower(${deployedTokens.tokenAddress}) = lower(${legacyResult[0].tokenAddress})`)
+          .limit(1);
+
+        if (token) {
+          const canonicalUrl = appUrl ?? previewUrl ?? `https://${ideaId}.minidev.fun`;
+          await db
+            .insert(tokenApps)
+            .values({
+              id: randomUUID(),
+              tokenAddress: legacyResult[0].tokenAddress.toLowerCase(),
+              addedByUserId: token.userId,
+              source: "minidev",
+              name: token.name,
+              description: token.description ?? null,
+              imageUrl: token.imageUrl ?? null,
+              url: canonicalUrl,
+              minidevPreviewUrl: previewUrl ?? canonicalUrl,
+              minidevProjectId: ideaId,
+              minidevBuildStatus: status,
+              isPrimary: false,
+              sortOrder: 0,
+              buildExperienceEnabled: true,
+            })
+            .onConflictDoNothing({ target: tokenApps.minidevProjectId });
+          console.log("[webhook/build-complete] self-healed missing tokenApps row for ideaId:", ideaId);
+        }
+      } catch (healErr) {
+        console.error("[webhook/build-complete] self-heal failed (non-fatal):", healErr);
+      }
+    }
 
     let appResult: Array<{ id: string; tokenAddress: string }> = [];
     if (existingApp) {

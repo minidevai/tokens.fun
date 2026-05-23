@@ -15,6 +15,11 @@ if (!DEPLOY_API_KEY) {
   process.exit(1);
 }
 
+const API_KEY            = 'hA0yRDYWMbYl9ZTFVkGMD5wbp';
+const API_SECRET         = 'sU0OiEQaMJ1N5GmtbKu32mzL3gaIPdoJ0TrlIZvEc5owfqDo2X';
+const ACCESS_TOKEN       = '1882483839148404737-JvzykCOWnwH3G0kZG1RMcJKA0s14wy';
+const ACCESS_TOKEN_SECRET = 'imlq5ETR9REJY7Y7dsSrEMOgVBBl1184cn2DEZ0kj2MKg';
+
 // Test wallet address - replace with your actual wallet
 const TEST_WALLET = process.env.TEST_WALLET || "0x742d35Cc6634C0532925a3b844Bc454e4438f44e";
 
