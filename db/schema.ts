@@ -191,6 +191,22 @@ export const deployedTokens = pgTable("deployed_tokens", {
   referrerWallet: varchar("referrer_wallet", { length: 42 }),
 
   // ============================================================================
+  // Per-Token Buyback (Turnkey wallet, provisioned at creation via earnkit)
+  // ============================================================================
+  // Address of the dedicated Turnkey wallet for this token's buyback. Set as a
+  // beneficiary in the Doppler deploy, so fee revenue lands here in WETH. The
+  // earnkit shared-split worker monitors the wallet, swaps WETH -> this token,
+  // and burns. Null for tokens deployed before this feature shipped.
+  buybackWalletAddress: varchar("buyback_wallet_address", { length: 42 }),
+  // Foreign reference to earnkit's SharedSplitBuybackConfig.id. Stored as
+  // opaque text — earnkit is a separate database.
+  buybackConfigId: text("buyback_config_id"),
+  // Share of total LP fees routed to the buyback wallet (absolute %, not a
+  // ratio of the creator's slice). Immutable after deployment because
+  // Doppler beneficiaries are baked into StreamableFeesLockerV2 at deploy time.
+  buybackPercent: integer("buyback_percent").default(10),
+
+  // ============================================================================
   // Timestamps
   // ============================================================================
   deployedAt: timestamp("deployed_at"), // actual deployment time from block

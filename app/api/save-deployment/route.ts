@@ -95,6 +95,11 @@ interface SaveDeploymentRequest {
   referralCode?: string | null;
   referrerWallet?: string | null;
 
+  // Per-token buyback (Turnkey wallet provisioned via earnkit at create time)
+  buybackWalletAddress?: string | null;
+  buybackConfigId?: string | null;
+  buybackPercent?: number | null;
+
   // Creator social accounts
   creatorFarcasterFid?: number | null;
   creatorFarcasterUsername?: string | null;
@@ -607,6 +612,14 @@ export async function POST(request: NextRequest) {
         // Referral tracking
         referralCode: verifiedReferralCode,
         referrerWallet: verifiedReferrerWallet,
+
+        // Per-token buyback (Turnkey wallet provisioned at deploy time)
+        buybackWalletAddress: body.buybackWalletAddress
+          ? body.buybackWalletAddress.toLowerCase()
+          : null,
+        buybackConfigId: body.buybackConfigId || null,
+        buybackPercent:
+          typeof body.buybackPercent === "number" ? body.buybackPercent : null,
 
         // Creator social accounts — from Privy verification, never body
         creatorFarcasterFid: verifiedFarcasterFid,
