@@ -31,6 +31,14 @@ import { createPaymentIntent, recordPayment } from "@/lib/payment-intents";
 
 // MINI token contract address on Base
 const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
+// DIEM token contract address on Base
+const DIEM_TOKEN_ADDRESS = "0xf4d97f2da56e8c3098f3a8d538db630a2606a024";
+const ETH_ICON_URL =
+  "https://res.cloudinary.com/dzr8cn56i/image/upload/v1764953338/ethereum-eth-logo_txcjrb.png";
+const MINI_ICON_URL =
+  "https://res.cloudinary.com/dzr8cn56i/image/upload/v1764841549/minidev-apps/ecgsobcs5a96lwq5tzby.jpg";
+const DIEM_ICON_URL =
+  "https://assets.coingecko.com/coins/images/68436/standard/DIEM_SeaMid_-_200px.png?1755734213";
 
 /**
  * Map a thrown error from the top-up flow (viem / wagmi / wallet provider)
@@ -152,7 +160,47 @@ interface TopUpDialogProps {
   children: React.ReactNode;
 }
 
-type PaymentType = "eth" | "mini";
+type PaymentType = "eth" | "mini" | "diem";
+type TokenPaymentType = Exclude<PaymentType, "eth">;
+
+const TOKEN_INFO: Record<
+  TokenPaymentType,
+  { address: string; symbol: string; label: string; icon: string }
+> = {
+  mini: {
+    address: MINI_TOKEN_ADDRESS,
+    symbol: "MINIDEV",
+    label: "MINI",
+    icon: MINI_ICON_URL,
+  },
+  diem: {
+    address: DIEM_TOKEN_ADDRESS,
+    symbol: "DIEM",
+    label: "DIEM",
+    icon: DIEM_ICON_URL,
+  },
+};
+
+const PAYMENT_TABS: { type: PaymentType; label: string; icon: string }[] = [
+  { type: "eth", label: "ETH", icon: ETH_ICON_URL },
+  { type: "mini", label: "MINI", icon: MINI_ICON_URL },
+  { type: "diem", label: "DIEM", icon: DIEM_ICON_URL },
+];
+
+function hasPaymentMethod(
+  methods: PaymentMethod[] | null,
+  paymentType: PaymentType,
+): boolean {
+  if (!methods) return false;
+  if (paymentType === "eth") {
+    return methods.some((method) => method.type === "eth");
+  }
+  return methods.some(
+    (method) =>
+      method.type === "token" &&
+      method.token?.symbol === TOKEN_INFO[paymentType].symbol,
+  );
+}
 
 export default function TopUpDialog({
   activeAgent,
@@ -185,14 +233,18 @@ export default function TopUpDialog({
     if (selectedPayment === "eth") {
       return paymentMethods.find((m) => m.type === "eth") || null;
     }
+    const expectedSymbol = TOKEN_INFO[selectedPayment].symbol;
     return (
       paymentMethods.find(
-        (m) => m.type === "token" && m.token?.symbol === "MINIDEV",
+        (m) => m.type === "token" && m.token?.symbol === expectedSymbol,
       ) || null
     );
   };
 
   const selectedMethod = getSelectedMethod();
+  const availablePaymentTabs = PAYMENT_TABS.filter(({ type }) =>
+    hasPaymentMethod(paymentMethods, type),
+  );
 
   // Data Fetching - fetch top-up details when dialog opens
   useEffect(() => {
@@ -222,6 +274,21 @@ export default function TopUpDialog({
     }
   }, [open, activeAgent, paymentMethods]);
 
+  useEffect(() => {
+    if (!paymentMethods?.length) return;
+    if (hasPaymentMethod(paymentMethods, selectedPayment)) return;
+
+    const fallbackPayment =
+      availablePaymentTabs[0]?.type ||
+      PAYMENT_TABS.find(({ type }) => hasPaymentMethod(paymentMethods, type))
+        ?.type ||
+      "eth";
+
+    if (fallbackPayment !== selectedPayment) {
+      setSelectedPayment(fallbackPayment);
+    }
+  }, [availablePaymentTabs, paymentMethods, selectedPayment]);
+
   // Core Logic - sign an ETH transfer for `atomicAmount` wei to `destination`.
   const signEthTransfer = async (
     atomicAmount: string,
@@ -245,8 +312,10 @@ export default function TopUpDialog({
     return hash;
   };
 
-  // Core Logic - sign an ERC-20 transfer of `atomicAmount` MINI to `destination`.
-  const signMiniTransfer = async (
+  // Core Logic - sign an ERC-20 transfer of `atomicAmount` to `destination`.
+  const signTokenTransfer = async (
+    tokenAddress: string,
+    label: string,
     atomicAmount: string,
     destination: string,
     txToast: string,
@@ -254,7 +323,7 @@ export default function TopUpDialog({
     const wallet = wallets[0];
 
     const balance = await publicClient.readContract({
-      address: MINI_TOKEN_ADDRESS as `0x${string}`,
+      address: tokenAddress as `0x${string}`,
       abi: parseAbi(["function balanceOf(address) view returns (uint256)"]),
       functionName: "balanceOf",
       args: [walletAddress as `0x${string}`],
@@ -266,17 +335,17 @@ export default function TopUpDialog({
         Number(requiredAmount) / 1e18
       ).toLocaleString();
       throw new Error(
-        `Insufficient MINI balance. You have ${balanceFormatted} MINI but need ${requiredFormatted} MINI.`,
+        `Insufficient ${label} balance. You have ${balanceFormatted} ${label} but need ${requiredFormatted} ${label}.`,
       );
     }
-    logger.log("✅ MINI balance check passed:", {
+    logger.log(`✅ ${label} balance check passed:`, {
       balance: balance.toString(),
       required: requiredAmount.toString(),
     });
 
     await wallet.switchChain(base.id);
     const eip1193 = await wallet.getEthereumProvider();
-    toast.loading("Sending MINI tokens...", { id: txToast });
+    toast.loading(`Sending ${label} tokens...`, { id: txToast });
 
     const transferAbi = parseAbi([
       "function transfer(address to, uint256 amount) external returns (bool)",
@@ -287,7 +356,7 @@ export default function TopUpDialog({
       args: [destination as `0x${string}`, requiredAmount],
     });
 
-    logger.log("🔄 MINI transfer:", {
+    logger.log(`🔄 ${label} transfer:`, {
       to: destination,
       amount: atomicAmount,
     });
@@ -297,7 +366,7 @@ export default function TopUpDialog({
       params: [
         {
           from: walletAddress as `0x${string}`,
-          to: MINI_TOKEN_ADDRESS as `0x${string}`,
+          to: tokenAddress as `0x${string}`,
           data,
         },
       ],
@@ -323,7 +392,8 @@ export default function TopUpDialog({
     }
 
     setProcessingOption(option.label);
-    const isToken = selectedPayment === "mini";
+    const isToken = selectedPayment !== "eth";
+    const tokenInfo = isToken ? TOKEN_INFO[selectedPayment] : null;
     const wallet = wallets[0];
 
     // New payment-intents flow only runs for splits-mode agents with a
@@ -344,7 +414,7 @@ export default function TopUpDialog({
         const intent = await createPaymentIntent({
           agentId,
           packageId: option.packageId!,
-          tokenAddress: isToken ? MINI_TOKEN_ADDRESS : "eth",
+          tokenAddress: tokenInfo ? tokenInfo.address : "eth",
           customerWalletAddress: wallet.address,
           chainId: base.id,
         });
@@ -352,14 +422,20 @@ export default function TopUpDialog({
 
         const destination = splitsConfig!.paymentAddress;
         toast.loading(
-          isToken
-            ? "Preparing MINI transaction..."
+          tokenInfo
+            ? `Preparing ${tokenInfo.label} transaction...`
             : "Preparing ETH transaction...",
           { id: txToast },
         );
 
-        const hash = isToken
-          ? await signMiniTransfer(intent.amountAtomic, destination, txToast)
+        const hash = tokenInfo
+          ? await signTokenTransfer(
+              tokenInfo.address,
+              tokenInfo.label,
+              intent.amountAtomic,
+              destination,
+              txToast,
+            )
           : await signEthTransfer(intent.amountAtomic, destination, txToast);
 
         logger.log("Transaction hash:", hash);
@@ -402,16 +478,24 @@ export default function TopUpDialog({
 
       // Legacy flow — escrow-mode agents or hardcoded-fallback options.
       txToast = toast.loading(
-        isToken ? "Preparing MINI transaction..." : "Preparing ETH transaction...",
+        tokenInfo
+          ? `Preparing ${tokenInfo.label} transaction...`
+          : "Preparing ETH transaction...",
       );
 
       const destination = escrowContract.address;
-      const atomicAmount = isToken
+      const atomicAmount = tokenInfo
         ? (option as TokenPaymentOption).amountInToken
         : (option as EthPaymentOption).value;
 
-      const hash = isToken
-        ? await signMiniTransfer(atomicAmount, destination, txToast)
+      const hash = tokenInfo
+        ? await signTokenTransfer(
+            tokenInfo.address,
+            tokenInfo.label,
+            atomicAmount,
+            destination,
+            txToast,
+          )
         : await signEthTransfer(atomicAmount, destination, txToast);
 
       logger.log("Transaction hash:", hash);
@@ -422,11 +506,11 @@ export default function TopUpDialog({
         txHash: hash,
         walletAddress: wallet.address,
         amountInUSD: option.amountInUSD,
-        amountInEth: isToken ? "0" : (option as TopUpOption).amountInEth,
+        amountInEth: tokenInfo ? "0" : (option as TopUpOption).amountInEth,
         creditsToTopUp: option.creditsToTopUp,
-        ...(isToken && {
-          tokenAddress: MINI_TOKEN_ADDRESS,
-          tokenSymbol: "MINIDEV",
+        ...(tokenInfo && {
+          tokenAddress: tokenInfo.address,
+          tokenSymbol: tokenInfo.symbol,
           amountInToken: tokenOption.amountInToken,
         }),
       });
@@ -519,44 +603,29 @@ export default function TopUpDialog({
         {/* Body Section */}
         <div className="px-6 justify-center pt-2 pb-5">
           {/* Payment Method Selector */}
-          {paymentMethods && paymentMethods.length > 0 && (
+          {availablePaymentTabs.length > 0 && (
             <div className="flex gap-2 mb-4">
-              <button
-                onClick={() => setSelectedPayment("eth")}
-                className={`flex-1 py-3 px-4 rounded-full font-semibold transition-all flex items-center gap-1.5
-          min-h-[40px] border border-border justify-center ${
-            selectedPayment === "eth"
-              ? "bg-secondary"
-              : "text-gray-500 bg-background hover:bg-gray-200 hover:opacity-80"
-          }`}
-              >
-                <div className="flex items-center justify-center gap-2">
-                  <img
-                    src="https://res.cloudinary.com/dzr8cn56i/image/upload/v1764953338/ethereum-eth-logo_txcjrb.png"
-                    alt="ETH"
-                    className="w-5 h-5 rounded-full object-cover"
-                  />
-                  <span>ETH</span>
-                </div>
-              </button>
-              <button
-                onClick={() => setSelectedPayment("mini")}
-                className={`flex-1 py-3 px-4 rounded-full font-medium transition-all flex items-center gap-1.5
+              {availablePaymentTabs.map((tab) => (
+                <button
+                  key={tab.type}
+                  onClick={() => setSelectedPayment(tab.type)}
+                  className={`flex-1 py-3 px-4 rounded-full font-medium transition-all flex items-center gap-1.5
           min-h-[40px] border border-border text-sm justify-center ${
-            selectedPayment === "mini"
+            selectedPayment === tab.type
               ? "bg-secondary"
               : "text-gray-500 bg-background hover:bg-gray-200 hover:opacity-80"
           }`}
-              >
-                <div className="flex items-center justify-center gap-2">
-                  <img
-                    src="https://res.cloudinary.com/dzr8cn56i/image/upload/v1764841549/minidev-apps/ecgsobcs5a96lwq5tzby.jpg"
-                    alt="MINI"
-                    className="w-5 h-5 rounded-full object-cover"
-                  />
-                  <span>MINI</span>
-                </div>
-              </button>
+                >
+                  <div className="flex items-center justify-center gap-2">
+                    <img
+                      src={tab.icon}
+                      alt={tab.label}
+                      className="w-5 h-5 rounded-full object-cover"
+                    />
+                    <span>{tab.label}</span>
+                  </div>
+                </button>
+              ))}
             </div>
           )}
 
@@ -571,7 +640,10 @@ export default function TopUpDialog({
             ) : getDisplayOptions().length > 0 ? (
               <div className="space-y-2">
                 {getDisplayOptions().map((option, index) => {
-                  const isTokenOption = selectedPayment === "mini";
+                  const isTokenOption = selectedPayment !== "eth";
+                  const tokenLabel = isTokenOption
+                    ? TOKEN_INFO[selectedPayment].label
+                    : "";
                   const tokenOpt = option as TokenPaymentOption;
                   const ethOpt = option as TopUpOption;
 
@@ -587,7 +659,7 @@ export default function TopUpDialog({
                           </span>
                           <span className="text-xs text-black-60 mt-0.5">
                             {isTokenOption
-                              ? `≈ ${tokenOpt.amountInTokenHumanReadable || parseFloat(tokenOpt.amountInToken).toLocaleString()} MINI`
+                              ? `≈ ${tokenOpt.amountInTokenHumanReadable || parseFloat(tokenOpt.amountInToken).toLocaleString()} ${tokenLabel}`
                               : `≈ ${ethOpt.amountInEth ? parseFloat(ethOpt.amountInEth).toFixed(5) : 0} ETH`}
                           </span>
                         </div>

@@ -13,6 +13,13 @@ import { base } from "viem/chains";
 import { createPaymentIntent, recordPayment } from "@/lib/payment-intents";
 
 const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
+const DIEM_TOKEN_ADDRESS = "0xf4d97f2da56e8c3098f3a8d538db630a2606a024";
+const ETH_ICON_URL =
+  "https://res.cloudinary.com/dzr8cn56i/image/upload/v1764953338/ethereum-eth-logo_txcjrb.png";
+const MINI_ICON_URL =
+  "https://res.cloudinary.com/dzr8cn56i/image/upload/v1764841549/minidev-apps/ecgsobcs5a96lwq5tzby.jpg";
+const DIEM_ICON_URL =
+  "https://assets.coingecko.com/coins/images/68436/standard/DIEM_SeaMid_-_200px.png?1755734213";
 
 const publicClient = createPublicClient({
   chain: base,
@@ -46,7 +53,47 @@ interface EscrowContract {
   network: { chainId: number; name: string; rpcUrl: string };
 }
 
-type PaymentType = "eth" | "mini";
+type PaymentType = "eth" | "mini" | "diem";
+type TokenPaymentType = Exclude<PaymentType, "eth">;
+
+const TOKEN_INFO: Record<
+  TokenPaymentType,
+  { address: string; symbol: string; label: string; icon: string }
+> = {
+  mini: {
+    address: MINI_TOKEN_ADDRESS,
+    symbol: "MINIDEV",
+    label: "MINI",
+    icon: MINI_ICON_URL,
+  },
+  diem: {
+    address: DIEM_TOKEN_ADDRESS,
+    symbol: "DIEM",
+    label: "DIEM",
+    icon: DIEM_ICON_URL,
+  },
+};
+
+const PAYMENT_TABS: { type: PaymentType; label: string; icon: string }[] = [
+  { type: "eth", label: "ETH", icon: ETH_ICON_URL },
+  { type: "mini", label: "MINI", icon: MINI_ICON_URL },
+  { type: "diem", label: "DIEM", icon: DIEM_ICON_URL },
+];
+
+function hasPaymentMethod(
+  methods: PaymentMethod[] | null,
+  paymentType: PaymentType,
+): boolean {
+  if (!methods) return false;
+  if (paymentType === "eth") {
+    return methods.some((method) => method.type === "eth");
+  }
+  return methods.some(
+    (method) =>
+      method.type === "token" &&
+      method.token?.symbol === TOKEN_INFO[paymentType].symbol,
+  );
+}
 
 function friendlyTopUpError(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
@@ -160,13 +207,33 @@ export default function BalanceChip() {
     }
   }, [isOpen, earnKit, walletAddress, paymentMethods]);
 
+  const availablePaymentTabs = PAYMENT_TABS.filter(({ type }) =>
+    hasPaymentMethod(paymentMethods, type),
+  );
+
+  useEffect(() => {
+    if (!paymentMethods?.length) return;
+    if (hasPaymentMethod(paymentMethods, selectedPayment)) return;
+
+    const fallbackPayment =
+      availablePaymentTabs[0]?.type ||
+      PAYMENT_TABS.find(({ type }) => hasPaymentMethod(paymentMethods, type))
+        ?.type ||
+      "eth";
+
+    if (fallbackPayment !== selectedPayment) {
+      setSelectedPayment(fallbackPayment);
+    }
+  }, [availablePaymentTabs, paymentMethods, selectedPayment]);
+
   const getSelectedMethod = (): PaymentMethod | null => {
     if (!paymentMethods) return null;
     if (selectedPayment === "eth")
       return paymentMethods.find((m) => m.type === "eth") || null;
+    const expectedSymbol = TOKEN_INFO[selectedPayment].symbol;
     return (
       paymentMethods.find(
-        (m) => m.type === "token" && m.token?.symbol === "MINIDEV",
+        (m) => m.type === "token" && m.token?.symbol === expectedSymbol,
       ) || null
     );
   };
@@ -193,14 +260,16 @@ export default function BalanceChip() {
     return hash;
   };
 
-  const signMiniTransfer = async (
+  const signTokenTransfer = async (
+    tokenAddress: string,
+    label: string,
     atomicAmount: string,
     destination: string,
     txToast: string,
   ) => {
     const wallet = wallets[0];
     const bal = await publicClient.readContract({
-      address: MINI_TOKEN_ADDRESS as `0x${string}`,
+      address: tokenAddress as `0x${string}`,
       abi: parseAbi(["function balanceOf(address) view returns (uint256)"]),
       functionName: "balanceOf",
       args: [walletAddress as `0x${string}`],
@@ -210,12 +279,12 @@ export default function BalanceChip() {
       const balFmt = (Number(bal) / 1e18).toLocaleString();
       const reqFmt = (Number(requiredAmount) / 1e18).toLocaleString();
       throw new Error(
-        `Insufficient MINI balance. You have ${balFmt} MINI but need ${reqFmt} MINI.`,
+        `Insufficient ${label} balance. You have ${balFmt} ${label} but need ${reqFmt} ${label}.`,
       );
     }
     await wallet.switchChain(base.id);
     const eip1193 = await wallet.getEthereumProvider();
-    toast.loading("Sending MINI tokens...", { id: txToast });
+    toast.loading(`Sending ${label} tokens...`, { id: txToast });
 
     const transferAbi = parseAbi([
       "function transfer(address to, uint256 amount) external returns (bool)",
@@ -230,7 +299,7 @@ export default function BalanceChip() {
       params: [
         {
           from: walletAddress as `0x${string}`,
-          to: MINI_TOKEN_ADDRESS as `0x${string}`,
+          to: tokenAddress as `0x${string}`,
           data,
         },
       ],
@@ -251,7 +320,8 @@ export default function BalanceChip() {
       return;
 
     setProcessingOption(option.label);
-    const isToken = selectedPayment === "mini";
+    const isToken = selectedPayment !== "eth";
+    const tokenInfo = isToken ? TOKEN_INFO[selectedPayment] : null;
     const wallet = wallets[0];
 
     // Splits-mode agents with a server-issued packageId use the new
@@ -269,19 +339,27 @@ export default function BalanceChip() {
         const intent = await createPaymentIntent({
           agentId,
           packageId: option.packageId!,
-          tokenAddress: isToken ? MINI_TOKEN_ADDRESS : "eth",
+          tokenAddress: tokenInfo ? tokenInfo.address : "eth",
           customerWalletAddress: wallet.address,
           chainId: base.id,
         });
 
         const destination = splitsConfig!.paymentAddress;
         toast.loading(
-          isToken ? "Preparing MINI transaction..." : "Preparing ETH transaction...",
+          tokenInfo
+            ? `Preparing ${tokenInfo.label} transaction...`
+            : "Preparing ETH transaction...",
           { id: txToast },
         );
 
-        const hash = isToken
-          ? await signMiniTransfer(intent.amountAtomic, destination, txToast)
+        const hash = tokenInfo
+          ? await signTokenTransfer(
+              tokenInfo.address,
+              tokenInfo.label,
+              intent.amountAtomic,
+              destination,
+              txToast,
+            )
           : await signEthTransfer(intent.amountAtomic, destination, txToast);
 
         toast.loading(
@@ -321,15 +399,23 @@ export default function BalanceChip() {
 
       // Legacy flow — escrow-mode agents or hardcoded-fallback options.
       txToast = toast.loading(
-        isToken ? "Preparing MINI transaction..." : "Preparing ETH transaction...",
+        tokenInfo
+          ? `Preparing ${tokenInfo.label} transaction...`
+          : "Preparing ETH transaction...",
       );
       const destination = escrowContract.address;
       const atomicAmount = isToken
         ? (option as TokenPaymentOption).amountInToken
         : (option as EthPaymentOption).value;
 
-      const hash = isToken
-        ? await signMiniTransfer(atomicAmount, destination, txToast)
+      const hash = tokenInfo
+        ? await signTokenTransfer(
+            tokenInfo.address,
+            tokenInfo.label,
+            atomicAmount,
+            destination,
+            txToast,
+          )
         : await signEthTransfer(atomicAmount, destination, txToast);
 
       toast.success("Transaction sent! Processing...", { id: txToast });
@@ -341,9 +427,9 @@ export default function BalanceChip() {
         amountInUSD: option.amountInUSD,
         amountInEth: isToken ? "0" : (option as TopUpOption).amountInEth,
         creditsToTopUp: option.creditsToTopUp,
-        ...(isToken && {
-          tokenAddress: MINI_TOKEN_ADDRESS,
-          tokenSymbol: "MINIDEV",
+        ...(tokenInfo && {
+          tokenAddress: tokenInfo.address,
+          tokenSymbol: tokenInfo.symbol,
           amountInToken: tokenOption.amountInToken,
         }),
       });
@@ -445,7 +531,7 @@ export default function BalanceChip() {
               <div>
                 <p className="text-sm font-semibold text-foreground">Credits</p>
                 <p className="text-xs text-foreground/60">
-                  Top up with ETH or MINI
+                  Top up with ETH, MINI, or DIEM
                 </p>
               </div>
             </div>
@@ -465,38 +551,26 @@ export default function BalanceChip() {
 
             {earnKit && walletAddress ? (
               <>
-                {paymentMethods && paymentMethods.length > 0 && (
+                {availablePaymentTabs.length > 0 && (
                   <div className="flex gap-2 p-1.5 bg-secondary/20 rounded-full border border-border">
-                    <button
-                      onClick={() => setSelectedPayment("eth")}
-                      className={`flex-1 py-2 px-4 rounded-full font-semibold transition-all flex items-center justify-center gap-2 text-xs border ${
-                        selectedPayment === "eth"
-                          ? "bg-background shadow-sm border-border text-foreground"
-                          : "border-transparent text-foreground/50 hover:text-foreground"
-                      }`}
-                    >
-                      <img
-                        src="https://res.cloudinary.com/dzr8cn56i/image/upload/v1764953338/ethereum-eth-logo_txcjrb.png"
-                        alt="ETH"
-                        className="w-4 h-4 rounded-full"
-                      />
-                      ETH
-                    </button>
-                    <button
-                      onClick={() => setSelectedPayment("mini")}
-                      className={`flex-1 py-2 px-4 rounded-full font-semibold transition-all flex items-center justify-center gap-2 text-xs border ${
-                        selectedPayment === "mini"
-                          ? "bg-background shadow-sm border-border text-foreground"
-                          : "border-transparent text-foreground/50 hover:text-foreground"
-                      }`}
-                    >
-                      <img
-                        src="https://res.cloudinary.com/dzr8cn56i/image/upload/v1764841549/minidev-apps/ecgsobcs5a96lwq5tzby.jpg"
-                        alt="MINI"
-                        className="w-4 h-4 rounded-full"
-                      />
-                      MINI
-                    </button>
+                    {availablePaymentTabs.map((tab) => (
+                      <button
+                        key={tab.type}
+                        onClick={() => setSelectedPayment(tab.type)}
+                        className={`flex-1 py-2 px-4 rounded-full font-semibold transition-all flex items-center justify-center gap-2 text-xs border ${
+                          selectedPayment === tab.type
+                            ? "bg-background shadow-sm border-border text-foreground"
+                            : "border-transparent text-foreground/50 hover:text-foreground"
+                        }`}
+                      >
+                        <img
+                          src={tab.icon}
+                          alt={tab.label}
+                          className="w-4 h-4 rounded-full"
+                        />
+                        {tab.label}
+                      </button>
+                    ))}
                   </div>
                 )}
 
@@ -508,7 +582,10 @@ export default function BalanceChip() {
                     </div>
                   ) : displayOptions.length > 0 ? (
                     displayOptions.map((option, index) => {
-                      const isTokenOption = selectedPayment === "mini";
+                      const isTokenOption = selectedPayment !== "eth";
+                      const tokenLabel = isTokenOption
+                        ? TOKEN_INFO[selectedPayment].label
+                        : "";
                       const tokenOpt = option as TokenPaymentOption;
                       const ethOpt = option as TopUpOption;
                       return (
@@ -522,7 +599,7 @@ export default function BalanceChip() {
                             </span>
                             <span className="text-[11px] text-foreground/50 mt-0.5">
                               {isTokenOption
-                                ? `≈ ${tokenOpt.amountInTokenHumanReadable || parseFloat(tokenOpt.amountInToken).toLocaleString()} MINI`
+                                ? `≈ ${tokenOpt.amountInTokenHumanReadable || parseFloat(tokenOpt.amountInToken).toLocaleString()} ${tokenLabel}`
                                 : `≈ ${ethOpt.amountInEth ? parseFloat(ethOpt.amountInEth).toFixed(5) : 0} ETH`}
                             </span>
                           </div>
