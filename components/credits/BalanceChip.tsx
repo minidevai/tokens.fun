@@ -98,6 +98,8 @@ function hasPaymentMethod(
 function friendlyTopUpError(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
   const msg = raw.toLowerCase();
+  if (/^insufficient\s+.+\s+balance\./i.test(raw))
+    return raw;
   if (
     msg.includes("user rejected") ||
     msg.includes("user denied") ||
