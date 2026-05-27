@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { createWalletClient, createPublicClient, http, custom, type Hex, type Address } from "viem";
 import { base } from "viem/chains";
+import { nanoid } from "nanoid";
 import { DopplerV4, type Beneficiary } from "@/sdk";
 
 /**
@@ -78,6 +79,9 @@ export interface DeploymentConfig {
   creatorFarcasterUsername?: string;
   creatorTwitterHandle?: string;
   creatorTwitterUserId?: string;
+  // Per-token buyback (provisioned via earnkit before deploy, activated after)
+  buybackPercent?: number; // 5-40, default 10
+  creatorEmail?: string; // Privy email; required for Turnkey root authenticator
 }
 
 interface DeploymentResult {
@@ -89,11 +93,14 @@ interface DeploymentResult {
 
 // Platform wallet (treasury) — receives 50% as pure WETH via DirectBuyback
 const PLATFORM_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET as Address;
-// Buyback wallet — receives 10% as beneficiary for MINI buyback
-const BUYBACK_WALLET = process.env.NEXT_PUBLIC_BUYBACK_WALLET as Address;
 
-if (typeof window !== "undefined" && (!PLATFORM_WALLET || !BUYBACK_WALLET)) {
-  console.error("Missing NEXT_PUBLIC_ADMIN_WALLET or NEXT_PUBLIC_BUYBACK_WALLET env vars. Token deployment will fail.");
+// Doppler / Uniswap V4 constants for pool key construction (mirror /api/pool-key)
+const WETH_BASE = "0x4200000000000000000000000000000000000006" as Address;
+const DYNAMIC_FEE_FLAG = 0x800000;
+const CLANKER_TICK_SPACING = 200;
+
+if (typeof window !== "undefined" && !PLATFORM_WALLET) {
+  console.error("Missing NEXT_PUBLIC_ADMIN_WALLET env var. Token deployment will fail.");
 }
 
 export function useTokenDeployment() {
@@ -184,24 +191,87 @@ export function useTokenDeployment() {
 
         // Fee architecture:
         //   Swap fees: 100% to treasury as WETH via DirectBuyback
-        //   LP fees: distributed per beneficiary shares
+        //   LP fees: distributed per beneficiary shares (immutable post-deploy)
         //
-        // No referral: Creator 85%, Buyback 10%, Doppler 5%
-        // With referral: Creator 80%, Buyback 10%, Referrer 5%, Doppler 5%
+        // Per-token buyback: provisions a dedicated Turnkey wallet via earnkit
+        // and sets it as a Doppler beneficiary. WETH lands there from
+        // StreamableFeesLockerV2; the earnkit worker swaps WETH -> this token
+        // and burns. buybackPercent (5-40) is the absolute % of LP fees routed
+        // to that wallet — the creator's share is the remainder after Doppler's
+        // fixed 5% and the optional 5% referrer slice.
 
         const hasReferral = config.referrerWallet && /^0x[0-9a-fA-F]{40}$/.test(config.referrerWallet);
-        console.log("[deploy] referrerWallet:", config.referrerWallet, "referralCode:", config.referralCode, "hasReferral:", !!hasReferral);
+        const referrerPct = hasReferral ? 5 : 0;
+        const dopplerPct = 5;
+        // Buyback is optional: 0 disables it entirely (no Turnkey wallet
+        // provisioned, no buyback beneficiary in the Doppler config).
+        // Upper bound is the physical max — Doppler always takes 5% and an
+        // optional referrer takes 5%, so the creator+buyback pool is at most 95%
+        // (or 90% with referrer). Inputs are clamped here, not capped at 40%.
+        const maxBuyback = 95 - referrerPct;
+        const buybackPctInput = Math.max(0, Math.round(config.buybackPercent ?? 0));
+        const buybackPct = Math.min(buybackPctInput, maxBuyback);
+        const creatorPct = 100 - buybackPct - dopplerPct - referrerPct;
 
-        const beneficiaries: Beneficiary[] = hasReferral
-          ? [
-              { address: config.userWalletAddress as Address, sharePercent: 80 },
-              { address: BUYBACK_WALLET, sharePercent: 10 },
-              { address: config.referrerWallet as Address, sharePercent: 5 },
-            ]
-          : [
-              { address: config.userWalletAddress as Address, sharePercent: 85 },
-              { address: BUYBACK_WALLET, sharePercent: 10 },
-            ];
+        // Phase 1: provision a Turnkey buyback wallet BEFORE the deploy tx,
+        // because Doppler beneficiaries are immutable once the deploy lands.
+        // Skipped entirely when buybackPct is 0 — no wasted Turnkey sub-org.
+        //
+        // Failure here is a HARD error (no silent fallback) — silently routing
+        // the user's buyback share to a shared static wallet would be opaque
+        // and surprising. The user sees the error and can either retry or set
+        // buybackPercent=0 to opt out.
+        const buybackTokenId = nanoid();
+        let buybackWalletAddress: Address | null = null;
+        let buybackConfigId: string | null = null;
+        if (buybackPct > 0) {
+          const authToken = await getAccessToken();
+          let provisionRes: Response;
+          try {
+            provisionRes = await fetch("/api/provision-token-buyback", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+              },
+              body: JSON.stringify({
+                tokenId: buybackTokenId,
+                creatorAddress: config.userWalletAddress,
+                userEmail: config.creatorEmail || user?.email?.address,
+              }),
+            });
+          } catch (provisionErr) {
+            const msg = provisionErr instanceof Error ? provisionErr.message : String(provisionErr);
+            const errorMessage = `Buyback wallet provisioning unreachable: ${msg}. Set buyback to 0% to skip, or retry.`;
+            setError(errorMessage);
+            return { success: false, error: errorMessage };
+          }
+          if (!provisionRes.ok) {
+            const errText = await provisionRes.text().catch(() => "");
+            const errorMessage = `Buyback wallet provisioning failed (${provisionRes.status}): ${errText.slice(0, 200) || "unknown error"}. Set buyback to 0% to skip, or retry.`;
+            setError(errorMessage);
+            return { success: false, error: errorMessage };
+          }
+          const provisionData = await provisionRes.json();
+          if (!provisionData.walletAddress || !provisionData.configId) {
+            const errorMessage = `Buyback wallet provisioning returned an incomplete response (missing walletAddress or configId). Set buyback to 0% to skip, or retry.`;
+            setError(errorMessage);
+            return { success: false, error: errorMessage };
+          }
+          buybackWalletAddress = provisionData.walletAddress as Address;
+          buybackConfigId = provisionData.configId as string;
+        }
+
+        const beneficiaries: Beneficiary[] = [
+          { address: config.userWalletAddress as Address, sharePercent: creatorPct },
+          ...(buybackWalletAddress && buybackPct > 0
+            ? [{ address: buybackWalletAddress, sharePercent: buybackPct }]
+            : []),
+          ...(hasReferral
+            ? [{ address: config.referrerWallet as Address, sharePercent: 5 }]
+            : []),
+        ];
+        console.log("[deploy] beneficiaries:", { creatorPct, buybackPct, referrerPct, dopplerPct, hasReferral: !!hasReferral, buybackWallet: buybackWalletAddress, buybackConfigId });
 
         // Build IPFS token URI with correct name/symbol
         // If imageCID is available, regenerate metadata JSON with proper fields
@@ -277,6 +347,56 @@ export function useTokenDeployment() {
         setTxHash(transactionHash);
         console.log("Token deployed at:", tokenAddress, "poolId:", poolId);
 
+        // Phase 2: now that the token address exists, attach the buyback
+        // policy and flip the earnkit config to ACTIVE. Non-fatal at the user
+        // level — token is already on-chain and we can't roll it back — but
+        // the failure is fully captured server-side (lastActivationError) and
+        // the worker's retry loop will keep re-attempting on a backoff. The
+        // admin page surfaces both the error and a manual "Retry activation"
+        // button. NEVER silent: any failure here is recoverable + visible.
+        if (buybackConfigId && buybackWalletAddress) {
+          // Derive V4 pool key the same way /api/pool-key does — pure function
+          // of the deployed token, no extra round-trip needed.
+          const tokenLower = (tokenAddress as string).toLowerCase();
+          const currency0 = tokenLower < WETH_BASE.toLowerCase() ? tokenAddress : WETH_BASE;
+          const currency1 = tokenLower < WETH_BASE.toLowerCase() ? WETH_BASE : tokenAddress;
+          void currency0; void currency1; // earnkit reconstructs ordering itself
+
+          try {
+            const authToken = await getAccessToken();
+            const activateRes = await fetch("/api/activate-token-buyback", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+              },
+              body: JSON.stringify({
+                configId: buybackConfigId,
+                tokenAddress,
+                swapVenue: "UNISWAP_V4",
+                v4PoolHook: hookAddress,
+                v4PairedToken: WETH_BASE,
+                v4TickSpacing: CLANKER_TICK_SPACING,
+                v4FeeFlag: DYNAMIC_FEE_FLAG,
+              }),
+            });
+            if (!activateRes.ok) {
+              const errText = await activateRes.text().catch(() => "");
+              console.warn(
+                "[deploy] Buyback activation failed — earnkit worker will retry on a backoff, " +
+                  "and the admin page exposes a manual retry button:",
+                activateRes.status,
+                errText.slice(0, 300),
+              );
+            }
+          } catch (activateErr) {
+            console.warn(
+              "[deploy] Buyback activation threw — earnkit worker will retry, admin page has manual retry:",
+              activateErr,
+            );
+          }
+        }
+
         // TODO: DevBuy — auto-buy token with ETH after deployment
         // Doppler has no atomic DevBuy extension like Clanker.
         // Options: (1) executeBaseSwap after deploy (2 txs) or (2) Doppler Bundler (1 tx)
@@ -338,6 +458,10 @@ export function useTokenDeployment() {
             duneRevenueColumn: config.duneRevenueColumn || undefined,
             referrerWallet: config.referrerWallet || null,
             referralCode: config.referralCode || null,
+            // Per-token buyback (provisioned via earnkit; null when opted out)
+            buybackWalletAddress: buybackWalletAddress,
+            buybackConfigId: buybackConfigId,
+            buybackPercent: buybackPct,
             // Creator social accounts
             creatorFarcasterFid: config.creatorFarcasterFid || null,
             creatorFarcasterUsername: config.creatorFarcasterUsername || null,

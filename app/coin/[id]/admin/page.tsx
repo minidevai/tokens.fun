@@ -5,6 +5,7 @@ import Navbar from "@/components/layout/NavBar";
 import { notFound } from "next/navigation";
 import Footer from "@/components/layout/Footer";
 import AdminPageClient from "@/components/admin/AdminPageClient";
+import BuybackStatusCard from "@/components/admin/BuybackStatusCard";
 import ManageAppsSection from "@/components/admin/ManageAppsSection";
 import { Metadata } from "next";
 import { getTokenWithUserByAddress } from "@/lib/server/token-read-model";
@@ -142,6 +143,9 @@ export default async function AdminPage({ params }: Props) {
                 </p>
               </div>
             </div>
+          </div>
+          <div className="mt-4">
+            <BuybackStatusCard tokenAddress={id} tokenSymbol={token.symbol} />
           </div>
         </div>
       ) : (

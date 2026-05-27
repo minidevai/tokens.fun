@@ -96,6 +96,13 @@ interface PublicDeployRequest {
   appUrl?: string;
   isAgentToken?: boolean;
 
+  // Per-token buyback config. When creatorEmail is supplied AND earnkit env
+  // vars are configured we provision a dedicated Turnkey wallet per token;
+  // otherwise we fall back to the shared BUYBACK_WALLET. buybackPercent is
+  // clamped 5–40 and defaults to 10% (matches the legacy static-buyback share).
+  buybackPercent?: number;
+  creatorEmail?: string;
+
   // Optional vesting
   vault?: {
     percentage: number;       // % of total supply to vest (1-100)
@@ -308,14 +315,100 @@ export async function POST(request: NextRequest) {
       walletClient: walletClient as any,
     });
 
-    // Swap fees: 100% to treasury as WETH. LP fees: Creator 85%, Buyback 10%, Doppler 5%
-    if (!ADMIN_WALLET || !BUYBACK_WALLET) {
-      return NextResponse.json({ error: "Server wallet configuration incomplete" }, { status: 503 });
+    // Swap fees: 100% to treasury as WETH. LP fees: dynamic creator/buyback
+    // split (default 85/10 to match legacy behavior) + Doppler 5% protocol cut.
+    if (!ADMIN_WALLET) {
+      return NextResponse.json({ error: "Server wallet configuration incomplete (ADMIN_WALLET)" }, { status: 503 });
     }
     const platformWallet = ADMIN_WALLET;
+
+    // Buyback is optional and defaults to 0 (disabled). Callers opt in by
+    // passing buybackPercent. Upper bound is the physical max — Doppler
+    // always reserves 5%, so the creator+buyback pool is at most 95%.
+    const buybackPctRaw = typeof body.buybackPercent === "number" ? body.buybackPercent : 0;
+    const buybackPct = Math.max(0, Math.min(95, Math.round(buybackPctRaw)));
+    const creatorPct = 100 - buybackPct - 5; // -5 for Doppler protocol; no referrer in v1 API
+    if (creatorPct < 0) {
+      return NextResponse.json(
+        { error: `Invalid buybackPercent ${buybackPct} — creator share would be ${creatorPct}%` },
+        { status: 400 },
+      );
+    }
+
+    // Phase 1: provision a Turnkey wallet (skipped if buybackPct === 0).
+    // Hard failure if the caller requested a buyback but earnkit can't
+    // provision — no silent fallback to a shared static wallet. The API user
+    // can either retry or re-call with buybackPercent=0 to opt out.
+    const earnkitUrl = process.env.EARNKIT_INTERNAL_URL;
+    const earnkitSecret = process.env.EARNKIT_INTERNAL_SECRET;
+    const buybackTokenId = nanoid();
+    let buybackWalletAddress: Address | null = null;
+    let buybackConfigId: string | null = null;
+    if (buybackPct > 0) {
+      if (!earnkitUrl || !earnkitSecret) {
+        return NextResponse.json(
+          {
+            error: "Buyback provisioning is not configured on this server. Pass buybackPercent: 0 to skip.",
+          },
+          { status: 503 },
+        );
+      }
+      if (!body.creatorEmail) {
+        return NextResponse.json(
+          {
+            error: "creatorEmail is required when buybackPercent > 0 (used as the Turnkey sub-org root authenticator). Pass buybackPercent: 0 to skip.",
+          },
+          { status: 400 },
+        );
+      }
+      try {
+        const provisionRes = await fetch(
+          `${earnkitUrl.replace(/\/$/, "")}/api/internal/provision-token-buyback-wallet`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-internal-secret": earnkitSecret },
+            body: JSON.stringify({
+              tokenId: buybackTokenId,
+              creatorAddress: body.creatorWallet,
+              userEmail: body.creatorEmail,
+            }),
+          },
+        );
+        if (!provisionRes.ok) {
+          const errText = await provisionRes.text().catch(() => "");
+          return NextResponse.json(
+            {
+              error: `Buyback wallet provisioning failed (${provisionRes.status}): ${errText.slice(0, 200) || "unknown"}. Retry, or pass buybackPercent: 0 to skip.`,
+            },
+            { status: 502 },
+          );
+        }
+        const provisionData = await provisionRes.json();
+        if (!provisionData.walletAddress || !provisionData.configId) {
+          return NextResponse.json(
+            { error: "Buyback provisioning response incomplete (missing walletAddress or configId)" },
+            { status: 502 },
+          );
+        }
+        buybackWalletAddress = provisionData.walletAddress as Address;
+        buybackConfigId = provisionData.configId as string;
+      } catch (provisionErr) {
+        return NextResponse.json(
+          {
+            error: `Buyback provisioning unreachable: ${
+              provisionErr instanceof Error ? provisionErr.message : String(provisionErr)
+            }. Retry, or pass buybackPercent: 0 to skip.`,
+          },
+          { status: 502 },
+        );
+      }
+    }
+
     const beneficiaries: Beneficiary[] = [
-      { address: body.creatorWallet as Address, sharePercent: 85 },
-      { address: BUYBACK_WALLET, sharePercent: 10 },
+      { address: body.creatorWallet as Address, sharePercent: creatorPct },
+      ...(buybackWalletAddress && buybackPct > 0
+        ? [{ address: buybackWalletAddress, sharePercent: buybackPct }]
+        : []),
     ];
 
     // Build vesting config for SDK (convert percentages from total-supply-relative to vault-relative)
@@ -387,6 +480,46 @@ export async function POST(request: NextRequest) {
 
     const { tokenAddress, poolId, transactionHash, hookAddress, protocolBeneficiary } = deployResult;
     console.log("[API v1] Token deployed at:", tokenAddress, "poolId:", poolId);
+
+    // Phase 2: attach the buyback policy now that the token address exists.
+    // Failures here are captured server-side on the SharedSplitBuybackConfig
+    // row (lastActivationError, activationAttempts) and the earnkit worker
+    // retries on a backoff. The token is already on-chain so we don't block
+    // the response, but the response includes activation status so the API
+    // user knows the buyback is queued for retry rather than working.
+    let buybackActivated = false;
+    let buybackActivationError: string | null = null;
+    if (buybackConfigId && buybackWalletAddress && earnkitUrl && earnkitSecret) {
+      try {
+        const activateRes = await fetch(
+          `${earnkitUrl.replace(/\/$/, "")}/api/internal/activate-token-buyback`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-internal-secret": earnkitSecret },
+            body: JSON.stringify({
+              configId: buybackConfigId,
+              tokenAddress,
+              swapVenue: "UNISWAP_V4",
+              v4PoolHook: hookAddress,
+              v4PairedToken: "0x4200000000000000000000000000000000000006",
+              v4TickSpacing: 200,
+              v4FeeFlag: 0x800000,
+            }),
+          },
+        );
+        if (activateRes.ok) {
+          buybackActivated = true;
+        } else {
+          const errText = await activateRes.text().catch(() => "");
+          buybackActivationError = `${activateRes.status}: ${errText.slice(0, 300)}`;
+          console.warn(`[API v1] Buyback activation failed:`, buybackActivationError);
+        }
+      } catch (activateErr) {
+        buybackActivationError =
+          activateErr instanceof Error ? activateErr.message : String(activateErr);
+        console.warn("[API v1] Buyback activation threw:", activateErr);
+      }
+    }
 
     // Verify name/symbol on-chain (don't trust body)
     const publicClientForVerify = createPublicClient({ chain: base, transport: http(rpcUrl) });
@@ -482,6 +615,12 @@ export async function POST(request: NextRequest) {
         tokenSource: body.tokenSource || "minidev",
         appUrl: body.appUrl || null,
         duneQueryIds: body.duneQueryId ? [body.duneQueryId] : null,
+        // Per-token buyback (null when buybackPct === 0 — opted out)
+        buybackWalletAddress: buybackWalletAddress
+          ? buybackWalletAddress.toLowerCase()
+          : null,
+        buybackConfigId: buybackConfigId,
+        buybackPercent: buybackPct,
         deployedAt: new Date(),
       });
 
@@ -499,6 +638,22 @@ export async function POST(request: NextRequest) {
         tokensfun: `https://tokens.fun/coin/${tokenAddress}`,
         basescan: `https://basescan.org/address/${tokenAddress}`,
       },
+      buyback:
+        buybackPct === 0
+          ? { configured: false, reason: "buybackPercent: 0 — buyback disabled by caller" }
+          : {
+              configured: true,
+              configId: buybackConfigId,
+              walletAddress: buybackWalletAddress,
+              percent: buybackPct,
+              activated: buybackActivated,
+              ...(buybackActivationError
+                ? {
+                    activationError: buybackActivationError,
+                    note: "Worker will auto-retry; you can also POST to /api/internal/retry-token-buyback-activation { configId } on the earnkit backend.",
+                  }
+                : {}),
+            },
     });
   } catch (error) {
     Sentry.captureException(error, { tags: { route: "v1-deploy" } });

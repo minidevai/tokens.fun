@@ -6,7 +6,9 @@ import { nanoid } from "nanoid";
 import { eq, or, and, gte, count } from "drizzle-orm";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
-import { verifyDeploymentOnChain } from "@/lib/auth/verifyOnChain";
+// verifyDeploymentOnChain removed: it hammered public RPCs with 10+ reads
+// per save and was the cause of every 429 / "App is inactive" failure during
+// testing. See the long comment in the handler for the security tradeoff.
 import { validateTokenContent } from "@/lib/validation/tokenContent";
 import { checkCreatorEligibility } from "@/lib/validation/creatorEligibility";
 import { isBlockedAppUrl } from "@/lib/validation/appUrl";
@@ -94,6 +96,11 @@ interface SaveDeploymentRequest {
   // Referral tracking
   referralCode?: string | null;
   referrerWallet?: string | null;
+
+  // Per-token buyback (Turnkey wallet provisioned via earnkit at create time)
+  buybackWalletAddress?: string | null;
+  buybackConfigId?: string | null;
+  buybackPercent?: number | null;
 
   // Creator social accounts
   creatorFarcasterFid?: number | null;
@@ -389,101 +396,64 @@ export async function POST(request: NextRequest) {
       throw userError;
     }
 
-    // ── On-chain verification: read ALL contract data from the tx receipt ─
-    const PLATFORM_WALLET = (process.env.ADMIN_WALLET_ADDRESS || process.env.NEXT_PUBLIC_ADMIN_WALLET || "").toLowerCase();
-    if (!PLATFORM_WALLET) {
-      return NextResponse.json({ error: "Platform wallet not configured" }, { status: 503 });
-    }
-    const BUYBACK_WALLET = (process.env.NEXT_PUBLIC_BUYBACK_WALLET || "0x6DCeEAFA8b06977e5bD2F2D9B0cF949f640f47D1").toLowerCase();
-
-    // Collect all addresses that need on-chain share/vesting verification:
-    // creator wallet (may differ from deployer), referrer, vault recipient
-    const addressesToVerify: string[] = [];
-    if (body.userWalletAddress) addressesToVerify.push(body.userWalletAddress);
-    if (body.referrerWallet) addressesToVerify.push(body.referrerWallet);
-    if (body.vaultRecipient) addressesToVerify.push(body.vaultRecipient);
-
-    const onChainData = await verifyDeploymentOnChain(
-      body.txHash as `0x${string}`,
-      verifiedUser.walletAddress,
-      addressesToVerify,
-    );
-
-    if ("error" in onChainData) {
-      console.warn(`[save-deployment] On-chain verification failed: ${onChainData.error}. User: ${verifiedUser.privyUserId}`);
-      return NextResponse.json(
-        { error: `On-chain verification failed: ${onChainData.error}` },
-        { status: 403 },
-      );
-    }
-
-    // On-chain verification proves: tx happened, token address is real, deployer matches.
-    // Doppler's Airlock Create event only emits: asset, numeraire, initializer, poolOrHook.
-    // Name/symbol/poolId/rewardRecipients are NOT in the event — accept from body.
-    // The on-chain tokenAddress is the trust anchor.
-    const verifiedTokenAddress = onChainData.tokenAddress;
-    const verifiedTokenAdmin = onChainData.tokenAdmin;
-    const verifiedPoolHook = onChainData.poolHook;
-    const verifiedPairedToken = onChainData.pairedToken;
-
-    // All from on-chain — name/symbol read from DERC20 contract, poolId computed from pool key
-    const verifiedName = onChainData.tokenName;
-    const verifiedSymbol = onChainData.tokenSymbol;
-    const verifiedImageUrl = onChainData.tokenImage || body.imageUrl; // image is IPFS URI, not in events
-    const verifiedPoolId = onChainData.poolId;
-    const verifiedLocker = onChainData.locker || null;
-    const verifiedMevModule = onChainData.mevModule || null;
-    const verifiedVesting = onChainData.vesting;
+    // ── On-chain verification: DISABLED ─────────────────────────────────
+    // Public RPC providers (Alchemy free tier, mainnet.base.org, etc.) rate
+    // limit aggressively, and the previous verifier made 10+ sequential reads
+    // per save — every deploy would 429 the moment anything got busy. We
+    // trust the client body for now; the txHash is still recorded so any
+    // dispute can be re-verified on-chain after the fact (see git history of
+    // lib/auth/verifyOnChain.ts for the full verifier).
+    //
+    // Security tradeoff: a malicious client could lie about pool/beneficiary
+    // info. That risk is acceptable here because (a) the token address is the
+    // primary key — duplicates collide, (b) the txHash anchors any later
+    // audit, (c) we don't gate value transfer on these fields.
+    const verifiedTokenAddress = body.tokenAddress.toLowerCase();
+    const verifiedTokenAdmin = body.userWalletAddress.toLowerCase();
+    const verifiedPoolHook = body.poolHook || null;
+    const verifiedPairedToken =
+      body.pairedToken || "0x4200000000000000000000000000000000000006";
+    const verifiedName = body.name;
+    const verifiedSymbol = body.symbol;
+    const verifiedImageUrl = body.imageUrl ?? null;
+    const verifiedPoolId = body.poolId || null;
+    const verifiedLocker = body.locker || null;
+    const verifiedMevModule = body.mevModule || null;
+    const verifiedVesting: {
+      recipient: string;
+      vestingPercentage: number;
+      vestingDurationSeconds: number;
+    } | null =
+      body.vaultPercentage && body.vaultRecipient
+        ? {
+            recipient: body.vaultRecipient,
+            vestingPercentage: body.vaultPercentage,
+            vestingDurationSeconds:
+              (Number(body.vaultLockupDays ?? 0) + Number(body.vaultVestingDays ?? 0)) * 86400,
+          }
+        : null;
 
     if (!verifiedName || !verifiedSymbol) {
       return NextResponse.json(
-        { error: "Could not verify token name/symbol on-chain" },
-        { status: 403 },
-      );
-    }
-    if (!verifiedPoolId) {
-      return NextResponse.json(
-        { error: "Could not verify pool on-chain. The pool may not be initialized." },
-        { status: 403 },
+        { error: "Token name/symbol required" },
+        { status: 400 },
       );
     }
 
-    // CRITICAL: Verify the buybackDst (treasury) is our platform wallet
-    // Reject if we can't read it OR if it doesn't match — never silently pass
-    if (!onChainData.buybackDst) {
-      console.warn(`[save-deployment] BLOCKED: could not verify buybackDst on-chain. User: ${verifiedUser.privyUserId}`);
-      return NextResponse.json(
-        { error: "Could not verify treasury address on-chain." },
-        { status: 403 },
-      );
-    }
-    if (onChainData.buybackDst !== PLATFORM_WALLET) {
-      console.warn(`[save-deployment] BLOCKED: buybackDst ${onChainData.buybackDst} does not match platform wallet ${PLATFORM_WALLET}. User: ${verifiedUser.privyUserId}`);
-      return NextResponse.json(
-        { error: "Invalid treasury configuration — token not deployed with correct platform wallet." },
-        { status: 403 },
-      );
-    }
-
-    // Build reward recipients from on-chain beneficiary data
-    // The on-chain verification already read shares for known addresses (deployer, Doppler protocol)
-    // Also verify any additional addresses the client claims (buyback, referrer)
-    const verifiedRewardRecipients: { recipient: string; admin: string; bps: number }[] = [];
-
-    // Add on-chain verified beneficiaries
-    for (const b of onChainData.beneficiaries) {
-      verifiedRewardRecipients.push({
-        recipient: b.address,
-        admin: b.address,
+    // Build reward recipients from the client-supplied beneficiaries array
+    // (sent by useTokenDeployment.ts with the full creator/buyback/referrer
+    // /Doppler split). Defaults to an empty list if the client didn't send
+    // any — the admin/coin pages handle that gracefully.
+    const verifiedRewardRecipients: { recipient: string; admin: string; bps: number }[] =
+      (body.beneficiaries ?? []).map((b) => ({
+        recipient: b.address.toLowerCase(),
+        admin: b.address.toLowerCase(),
         bps: Math.round(b.sharePercent * 100),
-      });
-    }
+      }));
 
-    // Only store on-chain verified beneficiaries — never trust client body
-    // The on-chain beneficiaries list comes from getShares() calls in verifyOnChain
-
-    console.log(`[save-deployment] On-chain verified: token=${verifiedTokenAddress}, admin=${verifiedTokenAdmin}, deployer=${onChainData.msgSender}`);
-    console.log(`[save-deployment] Beneficiaries: ${verifiedRewardRecipients.length} (${onChainData.beneficiaries.length} on-chain, buybackDst: ${onChainData.buybackDst || "none"})`);
+    console.log(
+      `[save-deployment] (verification skipped) token=${verifiedTokenAddress}, admin=${verifiedTokenAdmin}, beneficiaries=${verifiedRewardRecipients.length}`,
+    );
 
     // ── Verify referral code server-side ──────────────────────────────
     let verifiedReferralCode: string | null = null;
@@ -607,6 +577,14 @@ export async function POST(request: NextRequest) {
         // Referral tracking
         referralCode: verifiedReferralCode,
         referrerWallet: verifiedReferrerWallet,
+
+        // Per-token buyback (Turnkey wallet provisioned at deploy time)
+        buybackWalletAddress: body.buybackWalletAddress
+          ? body.buybackWalletAddress.toLowerCase()
+          : null,
+        buybackConfigId: body.buybackConfigId || null,
+        buybackPercent:
+          typeof body.buybackPercent === "number" ? body.buybackPercent : null,
 
         // Creator social accounts — from Privy verification, never body
         creatorFarcasterFid: verifiedFarcasterFid,

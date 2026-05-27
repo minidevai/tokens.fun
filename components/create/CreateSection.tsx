@@ -278,6 +278,14 @@ export default function CreateSection({
   const [duneQueryIds, setDuneQueryIds] = useState("");
   const [duneRevenueColumn, setDuneRevenueColumn] = useState("");
 
+  // Per-token buyback: % of LP fees routed to the dedicated Turnkey wallet
+  // that buys back & burns this token. Defaults to 0 (disabled) — creator
+  // opts in by entering a percentage. When 0, no Turnkey sub-org is
+  // provisioned and no buyback beneficiary is added to the Doppler deploy.
+  // Range 0–95 (clamped server-side too). Immutable after deploy because
+  // Doppler beneficiaries are baked into the locker.
+  const [buybackPercent, setBuybackPercent] = useState(0);
+
   // Vault/Config State
   const [enableVault, setEnableVault] = useState(false);
   const [vaultPercentage, setVaultPercentage] = useState(20);
@@ -344,6 +352,12 @@ export default function CreateSection({
       if (draft.duneQueryIds) setDuneQueryIds(draft.duneQueryIds);
       if (draft.duneRevenueColumn)
         setDuneRevenueColumn(draft.duneRevenueColumn);
+      if (
+        typeof draft.buybackPercent === "number" &&
+        draft.buybackPercent >= 0 &&
+        draft.buybackPercent <= 95
+      )
+        setBuybackPercent(draft.buybackPercent);
       if (draft.tokenWebsite) setTokenWebsite(draft.tokenWebsite);
       if (draft.tokenTwitter) setTokenTwitter(draft.tokenTwitter);
       if (draft.tokenTelegram) setTokenTelegram(draft.tokenTelegram);
@@ -377,6 +391,7 @@ export default function CreateSection({
       devBuyAmount,
       duneQueryIds,
       duneRevenueColumn,
+      buybackPercent,
       tokenWebsite,
       tokenTwitter,
       tokenTelegram,
@@ -404,6 +419,7 @@ export default function CreateSection({
     devBuyAmount,
     duneQueryIds,
     duneRevenueColumn,
+    buybackPercent,
     tokenWebsite,
     tokenTwitter,
     tokenTelegram,
@@ -1054,6 +1070,8 @@ export default function CreateSection({
           appType === "Build it for me" && customSlug.trim()
             ? customSlug.trim()
             : undefined,
+        buybackPercent,
+        creatorEmail: creatorEmail.trim() || undefined,
       });
 
       if (!deployResult.success || !deployResult.tokenAddress) {
@@ -2565,6 +2583,40 @@ export default function CreateSection({
                       </div>
 
                       <div className="space-y-1.5">
+                        <FieldLabel label="Token Buyback & Burn" optional />
+                        <p className="text-xs text-muted-foreground mb-2">
+                          % of your LP fee revenue auto-routed to a buyback
+                          wallet that swaps fees into{" "}
+                          <strong>your token</strong> and burns them. Leave
+                          empty (0) to disable.
+                        </p>
+                        <div className="relative">
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={95}
+                            placeholder="0"
+                            value={buybackPercent === 0 ? "" : String(buybackPercent)}
+                            onChange={(e) => {
+                              const raw = e.target.value.trim();
+                              if (raw === "") {
+                                setBuybackPercent(0);
+                                return;
+                              }
+                              const v = parseInt(raw, 10);
+                              if (Number.isNaN(v)) return;
+                              setBuybackPercent(Math.max(0, Math.min(95, v)));
+                            }}
+                            className="w-full px-4 py-3 pr-10 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
+                          />
+                          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground pointer-events-none">
+                            %
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
                         <FieldLabel label="Liquidity Fee Distribution" />
                         <p className="text-xs text-muted-foreground mb-2">
                           Trading fees are distributed to LP position holders
@@ -2576,17 +2628,25 @@ export default function CreateSection({
                               Creator (you)
                             </span>
                             <span className="text-sm font-bold text-foreground">
-                              {referrerWallet ? "80%" : "85%"}
+                              {100 -
+                                buybackPercent -
+                                5 -
+                                (referrerWallet ? 5 : 0)}
+                              %
                             </span>
                           </div>
-                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-muted-foreground">
-                              MINI Buyback
-                            </span>
-                            <span className="text-sm font-bold text-foreground">
-                              10%
-                            </span>
-                          </div>
+                          {buybackPercent > 0 && (
+                            <div className="flex items-center justify-between p-3 bg-primary/10 border border-primary/40 rounded-2xl">
+                              <span className="text-xs text-foreground font-medium">
+                                {tokenSymbol
+                                  ? `${tokenSymbol.toUpperCase()} Buyback & Burn`
+                                  : "Token Buyback & Burn"}
+                              </span>
+                              <span className="text-sm font-bold text-primary">
+                                {buybackPercent}%
+                              </span>
+                            </div>
+                          )}
                           {referrerWallet && (
                             <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
                               <span className="text-xs text-muted-foreground">
@@ -2606,9 +2666,10 @@ export default function CreateSection({
                             </span>
                           </div>
                         </div>
-                        <p className="text-xs text-muted-foreground/50 mt-1">
-                          Fee splits are set on-chain at deployment and cannot
-                          be changed.
+                        <p className="text-xs text-amber-500/90 font-medium mt-2">
+                          ⚠ Fee splits are baked into the on-chain fee locker
+                          at deployment and{" "}
+                          <strong>cannot be changed once your token is live</strong>.
                         </p>
                       </div>
 
@@ -2652,6 +2713,103 @@ export default function CreateSection({
                     </>
                   ) : (
                     <div className="space-y-4">
+                      {/* Buyback config only applies when actually deploying a
+                          new token — not when attaching the app to an
+                          existing or external token. */}
+                      {importTarget === "new" && (
+                        <>
+                          <div className="space-y-1.5">
+                            <FieldLabel label="Token Buyback & Burn" optional />
+                            <p className="text-xs text-muted-foreground mb-2">
+                              % of your LP fee revenue auto-routed to a
+                              buyback wallet that swaps fees into{" "}
+                              <strong>your token</strong> and burns them.
+                              Leave empty (0) to disable.
+                            </p>
+                            <div className="relative">
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                min={0}
+                                max={95}
+                                placeholder="0"
+                                value={
+                                  buybackPercent === 0
+                                    ? ""
+                                    : String(buybackPercent)
+                                }
+                                onChange={(e) => {
+                                  const raw = e.target.value.trim();
+                                  if (raw === "") {
+                                    setBuybackPercent(0);
+                                    return;
+                                  }
+                                  const v = parseInt(raw, 10);
+                                  if (Number.isNaN(v)) return;
+                                  setBuybackPercent(Math.max(0, Math.min(95, v)));
+                                }}
+                                className="w-full px-4 py-3 pr-10 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
+                              />
+                              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground pointer-events-none">
+                                %
+                              </span>
+                            </div>
+                            <div className="mt-2 space-y-2">
+                              <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
+                                <span className="text-xs text-muted-foreground">
+                                  Creator (you)
+                                </span>
+                                <span className="text-sm font-bold text-foreground">
+                                  {100 -
+                                    buybackPercent -
+                                    5 -
+                                    (referrerWallet ? 5 : 0)}
+                                  %
+                                </span>
+                              </div>
+                              {buybackPercent > 0 && (
+                                <div className="flex items-center justify-between p-2.5 bg-primary/10 border border-primary/40 rounded-xl">
+                                  <span className="text-xs text-foreground font-medium">
+                                    {tokenSymbol
+                                      ? `${tokenSymbol.toUpperCase()} Buyback & Burn`
+                                      : "Token Buyback & Burn"}
+                                  </span>
+                                  <span className="text-sm font-bold text-primary">
+                                    {buybackPercent}%
+                                  </span>
+                                </div>
+                              )}
+                              {referrerWallet && (
+                                <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
+                                  <span className="text-xs text-muted-foreground">
+                                    Referrer
+                                  </span>
+                                  <span className="text-sm font-bold text-foreground">
+                                    5%
+                                  </span>
+                                </div>
+                              )}
+                              <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
+                                <span className="text-xs text-muted-foreground">
+                                  Doppler Protocol
+                                </span>
+                                <span className="text-sm font-bold text-foreground">
+                                  5%
+                                </span>
+                              </div>
+                            </div>
+                            <p className="text-xs text-amber-500/90 font-medium mt-2">
+                              ⚠ Fee splits are baked into the on-chain fee
+                              locker at deployment and{" "}
+                              <strong>
+                                cannot be changed once your token is live
+                              </strong>
+                              .
+                            </p>
+                          </div>
+                        </>
+                      )}
+
                       <div className="space-y-1.5">
                         <FieldLabel label="Dune Query ID" optional />
                         <input
@@ -3344,7 +3502,14 @@ export default function CreateSection({
                         className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed mt-1.5"
                       />
                       <p className="text-xs text-muted-foreground/50 mt-1">
-                        You will receive 40% of trading fees from this token.
+                        You will receive{" "}
+                        {100 - buybackPercent - 5 - (referrerWallet ? 5 : 0)}%
+                        of LP fees from this token
+                        {buybackPercent > 0
+                          ? `, with ${buybackPercent}% auto-buying back & burning ${
+                              tokenSymbol ? tokenSymbol.toUpperCase() : "your token"
+                            }.`
+                          : "."}
                       </p>
                     </div>
 

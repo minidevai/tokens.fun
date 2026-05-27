@@ -9,6 +9,7 @@ import { BsTwitterX } from "react-icons/bs";
 import { FiGlobe } from "react-icons/fi";
 import { ethers } from "ethers";
 import AdminCard from "@/components/admin/AdminCard";
+import BuybackStatusCard from "@/components/admin/BuybackStatusCard";
 import { useDopplerAdmin } from "@/hooks/useDopplerAdmin";
 import ConnectWalletButton from "../ConnectWallet";
 
@@ -744,6 +745,12 @@ export default function AdminPageClient({
               </div>
             )}
           </AdminCard>
+
+          {/* Card: Per-token Buyback & Burn */}
+          <BuybackStatusCard
+            tokenAddress={tokenAddress}
+            tokenSymbol={tokenSymbol || symbol}
+          />
 
           {/* Card: Bulk Distribute */}
           <AdminCard title="Bulk Distribute" fillSpace={true} className="!mb-0">
