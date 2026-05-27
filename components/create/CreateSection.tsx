@@ -355,7 +355,7 @@ export default function CreateSection({
       if (
         typeof draft.buybackPercent === "number" &&
         draft.buybackPercent >= 0 &&
-        draft.buybackPercent <= 40
+        draft.buybackPercent <= 95
       )
         setBuybackPercent(draft.buybackPercent);
       if (draft.tokenWebsite) setTokenWebsite(draft.tokenWebsite);
