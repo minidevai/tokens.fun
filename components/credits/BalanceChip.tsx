@@ -212,6 +212,10 @@ export default function BalanceChip() {
   const availablePaymentTabs = PAYMENT_TABS.filter(({ type }) =>
     hasPaymentMethod(paymentMethods, type),
   );
+  const selectedPaymentTabIndex = Math.max(
+    availablePaymentTabs.findIndex(({ type }) => type === selectedPayment),
+    0,
+  );
 
   useEffect(() => {
     if (!paymentMethods?.length) return;
@@ -554,21 +558,36 @@ export default function BalanceChip() {
             {earnKit && walletAddress ? (
               <>
                 {availablePaymentTabs.length > 0 && (
-                  <div className="flex gap-2 p-1.5 bg-secondary/20 rounded-full border border-border">
+                  <div
+                    className="relative grid gap-2 p-1.5 bg-secondary/20 rounded-full border border-border"
+                    style={{
+                      gridTemplateColumns: `repeat(${availablePaymentTabs.length}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="absolute top-1.5 bottom-1.5 rounded-full bg-background border border-border shadow-sm transition-all duration-300 ease-out"
+                      style={{
+                        left: `calc(${selectedPaymentTabIndex} * (100% / ${availablePaymentTabs.length}) + ${selectedPaymentTabIndex * 0.5}rem)`,
+                        width: `calc((100% / ${availablePaymentTabs.length}) - ${((availablePaymentTabs.length - 1) * 0.5 + 0.75) / availablePaymentTabs.length}rem)`,
+                      }}
+                    />
                     {availablePaymentTabs.map((tab) => (
                       <button
                         key={tab.type}
                         onClick={() => setSelectedPayment(tab.type)}
-                        className={`flex-1 py-2 px-4 rounded-full font-semibold transition-all flex items-center justify-center gap-2 text-xs border ${
+                        className={`relative z-10 py-2 px-4 rounded-full font-semibold transition-all duration-200 ease-out flex items-center justify-center gap-2 text-xs ${
                           selectedPayment === tab.type
-                            ? "bg-background shadow-sm border-border text-foreground"
-                            : "border-transparent text-foreground/50 hover:text-foreground"
+                            ? "text-foreground scale-[1.01]"
+                            : "text-foreground/50 hover:text-foreground hover:scale-[1.01]"
                         }`}
                       >
                         <img
                           src={tab.icon}
                           alt={tab.label}
-                          className="w-4 h-4 rounded-full"
+                          className={`w-4 h-4 rounded-full transition-transform duration-200 ${
+                            selectedPayment === tab.type ? "scale-100" : "scale-95"
+                          }`}
                         />
                         {tab.label}
                       </button>

@@ -249,6 +249,10 @@ export default function TopUpDialog({
   const availablePaymentTabs = PAYMENT_TABS.filter(({ type }) =>
     hasPaymentMethod(paymentMethods, type),
   );
+  const selectedPaymentTabIndex = Math.max(
+    availablePaymentTabs.findIndex(({ type }) => type === selectedPayment),
+    0,
+  );
 
   // Data Fetching - fetch top-up details when dialog opens
   useEffect(() => {
@@ -608,26 +612,38 @@ export default function TopUpDialog({
         <div className="px-6 justify-center pt-2 pb-5">
           {/* Payment Method Selector */}
           {availablePaymentTabs.length > 0 && (
-            <div className="flex gap-2 mb-4">
+            <div
+              className="relative grid gap-2 p-1.5 mb-4 bg-secondary/20 rounded-full border border-border"
+              style={{
+                gridTemplateColumns: `repeat(${availablePaymentTabs.length}, minmax(0, 1fr))`,
+              }}
+            >
+              <div
+                aria-hidden="true"
+                className="absolute top-1.5 bottom-1.5 rounded-full bg-background border border-border shadow-sm transition-all duration-300 ease-out"
+                style={{
+                  left: `calc(${selectedPaymentTabIndex} * (100% / ${availablePaymentTabs.length}) + ${selectedPaymentTabIndex * 0.5}rem)`,
+                  width: `calc((100% / ${availablePaymentTabs.length}) - ${((availablePaymentTabs.length - 1) * 0.5 + 0.75) / availablePaymentTabs.length}rem)`,
+                }}
+              />
               {availablePaymentTabs.map((tab) => (
                 <button
                   key={tab.type}
                   onClick={() => setSelectedPayment(tab.type)}
-                  className={`flex-1 py-3 px-4 rounded-full font-medium transition-all flex items-center gap-1.5
-          min-h-[40px] border border-border text-sm justify-center ${
+                  className={`relative z-10 min-h-[40px] py-2.5 px-4 rounded-full font-semibold transition-all duration-200 ease-out flex items-center gap-2 text-sm justify-center ${
             selectedPayment === tab.type
-              ? "bg-secondary"
-              : "text-gray-500 bg-background hover:bg-gray-200 hover:opacity-80"
+              ? "text-black scale-[1.01]"
+              : "text-gray-500 hover:text-black hover:scale-[1.01]"
           }`}
                 >
-                  <div className="flex items-center justify-center gap-2">
-                    <img
-                      src={tab.icon}
-                      alt={tab.label}
-                      className="w-5 h-5 rounded-full object-cover"
-                    />
-                    <span>{tab.label}</span>
-                  </div>
+                  <img
+                    src={tab.icon}
+                    alt={tab.label}
+                    className={`w-5 h-5 rounded-full object-cover transition-transform duration-200 ${
+                      selectedPayment === tab.type ? "scale-100" : "scale-95"
+                    }`}
+                  />
+                  <span>{tab.label}</span>
                 </button>
               ))}
             </div>
