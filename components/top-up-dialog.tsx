@@ -253,6 +253,16 @@ export default function TopUpDialog({
     availablePaymentTabs.findIndex(({ type }) => type === selectedPayment),
     0,
   );
+  const tabInsetRem = 0.375;
+  const tabGapRem = 0.5;
+  const selectedPaymentIndicatorWidth =
+    availablePaymentTabs.length > 0
+      ? `calc((100% - ${tabInsetRem * 2}rem - ${(availablePaymentTabs.length - 1) * tabGapRem}rem) / ${availablePaymentTabs.length})`
+      : "0px";
+  const selectedPaymentIndicatorLeft =
+    availablePaymentTabs.length > 0
+      ? `calc(${tabInsetRem}rem + ${selectedPaymentTabIndex} * (${selectedPaymentIndicatorWidth} + ${tabGapRem}rem))`
+      : "0px";
 
   // Data Fetching - fetch top-up details when dialog opens
   useEffect(() => {
@@ -622,8 +632,8 @@ export default function TopUpDialog({
                 aria-hidden="true"
                 className="absolute top-1.5 bottom-1.5 rounded-full bg-background border border-border shadow-sm transition-all duration-300 ease-out"
                 style={{
-                  left: `calc(${selectedPaymentTabIndex} * (100% / ${availablePaymentTabs.length}) + ${selectedPaymentTabIndex * 0.5}rem)`,
-                  width: `calc((100% / ${availablePaymentTabs.length}) - ${((availablePaymentTabs.length - 1) * 0.5 + 0.75) / availablePaymentTabs.length}rem)`,
+                  left: selectedPaymentIndicatorLeft,
+                  width: selectedPaymentIndicatorWidth,
                 }}
               />
               {availablePaymentTabs.map((tab) => (
