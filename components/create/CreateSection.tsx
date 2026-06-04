@@ -517,16 +517,13 @@ export default function CreateSection({
     }
   }, [template]);
 
-  // Compute the full prompt with audience modifier
-  const getFullPrompt = () => {
-    let prompt = appPrompt;
-    if (audience === "Agents & Humans") {
-      prompt += " Focusing on both agents and human audience.";
-    } else if (audience === "Agents Only") {
-      prompt += " Focusing only on agent audience.";
-    }
-    return prompt;
-  };
+  // Audience is now sent as a structured field on the request body
+  // (minidev-backend's /api/internal/idea normalizes it and persists it
+  // on the projects.audience column, which the generation pipeline locks
+  // Stage 1's classification to). The old prose modifier appended to the
+  // prompt is gone — it was redundant once the structured field exists
+  // and risked double-classifying when the LLM also tried to infer audience.
+  const getFullPrompt = () => appPrompt;
 
   // Auto-populate creator wallet, email, and reward address
   useEffect(() => {
@@ -1119,7 +1116,11 @@ export default function CreateSection({
             description: appIdea,
             appPrompt: fullPrompt,
             template: isImmediateGeneration ? undefined : template,
-            audience: isImmediateGeneration ? undefined : audience,
+            // Always send audience as a structured field. Backend's
+            // /api/internal/idea normalizes "Agents Only" → 'agent' and
+            // anything else → 'human', then persists on projects.audience
+            // for the generation pipeline to lock against.
+            audience,
             creatorWallet,
             rewardRecipientWallet: rewardAddress || creatorWallet,
             creatorEmail: creatorEmail || undefined,
@@ -2192,7 +2193,7 @@ export default function CreateSection({
                         </>
                       )}
 
-                      {/* <div
+                      <div
                         className={`space-y-1.5 outline-none rounded-xl p-1 -m-1 transition-all ${
                           !audience
                             ? "focus:ring-1 focus:p-3 focus:ring-red-500"
@@ -2203,9 +2204,10 @@ export default function CreateSection({
                       >
                         <FieldLabel label="Audience" required />
                         <div className="flex flex-wrap gap-2">
-                          {["Agents & Humans", "Agents Only"].map((aud) => (
+                          {["Humans Only", "Agents & Humans", "Agents Only"].map((aud) => (
                             <button
                               key={aud}
+                              type="button"
                               onClick={() => setAudience(aud)}
                               className={`flex items-center justify-center px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
                                 audience === aud
@@ -2217,11 +2219,12 @@ export default function CreateSection({
                             </button>
                           ))}
                           <p className="text-xs text-muted-foreground/50 mt-1">
-                            Who — or what — will be using your app? This shapes
-                            how the experience is built.
+                            Who — or what — will be using your app? Picking
+                            "Agents Only" strips the UI and ships a docs page
+                            + MCP endpoint built for AI agents to call.
                           </p>
                         </div>
-                      </div> */}
+                      </div>
 
                       {appType === "Build it for me" &&
                         buildMethod === "template" && (
