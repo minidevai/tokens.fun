@@ -101,6 +101,14 @@ export function useDopplerAdmin(
     perRecipient: { recipient: string; tokenFees: bigint; wethFees: bigint }[];
   }>({ tokenFees: BigInt(0), wethFees: BigInt(0), perRecipient: [] });
   const [hasPendingFees, setHasPendingFees] = useState(false);
+  // Contract that the revenue API proved collectFees() works on for this pool.
+  const [pendingFeeContract, setPendingFeeContract] = useState<string | null>(null);
+  // Collected / pending / total fee revenue (from /api/revenue) for display.
+  const [revenue, setRevenue] = useState<{
+    collectedUsd: number;
+    pendingUsd: number;
+    totalUsd: number;
+  } | null>(null);
 
   const [vaultInfo, setVaultInfo] = useState<any>(null);
 
@@ -143,10 +151,11 @@ export function useDopplerAdmin(
       setTokenDecimals(Number(decimals));
 
       // Build reward info from DB recipients, verify shares on-chain via hook contract
+      let computedRecipients: { index: number; admin: string; recipient: string; bps: number }[] = [];
       if (dbRecipients && dbRecipients.length > 0) {
         if (poolId && hookAddress) {
           const hook = new ethers.Contract(hookAddress, FEES_LOCKER_ABI, pd.provider);
-          const verified = await Promise.all(
+          computedRecipients = await Promise.all(
             dbRecipients.map(async (r, i) => {
               try {
                 const shares = await hook.getShares(poolId, r.recipient);
@@ -162,9 +171,8 @@ export function useDopplerAdmin(
               }
             })
           );
-          setRewardInfo(verified);
         } else {
-          setRewardInfo(dbRecipients.map((r, i) => ({ index: i, admin: r.admin, recipient: r.recipient, bps: r.bps })));
+          computedRecipients = dbRecipients.map((r, i) => ({ index: i, admin: r.admin, recipient: r.recipient, bps: r.bps }));
         }
       } else if (poolId && hookAddress) {
         // Fallback: DB has no recipients — discover beneficiaries on-chain
@@ -174,14 +182,13 @@ export function useDopplerAdmin(
           addr.toLowerCase(), // connected wallet (likely deployer/creator)
           ...(BUYBACK_WALLET ? [BUYBACK_WALLET.toLowerCase()] : []),
         ]);
-        const discovered: { index: number; admin: string; recipient: string; bps: number }[] = [];
         let idx = 0;
         for (const candidate of candidateAddrs) {
           try {
             const shares = await hook.getShares(poolId, candidate);
             const sharesBI = BigInt(shares.toString());
             if (sharesBI > BigInt(0)) {
-              discovered.push({
+              computedRecipients.push({
                 index: idx++,
                 admin: candidate,
                 recipient: candidate,
@@ -190,18 +197,42 @@ export function useDopplerAdmin(
             }
           } catch { /* not a beneficiary */ }
         }
-        if (discovered.length > 0) setRewardInfo(discovered);
       }
+      setRewardInfo(computedRecipients);
 
-      // Enable collect fees only if connected wallet is a beneficiary
-      if (poolId && addr) {
-        const sharesAbi = [{ name: "getShares", type: "function", stateMutability: "view", inputs: [{ name: "poolId", type: "bytes32" }, { name: "b", type: "address" }], outputs: [{ type: "uint256" }] }];
-        try {
-          const shares = await new ethers.Contract(DOPPLER_CONTRACTS.DopplerHookInitializer, sharesAbi, pd.provider).getShares(poolId, addr);
-          setHasPendingFees(BigInt(shares.toString()) > BigInt(0));
-        } catch {
+      // Read real pending (claimable) fees from the revenue endpoint. It uses a
+      // robust multi-contract simulation that works regardless of which hook /
+      // locker the token was deployed with (default, rehype, multicurve, ...),
+      // and returns the exact contract collectFees() succeeds on. Collection
+      // itself stays a direct on-chain Doppler tx from the user's wallet.
+      try {
+        const res = await fetch(`/api/revenue?contractAddress=${tokenAddress}`);
+        if (res.ok) {
+          const data = await res.json();
+          const pending = data?.pending ?? {};
+          const tokenFees = BigInt(pending.tokenFeesRaw || "0");
+          const wethFees = BigInt(pending.wethFeesRaw || "0");
+          setClaimableFees({ tokenFees, wethFees });
+          setPendingFeeContract(pending.contractAddress || null);
+          setHasPendingFees(tokenFees > BigInt(0) || wethFees > BigInt(0));
+          setRevenue({
+            collectedUsd: Number(data?.collected?.revenueUsd || 0),
+            pendingUsd: Number(data?.pending?.revenueUsd || 0),
+            totalUsd: Number(data?.total?.revenueUsd || 0),
+          });
+
+          // Split pending fees across recipients by their share (bps).
+          const perRecipient = computedRecipients.map((r) => ({
+            recipient: r.recipient,
+            tokenFees: (tokenFees * BigInt(Math.round(r.bps))) / BigInt(10000),
+            wethFees: (wethFees * BigInt(Math.round(r.bps))) / BigInt(10000),
+          }));
+          setTotalClaimableFees({ tokenFees, wethFees, perRecipient });
+        } else {
           setHasPendingFees(false);
         }
+      } catch {
+        setHasPendingFees(false);
       }
 
       // Vesting info
@@ -238,8 +269,15 @@ export function useDopplerAdmin(
     else { setIsConnected(false); setWalletAddress(null); setLoading(false); }
   }, [authenticated, wallets, fetchAdminData]);
 
-  // Collect fees — calls collectFees(poolId) on dopplerHookInitializer
-  // Always uses dopplerHookInitializer (not rehype) — collectFees(poolId) only exists there
+  // Collect fees — permissionless on-chain collectFees(poolId). This harvests
+  // fees for ALL beneficiaries and pays each their on-chain share directly to
+  // their wallet (the connected user receives their portion automatically).
+  //
+  // The collect target depends on how the token was deployed (hook / locker /
+  // multicurve initializer differ per token). We try, in order: the contract
+  // the revenue endpoint proved collectFees() works on, then the token's own
+  // poolHook, then the protocol defaults — verifying each with a static call so
+  // we never broadcast a tx to a contract that would revert.
   const collectFees = useCallback(async () => {
     if (!poolId) { setTxError("Pool ID not available"); return; }
     const pd = await getProviderAndSigner();
@@ -247,16 +285,36 @@ export function useDopplerAdmin(
     setTxPending(true); setTxError(null); setTxHash(null);
     try {
       const collectAbi = [{ name: "collectFees", type: "function", stateMutability: "nonpayable", inputs: [{ name: "poolId", type: "bytes32" }], outputs: [{ name: "fees0", type: "uint128" }, { name: "fees1", type: "uint128" }] }];
-      const hook = new ethers.Contract(DOPPLER_CONTRACTS.DopplerHookInitializer, collectAbi, pd.signer);
-      const tx = await hook.collectFees(poolId);
-      setTxHash(tx.hash);
-      await tx.wait();
-      await fetchAdminData();
+      const candidates = [
+        pendingFeeContract,
+        hookAddress,
+        DOPPLER_CONTRACTS.DopplerHookInitializer,
+        DOPPLER_CONTRACTS.StreamableFeesLockerV2,
+        DOPPLER_CONTRACTS.StreamableFeesLocker,
+      ].filter((c): c is string => !!c)
+       .filter((c, i, arr) => arr.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i);
+
+      let lastErr: any = null;
+      for (const target of candidates) {
+        try {
+          const hook = new ethers.Contract(target, collectAbi, pd.signer);
+          // Verify it won't revert before spending gas / prompting a signature.
+          await hook.callStatic.collectFees(poolId);
+          const tx = await hook.collectFees(poolId);
+          setTxHash(tx.hash);
+          await tx.wait();
+          await fetchAdminData();
+          return;
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+      throw lastErr || new Error("No Doppler contract accepted collectFees for this pool");
     } catch (err: any) {
       console.error("[collectFees]", err);
       setTxError(err.reason || err.message || "Failed to collect fees");
     } finally { setTxPending(false); }
-  }, [poolId, hookAddress, getProviderAndSigner, fetchAdminData]);
+  }, [poolId, hookAddress, pendingFeeContract, getProviderAndSigner, fetchAdminData]);
 
   // Update beneficiary — self-service, transfers caller's shares to new address
   const updateBeneficiary = useCallback(async (newAddr: string) => {
@@ -306,6 +364,8 @@ export function useDopplerAdmin(
     claimableFees,
     totalClaimableFees,
     hasPendingFees,
+    revenue,
+    isBeneficiary,
     vaultInfo,
     tokenBalance,
     tokenSymbol,

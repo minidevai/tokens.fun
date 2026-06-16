@@ -85,6 +85,7 @@ export default function AdminPageClient({
     vaultInfo,
     totalClaimableFees,
     hasPendingFees,
+    revenue,
     tokenBalance,
     tokenSymbol,
     tokenDecimals,
@@ -378,9 +379,38 @@ export default function AdminPageClient({
                         ? "Fees available to collect"
                         : "No pending fees"}
                     </p>
-                    <p className="text-[10px] text-foreground-muted mt-1">
-                      Fees are distributed to beneficiaries in both WETH and
-                      token.
+                    {revenue && (
+                      <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                        <div>
+                          <p className="text-[10px] text-foreground-muted">
+                            Pending
+                          </p>
+                          <p className="text-sm font-semibold text-foreground">
+                            ${revenue.pendingUsd.toFixed(2)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-foreground-muted">
+                            Collected
+                          </p>
+                          <p className="text-sm font-semibold text-foreground">
+                            ${revenue.collectedUsd.toFixed(2)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-foreground-muted">
+                            Total
+                          </p>
+                          <p className="text-sm font-semibold text-foreground">
+                            ${revenue.totalUsd.toFixed(2)}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                    <p className="text-[10px] text-foreground-muted mt-2">
+                      Collecting harvests fees for all beneficiaries on-chain;
+                      each receives their share (WETH + token) directly to their
+                      wallet.
                     </p>
                   </div>
 
@@ -424,7 +454,7 @@ export default function AdminPageClient({
                       ? "Collecting..."
                       : hasPendingFees
                         ? "Collect Fees"
-                        : "You are not a beneficiary"}
+                        : "No fees to collect"}
                   </button>
 
                   {/*
