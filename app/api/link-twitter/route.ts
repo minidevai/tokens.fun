@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq, or } from "drizzle-orm";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
+import { resolveLiveTwitterHandle } from "@/lib/twitter";
 
 /**
  * POST /api/link-twitter
@@ -21,7 +22,20 @@ export async function POST(request: NextRequest) {
     }
 
     const { privyUserId, walletAddress, linkedTwitter } = verifiedUser;
-    console.log("[link-twitter] Verified:", { privyUserId, walletAddress, twitterHandle: linkedTwitter.username });
+
+    // Privy's cached username goes stale when the user renames their X handle.
+    // Resolve the live handle by the stable Twitter user ID (subject).
+    const liveHandle = await resolveLiveTwitterHandle(
+      linkedTwitter.subject,
+      linkedTwitter.username,
+    );
+    const twitterHandle = liveHandle.toLowerCase();
+    console.log("[link-twitter] Verified:", {
+      privyUserId,
+      walletAddress,
+      twitterHandle,
+      cachedHandle: linkedTwitter.username.toLowerCase(),
+    });
 
     const existing = await db
       .select({ id: users.id })
@@ -33,7 +47,7 @@ export async function POST(request: NextRequest) {
       await db
         .update(users)
         .set({
-          twitterHandle: linkedTwitter.username.toLowerCase(),
+          twitterHandle,
           twitterUserId: linkedTwitter.subject,
         })
         .where(eq(users.id, existing[0].id));
@@ -42,7 +56,7 @@ export async function POST(request: NextRequest) {
       await db.insert(users).values({
         id: privyUserId,
         walletAddress,
-        twitterHandle: linkedTwitter.username.toLowerCase(),
+        twitterHandle,
         twitterUserId: linkedTwitter.subject,
       });
       console.log("[link-twitter] Created new user:", privyUserId);

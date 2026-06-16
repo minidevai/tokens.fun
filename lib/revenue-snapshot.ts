@@ -126,6 +126,16 @@ export async function getRevenueSnapshot(contractAddress: string) {
       ? grossPendingPoolFees.fees1Raw
       : pendingPoolFees.fees1Raw,
   });
+  const beneficiaryPendingFees = mapPoolFeesToTokenSides({
+    tokenAddress: token.tokenAddress,
+    pairedToken: token.pairedToken,
+    fees0Raw: grossPendingPoolFees.contractAddress
+      ? grossPendingPoolFees.beneficiaryFees0Raw
+      : pendingPoolFees.fees0Raw,
+    fees1Raw: grossPendingPoolFees.contractAddress
+      ? grossPendingPoolFees.beneficiaryFees1Raw
+      : pendingPoolFees.fees1Raw,
+  });
 
   const collectedToken = toBigInt(collectedFees.tokenFeesRaw);
   const collectedWeth = toBigInt(collectedFees.wethFeesRaw);
@@ -133,10 +143,14 @@ export async function getRevenueSnapshot(contractAddress: string) {
   const pendingWeth = toBigInt(pendingFees.wethFeesRaw);
   const grossPendingToken = toBigInt(grossPendingFees.tokenFeesRaw);
   const grossPendingWeth = toBigInt(grossPendingFees.wethFeesRaw);
+  const beneficiaryPendingToken = toBigInt(beneficiaryPendingFees.tokenFeesRaw);
+  const beneficiaryPendingWeth = toBigInt(beneficiaryPendingFees.wethFeesRaw);
   const totalToken = collectedToken + pendingToken;
   const totalWeth = collectedWeth + pendingWeth;
   const grossTotalToken = collectedToken + grossPendingToken;
   const grossTotalWeth = collectedWeth + grossPendingWeth;
+  const claimableTotalToken = collectedToken + beneficiaryPendingToken;
+  const claimableTotalWeth = collectedWeth + beneficiaryPendingWeth;
 
   const collectedTokenUsd = weiToNumber(collectedToken) * tokenPriceUsd;
   const collectedWethUsd = weiToNumber(collectedWeth) * ethPriceUsd;
@@ -144,10 +158,14 @@ export async function getRevenueSnapshot(contractAddress: string) {
   const pendingWethUsd = weiToNumber(pendingWeth) * ethPriceUsd;
   const grossPendingTokenUsd = weiToNumber(grossPendingToken) * tokenPriceUsd;
   const grossPendingWethUsd = weiToNumber(grossPendingWeth) * ethPriceUsd;
+  const beneficiaryPendingTokenUsd = weiToNumber(beneficiaryPendingToken) * tokenPriceUsd;
+  const beneficiaryPendingWethUsd = weiToNumber(beneficiaryPendingWeth) * ethPriceUsd;
   const totalTokenUsd = collectedTokenUsd + pendingTokenUsd;
   const totalWethUsd = collectedWethUsd + pendingWethUsd;
   const grossTotalTokenUsd = collectedTokenUsd + grossPendingTokenUsd;
   const grossTotalWethUsd = collectedWethUsd + grossPendingWethUsd;
+  const claimableTotalTokenUsd = collectedTokenUsd + beneficiaryPendingTokenUsd;
+  const claimableTotalWethUsd = collectedWethUsd + beneficiaryPendingWethUsd;
 
   return {
     tokenAddress: token.tokenAddress,
@@ -187,6 +205,29 @@ export async function getRevenueSnapshot(contractAddress: string) {
       tokenUsd: totalTokenUsd,
       wethUsd: totalWethUsd,
       revenueUsd: totalTokenUsd + totalWethUsd,
+    },
+    claimable: {
+      pending: {
+        fees0Raw: grossPendingPoolFees.contractAddress
+          ? grossPendingPoolFees.beneficiaryFees0Raw
+          : pendingPoolFees.fees0Raw,
+        fees1Raw: grossPendingPoolFees.contractAddress
+          ? grossPendingPoolFees.beneficiaryFees1Raw
+          : pendingPoolFees.fees1Raw,
+        tokenFeesRaw: beneficiaryPendingFees.tokenFeesRaw,
+        wethFeesRaw: beneficiaryPendingFees.wethFeesRaw,
+        tokenUsd: beneficiaryPendingTokenUsd,
+        wethUsd: beneficiaryPendingWethUsd,
+        revenueUsd: beneficiaryPendingTokenUsd + beneficiaryPendingWethUsd,
+        contractAddress: grossPendingPoolFees.contractAddress || pendingPoolFees.contractAddress,
+      },
+      total: {
+        tokenFeesRaw: claimableTotalToken.toString(),
+        wethFeesRaw: claimableTotalWeth.toString(),
+        tokenUsd: claimableTotalTokenUsd,
+        wethUsd: claimableTotalWethUsd,
+        revenueUsd: claimableTotalTokenUsd + claimableTotalWethUsd,
+      },
     },
     gross: {
       collected: {

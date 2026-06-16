@@ -103,6 +103,8 @@ export default function AdminPageClient({
     tokenData.poolId,
     tokenData.rewardRecipients,
     tokenData.poolHook,
+    tokenData.locker,
+    tokenData.feeType,
   );
 
   // Local state for form inputs

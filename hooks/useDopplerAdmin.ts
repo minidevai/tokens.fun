@@ -36,32 +36,35 @@ const FEES_LOCKER_ABI = [
   },
 ] as const;
 
+const COLLECT_FEES_ABI = [
+  {
+    name: "collectFees",
+    type: "function",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "poolId", type: "bytes32" }],
+    outputs: [
+      { name: "fees0", type: "uint128" },
+      { name: "fees1", type: "uint128" },
+    ],
+  },
+] as const;
+
+const REHYPE_COLLECT_FEES_ABI = [
+  {
+    name: "collectFees",
+    type: "function",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "asset", type: "address" }],
+    outputs: [{ name: "fees", type: "int256" }],
+  },
+] as const;
+
 const DERC20_VESTING_ABI = [
   { name: "vestingDuration", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
   { name: "vestingStart", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
   { name: "getVestingDataOf", type: "function", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ name: "totalAmount", type: "uint256" }, { name: "releasedAmount", type: "uint256" }] },
   { name: "getAvailableVestedAmount", type: "function", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ type: "uint256" }] },
   { name: "release", type: "function", stateMutability: "nonpayable", inputs: [{ name: "amount", type: "uint256" }], outputs: [] },
-] as const;
-
-// RehypeDopplerHookInitializer — for reading pending fees
-const REHYPE_INITIALIZER = "0xBF4195ab0B03e1eB3345dd1e83BeD7650b1ed123";
-const REHYPE_READ_ABI = [
-  {
-    name: "getHookFees",
-    type: "function",
-    stateMutability: "view",
-    inputs: [{ name: "poolId", type: "bytes32" }],
-    outputs: [
-      { name: "fees0", type: "uint128" },
-      { name: "fees1", type: "uint128" },
-      { name: "beneficiaryFees0", type: "uint128" },
-      { name: "beneficiaryFees1", type: "uint128" },
-      { name: "airlockOwnerFees0", type: "uint128" },
-      { name: "airlockOwnerFees1", type: "uint128" },
-      { name: "customFee", type: "uint24" },
-    ],
-  },
 ] as const;
 
 const WAD = BigInt("1000000000000000000");
@@ -77,7 +80,9 @@ export function useDopplerAdmin(
   tokenAddress: string,
   poolId?: string,
   dbRecipients?: { recipient: string; admin: string; bps: number }[],
-  hookAddressParam?: string
+  hookAddressParam?: string,
+  lockerAddressParam?: string,
+  feeType?: string
 ) {
   // Fall back to dopplerHookInitializer if hookAddress not in DB (older tokens)
   const hookAddress = hookAddressParam || DOPPLER_CONTRACTS.DopplerHookInitializer;
@@ -200,16 +205,18 @@ export function useDopplerAdmin(
       }
       setRewardInfo(computedRecipients);
 
-      // Read real pending (claimable) fees from the revenue endpoint. It uses a
-      // robust multi-contract simulation that works regardless of which hook /
-      // locker the token was deployed with (default, rehype, multicurve, ...),
-      // and returns the exact contract collectFees() succeeds on. Collection
-      // itself stays a direct on-chain Doppler tx from the user's wallet.
+      // Read real pending (claimable) fees from the revenue endpoint. For
+      // poolId-based collection, it returns the contract collectFees() succeeds
+      // on. Collection itself stays a direct on-chain Doppler tx from the user's
+      // wallet.
+      // Rehype exposes beneficiary rewards through claimable.pending and
+      // collects by token address, while the other Doppler paths collect by
+      // poolId.
       try {
         const res = await fetch(`/api/revenue?contractAddress=${tokenAddress}`);
         if (res.ok) {
           const data = await res.json();
-          const pending = data?.pending ?? {};
+          const pending = data?.claimable?.pending ?? data?.pending ?? {};
           const tokenFees = BigInt(pending.tokenFeesRaw || "0");
           const wethFees = BigInt(pending.wethFeesRaw || "0");
           setClaimableFees({ tokenFees, wethFees });
@@ -217,8 +224,8 @@ export function useDopplerAdmin(
           setHasPendingFees(tokenFees > BigInt(0) || wethFees > BigInt(0));
           setRevenue({
             collectedUsd: Number(data?.collected?.revenueUsd || 0),
-            pendingUsd: Number(data?.pending?.revenueUsd || 0),
-            totalUsd: Number(data?.total?.revenueUsd || 0),
+            pendingUsd: Number(pending?.revenueUsd || 0),
+            totalUsd: Number(data?.claimable?.total?.revenueUsd ?? data?.total?.revenueUsd ?? 0),
           });
 
           // Split pending fees across recipients by their share (bps).
@@ -262,7 +269,7 @@ export function useDopplerAdmin(
       setLoading(false);
       setError(err.message || "Failed to fetch data");
     }
-  }, [tokenAddress, poolId, dbRecipients, getProviderAndSigner]);
+  }, [tokenAddress, poolId, dbRecipients, hookAddress, getProviderAndSigner]);
 
   useEffect(() => {
     if (authenticated && wallets.length > 0) fetchAdminData();
@@ -284,20 +291,53 @@ export function useDopplerAdmin(
     if (!pd) return;
     setTxPending(true); setTxError(null); setTxHash(null);
     try {
-      const collectAbi = [{ name: "collectFees", type: "function", stateMutability: "nonpayable", inputs: [{ name: "poolId", type: "bytes32" }], outputs: [{ name: "fees0", type: "uint128" }, { name: "fees1", type: "uint128" }] }];
+      const isRehype =
+        feeType === "rehype" ||
+        hookAddress.toLowerCase() === DOPPLER_CONTRACTS.RehypeDopplerHookInitializer.toLowerCase() ||
+        pendingFeeContract?.toLowerCase() === DOPPLER_CONTRACTS.RehypeDopplerHookInitializer.toLowerCase();
+      const rehypeCandidates = [
+        pendingFeeContract?.toLowerCase() === DOPPLER_CONTRACTS.RehypeDopplerHookInitializer.toLowerCase()
+          ? pendingFeeContract
+          : null,
+        DOPPLER_CONTRACTS.RehypeDopplerHookInitializer,
+      ].filter((c): c is string => !!c)
+       .filter((c, i, arr) => arr.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i);
+
+      if (isRehype) {
+        let lastErr: unknown = null;
+        for (const target of rehypeCandidates) {
+          try {
+            const hook = new ethers.Contract(target, REHYPE_COLLECT_FEES_ABI, pd.signer);
+            await hook.callStatic.collectFees(tokenAddress);
+            const tx = await hook.collectFees(tokenAddress);
+            setTxHash(tx.hash);
+            await tx.wait();
+            await fetchAdminData();
+            return;
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+        throw lastErr || new Error("No Rehype Doppler contract accepted collectFees for this token");
+      }
+
       const candidates = [
         pendingFeeContract,
+        lockerAddressParam,
         hookAddress,
         DOPPLER_CONTRACTS.DopplerHookInitializer,
+        DOPPLER_CONTRACTS.MulticurveInitializer,
+        DOPPLER_CONTRACTS.ScheduledMulticurveInitializer,
+        DOPPLER_CONTRACTS.DecayMulticurveInitializer,
         DOPPLER_CONTRACTS.StreamableFeesLockerV2,
         DOPPLER_CONTRACTS.StreamableFeesLocker,
       ].filter((c): c is string => !!c)
        .filter((c, i, arr) => arr.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i);
 
-      let lastErr: any = null;
+      let lastErr: unknown = null;
       for (const target of candidates) {
         try {
-          const hook = new ethers.Contract(target, collectAbi, pd.signer);
+          const hook = new ethers.Contract(target, COLLECT_FEES_ABI, pd.signer);
           // Verify it won't revert before spending gas / prompting a signature.
           await hook.callStatic.collectFees(poolId);
           const tx = await hook.collectFees(poolId);
@@ -312,9 +352,14 @@ export function useDopplerAdmin(
       throw lastErr || new Error("No Doppler contract accepted collectFees for this pool");
     } catch (err: any) {
       console.error("[collectFees]", err);
-      setTxError(err.reason || err.message || "Failed to collect fees");
+      const rawMessage = err.reason || err.message || "";
+      setTxError(
+        rawMessage.includes("missing revert data") || rawMessage.includes("reverted without a reason")
+          ? "No collectable beneficiary rewards were found on-chain yet. Refresh and try again once pending rewards accrue."
+          : rawMessage || "Failed to collect fees"
+      );
     } finally { setTxPending(false); }
-  }, [poolId, hookAddress, pendingFeeContract, getProviderAndSigner, fetchAdminData]);
+  }, [poolId, tokenAddress, feeType, hookAddress, lockerAddressParam, pendingFeeContract, getProviderAndSigner, fetchAdminData]);
 
   // Update beneficiary — self-service, transfers caller's shares to new address
   const updateBeneficiary = useCallback(async (newAddr: string) => {
