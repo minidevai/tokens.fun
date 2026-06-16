@@ -597,7 +597,7 @@ export async function POST(request: NextRequest) {
         feeType: "rehype",
         feeConfig: null,
         rewardRecipients: [
-          ...beneficiaries.map((b) => ({ recipient: b.address, admin: b.address, bps: Math.round(b.sharePercent * 100 * 0.95) })),
+          ...beneficiaries.map((b) => ({ recipient: b.address, admin: b.address, bps: Math.round(b.sharePercent * 100) })),
           { recipient: protocolBeneficiary, admin: protocolBeneficiary, bps: 500 },
         ],
         contextInterface: "tokens.fun",

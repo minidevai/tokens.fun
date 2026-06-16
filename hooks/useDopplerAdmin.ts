@@ -125,7 +125,41 @@ export function useDopplerAdmin(
     if (!wallets.length || !authenticated) return null;
     try {
       const eip1193 = await wallets[0].getEthereumProvider();
-      return { provider: new Web3Provider(eip1193), signer: new Web3Provider(eip1193).getSigner() };
+
+      // Make sure the wallet is actually connected and on Base before we build
+      // the signer. Without this, sending a tx through Privy on the wrong chain
+      // throws an opaque wallet-layer error (prepareFundingModal/useActiveWallet).
+      await eip1193.request({ method: "eth_requestAccounts" });
+      const currentChainId = parseInt(
+        (await eip1193.request({ method: "eth_chainId" })) as string,
+        16,
+      );
+      if (currentChainId !== 8453) {
+        try {
+          await eip1193.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: "0x2105" }],
+          });
+        } catch (switchErr: any) {
+          if (switchErr?.code === 4902) {
+            await eip1193.request({
+              method: "wallet_addEthereumChain",
+              params: [{
+                chainId: "0x2105",
+                chainName: "Base",
+                nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+                rpcUrls: ["https://mainnet.base.org"],
+                blockExplorerUrls: ["https://basescan.org"],
+              }],
+            });
+          } else {
+            throw new Error("Please switch your wallet to the Base network and try again.");
+          }
+        }
+      }
+
+      const web3 = new Web3Provider(eip1193);
+      return { provider: web3, signer: web3.getSigner() };
     } catch { return null; }
   }, [wallets, authenticated]);
 
@@ -216,7 +250,17 @@ export function useDopplerAdmin(
         const res = await fetch(`/api/revenue?contractAddress=${tokenAddress}`);
         if (res.ok) {
           const data = await res.json();
-          const pending = data?.claimable?.pending ?? data?.pending ?? {};
+          // Pick the pending bucket that actually holds collectable fees. For
+          // rehype tokens `claimable.pending` is the rehype beneficiary bucket,
+          // which is empty when fees flow through the pool position (collected by
+          // poolId). It must not shadow `data.pending`, or the button wrongly
+          // reads 0 and shows "not a beneficiary".
+          const claimableP = data?.claimable?.pending;
+          const claimableHasFees =
+            claimableP &&
+            (BigInt(claimableP.tokenFeesRaw || "0") > BigInt(0) ||
+              BigInt(claimableP.wethFeesRaw || "0") > BigInt(0));
+          const pending = claimableHasFees ? claimableP : (data?.pending ?? {});
           const tokenFees = BigInt(pending.tokenFeesRaw || "0");
           const wethFees = BigInt(pending.wethFeesRaw || "0");
           setClaimableFees({ tokenFees, wethFees });
@@ -291,37 +335,13 @@ export function useDopplerAdmin(
     if (!pd) return;
     setTxPending(true); setTxError(null); setTxHash(null);
     try {
-      const isRehype =
-        feeType === "rehype" ||
-        hookAddress.toLowerCase() === DOPPLER_CONTRACTS.RehypeDopplerHookInitializer.toLowerCase() ||
-        pendingFeeContract?.toLowerCase() === DOPPLER_CONTRACTS.RehypeDopplerHookInitializer.toLowerCase();
-      const rehypeCandidates = [
-        pendingFeeContract?.toLowerCase() === DOPPLER_CONTRACTS.RehypeDopplerHookInitializer.toLowerCase()
-          ? pendingFeeContract
-          : null,
-        DOPPLER_CONTRACTS.RehypeDopplerHookInitializer,
-      ].filter((c): c is string => !!c)
-       .filter((c, i, arr) => arr.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i);
+      let lastErr: unknown = null;
 
-      if (isRehype) {
-        let lastErr: unknown = null;
-        for (const target of rehypeCandidates) {
-          try {
-            const hook = new ethers.Contract(target, REHYPE_COLLECT_FEES_ABI, pd.signer);
-            await hook.callStatic.collectFees(tokenAddress);
-            const tx = await hook.collectFees(tokenAddress);
-            setTxHash(tx.hash);
-            await tx.wait();
-            await fetchAdminData();
-            return;
-          } catch (e) {
-            lastErr = e;
-          }
-        }
-        throw lastErr || new Error("No Rehype Doppler contract accepted collectFees for this token");
-      }
-
-      const candidates = [
+      // Primary path: poolId-based collectFees on the pool hook / locker. This
+      // is what actually distributes the pool-position fees to each beneficiary
+      // per their on-chain shares (verified on-chain). We try each candidate
+      // with a static call first so we never broadcast a reverting tx.
+      const poolIdCandidates = [
         pendingFeeContract,
         lockerAddressParam,
         hookAddress,
@@ -334,13 +354,33 @@ export function useDopplerAdmin(
       ].filter((c): c is string => !!c)
        .filter((c, i, arr) => arr.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i);
 
-      let lastErr: unknown = null;
-      for (const target of candidates) {
+      for (const target of poolIdCandidates) {
         try {
           const hook = new ethers.Contract(target, COLLECT_FEES_ABI, pd.signer);
-          // Verify it won't revert before spending gas / prompting a signature.
           await hook.callStatic.collectFees(poolId);
           const tx = await hook.collectFees(poolId);
+          setTxHash(tx.hash);
+          await tx.wait();
+          await fetchAdminData();
+          return;
+        } catch (e) {
+          lastErr = e;
+        }
+      }
+
+      // Fallback: Rehype token-address collectFees, for tokens whose beneficiary
+      // rewards live in the rehype hook rather than the pool position.
+      const rehypeCandidates = [
+        pendingFeeContract,
+        DOPPLER_CONTRACTS.RehypeDopplerHookInitializer,
+      ].filter((c): c is string => !!c)
+       .filter((c, i, arr) => arr.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i);
+
+      for (const target of rehypeCandidates) {
+        try {
+          const hook = new ethers.Contract(target, REHYPE_COLLECT_FEES_ABI, pd.signer);
+          await hook.callStatic.collectFees(tokenAddress);
+          const tx = await hook.collectFees(tokenAddress);
           setTxHash(tx.hash);
           await tx.wait();
           await fetchAdminData();
