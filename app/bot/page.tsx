@@ -4,18 +4,18 @@ import { Metadata } from "next";
 import BotSection from "@/components/bot/BotSection";
 
 export const metadata: Metadata = {
-  title: "Token Founders | Get Your App Built Free and Launch on Demo Day",
+  title: "Tokens X Bot | Launch an Agent That Earns From a Tweet",
   description:
-    "Apply to Token Founders. Bring an Idea, we build the entire product — frontend, backend, smart contracts — and launch together on Demo Day. 4 weeks. Free.",
+    "Mention @tokensdotfun and describe your agent. It launches on Base, builds apps that earn onchain, and buys back your token — automatically. Live in minutes.",
   openGraph: {
-    title: "Token Founders | Get Your App Built Free and Launch on Demo Day",
+    title: "Tokens X Bot | Launch an Agent That Earns From a Tweet",
     description:
-      "Apply to Token Founders. Bring an Idea, we build the entire product — frontend, backend, smart contracts — and launch together on Demo Day. 4 weeks. Free.",
+      "Mention @tokensdotfun and describe your agent. It launches on Base, builds apps that earn onchain, and buys back your token — automatically. Live in minutes.",
     images: ["https://tokens.fun/og-image.png"],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Token Founders | Get Your App Built Free and Launch on Demo Day",
+    title: "Tokens X Bot | Launch an Agent That Earns From a Tweet",
     images: ["https://tokens.fun/og-image.png"],
   },
 };

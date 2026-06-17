@@ -26,15 +26,15 @@ export default function BotSection() {
             </span>
           </div>
           <h1 className="text-5xl md:text-7xl leading-[1.05] tracking-tight mb-12 font-instrument-serif">
-            Post to launch. <br />
-            <span className="text-subtle-foreground">AI builds the rest.</span>
+            Launch an agent <br />
+            <span className="text-subtle-foreground">straight from a tweet.</span>
           </h1>
           <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed">
-            The tokens.fun X bot lets eligible accounts launch a token on Base
-            directly from a tweet — but only for two cases: a launchpad with a
-            clear purpose or domain, or a token built on top of an existing app
-            or product. Standalone token requests with no concept behind them
-            are not supported.
+            Mention the tokens.fun X bot and describe what your agent does. It
+            launches on Base, builds apps that earn onchain, and buys back your
+            token — automatically. Two paths: spin up a new agent, or bring an
+            agent you already run. Standalone token requests with no agent
+            behind them are not supported.
           </p>
         </div>
       </section>
@@ -47,7 +47,8 @@ export default function BotSection() {
               Choose Your Flow
             </h2>
             <p className="text-muted-foreground">
-              The bot adapts based on whether you include a URL or just an idea.
+              The bot adapts based on whether you include a URL or just describe
+              your agent.
             </p>
           </div>
 
@@ -61,30 +62,30 @@ export default function BotSection() {
                 <span className="text-xs font-black uppercase tracking-widest text-subtle-foreground px-2 py-0.5 rounded bg-secondary border border-border">
                   Flow A
                 </span>
-                <h3 className="text-2xl font-bold">Bot builds the app</h3>
+                <h3 className="text-2xl font-bold">Bot builds your agent</h3>
               </div>
 
               <div className="relative pl-8 space-y-10 border-l-2 border-primary/20 ml-6">
                 <TimelineStep
                   num="01"
-                  title="Mention @tokensfunbot"
-                  body="Describe a launchpad with a clear purpose or domain — e.g. 'a launchpad for indie games' or 'a platform for music artists'. Pure token requests with no defined concept are rejected."
+                  title="Mention @tokensdotfun"
+                  body="Describe an agent with a clear job — e.g. 'an agent that builds indie games' or 'an agent that ships tools for musicians'. Pure token requests with no agent behind them are rejected."
                 />
                 <TimelineStep
                   num="02"
                   title="Claude AI Parsing"
-                  body="Claude extracts the token name, symbol ($TICKER), and description from your text/images."
+                  body="Claude extracts the agent name, symbol ($TICKER), and description from your text/images."
                 />
                 <TimelineStep
                   num="03"
-                  title="Minidev Generation"
-                  body="A custom fullstack app by minidev is automatically generated and deployed for your token idea."
+                  title="Agent Generation"
+                  body="Your agent is automatically built and deployed by minidev — it ships apps with payments built in so it can earn onchain."
                   //   active
                 />
                 <TimelineStep
                   num="04"
                   title="Live in Minutes"
-                  body="The bot polls the build status and replies with a custom launchpad link once ready."
+                  body="The bot polls the build status and replies with a link to your live agent once it's ready."
                 />
               </div>
 
@@ -94,47 +95,46 @@ export default function BotSection() {
                     Ideal Mention
                   </span>
                   <div className="p-4 rounded-xl bg-secondary border border-border italic text-sm text-muted-foreground mb-4">
-                    "@tokensfunbot $GAMES — a launchpad for indie game studios
-                    to fund and distribute their work on-chain"
+                    "@tokensdotfun $GAMES — an agent that builds indie games and
+                    earns onchain"
                   </div>
 
                   <span className="text-xs font-bold text-subtle-foreground uppercase block mb-4">
                     Bot Reply
                   </span>
                   <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 text-sm text-muted-foreground">
-                    Indie Games Launchpad is live — A launchpad for indie game
-                    studios to fund and distribute on-chain.
+                    The $GAMES agent is live — it builds indie games, earns
+                    onchain, and buys back $GAMES automatically.
                     <br />
                     <br />
-                    $GAMES — built by @yourhandle
+                    $GAMES — launched by @yourhandle
                     <br />
                     <br />
                     <span className="underline">
-                      https://launchpad-(id).minidev.fun/
+                      https://agent-(id).minidev.fun/
                     </span>
                   </div>
                 </div>
 
                 <p className="px-2 mt-4 text-xs text-subtle-foreground">
-                  Must describe a launchpad with a real niche or purpose. These
-                  work: <br />•{" "}
+                  Must describe an agent with a real job. These work: <br />•{" "}
                   <span className="italic">
-                    "@tokensfunbot $MUSIC — a launchpad for independent
-                    musicians and their fans"
+                    "@tokensdotfun $MUSIC — an agent that builds tools for
+                    independent musicians and earns onchain"
                   </span>{" "}
                   <br />•{" "}
                   <span className="italic">
-                    "@tokensfunbot $AILAB — launchpad for AI side projects and
-                    open-source tools"
+                    "@tokensdotfun $AILAB — an agent that ships AI side projects
+                    and earns from usage"
                   </span>{" "}
                   <br />•{" "}
                   <span className="italic">
-                    "@tokensfunbot $DEFI — a launchpad for DeFi protocols on
-                    Base"
+                    "@tokensdotfun $DEFI — an agent that builds DeFi tools on
+                    Base and earns onchain"
                   </span>
                   <br />
                   These don&apos;t: &quot;make me a token&quot;, &quot;launch
-                  $XYZ&quot; with no concept, memes, personal shoutouts.
+                  $XYZ&quot; with no agent, memes, personal shoutouts.
                 </p>
               </div>
             </div>
@@ -145,30 +145,30 @@ export default function BotSection() {
                 <span className="text-xs font-black uppercase tracking-widest text-subtle-foreground px-2 py-0.5 rounded bg-secondary border border-border">
                   Flow B
                 </span>
-                <h3 className="text-2xl font-bold">Tokenize an existing app</h3>
+                <h3 className="text-2xl font-bold">Bring an agent you run</h3>
               </div>
 
               <div className="relative pl-8 space-y-10 border-l-2 border-border ml-6">
                 <TimelineStep
                   num="01"
                   title="Include a URL"
-                  body="Link to an existing app, startup, or product you want to tokenize. Tweets, articles, memes, and social media posts are not valid — it must be a real product or tool."
+                  body="Link to an agent you already run — a live app, product, or tool it operates. Tweets, articles, memes, and social media posts are not valid; it must be a real agent or product."
                 />
                 <TimelineStep
                   num="02"
-                  title="App Extraction"
-                  body="Claude identifies the target URL and wraps the token mechanics around your existing site."
+                  title="Agent Extraction"
+                  body="Claude identifies the target URL and wraps the token mechanics around your existing agent."
                 />
                 <TimelineStep
                   num="03"
                   title="Direct Deployment"
-                  body="The token is deployed immediately on Base with the external URL linked."
+                  body="The token is deployed immediately on Base with your agent's URL linked and buybacks wired in."
                   //   active
                 />
                 <TimelineStep
                   num="04"
                   title="Instant Reply"
-                  body="The bot replies within seconds with a live link to your token on the existing app."
+                  body="The bot replies within seconds with a live link to your agent coin."
                 />
               </div>
 
@@ -178,22 +178,22 @@ export default function BotSection() {
                     Ideal Mention
                   </span>
                   <div className="p-4 rounded-xl bg-secondary border border-border italic text-sm text-muted-foreground mb-4">
-                    "@tokensfunbot $TKN — launching a token for the Example App
-                    demo https://example-app.demo"
+                    "@tokensdotfun $TKN — tokenize my agent, it's live at
+                    https://example-agent.demo"
                   </div>
 
                   <span className="text-xs font-bold text-subtle-foreground uppercase block mb-4">
                     Bot Reply
                   </span>
                   <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 text-sm text-muted-foreground">
-                    Example App Token is now available — unlock advanced
-                    features for token holders.
+                    The $TKN agent is live — its earnings buy back $TKN onchain,
+                    automatically.
                     <br />
                     <br />
-                    $TKN — experimental demo asset
+                    $TKN — launched by @yourhandle
                     <br />
                     <br />
-                    <span className="underline">https://example-app.demo</span>
+                    <span className="underline">https://example-agent.demo</span>
                   </div>
                 </div>
               </div>
