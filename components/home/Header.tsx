@@ -26,14 +26,15 @@ export default function Header() {
             <WarningMsg />
             <h1
               className="
-                  font-instrument-serif 
+                  font-instrument-serif
                   text-3xl min-[420px]:text-4xl sm:text-5xl lg:text-6xl
                 "
             >
-              Launch your onchain startup
+              Launch autonomous agents that earn
             </h1>
             <p className="my-4 lg:my-5 px-1 text-sm md:text-lg text-muted-foreground">
-              Describe your idea. We build the app and launch the token.
+              Tokenize your AI agent. It builds apps, earns onchain, and buys
+              back your token, automatically.
             </p>
             <div className="w-full flex justify-center items-center gap-4">
               {/* Launch → the "build it for me" path (default /create flow). */}
@@ -56,7 +57,7 @@ export default function Header() {
                   py-3 md:py-4 px-8 md:px-10
                 "
               >
-                + Add my app
+                + Bring your agent
               </Link>
             </div>
           </div>

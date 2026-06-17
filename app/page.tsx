@@ -485,17 +485,17 @@ export default async function Home() {
         authorHandle: displayHandle,
         authorAvatar: creatorAvatar,
         stats: [
+          {
+            id: "revenue",
+            label: "Revenue",
+            value: revenue > 0 ? formatMoney(revenue) : "$0",
+          },
           { id: "mktcap", label: "Market Cap", value: formatMoney(mcap) },
           { id: "24h", label: "Volume", value: formatMoney(vol) },
           {
             id: "24h△",
             label: "24h Change",
             value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
-          },
-          {
-            id: "revenue",
-            label: "Revenue",
-            value: revenue > 0 ? formatMoney(revenue) : "$0",
           },
         ],
         creatorFarcasterUsername:

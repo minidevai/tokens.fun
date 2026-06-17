@@ -26,23 +26,25 @@ import ConnectWalletButton from "../ConnectWallet";
 const SECTIONS = [
   {
     id: "app",
-    name: "APP",
-    subtitle: "Give your startup a name, description, and configure details.",
+    name: "AGENT",
+    subtitle:
+      "Give your agent a name, a face, and a description, connect its socials, and name its token.",
   },
   {
     id: "socials",
     name: "SOCIALS",
-    subtitle: "Connect your Twitter/X and any other channels.",
+    subtitle: "Connect your agent's X and any other channels.",
   },
   {
     id: "revenue",
-    name: "REVENUE",
-    subtitle: "Choose how your app makes money.",
+    name: "REVENUE & BUYBACKS",
+    subtitle:
+      "Connect a wallet for your agent's earnings, and choose how much flows back into your token.",
   },
   {
     id: "token",
     name: "TOKEN",
-    subtitle: "Your token is created alongside your app.",
+    subtitle: "Review and go live. Your token launches with liquidity instantly.",
   },
 ];
 
@@ -1273,11 +1275,11 @@ export default function CreateSection({
               />
               <div className="relative z-10 mt-10 w-full text-center">
                 <h1 className="font-instrument-serif text-4xl sm:text-5xl md:text-6xl text-foreground">
-                  Launch your onchain startup
+                  Launch your agent
                 </h1>
                 <p className="my-5 md:my-6 px-1 text-sm md:text-lg text-muted-foreground">
-                  Set up your app, connect your socials, configure how you earn,
-                  and create your token.
+                  Set up your agent, connect its socials, choose how it earns,
+                  and create its token.
                 </p>
               </div>
             </div>
@@ -1303,8 +1305,8 @@ export default function CreateSection({
                       Build it for me
                     </h4>
                     <p className="text-sm text-muted-foreground mt-3 leading-relaxed">
-                      Describe your idea or pick a template, we generate your
-                      app in minutes. Takes ~5 mins
+                      Describe what your agent does or pick a template. We set it
+                      up in minutes.
                     </p>
                   </div>
                 </button>
@@ -1319,17 +1321,17 @@ export default function CreateSection({
                   <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-background border border-border">
                     <img
                       src="/images/import_icon.png"
-                      alt="Add my app"
+                      alt="Bring my own agent"
                       className="w-8 h-8"
                     />
                   </div>
                   <div className="max-w-[280px]">
                     <h4 className="font-bold text-xl text-foreground">
-                      + Add my app
+                      + Bring my own agent
                     </h4>
                     <p className="text-sm text-muted-foreground mt-3 leading-relaxed">
-                      Bring your live app, landing page, or demo and turn it
-                      into an onchain startup.
+                      Already have an agent? Connect it and turn it into an agent
+                      coin.
                     </p>
                   </div>
                 </button>
@@ -1402,11 +1404,11 @@ export default function CreateSection({
                 <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                   <div className="mb-8">
                     <h2 className="text-3xl font-bold mb-2 text-foreground">
-                      App
+                      Your agent
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                      Give your startup a name, description, and configure
-                      details for: {appType}
+                      Give your agent a name, a face, and a description, connect
+                      its socials, and name its token.
                     </p>
                   </div>
 
@@ -2564,12 +2566,13 @@ export default function CreateSection({
                 <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                   <div className="mb-8">
                     <h2 className="text-3xl font-bold mb-2 text-foreground">
-                      Revenue
+                      Revenue and buybacks
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                      Choose how your app makes money. This is built in, you
-                      don't need to set up payments or integrate anything
-                      separately.
+                      Connect a wallet for your agent's earnings, and choose how
+                      much flows back into your token. A share of your agent's
+                      revenue automatically buys back your token, onchain and
+                      verifiable.
                     </p>
                   </div>
 
@@ -3016,7 +3019,7 @@ export default function CreateSection({
                         !agreedToTerms || launching ? "opacity-50" : ""
                       }`}
                     >
-                      {launching ? "Launching…" : "Launch"}
+                      {launching ? "Launching…" : "Launch agent"}
                     </button>
                   </div>
                 )}
@@ -3029,11 +3032,11 @@ export default function CreateSection({
                   <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
                     <div className="mb-8">
                       <h2 className="text-3xl font-bold mb-2 text-foreground">
-                        Token
+                        Launch
                       </h2>
                       <p className="text-sm text-muted-foreground">
-                        Your token is created alongside your app. Give it a name
-                        and ticker.
+                        Review and go live. Your token launches with liquidity
+                        instantly.
                       </p>
                     </div>
 
@@ -3720,8 +3723,12 @@ export default function CreateSection({
                             : "Deploying..."
                           : eligibilityLoading && !(appType === "Import my app" && (importTarget === "existing" || importTarget === "external"))
                             ? "Checking eligibility..."
-                            : "Launch"}
+                            : "Launch agent"}
                       </button>
+
+                      <p className="mt-3 text-center text-xs text-muted-foreground">
+                        A small share of every trade supports the MINI buyback.
+                      </p>
 
                       {/* Credit shortfall hint — only for the "Build it for me"
                           path (Import / launchpad-only flows don't generate so

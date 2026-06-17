@@ -168,7 +168,14 @@ export default async function CoinPage({ params }: Props) {
     user?.displayName ||
     "";
 
+  // Revenue leads the hero — it's the headline number, not market cap.
+  // "Apps built" and other activity stay below in the feed, never up here.
   const stats = [
+    {
+      id: "revenue",
+      label: "Revenue",
+      value: formatNumber(revenueUsd),
+    },
     {
       id: "mktcap",
       label: "Market Cap",
@@ -183,11 +190,6 @@ export default async function CoinPage({ params }: Props) {
       id: "24hâ–³",
       label: "24h Change",
       value: `${market.priceChange24h > 0 ? "+" : ""}${market.priceChange24h.toFixed(2)}%`,
-    },
-    {
-      id: "revenue",
-      label: "Revenue",
-      value: formatNumber(revenueUsd),
     },
   ];
 

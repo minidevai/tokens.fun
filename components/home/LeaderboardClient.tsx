@@ -9,9 +9,9 @@ import { IoChevronBack, IoChevronForward } from "react-icons/io5";
 import { FiLoader } from "react-icons/fi";
 
 const TABS: { id: TokenSortOption; label: string }[] = [
-  { id: "tx-h24", label: "Tokens by Volume 24h" },
-  { id: "market-cap", label: "Market Cap" },
   { id: "deployed-at", label: "Tokens by Revenue" },
+  { id: "market-cap", label: "Market Cap" },
+  { id: "tx-h24", label: "Tokens by Volume 24h" },
 ];
 
 const ITEMS_PER_PAGE = 10;
@@ -113,7 +113,7 @@ export default function LeaderboardClient({
   tokensByRevenue: Leaderboard[];
 }) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<TokenSortOption>("tx-h24");
+  const [activeTab, setActiveTab] = useState<TokenSortOption>("market-cap");
   const [currentPage, setCurrentPage] = useState(1);
 
   // const [loadingTokenId, setLoadingTokenId] = useState<string | null>(null);

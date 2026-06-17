@@ -32,62 +32,62 @@ const jetBrains = JetBrains_Mono({
 export const metadata: Metadata = {
   title: {
     template: "%s",
-    default: "Tokens | Launch Your Onchain Startup",
+    default: "Tokens | Launch Autonomous Agents That Earn",
   },
   description:
-    "Bring an idea. We build the app, launch the token, and your community backs you from day one. Free to launch, live in minutes.",
+    "Tokenize your AI agent. It builds apps, earns onchain, and buys back your token, automatically. Free to launch, live in minutes.",
   keywords: [
-    // Primary Keywords from Image
-    "onchain startup",
-    "token launchpad",
-    "launch a token",
-    "launch an appcoin",
-    "app token launch",
-    "crypto launchpad",
+    // Primary Keywords — agent coins, earning, buybacks
+    "agent coins",
+    "autonomous AI agent",
+    "AI agents that earn",
+    "tokenize AI agent",
+    "agent that earns onchain",
+    "token buyback",
 
     // Secondary Keywords
     "launch token free",
-    "build app with token",
+    "AI agent builds apps",
     "token with revenue",
-    "onchain app builder",
-    "Web3 app builder",
-    "crypto app builder",
-    "crypto startup platform",
+    "onchain AI agent",
+    "agent token buyback",
+    "revenue-backed token",
+    "crypto AI agent platform",
     "token buyback mechanism",
-    "appcoin",
+    "agent coin launchpad",
 
     // Long-tail & Search Intent
-    "how to launch a token with an app",
-    "launch onchain startup for free",
-    "token launchpad that builds the app",
-    "no code crypto startup launch",
-    "token with real product behind it",
-    "validate startup idea with token",
+    "how to launch an AI agent that earns",
+    "launch an autonomous agent for free",
+    "AI agent that buys back your token",
+    "no code AI agent launch",
+    "token backed by agent revenue",
+    "earn onchain with an AI agent",
 
     // Categorical / Tech
-    "appcoin launchpad",
+    "agent coin",
     "clanker alternative",
     "base chain token trading",
     "ai agent tokens",
-    "tokenized ai apps",
-    "startup token launchpad",
+    "tokenized ai agents",
+    "autonomous agent launchpad",
     "tokens.fun",
   ],
 
   openGraph: {
-    title: "Tokens | Launch Your Onchain Startup",
+    title: "Tokens | Launch Autonomous Agents That Earn",
     siteName: "Tokens",
     url: "https://tokens.fun",
     type: "website",
     locale: "en_US",
     description:
-      "Bring an idea. We build the app, launch the token, and your community backs you from day one. Free to launch, live in minutes.",
+      "Tokenize your AI agent. It builds apps, earns onchain, and buys back your token, automatically. Free to launch, live in minutes.",
     images: [
       {
         url: "https://tokens.fun/og-image.webp",
         width: 1200,
         height: 630,
-        alt: "Tokens | Launch Your Onchain Startup",
+        alt: "Tokens | Launch Autonomous Agents That Earn",
       },
     ],
   },
@@ -98,13 +98,13 @@ export const metadata: Metadata = {
     site: "@tokensdotfun",
     creator: "@tokensdotfun",
     card: "summary_large_image",
-    title: "Tokens | Launch Your Onchain Startup",
+    title: "Tokens | Launch Autonomous Agents That Earn",
     description:
-      "Bring an idea. We build the app, launch the token, and your community backs you from day one.",
+      "Tokenize your AI agent. It builds apps, earns onchain, and buys back your token, automatically.",
     images: [
       {
         url: "https://tokens.fun/og-image.webp",
-        alt: "Tokens | Launch Your Onchain Startup",
+        alt: "Tokens | Launch Autonomous Agents That Earn",
       },
     ],
   },
