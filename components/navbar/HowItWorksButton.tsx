@@ -122,9 +122,9 @@ export function HowItWorksButton() {
               <p className="text-sm text-foreground leading-relaxed">
                 <span className="font-bold">Liquidity Fees:</span> Trading fees
                 are distributed to LP position holders. As the creator, you earn
-                85% of liquidity fees (80% with a referral). 10% goes to MINI
-                buyback, and 5% to the Doppler Protocol. These fee splits are
-                set on-chain at deployment and cannot be changed.
+                75% of liquidity fees. 10% goes to the MINI buyback, 10% is the
+                platform fee, and 5% to the Doppler Protocol. These fee splits
+                are set on-chain at deployment and cannot be changed.
               </p>
 
               <p className="text-sm text-foreground leading-relaxed">

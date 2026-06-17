@@ -37,16 +37,21 @@ export default function Header() {
               back your token, automatically.
             </p>
             <div className="w-full flex justify-center items-center gap-4">
-              {/* Launch → the "build it for me" path (default /create flow). */}
-              <Link
-                href="/create"
+              {/* Launch → the "build it for me" path (default /create flow).
+                  Temporarily locked: render a disabled, non-clickable button
+                  instead of a Link so the path can't be entered yet. */}
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
                 className="
-                  inline-flex bg-primary border border-primary text-primary-foreground font-semibold text-lg rounded-full
+                  inline-flex items-center gap-2 bg-primary border border-primary text-primary-foreground font-semibold text-lg rounded-full
                   py-3 md:py-4 px-8 md:px-10
+                  opacity-50 cursor-not-allowed pointer-events-none
                 "
               >
                 Launch
-              </Link>
+              </button>
               {/* Add my app → the "I already have one" path. /create?mode=import
                   is the existing query param Main wired up; using it so Header
                   stays a server component (no router/onClick needed). */}
