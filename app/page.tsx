@@ -5,7 +5,7 @@ import Section from "@/components/home/Section";
 import { CardData } from "@/types/card";
 import { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
-import { deployedTokens, tokenApps, users } from "@/db/schema";
+import { deployedTokens, tokenApps, users, agents } from "@/db/schema";
 import { desc, eq, and, or, isNull, inArray, sql } from "drizzle-orm";
 import {
   getRevenueByWallet,
@@ -337,7 +337,32 @@ async function getLeaderboardTokens(
       }),
     );
 
-    return leaderboardRows.flat();
+    const flat: Leaderboard[] = leaderboardRows.flat();
+
+    // Mark agent coins (tokens with a first-class `agents` row) so the
+    // leaderboard links route them to /agent/[address]. Single IN-query over
+    // the addresses on this page; non-agent tokens fall through to coin/app.
+    try {
+      const addrs = Array.from(
+        new Set(flat.map((r) => r.token.address.toLowerCase())),
+      );
+      if (addrs.length > 0) {
+        const agentRows = await db
+          .select({ tokenAddress: agents.tokenAddress })
+          .from(agents)
+          .where(inArray(sql`lower(${agents.tokenAddress})`, addrs));
+        const agentSet = new Set(
+          agentRows.map((a) => a.tokenAddress.toLowerCase()),
+        );
+        for (const r of flat) {
+          if (agentSet.has(r.token.address.toLowerCase())) r.isAgent = true;
+        }
+      }
+    } catch (e) {
+      console.warn("[leaderboard] agent flag lookup failed:", e);
+    }
+
+    return flat;
   } catch (error) {
     console.error("Error fetching leaderboard tokens:", error);
     return [];

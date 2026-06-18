@@ -36,4 +36,7 @@ export interface Leaderboard {
   volume: number;
   marketCap: number;
   revenue: number;
+  // True when this token has a first-class `agents` row (an agent coin). Drives
+  // the leaderboard row link: agent coins → /agent/[address], others → coin/app.
+  isAgent?: boolean;
 }

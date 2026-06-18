@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { validateTokenContent } from "@/lib/validation/tokenContent";
 import { isBlockedAppUrl } from "@/lib/validation/appUrl";
+import { X402_SPLIT } from "@/lib/config/x402SplitConfig";
 import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "../ui/FieldBits";
 import { IoCheckmarkOutline, IoInformationCircle } from "react-icons/io5";
@@ -307,6 +308,9 @@ export default function CreateSection({
   // Capabilities step — create a tokens.fun API key (same endpoint the navbar
   // Skill dialog uses) and surface a ready-to-paste prompt for the agent.
   const [agentApiKey, setAgentApiKey] = useState<string | null>(null);
+  // minidev key id — captured so we can scope the key to the agent's coin at
+  // launch (apps built with it then route x402 to the agent's split).
+  const [agentApiKeyId, setAgentApiKeyId] = useState<string | null>(null);
   const [agentApiKeyCreating, setAgentApiKeyCreating] = useState(false);
   const [agentApiKeyError, setAgentApiKeyError] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
@@ -1068,7 +1072,12 @@ export default function CreateSection({
           appType === "Build it for me" && customSlug.trim()
             ? customSlug.trim()
             : undefined,
-        buybackPercent,
+        // LP-fee (token trading) buyback is decoupled from the agent buyback.
+        // The configured buyback drives the x402 revenue split only (see the
+        // /api/agents call below), so the on-chain LP deploy takes NO buyback
+        // beneficiary — LP fees go to creator + Doppler protocol only. This
+        // also avoids the Turnkey LP-buyback provisioning during deploy.
+        buybackPercent: 0,
         creatorEmail: creatorEmail.trim() || undefined,
       });
 
@@ -1168,6 +1177,47 @@ export default function CreateSection({
         }
       }
 
+      // Bring-your-own-agent → create the first-class `agents` row now that the
+      // token (deployed_tokens) exists. Non-fatal: the coin is already live, so
+      // a failure here just means the agent row can be created later.
+      if (appType === "Import my app") {
+        try {
+          const agentAuthToken = await getAccessToken();
+          await fetch("/api/agents", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(agentAuthToken
+                ? { Authorization: `Bearer ${agentAuthToken}` }
+                : {}),
+            },
+            body: JSON.stringify({
+              tokenAddress,
+              name: appName,
+              symbol: tokenSymbol,
+              imageUrl: imageUrl || undefined,
+              description: appIdea || undefined,
+              revenueWalletAddress: creatorWallet || undefined,
+              creatorEmail: creatorEmail || undefined,
+              buybackEnabled,
+              buybackPercent,
+              creatorFarcasterFid: farcasterAccount?.fid,
+              creatorFarcasterUsername:
+                farcasterAccount?.username ||
+                farcasterAccount?.displayName ||
+                undefined,
+              creatorTwitterHandle: twitterAccount?.username,
+              creatorTwitterUserId: twitterAccount?.subject,
+              skills: ["build-apps"],
+              // Bind the just-created skill key to this coin (x402 → split).
+              agentApiKeyId: agentApiKeyId || undefined,
+            }),
+          });
+        } catch (agentErr) {
+          console.error("[CreateSection] Failed to create agent row:", agentErr);
+        }
+      }
+
       // Success path actions
       setLaunching(false);
       setLaunchStatus("");
@@ -1256,6 +1306,7 @@ export default function CreateSection({
         return;
       }
       setAgentApiKey(data.key);
+      setAgentApiKeyId(data.id ?? null);
     } catch {
       setAgentApiKeyError("Network error — please try again");
     } finally {
@@ -2480,7 +2531,7 @@ export default function CreateSection({
                             type="number"
                             inputMode="numeric"
                             min={0}
-                            max={95}
+                            max={X402_SPLIT.userPercent}
                             placeholder="0"
                             value={buybackPercent === 0 ? "" : String(buybackPercent)}
                             onChange={(e) => {
@@ -2491,7 +2542,9 @@ export default function CreateSection({
                               }
                               const v = parseInt(raw, 10);
                               if (Number.isNaN(v)) return;
-                              setBuybackPercent(Math.max(0, Math.min(95, v)));
+                              setBuybackPercent(
+                                Math.max(0, Math.min(X402_SPLIT.userPercent, v)),
+                              );
                             }}
                             className="w-full px-4 py-3 pr-10 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
                           />
@@ -2507,15 +2560,16 @@ export default function CreateSection({
                           Trading fees are distributed to LP position holders
                           based on the shares below.
                         </p>
-                        {/* Display-only fee split (75/10/10/5). On-chain split
-                            is unchanged — this is the headline fee model. */}
+                        {/* x402 revenue split — dynamic, display only. The
+                            on-chain split (0xSplits, deployed by earnkit) is the
+                            source of truth. */}
                         <div className="space-y-2">
                           <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
                             <span className="text-xs text-muted-foreground">
                               Creator (you)
                             </span>
                             <span className="text-sm font-bold text-foreground">
-                              {75 - buybackPercent}%
+                              {X402_SPLIT.userPercent - buybackPercent}%
                             </span>
                           </div>
                           {buybackPercent > 0 && (
@@ -2535,7 +2589,7 @@ export default function CreateSection({
                               MINI Buyback
                             </span>
                             <span className="text-sm font-bold text-primary">
-                              10%
+                              {X402_SPLIT.miniBuybackPercent}%
                             </span>
                           </div>
                           <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
@@ -2543,15 +2597,7 @@ export default function CreateSection({
                               Platform Fee
                             </span>
                             <span className="text-sm font-bold text-foreground">
-                              10%
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-muted-foreground">
-                              Doppler Protocol
-                            </span>
-                            <span className="text-sm font-bold text-foreground">
-                              5%
+                              {X402_SPLIT.platformFeePercent}%
                             </span>
                           </div>
                         </div>
@@ -2664,14 +2710,15 @@ export default function CreateSection({
                               <p className="text-xs text-muted-foreground mb-2">
                                 % of revenue routed to a buyback wallet that
                                 swaps fees into <strong>your token</strong> and
-                                burns them. Comes out of your 75% share.
+                                burns them. Comes out of your{" "}
+                                {X402_SPLIT.userPercent}% share.
                               </p>
                               <div className="relative">
                                 <input
                                   type="number"
                                   inputMode="numeric"
                                   min={0}
-                                  max={75}
+                                  max={X402_SPLIT.userPercent}
                                   placeholder="0"
                                   value={
                                     buybackPercent === 0
@@ -2687,7 +2734,10 @@ export default function CreateSection({
                                     const v = parseInt(raw, 10);
                                     if (Number.isNaN(v)) return;
                                     setBuybackPercent(
-                                      Math.max(0, Math.min(75, v)),
+                                      Math.max(
+                                        0,
+                                        Math.min(X402_SPLIT.userPercent, v),
+                                      ),
                                     );
                                   }}
                                   className="w-full px-4 py-3 pr-10 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
@@ -2699,17 +2749,18 @@ export default function CreateSection({
                             </div>
                           )}
 
-                          {/* Fee split — always shown, regardless of the toggle.
-                              Dynamic: the buyback is carved out of the creator's
-                              75% share, so the rows always sum to 100. Display
-                              only; the on-chain split is unchanged. */}
+                          {/* x402 revenue split — always shown, regardless of
+                              the toggle. Dynamic: the buyback is carved out of
+                              the user's cut so the rows always sum to 100.
+                              Display only; the on-chain split (0xSplits, deployed
+                              by earnkit) is the source of truth. */}
                           <div className="space-y-2">
                             <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
                               <span className="text-xs text-muted-foreground">
                                 Creator (you)
                               </span>
                               <span className="text-sm font-bold text-foreground">
-                                {75 - buybackPercent}%
+                                {X402_SPLIT.userPercent - buybackPercent}%
                               </span>
                             </div>
                             {buybackPercent > 0 && (
@@ -2729,7 +2780,7 @@ export default function CreateSection({
                                 MINI Buyback
                               </span>
                               <span className="text-sm font-bold text-foreground">
-                                10%
+                                {X402_SPLIT.miniBuybackPercent}%
                               </span>
                             </div>
                             <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
@@ -2737,15 +2788,7 @@ export default function CreateSection({
                                 Platform Fee
                               </span>
                               <span className="text-sm font-bold text-foreground">
-                                10%
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
-                              <span className="text-xs text-muted-foreground">
-                                Doppler Protocol
-                              </span>
-                              <span className="text-sm font-bold text-foreground">
-                                5%
+                                {X402_SPLIT.platformFeePercent}%
                               </span>
                             </div>
                           </div>
@@ -3743,8 +3786,6 @@ export default function CreateSection({
                           (appType === "Build it for me" &&
                             buildMethod === "template" &&
                             (!appPrompt || !template)) ||
-                          (appType === "Import my app" && !appUrl) ||
-                          (appType === "Import my app" && !!appUrl && isBlockedAppUrl(appUrl)) ||
                           // Insufficient EarnKit credits — backend's
                           // /api/internal/idea would 402 anyway. Block client-
                           // side so the user gets a clear UI hint with a path

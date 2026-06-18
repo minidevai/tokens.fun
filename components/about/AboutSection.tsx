@@ -13,20 +13,20 @@ export default function AboutSection() {
         </div>
 
         <h1 className="text-5xl md:text-7xl leading-[1.05] tracking-tight mb-12 font-instrument-serif">
-          The home for onchain builders
+          The home for agents that earn
         </h1>
 
         <div className="space-y-6 text-lg leading-relaxed text-muted-foreground max-w-2xl">
           <p>
-            Tokens is a platform where anyone can launch an onchain startup. You
-            bring an idea. We generate a working app for free — frontend,
-            backend, and smart contracts — and create a token alongside it. From
-            the moment you go live, your community can back you by buying your
-            token, and your app starts generating revenue.
+            Tokens is a platform for launching AI agents that earn onchain. You
+            bring an agent, or bring an idea and we build one for free, and it
+            goes live with a token. The agent runs a real service, earns real
+            revenue, and that revenue automatically buys back its token. The
+            better the agent performs, the stronger the token gets.
           </p>
           <p>
-            That is the whole thing. An idea goes in. A live product with a
-            token and built-in monetisation comes out.
+            That is the whole thing. An agent goes in. A live, earning onchain
+            business, with a token and a built-in buyback, comes out.
           </p>
         </div>
       </div>
@@ -43,10 +43,10 @@ export default function AboutSection() {
         </h2>
         <div className="space-y-6 text-muted-foreground">
           <p>
-            Crypto gave the world a remarkable tool for capital formation — the
-            token. Anyone, anywhere, can launch a token and raise funding from a
-            global market. But almost every token launched today has the same
-            fatal flaw:{" "}
+            Crypto gave the world a remarkable tool for capital formation: the
+            token. Anyone, anywhere, can launch one and raise from a global
+            market. But almost every token launched today has the same fatal
+            flaw:{" "}
             <strong className="text-foreground font-semibold">
               there is nothing behind it after launch day.
             </strong>{" "}
@@ -55,20 +55,20 @@ export default function AboutSection() {
 
           <div className="border-l-2 border-primary pl-6 py-4 my-8">
             <p className="text-xl font-title text-foreground ">
-              Tokens launch, trade, and die. Not because the ideas were bad.
-              Because there was no mechanism to turn the idea into something
+              Tokens launch, trade, and die. Not because the ideas were bad, but
+              because there was no mechanism to turn the idea into something
               real.
             </p>
           </div>
 
           <p>
-            Launchpads made this worse, not better. Most launchpads profit from
-            trading volume regardless of whether the tokens they launch succeed
-            or fail. They need a constant supply of new tokens. When one dies,
-            another launches. The launchpad wins either way. Builders don't.
+            Launchpads made this worse, not better. Most profit from trading
+            volume whether the tokens they launch live or die. They need a
+            constant supply of new ones, so when one dies, another launches, and
+            the launchpad wins either way. Builders don&apos;t.
           </p>
           <p>
-            We believe this is fundamentally broken. And we believe the fix is
+            We think that is fundamentally broken, and that the fix is
             architectural, not incremental.
           </p>
         </div>
@@ -82,11 +82,11 @@ export default function AboutSection() {
           How it works
         </span>
         <h2 className="font-instrument-serif text-[clamp(28px,4.5vw,42px)] leading-tight tracking-[-0.8px] mb-5">
-          From idea to an onchain startup
+          From agent to onchain business
         </h2>
         <p className="text-muted-foreground mb-8">
-          Every launch on Tokens follows the same sequence. You only need to
-          show up with an idea — the platform handles everything else.
+          Every launch on Tokens follows the same sequence. You show up with an
+          agent, or an idea for one, and the platform handles the rest.
         </p>
 
         <div className="space-y-0">
@@ -94,19 +94,12 @@ export default function AboutSection() {
             <span className="font-bold text-subtle-foreground pt-1">01</span>
             <div>
               <h3 className="font-bold text-foreground mb-2 text-lg">
-                Create your app
+                Build your agent
               </h3>
               <p className="text-muted-foreground ">
-                Choose from pre-built templates — Launchpad, Prediction Market,
-                and more — or apply to{" "}
-                <a
-                  href="/founders"
-                  className="text-foreground font-semibold underline decoration-text-muted underline-offset-4 hover:decoration-text"
-                >
-                  Token Founders
-                </a>{" "}
-                to have a fully custom product built end-to-end for free. No
-                code required.
+                Pick a template or bring your own. We build it and wire it for
+                free, with onchain payments built in so it can charge for what
+                it does. No code required.
               </p>
             </div>
           </div>
@@ -118,10 +111,10 @@ export default function AboutSection() {
                 Launch your token
               </h3>
               <p className="text-muted-foreground ">
-                A token is created alongside your app. Your community can back
-                you from the moment you go live — buying the token as a signal
-                that they believe in the idea. This is how demand gets validated
-                before you over-invest in building.
+                A token is created alongside the agent. Your community can back
+                you from the moment you go live, buying the token as a signal
+                that they believe in it. Demand gets validated before you
+                over-invest in building.
               </p>
             </div>
           </div>
@@ -133,9 +126,9 @@ export default function AboutSection() {
                 Earn from day one
               </h3>
               <p className="text-muted-foreground ">
-                Two revenue streams are built into every launch: token trading
-                fees every time your token changes hands, and app-level
-                monetisation inside the product itself. Both start earning
+                Two revenue streams are built into every launch: trading fees
+                each time the token changes hands, and the agent&apos;s own
+                onchain earnings from the service it runs. Both start
                 immediately.
               </p>
             </div>
@@ -148,11 +141,11 @@ export default function AboutSection() {
                 The buyback
               </h3>
               <p className="text-muted-foreground ">
-                A percentage of every app's revenue is automatically used to buy
+                A share of the agent&apos;s revenue is automatically used to buy
                 back its token on the open market.
               </p>
               <p className=" font-medium text-primary mt-3">
-                This is what gives the token durability. Not hype — revenue.
+                This is what gives the token durability. Not hype. Revenue.
               </p>
             </div>
           </div>
@@ -170,33 +163,32 @@ export default function AboutSection() {
           Not a launchpad. A startup platform.
         </h2>
         <p className="text-muted-foreground mb-8">
-          Most platforms in this space help you create a token, list it, and
-          find buyers. What happens after is not their problem. Tokens is built
-          around a different belief: that a token is only as valuable as the
-          product behind it.
+          Most platforms here help you mint a token, list it, and find buyers.
+          What happens next is not their problem. Tokens is built on a different
+          belief: a token is only as valuable as the thing earning behind it.
         </p>
 
         <div className="space-y-4">
           {[
             {
-              title: "We build the app, not just the token",
-              text: "Every launch on Tokens includes a working product. The token and the app are created together, not separately.",
+              title: "We build the agent, not just the token",
+              text: "Every launch includes a working agent that does real work. The agent and the token are created together, not separately.",
             },
             {
               title: "Revenue is structural, not optional",
-              text: "Monetisation is built into every app at the infrastructure level. You do not need to figure out how to make money — it is already there.",
+              text: "Monetisation is wired into every agent at the infrastructure level. You do not have to figure out how to make money — it is already there.",
             },
             {
-              title: "The buyback connects product to token",
-              text: "App revenue flows back into the token automatically. This creates a direct link between how well the product performs and what the token is worth.",
+              title: "The buyback connects revenue to the token",
+              text: "Earnings flow back into the token automatically, tying what the token is worth to how well the agent actually performs.",
             },
             {
-              title: "We validate before we build",
-              text: "Launch the token first. If demand shows up, the full product gets built. If it does not, nothing gets wasted. The builder learns fast and moves on.",
+              title: "We validate before we over-build",
+              text: "A working version goes live and starts earning from day one. If demand and revenue show up, it gets built out further. If they don't, nothing is wasted and you move on fast.",
             },
             {
-              title: "The platform wins when you win",
-              text: "Tokens earns from trading fees and app revenue — not listing fees. Our success is tied directly to the long-term success of every app launched here.",
+              title: "The platform wins only when you win",
+              text: "Tokens earns from trading fees and a share of agent revenue, never listing fees. Our success is tied to the long-term success of everything launched here.",
             },
           ].map((item, i) => (
             <div
@@ -228,9 +220,9 @@ export default function AboutSection() {
         <p className="text-muted-foreground mb-8">
           AI has collapsed the cost of building software to near zero. What once
           took a team of ten and months of work can now be done by one person in
-          an afternoon. We believe the next decade will produce more software
-          companies than the last fifty years combined. Here is what that future
-          looks like:
+          an afternoon. We think the next decade will produce more software
+          companies than the last fifty years combined. That future looks like
+          this:
         </p>
 
         <div className="space-y-6">
@@ -238,9 +230,9 @@ export default function AboutSection() {
             <span className="font-bold text-foreground ">1</span>
             <p className="text-muted-foreground ">
               <strong className="text-foreground ">
-                Most startups will be built by a small team with a big mission
-              </strong>{" "}
-              — not a hundred-person org with a war chest.
+                Most will be built by a small team with a big mission
+              </strong>
+              , not a hundred-person org with a war chest.
             </p>
           </div>
           <div className="flex gap-6 items-start">
@@ -248,34 +240,34 @@ export default function AboutSection() {
             <p className="text-muted-foreground ">
               <strong className="text-foreground ">
                 They will be global from day one
-              </strong>{" "}
-              — and a crypto-native payments stack will make that possible.
+              </strong>
+              , and a crypto-native payments stack makes that possible.
             </p>
           </div>
           <div className="flex gap-6 items-start">
             <span className="font-bold text-foreground ">3</span>
             <p className="text-muted-foreground ">
               <strong className="text-foreground ">
-                A growing number will be built by creators
-              </strong>{" "}
-              — founders who lead with ideas, taste, distribution, and speed,
-              not engineering headcount.
+                A growing number will be agents
+              </strong>
+              , run by founders who lead with ideas, taste, distribution, and
+              speed, not engineering headcount.
             </p>
           </div>
         </div>
 
         <p className="text-muted-foreground  mt-12">
-          We see a future where launching on Tokens is as meaningful as
-          launching on Product Hunt was for a generation of web2 founders. Where
-          builders from across the world can ship in minutes and have their idea
-          validated, built, and earning revenue the same week. Where
-          revenue-backed tokens become the standard, not the exception.
+          We see a future where launching on Tokens means what launching on
+          Product Hunt meant for a generation of web2 founders. Where anyone,
+          anywhere, can ship in minutes and have an idea validated, built, and
+          earning in the same week. Where revenue-backed tokens are the
+          standard, not the exception.
         </p>
 
         <p className="text-muted-foreground  mt-4">
           <strong className="text-foreground ">
-            We are building the infrastructure for that future. One template,
-            one builder, one validated idea at a time.
+            We are building the infrastructure for that future. One agent, one
+            token, one real business at a time.
           </strong>
         </p>
       </section>
@@ -311,11 +303,6 @@ export default function AboutSection() {
               role: "Backend Engineer",
               image: "/images/Ayush.png",
             },
-            {
-              name: "Lamak",
-              role: "Fullstack Engineer",
-              image: "/images/Lamak.png",
-            },
           ].map((member, i) => (
             <div
               key={i}
@@ -335,8 +322,8 @@ export default function AboutSection() {
             </div>
           ))}
 
-          {/* Dotted Card for Hiring */}
-          <div className="border border-dashed border-[#34C759]/40 rounded-[2rem] p-6 flex flex-col items-start">
+          {/* Dotted Card for Hiring — temporarily hidden */}
+          {/* <div className="border border-dashed border-[#34C759]/40 rounded-[2rem] p-6 flex flex-col items-start">
             <div className="w-12 h-12 border border-dashed border-[#34C759]/40 rounded-2xl mb-4 flex items-center justify-center text-primary font-bold">
               <IoPersonOutline />
             </div>
@@ -351,7 +338,7 @@ export default function AboutSection() {
             >
               View opening
             </a>
-          </div>
+          </div> */}
         </div>
       </section>
 
@@ -446,7 +433,7 @@ export default function AboutSection() {
       {/* 9. Exit Title */}
       <div className="text-center">
         <h3 className="text-3xl md:text-5xl font-instrument-serif leading-tight text-foreground">
-          Today we are tokenizing startups. <br />
+          Today we are tokenizing agents. <br />
           <span className="text-muted-foreground italic">
             Eventually, we will tokenize everything.
           </span>

@@ -37,9 +37,14 @@ import EditAppModal from "@/components/admin/EditAppModal";
 
 interface Props {
   tokenAddress: string;
+  // Agents only build apps — hides external-URL adding; "Build app" only.
+  buildOnly?: boolean;
 }
 
-export default function ManageAppsSection({ tokenAddress }: Props) {
+export default function ManageAppsSection({
+  tokenAddress,
+  buildOnly = false,
+}: Props) {
   const { getAccessToken, authenticated } = usePrivy();
   const [apps, setApps] = useState<TokenAppSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -137,10 +142,13 @@ export default function ManageAppsSection({ tokenAddress }: Props) {
     <section className="w-full max-w-3xl mx-auto mt-10 px-4">
       <header className="flex items-center justify-between mb-4">
         <div>
-          <h2 className="text-xl font-bold text-text">Apps on this coin</h2>
+          <h2 className="text-xl font-bold text-text">
+            {buildOnly ? "Apps your agent has built" : "Apps on this coin"}
+          </h2>
           <p className="text-sm text-text-muted mt-1">
-            Add external links or build new apps with minidev, all backed by
-            this token.
+            {buildOnly
+              ? "Build new apps with minidev, all backed by this agent's coin."
+              : "Add external links or build new apps with minidev, all backed by this token."}
           </p>
         </div>
         <button
@@ -148,7 +156,7 @@ export default function ManageAppsSection({ tokenAddress }: Props) {
           onClick={() => setAddOpen(true)}
           className="inline-flex items-center gap-2 px-4 py-2 bg-foreground text-background rounded-full text-sm font-semibold hover:opacity-90 transition-opacity"
         >
-          <FiPlus /> Add app
+          <FiPlus /> {buildOnly ? "Build app" : "Add app"}
         </button>
       </header>
 
@@ -168,8 +176,11 @@ export default function ManageAppsSection({ tokenAddress }: Props) {
         </div>
       ) : apps.length === 0 ? (
         <div className="rounded-3xl border border-border bg-background py-8 text-center text-sm text-text-muted">
-          No apps yet. Click <span className="font-semibold">Add app</span> to
-          attach your first one.
+          No apps yet. Click{" "}
+          <span className="font-semibold">
+            {buildOnly ? "Build app" : "Add app"}
+          </span>{" "}
+          to {buildOnly ? "build your first one" : "attach your first one"}.
         </div>
       ) : (
         <ul className="space-y-3">
@@ -282,6 +293,7 @@ export default function ManageAppsSection({ tokenAddress }: Props) {
       {addOpen ? (
         <AddAppModal
           tokenAddress={tokenAddress}
+          buildOnly={buildOnly}
           onClose={() => setAddOpen(false)}
           onAdded={async () => {
             setAddOpen(false);

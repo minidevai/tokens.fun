@@ -44,6 +44,11 @@ export async function POST(request: NextRequest) {
     previewUrl?: string;
     appUrl?: string;
     setupUrl?: string;
+    // Agent coin this build belongs to (minidev sends it from the build's
+    // project.token_address, which it inherits from the scoped skill key). Lets
+    // us CREATE a token_apps row for skill-built apps that were never
+    // pre-registered via save-idea/link-idea.
+    tokenAddress?: string;
   };
 
   try {
@@ -52,7 +57,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const { ideaId, status, previewUrl, appUrl, setupUrl } = body;
+  const { ideaId, status, previewUrl, appUrl, setupUrl, tokenAddress } = body;
 
   if (!ideaId || !status) {
     return NextResponse.json({ error: "ideaId and status are required" }, { status: 400 });
@@ -165,7 +170,59 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (legacyResult.length === 0 && appResult.length === 0 && !existingApp) {
+    // CREATE path — skill-built apps (POST /api/v1/apps) are never pre-registered
+    // via save-idea/link-idea, so there's no row to update. When minidev sends
+    // the build's tokenAddress (inherited from the scoped skill key), create the
+    // token_apps row now so the app is tracked to its agent on /agent/[id].
+    let createdApp = false;
+    if (
+      !existingApp &&
+      tokenAddress &&
+      /^0x[0-9a-fA-F]{40}$/.test(tokenAddress)
+    ) {
+      const [tok] = await db
+        .select({
+          userId: deployedTokens.userId,
+          name: deployedTokens.name,
+          imageUrl: deployedTokens.imageUrl,
+        })
+        .from(deployedTokens)
+        .where(eq(deployedTokens.tokenAddress, tokenAddress.toLowerCase()))
+        .limit(1);
+      if (tok) {
+        const newId = crypto.randomUUID();
+        const displayUrl =
+          appUrl || previewUrl || `https://tokens.fun/app/${newId}`;
+        await db
+          .insert(tokenApps)
+          .values({
+            id: newId,
+            tokenAddress: tokenAddress.toLowerCase(),
+            addedByUserId: tok.userId,
+            source: "minidev",
+            name: tok.name || "App",
+            imageUrl: tok.imageUrl ?? null,
+            url: displayUrl,
+            minidevProjectId: ideaId,
+            minidevPreviewUrl: previewUrl ?? null,
+            minidevSetupUrl: setupUrl ?? null,
+            minidevBuildStatus: status,
+            isPrimary: false,
+            sortOrder: 0,
+            isLive: status === "live",
+            buildExperienceEnabled: true,
+          })
+          .onConflictDoNothing({ target: tokenApps.minidevProjectId });
+        createdApp = true;
+      }
+    }
+
+    if (
+      legacyResult.length === 0 &&
+      appResult.length === 0 &&
+      !existingApp &&
+      !createdApp
+    ) {
       console.warn("[webhook/build-complete] no token or token_app found for ideaId:", ideaId);
       return NextResponse.json({ error: "Token not found" }, { status: 404 });
     }
