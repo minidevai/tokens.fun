@@ -88,20 +88,32 @@ export async function provisionAgentSplit(params: {
   const wantsBuyback =
     params.buybackEnabled && params.buybackPercent > 0 && !!params.userEmail;
 
+  // Provision the buyback wallet — but NEVER let its failure block the split.
+  // The split (revenue routing) doesn't need the buyback; if the buyback wallet
+  // can't be provisioned, deploy the split without it so revenue still routes.
   let buybackWalletAddress: string | null = null;
   if (wantsBuyback) {
-    buybackWalletAddress = await provisionAgentBuybackWallet({
-      agentId: params.agentId,
-      userEmail: params.userEmail!,
-      tokenAddress: params.tokenAddress,
-      recoveryAddress: params.developerWalletAddress,
-    });
+    try {
+      buybackWalletAddress = await provisionAgentBuybackWallet({
+        agentId: params.agentId,
+        userEmail: params.userEmail!,
+        tokenAddress: params.tokenAddress,
+        recoveryAddress: params.developerWalletAddress,
+      });
+    } catch (err) {
+      console.warn(
+        "[agentSplit] buyback wallet provisioning failed — deploying split WITHOUT buyback:",
+        err,
+      );
+      buybackWalletAddress = null;
+    }
   }
 
+  const hasBuyback = !!buybackWalletAddress;
   const splitAddress = await deployAgentSplit({
     developerWalletAddress: params.developerWalletAddress,
     buybackAddress: buybackWalletAddress ?? undefined,
-    buybackPercent: wantsBuyback ? params.buybackPercent : 0,
+    buybackPercent: hasBuyback ? params.buybackPercent : 0,
   });
 
   return { splitAddress, buybackWalletAddress };

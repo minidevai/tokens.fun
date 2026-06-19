@@ -1263,11 +1263,16 @@ export default function CreateSection({
       // Go Live live for newly-created apps. Fall back to /coin/[token]
       // when no minidev project exists (e.g. Import-my-app for an
       // existing token without a generated app).
-      const redirectPath = createdMinidevProjectId
-        ? `/app/${createdMinidevProjectId}`
-        : `/coin/${tokenAddress}`;
+      // Agent launches go to the agent page; the coin page redirects there
+      // anyway, but route directly to avoid the extra hop.
+      const redirectPath =
+        appType === "Import my app"
+          ? `/agent/${tokenAddress}`
+          : createdMinidevProjectId
+            ? `/app/${createdMinidevProjectId}`
+            : `/coin/${tokenAddress}`;
       setTimeout(() => {
-        window.location.href = `https://tokens.fun${redirectPath}`;
+        window.location.href = `${window.location.origin}${redirectPath}`;
       }, 2000);
     } catch (error) {
       console.error("Launch failed:", error);
