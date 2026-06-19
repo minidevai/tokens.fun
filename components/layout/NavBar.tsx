@@ -8,7 +8,8 @@ import Image from "next/image";
 import Link from "next/link";
 import CreateButton from "../navbar/CreateButton";
 import AboutButton from "../navbar/AboutButton";
-import FoundersButton from "../navbar/FoundersButton";
+// Founders flow disabled — founders.tokens.fun links removed from the nav.
+// import FoundersButton from "../navbar/FoundersButton";
 import BotButton from "../navbar/BotButton";
 import { ReferButton } from "../navbar/ReferButton";
 
@@ -67,7 +68,8 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
             </div>
 
             <div className="hidden items-center gap-2 lg:flex lg:gap-2.5">
-              <FoundersButton />
+              {/* Founders flow disabled — founders.tokens.fun link removed. */}
+              {/* <FoundersButton /> */}
               <ReferButton />
               <AboutButton />
               <SearchBar />
@@ -133,9 +135,11 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
             >
               Tokens
             </Link>
+            {/* Founders flow disabled — founders.tokens.fun link removed.
             <div onClick={closeMenu} className="flex justify-center">
               <FoundersButton />
             </div>
+            */}
             <div onClick={closeMenu} className="flex justify-center">
               <ReferButton />
             </div>

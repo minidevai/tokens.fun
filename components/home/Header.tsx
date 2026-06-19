@@ -37,8 +37,8 @@ export default function Header() {
               back your token, automatically.
             </p>
             <div className="w-full flex justify-center items-center gap-4">
-              {/* Launch → the /create page (card selection: Build it for me →
-                  Founders, Bring your agent → internal flow). */}
+              {/* "Build it for me" flow is disabled — Launch now goes straight
+                  to the agent form on /create. */}
               <Link
                 href="/create"
                 className="
@@ -48,9 +48,8 @@ export default function Header() {
               >
                 Launch
               </Link>
-              {/* Add my app → the "I already have one" path. /create?mode=import
-                  is the existing query param Main wired up; using it so Header
-                  stays a server component (no router/onClick needed). */}
+              {/* "Bring your agent" button removed — the single Launch button
+                  above now lands directly on the agent form.
               <Link
                 href="/create?mode=import"
                 className="
@@ -60,6 +59,7 @@ export default function Header() {
               >
                 + Bring your agent
               </Link>
+              */}
             </div>
           </div>
         </div>

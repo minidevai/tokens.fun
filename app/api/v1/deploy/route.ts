@@ -91,7 +91,9 @@ interface PublicDeployRequest {
   // Optional source tracking
   source?: string;
   sourceUserId?: string;
-  tokenSource?: "minidev" | "external";
+  // "agent" = a plain coin launched for an autonomous agent (X bot flow): no
+  // linked app, so the coin page renders chart-only (no app-preview tab).
+  tokenSource?: "minidev" | "external" | "agent";
   duneQueryId?: string;
   appUrl?: string;
   isAgentToken?: boolean;

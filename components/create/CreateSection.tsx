@@ -146,9 +146,12 @@ export default function CreateSection({
   // Navigation state (Wizard layout)
   const router = useRouter();
   const isImportMode = mode === "import";
+  // "Build it for me" is disabled — there's no card-selection screen anymore.
+  // Every visit to /create (the plain "Launch" entry and the legacy
+  // "?mode=import" link alike) lands directly on the agent form.
   const [activeSection, setActiveSection] = useState<
     "none" | "app" | "socials" | "revenue" | "capabilities" | "token"
-  >(isImportMode ? "app" : "none");
+  >("app");
   const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   // Load the signed-in user's tokens when the Import flow activates and
@@ -217,9 +220,9 @@ export default function CreateSection({
   // compares against "Import my app". Left as the old string, the import
   // flow silently falls into the generic validation branch and Next stays
   // disabled.
-  const [appType, setAppType] = useState(
-    isImportMode ? "Import my app" : "Build it for me",
-  );
+  // "Build it for me" is disabled — the agent ("Import my app") flow is the
+  // only path now, so default to it regardless of the entry point.
+  const [appType, setAppType] = useState("Import my app");
   // Import-flow target. Three paths:
   //   "new"       — launch a fresh token alongside the app (default).
   //   "existing"  — attach the app to one of the user's previously-
@@ -364,7 +367,9 @@ export default function CreateSection({
       const saved = localStorage.getItem(DRAFT_KEY);
       if (!saved) return;
       const draft = JSON.parse(saved);
-      if (draft.appType && !isImportMode) setAppType(draft.appType);
+      // "Build it for me" is disabled — never restore a saved appType (it could
+      // be the old "Build it for me" value); the agent flow is the only path.
+      // if (draft.appType && !isImportMode) setAppType(draft.appType);
       // if (draft.buildMethod) setBuildMethod(draft.buildMethod);
       if (draft.appName) setAppName(draft.appName);
       if (draft.appIdea) setAppIdea(draft.appIdea);
@@ -779,11 +784,10 @@ export default function CreateSection({
     const currentIndex = SECTIONS.findIndex((s) => s.id === activeSection);
     if (currentIndex > 0) {
       setActiveSection(SECTIONS[currentIndex - 1].id as any);
-    } else if (isImportMode) {
-      // No selection screen to go back to — return to home
-      router.push("/");
     } else {
-      setActiveSection("none");
+      // No card-selection screen anymore ("Build it for me" disabled) — back
+      // from the first section returns home.
+      router.push("/");
     }
   };
 
@@ -1260,9 +1264,11 @@ export default function CreateSection({
       setDuneQueryIds("");
       setCustomSlug("");
       setSlugAvailable(null);
-      setAppType("Build it for me");
+      // "Build it for me" disabled — reset to the agent flow, not the old
+      // card-selection screen (the redirect below leaves the page anyway).
+      setAppType("Import my app");
       setBuildMethod("");
-      setActiveSection("none");
+      setActiveSection("app");
 
       // Redirect after showing the toast briefly. Prefer the new
       // /app/[id] surface — that's where the iframe + Continue Building +
@@ -1395,30 +1401,10 @@ export default function CreateSection({
 
             <div className="w-full max-w-4xl mx-auto px-4 md:px-8 mt-4 relative md:z-20">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* "Build it for me" now lives on the external Founders site.
-                    The internal flow code is kept intact; the card just routes
-                    out to founders.tokens.fun. */}
-                <a
-                  href="https://founders.tokens.fun/"
-                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-secondary hover:border-border-hover transition-all duration-300"
-                >
-                  <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-background border border-border">
-                    <img
-                      src="/images/start_from_scratch_icon.png"
-                      alt="Build it for me"
-                      className="w-8 h-8"
-                    />
-                  </div>
-                  <div className="max-w-[280px]">
-                    <h4 className="font-bold text-xl text-foreground transition-colors">
-                      Build it for me
-                    </h4>
-                    <p className="text-sm text-muted-foreground mt-3 leading-relaxed">
-                      We launch an agent for you and it builds your apps. Apply
-                      on Founders.
-                    </p>
-                  </div>
-                </a>
+                {/* "Build it for me" / Founders card removed — that flow is
+                    disabled and the founders.tokens.fun link is gone. The
+                    agent form is now the only path and renders directly (this
+                    card-selection screen is no longer reached). */}
 
                 <button
                   onClick={() => {
