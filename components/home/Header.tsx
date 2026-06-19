@@ -37,17 +37,17 @@ export default function Header() {
               back your token, automatically.
             </p>
             <div className="w-full flex justify-center items-center gap-4">
-              {/* Launch → the "build it for me" path now lives on the external
-                  Founders site. */}
-              <a
-                href="https://founders.tokens.fun/"
+              {/* Launch → the /create page (card selection: Build it for me →
+                  Founders, Bring your agent → internal flow). */}
+              <Link
+                href="/create"
                 className="
                   inline-flex items-center gap-2 bg-primary border border-primary text-primary-foreground font-semibold text-lg rounded-full
                   py-3 md:py-4 px-8 md:px-10
                 "
               >
                 Launch
-              </a>
+              </Link>
               {/* Add my app → the "I already have one" path. /create?mode=import
                   is the existing query param Main wired up; using it so Header
                   stays a server component (no router/onClick needed). */}
