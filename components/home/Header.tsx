@@ -37,11 +37,12 @@ export default function Header() {
               back your token, automatically.
             </p>
             <div className="w-full flex justify-center items-center gap-4">
-              {/* Launch → the "build it for me" path (default /create flow). */}
+              {/* Launch → the /create page (card selection: Build it for me →
+                  Founders, Bring your agent → internal flow). */}
               <Link
                 href="/create"
                 className="
-                  inline-flex bg-primary border border-primary text-primary-foreground font-semibold text-lg rounded-full
+                  inline-flex items-center gap-2 bg-primary border border-primary text-primary-foreground font-semibold text-lg rounded-full
                   py-3 md:py-4 px-8 md:px-10
                 "
               >

@@ -177,6 +177,9 @@ export default function LeaderboardClient({
   // populated. Loading-spinner key remains the row id either way so the
   // exact row (not the whole token) flashes the spinner.
   const rowHref = (row: Leaderboard): string => {
+    // Agent coins get the agent page regardless of app fan-out; existing
+    // app/token rows keep the app/coin pages.
+    if (row.isAgent) return `/agent/${row.token.address}`;
     const isApp = row.id.toLowerCase() !== row.token.address.toLowerCase();
     return isApp ? `/app/${row.id}` : `/coin/${row.token.address}`;
   };

@@ -7,6 +7,8 @@ import { Safari } from "@/components/ui/safari";
 import { ChevronDown } from "lucide-react";
 import type { TokenAppSummary } from "@/components/TokenAppsGallery";
 import AnnouncementFeed from "@/components/coin/AnnouncementFeed";
+import BuybacksHistory from "@/components/coin/BuybacksHistory";
+import AgentAppsGrid from "@/components/coin/AgentAppsGrid";
 import AppPreviewLogs from "@/components/coin/AppPreviewLogs";
 import { Ipad } from "../ui/ipad";
 
@@ -39,6 +41,12 @@ interface TokenViewSectionProps {
   // iframe source. Omit or pass [] for single-app tokens — behaviour is
   // then identical to the pre-multi-app era.
   apps?: TokenAppSummary[];
+  // "agent" tweaks this section for the agent page: apps come from the DB only
+  // (no manual "Link your app" form), the apps tab is labelled "Agentic apps",
+  // the X announcement feed is hidden, and a public Buybacks tab is shown.
+  variant?: "coin" | "agent";
+  // Whether this agent has a buyback configured (drives the Buybacks tab).
+  buybackConfigured?: boolean;
   // goLiveHref prop removed 2026-05-15 alongside the "Preview mode — using
   // platform keys" banner it powered. The keys-setup affordance now lives
   // in the Continue Building flow (notification dot on the button + chat
@@ -58,7 +66,10 @@ export default function TokenViewSection({
   tokenAdmin,
   deployerAddress,
   apps,
+  variant = "coin",
+  buybackConfigured = false,
 }: TokenViewSectionProps) {
+  const isAgent = variant === "agent";
   const hasMultipleApps = (apps?.length ?? 0) >= 2;
   // The chip bar drives which app's iframe is shown. Default to primary
   // (apps are server-sorted with isPrimary first) so the hero matches the
@@ -151,10 +162,11 @@ export default function TokenViewSection({
     !!tokenAdmin &&
     connectedWallet === tokenAdmin.toLowerCase();
 
-  // Show the "add URL" form only to owner when no URL is set yet
-  const showAddUrlForm = isExternal && !localAppUrl && isOwner;
+  // Show the "add URL" form only to owner when no URL is set yet. Never for
+  // agents — their apps come from the DB (built via the Skill), not a manual URL.
+  const showAddUrlForm = isExternal && !localAppUrl && isOwner && !isAgent;
   // Show the "no preview" message to everyone else for external tokens without a URL
-  const showNoPreview = isExternal && !localAppUrl && !isOwner;
+  const showNoPreview = isExternal && !localAppUrl && !isOwner && !isAgent;
 
   async function handleSubmitUrl(e: React.FormEvent) {
     e.preventDefault();
@@ -203,14 +215,20 @@ export default function TokenViewSection({
     tokenSource === "external"
   );
 
-  const [activeTab, setActiveTab] = useState<"gecko" | "preview">("preview");
+  const [activeTab, setActiveTab] = useState<"gecko" | "preview" | "buybacks">(
+    "preview",
+  );
   const [isSelectOpen, setIsSelectOpen] = useState(false);
   const [isAppSelectOpen, setIsAppSelectOpen] = useState(false);
 
   const tabs = [
-    { id: "preview", label: "App Preview" },
-    { id: "gecko", label: "GeckoTerminal" },
-  ] as const;
+    { id: "preview" as const, label: isAgent ? "Agentic apps" : "App Preview" },
+    { id: "gecko" as const, label: "GeckoTerminal" },
+    // Public Buybacks tab — only on the agent page when a buyback is configured.
+    ...(isAgent && buybackConfigured
+      ? [{ id: "buybacks" as const, label: "Buybacks" }]
+      : []),
+  ];
 
   return (
     <section className="flex flex-col">
@@ -234,7 +252,7 @@ export default function TokenViewSection({
         {/* Multi-app chips — left side. Renders only when 2+ apps exist AND
             the App Preview tab is active; they're irrelevant when showing the
             GeckoTerminal chart. */}
-        {hasMultipleApps && apps && activeTab === "preview" ? (
+        {hasMultipleApps && apps && activeTab === "preview" && !isAgent ? (
           <div className="relative w-48">
             <button
               onClick={() => setIsAppSelectOpen(!isAppSelectOpen)}
@@ -375,7 +393,10 @@ export default function TokenViewSection({
 
       {/* Content Area */}
       <div className="z-10">
-        {activeTab === "gecko" || !hasAppPreview ? (
+        {activeTab === "buybacks" ? (
+          /* ── Public buyback history (agent page) ── */
+          <BuybacksHistory contractAddress={contractAddress} />
+        ) : activeTab === "gecko" || (!hasAppPreview && !isAgent) ? (
           /* ── GeckoTerminal chart ── */
           poolAddress ? (
             <GeckoTerminal poolAddress={poolAddress} chainId={chainId} />
@@ -433,6 +454,9 @@ export default function TokenViewSection({
               </p>
             </div>
           </div>
+        ) : isAgent ? (
+          /* ── Agentic apps: cards, no iframe. Click → app editor. ── */
+          <AgentAppsGrid apps={apps} />
         ) : (
           /* ── Preview area: primary uses AppPreview (with build-status
                  machinery), secondary uses a bare Safari-wrapped iframe. The
@@ -571,11 +595,14 @@ export default function TokenViewSection({
 
       {/* Preview Status + Go Live — intentionally empty here, moved ABOVE the content area */}
 
-      <AnnouncementFeed
-        tokenAddress={contractAddress}
-        deployerAddress={deployerAddress}
-        tokenAdmin={tokenAdmin}
-      />
+      {/* X announcement feed — hidden on the agent page. */}
+      {!isAgent && (
+        <AnnouncementFeed
+          tokenAddress={contractAddress}
+          deployerAddress={deployerAddress}
+          tokenAdmin={tokenAdmin}
+        />
+      )}
     </section>
   );
 }

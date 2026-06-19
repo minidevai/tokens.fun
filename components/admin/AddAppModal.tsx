@@ -19,13 +19,20 @@ type Props = {
   tokenAddress: string;
   onClose: () => void;
   onAdded: () => void | Promise<void>;
+  // Agents only build apps — hides the External (paste-URL) tab.
+  buildOnly?: boolean;
 };
 
 type Tab = "external" | "minidev";
 
-export default function AddAppModal({ tokenAddress, onClose, onAdded }: Props) {
+export default function AddAppModal({
+  tokenAddress,
+  onClose,
+  onAdded,
+  buildOnly = false,
+}: Props) {
   const { getAccessToken, authenticated } = usePrivy();
-  const [tab, setTab] = useState<Tab>("external");
+  const [tab, setTab] = useState<Tab>(buildOnly ? "minidev" : "external");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [buildStatus, setBuildStatus] = useState<string | null>(null);
@@ -136,32 +143,34 @@ export default function AddAppModal({ tokenAddress, onClose, onAdded }: Props) {
         </header>
 
         <div className="p-5">
-          <div role="tablist" className="flex gap-2 mb-5">
-            <button
-              role="tab"
-              aria-selected={tab === "external"}
-              onClick={() => setTab("external")}
-              className={`px-4 py-2 rounded-full border text-sm font-medium transition-colors ${
-                tab === "external"
-                  ? "bg-foreground text-background border-text"
-                  : "bg-background text-foreground border-border hover:border-border-hover"
-              }`}
-            >
-              I already have an app
-            </button>
-            <button
-              role="tab"
-              aria-selected={tab === "minidev"}
-              onClick={() => setTab("minidev")}
-              className={`px-4 py-2 rounded-full border text-sm font-medium transition-colors ${
-                tab === "minidev"
-                  ? "bg-foreground text-background border-text"
-                  : "bg-background text-foreground border-border hover:border-border-hover"
-              }`}
-            >
-              Build with minidev
-            </button>
-          </div>
+          {!buildOnly && (
+            <div role="tablist" className="flex gap-2 mb-5">
+              <button
+                role="tab"
+                aria-selected={tab === "external"}
+                onClick={() => setTab("external")}
+                className={`px-4 py-2 rounded-full border text-sm font-medium transition-colors ${
+                  tab === "external"
+                    ? "bg-foreground text-background border-text"
+                    : "bg-background text-foreground border-border hover:border-border-hover"
+                }`}
+              >
+                I already have an app
+              </button>
+              <button
+                role="tab"
+                aria-selected={tab === "minidev"}
+                onClick={() => setTab("minidev")}
+                className={`px-4 py-2 rounded-full border text-sm font-medium transition-colors ${
+                  tab === "minidev"
+                    ? "bg-foreground text-background border-text"
+                    : "bg-background text-foreground border-border hover:border-border-hover"
+                }`}
+              >
+                Build with minidev
+              </button>
+            </div>
+          )}
 
           {tab === "external" ? (
             <form onSubmit={submitExternal} className="space-y-3">

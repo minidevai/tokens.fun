@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { validateTokenContent } from "@/lib/validation/tokenContent";
 import { isBlockedAppUrl } from "@/lib/validation/appUrl";
+import { X402_SPLIT } from "@/lib/config/x402SplitConfig";
 import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "../ui/FieldBits";
 import { IoCheckmarkOutline, IoInformationCircle } from "react-icons/io5";
@@ -39,7 +40,12 @@ const SECTIONS = [
     id: "revenue",
     name: "REVENUE & BUYBACKS",
     subtitle:
-      "Connect a wallet for your agent's earnings, and choose how much flows back into your token.",
+      "Connect a wallet for your agent's x402 earnings, and choose how much flows back into your token.",
+  },
+  {
+    id: "capabilities",
+    name: "CAPABILITIES",
+    subtitle: "Choose your agent's skills. More are coming soon.",
   },
   {
     id: "token",
@@ -141,7 +147,7 @@ export default function CreateSection({
   const router = useRouter();
   const isImportMode = mode === "import";
   const [activeSection, setActiveSection] = useState<
-    "none" | "app" | "socials" | "revenue" | "token"
+    "none" | "app" | "socials" | "revenue" | "capabilities" | "token"
   >(isImportMode ? "app" : "none");
   const [agreedToTerms, setAgreedToTerms] = useState(false);
 
@@ -187,7 +193,13 @@ export default function CreateSection({
     if (section) {
       localStorage.removeItem("privy_oauth_return_section");
       setActiveSection(
-        section as "none" | "app" | "socials" | "revenue" | "token",
+        section as
+          | "none"
+          | "app"
+          | "socials"
+          | "revenue"
+          | "capabilities"
+          | "token",
       );
     }
   }, [isImportMode]);
@@ -215,9 +227,11 @@ export default function CreateSection({
   //   "external"  — import any Base-chain token by contract address
   //                 (Clanker, doppler, etc — same model as MINI), then
   //                 attach the app to that newly-imported row.
-  const [importTarget, setImportTarget] = useState<
-    "new" | "existing" | "external"
-  >("new");
+  // Bring-your-own-agent always launches a fresh coin now, so importTarget is
+  // pinned to "new" (the selector + attach paths were removed from the wizard).
+  // The union type is kept so the still-present (unreachable) attach blocks
+  // typecheck; the setter is gone since nothing changes it anymore.
+  const [importTarget] = useState<"new" | "existing" | "external">("new");
   const [selectedExistingToken, setSelectedExistingToken] =
     useState<string>("");
   const [myTokens, setMyTokens] = useState<
@@ -287,6 +301,19 @@ export default function CreateSection({
   // Range 0–95 (clamped server-side too). Immutable after deploy because
   // Doppler beneficiaries are baked into the locker.
   const [buybackPercent, setBuybackPercent] = useState(0);
+  // UI toggle for the buyback section. Off by default. Turning it on seeds a
+  // default percentage; turning it off resets buybackPercent to 0 (disabled).
+  const [buybackEnabled, setBuybackEnabled] = useState(false);
+
+  // Capabilities step — create a tokens.fun API key (same endpoint the navbar
+  // Skill dialog uses) and surface a ready-to-paste prompt for the agent.
+  const [agentApiKey, setAgentApiKey] = useState<string | null>(null);
+  // minidev key id — captured so we can scope the key to the agent's coin at
+  // launch (apps built with it then route x402 to the agent's split).
+  const [agentApiKeyId, setAgentApiKeyId] = useState<string | null>(null);
+  const [agentApiKeyCreating, setAgentApiKeyCreating] = useState(false);
+  const [agentApiKeyError, setAgentApiKeyError] = useState<string | null>(null);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
 
   // Vault/Config State
   const [enableVault, setEnableVault] = useState(false);
@@ -358,8 +385,10 @@ export default function CreateSection({
         typeof draft.buybackPercent === "number" &&
         draft.buybackPercent >= 0 &&
         draft.buybackPercent <= 95
-      )
+      ) {
         setBuybackPercent(draft.buybackPercent);
+        if (draft.buybackPercent > 0) setBuybackEnabled(true);
+      }
       if (draft.tokenWebsite) setTokenWebsite(draft.tokenWebsite);
       if (draft.tokenTwitter) setTokenTwitter(draft.tokenTwitter);
       if (draft.tokenTelegram) setTokenTelegram(draft.tokenTelegram);
@@ -678,24 +707,13 @@ export default function CreateSection({
         if (buildMethod === "prompt") {
           if (!appName || !appIdea || !appPrompt) return false;
         } else if (buildMethod === "template") {
-          if (!appName || !appIdea || !audience || !template || !appPrompt)
-            return false;
+          if (!appName || !appIdea || !template || !appPrompt) return false;
         }
       } else {
-        // Import my app. Three sub-paths:
-        //   - "new":      launch a fresh token → need the token-level
-        //                 fields (category, etc) as before.
-        //   - "existing": attach to an existing tokens.fun coin → require
-        //                 the creator to have picked one.
-        //   - "external": import any Base token by address → the Fetch
-        //                 button seeds selectedExistingToken; we require
-        //                 it to be populated before proceeding.
-        if (!appName || !appIdea || !appUrl) return false;
-        if (importTarget === "existing" || importTarget === "external") {
-          if (!selectedExistingToken) return false;
-        } else {
-          if (!category) return false;
-        }
+        // Bring your own agent → launch a fresh coin for it. No URL (an
+        // agent isn't a website) and no category. Apps it builds get added
+        // later via the Skill. Just need a name and description.
+        if (!appName || !appIdea) return false;
       }
     }
     if (activeSection === "app") {
@@ -703,16 +721,6 @@ export default function CreateSection({
         appType === "Build it for me" &&
         customSlug.trim() &&
         slugAvailable === false
-      ) {
-        return false;
-      }
-    }
-    if (activeSection === "revenue") {
-      // If a Dune query ID is provided, the column name is required
-      if (
-        appType === "Import my app" &&
-        duneQueryIds.trim() &&
-        !duneRevenueColumn.trim()
       ) {
         return false;
       }
@@ -746,13 +754,9 @@ export default function CreateSection({
           if (checkAndFocus("field-template", !template)) return;
           if (checkAndFocus("field-appNiche", !!template && !appNiche)) return;
           if (checkAndFocus("field-appIdea", !appIdea)) return;
-          if (checkAndFocus("field-audience", !audience)) return;
         }
       } else {
-        if (checkAndFocus("field-category", !category)) return;
-        if (checkAndFocus("field-appUrl", !appUrl)) return;
         if (checkAndFocus("field-appIdea", !appIdea)) return;
-        if (checkAndFocus("field-audience", !audience)) return;
       }
     } else if (activeSection === "token") {
       if (checkAndFocus("field-tokenSymbol", !tokenSymbol)) return;
@@ -885,8 +889,7 @@ export default function CreateSection({
       !creatorEmail ||
       (appType === "Build it for me" &&
         buildMethod === "template" &&
-        (!appPrompt || !template || !audience)) ||
-      (appType === "Import my app" && !appUrl) ||
+        (!appPrompt || !template)) ||
       (appType === "Build it for me" &&
         buildMethod === "prompt" &&
         (!appIdea || !appPrompt))
@@ -1069,7 +1072,12 @@ export default function CreateSection({
           appType === "Build it for me" && customSlug.trim()
             ? customSlug.trim()
             : undefined,
-        buybackPercent,
+        // LP-fee (token trading) buyback is decoupled from the agent buyback.
+        // The configured buyback drives the x402 revenue split only (see the
+        // /api/agents call below), so the on-chain LP deploy takes NO buyback
+        // beneficiary — LP fees go to creator + Doppler protocol only. This
+        // also avoids the Turnkey LP-buyback provisioning during deploy.
+        buybackPercent: 0,
         creatorEmail: creatorEmail.trim() || undefined,
       });
 
@@ -1169,6 +1177,47 @@ export default function CreateSection({
         }
       }
 
+      // Bring-your-own-agent → create the first-class `agents` row now that the
+      // token (deployed_tokens) exists. Non-fatal: the coin is already live, so
+      // a failure here just means the agent row can be created later.
+      if (appType === "Import my app") {
+        try {
+          const agentAuthToken = await getAccessToken();
+          await fetch("/api/agents", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(agentAuthToken
+                ? { Authorization: `Bearer ${agentAuthToken}` }
+                : {}),
+            },
+            body: JSON.stringify({
+              tokenAddress,
+              name: appName,
+              symbol: tokenSymbol,
+              imageUrl: imageUrl || undefined,
+              description: appIdea || undefined,
+              revenueWalletAddress: creatorWallet || undefined,
+              creatorEmail: creatorEmail || undefined,
+              buybackEnabled,
+              buybackPercent,
+              creatorFarcasterFid: farcasterAccount?.fid,
+              creatorFarcasterUsername:
+                farcasterAccount?.username ||
+                farcasterAccount?.displayName ||
+                undefined,
+              creatorTwitterHandle: twitterAccount?.username,
+              creatorTwitterUserId: twitterAccount?.subject,
+              skills: ["build-apps"],
+              // Bind the just-created skill key to this coin (x402 → split).
+              agentApiKeyId: agentApiKeyId || undefined,
+            }),
+          });
+        } catch (agentErr) {
+          console.error("[CreateSection] Failed to create agent row:", agentErr);
+        }
+      }
+
       // Success path actions
       setLaunching(false);
       setLaunchStatus("");
@@ -1214,11 +1263,16 @@ export default function CreateSection({
       // Go Live live for newly-created apps. Fall back to /coin/[token]
       // when no minidev project exists (e.g. Import-my-app for an
       // existing token without a generated app).
-      const redirectPath = createdMinidevProjectId
-        ? `/app/${createdMinidevProjectId}`
-        : `/coin/${tokenAddress}`;
+      // Agent launches go to the agent page; the coin page redirects there
+      // anyway, but route directly to avoid the extra hop.
+      const redirectPath =
+        appType === "Import my app"
+          ? `/agent/${tokenAddress}`
+          : createdMinidevProjectId
+            ? `/app/${createdMinidevProjectId}`
+            : `/coin/${tokenAddress}`;
       setTimeout(() => {
-        window.location.href = `https://tokens.fun${redirectPath}`;
+        window.location.href = `${window.location.origin}${redirectPath}`;
       }, 2000);
     } catch (error) {
       console.error("Launch failed:", error);
@@ -1231,6 +1285,55 @@ export default function CreateSection({
       setLaunching(false);
     }
   };
+
+  // Create a tokens.fun API key for the agent (same endpoint as the navbar
+  // Skill dialog). The key is shown once — the agent prompt below embeds it.
+  const createAgentApiKey = async () => {
+    if (!authenticated) {
+      login();
+      return;
+    }
+    setAgentApiKeyCreating(true);
+    setAgentApiKeyError(null);
+    try {
+      const token = await getAccessToken();
+      const res = await fetch("/api/minidev/keys", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAgentApiKeyError(data.error ?? "Failed to create key");
+        return;
+      }
+      setAgentApiKey(data.key);
+      setAgentApiKeyId(data.id ?? null);
+    } catch {
+      setAgentApiKeyError("Network error — please try again");
+    } finally {
+      setAgentApiKeyCreating(false);
+    }
+  };
+
+  const copyToClipboard = async (text: string, field: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 2000);
+    } catch {
+      /* clipboard unavailable */
+    }
+  };
+
+  // Ready-to-paste prompt the creator sends to their agent. Embeds the key
+  // once created so the agent can connect and start building in one shot.
+  const agentSkillPrompt = `Install the tokens.fun skill from https://github.com/minidevai/minidev-skills and connect using this API key: ${
+    agentApiKey ?? "<create your API key first>"
+  }. Then build and ship apps with x402 payments so you earn onchain, and route a share of revenue to buy back my token.`;
 
   if (!authenticated) {
     return (
@@ -1286,11 +1389,11 @@ export default function CreateSection({
 
             <div className="w-full max-w-4xl mx-auto px-4 md:px-8 mt-4 relative md:z-20">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <button
-                  onClick={() => {
-                    setAppType("Build it for me");
-                    setActiveSection("app");
-                  }}
+                {/* "Build it for me" now lives on the external Founders site.
+                    The internal flow code is kept intact; the card just routes
+                    out to founders.tokens.fun. */}
+                <a
+                  href="https://founders.tokens.fun/"
                   className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-secondary hover:border-border-hover transition-all duration-300"
                 >
                   <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-background border border-border">
@@ -1305,11 +1408,11 @@ export default function CreateSection({
                       Build it for me
                     </h4>
                     <p className="text-sm text-muted-foreground mt-3 leading-relaxed">
-                      Describe what your agent does or pick a template. We set it
-                      up in minutes.
+                      We launch an agent for you and it builds your apps. Apply
+                      on Founders.
                     </p>
                   </div>
-                </button>
+                </a>
 
                 <button
                   onClick={() => {
@@ -1464,17 +1567,17 @@ export default function CreateSection({
                   {!(appType === "Build it for me" && buildMethod === "") && (
                     <>
                       <div className="space-y-1.5">
-                        <FieldLabel label="App Name" required />
+                        <FieldLabel label="Agent Name" required />
                         <input
                           id="field-appName"
                           type="text"
-                          placeholder="e.g., My App"
+                          placeholder="e.g., My Agent"
                           value={appName}
                           onChange={(e) => setAppName(e.target.value)}
                           className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
                         />
                         <p className="text-xs text-muted-foreground/50 mt-1">
-                          Your app&apos;s public name, this will also be the
+                          Your agent&apos;s public name, this will also be the
                           name of your token.
                         </p>
                         {nameErrors.length > 0 && (
@@ -1499,7 +1602,7 @@ export default function CreateSection({
                         </div>
                         <textarea
                           id="field-appIdea"
-                          placeholder={"Describe your app"}
+                          placeholder={"Describe your agent"}
                           value={appIdea}
                           onChange={(e) => setAppIdea(e.target.value)}
                           rows={2}
@@ -1507,7 +1610,7 @@ export default function CreateSection({
                         />
                         <p className="text-xs text-muted-foreground/50 mt-1">
                           A short description shown on your token page. Tells
-                          visitors what your app does.
+                          visitors what your agent does.
                         </p>
                         {descriptionErrors.length > 0 && (
                           <ul className="mt-1 space-y-0.5">
@@ -1745,81 +1848,12 @@ export default function CreateSection({
 
                       {appType === "Import my app" && (
                         <>
-                          {/* Import target selector. Three paths:
-                              - new: launch a fresh coin alongside the app.
-                              - existing: attach to one of your tokens.fun
-                                coins (dropdown from GET /users/me/tokens).
-                              - external: import ANY Base-chain token by
-                                contract address (Clanker / doppler / etc)
-                                via POST /tokens/import, then attach. */}
-                          <div className="space-y-1.5">
-                            <FieldLabel
-                              label="Where should this app live?"
-                              required
-                            />
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setImportTarget("new");
-                                  setExternalPreview(null);
-                                  setExternalError(null);
-                                }}
-                                className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
-                                  importTarget === "new"
-                                    ? "bg-[#34C759]/10 border-primary text-primary"
-                                    : "bg-secondary border-border text-muted-foreground hover:border-border-hover"
-                                }`}
-                              >
-                                <div className="font-semibold">
-                                  Launch a new token
-                                </div>
-                                <div className="text-[11px] opacity-80 mt-0.5">
-                                  Deploy a fresh coin.
-                                </div>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setImportTarget("existing");
-                                  setExternalPreview(null);
-                                  setExternalError(null);
-                                }}
-                                className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
-                                  importTarget === "existing"
-                                    ? "bg-[#34C759]/10 border-primary text-primary"
-                                    : "bg-secondary border-border text-muted-foreground hover:border-border-hover"
-                                }`}
-                              >
-                                <div className="font-semibold">
-                                  Your tokens.fun token
-                                </div>
-                                <div className="text-[11px] opacity-80 mt-0.5">
-                                  Pick one you&apos;ve launched here.
-                                </div>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setImportTarget("external");
-                                  setSelectedExistingToken("");
-                                }}
-                                className={`px-4 py-3.5 text-sm font-medium rounded-2xl border transition-all text-left ${
-                                  importTarget === "external"
-                                    ? "bg-[#34C759]/10 border-primary text-primary"
-                                    : "bg-secondary border-border text-muted-foreground hover:border-border-hover"
-                                }`}
-                              >
-                                <div className="font-semibold">
-                                  Import by address
-                                </div>
-                                <div className="text-[11px] opacity-80 mt-0.5">
-                                  Clanker, doppler — any Base token.
-                                </div>
-                              </button>
-                            </div>
-                          </div>
-
+                          {/* Bring-your-own-agent now always launches a fresh
+                              coin (importTarget stays "new"). The attach paths
+                              ("existing" / "external") and their selector were
+                              removed from the wizard — that capability will move
+                              to the agent page. The guarded blocks below are
+                              unreachable and kept only for a later cleanup. */}
                           {importTarget === "existing" && (
                             <div className="space-y-1.5">
                               <FieldLabel label="Your tokens" required />
@@ -2024,86 +2058,9 @@ export default function CreateSection({
                             </div>
                           )}
 
-                          {/* Category only applies when launching a new token — for
-                              an attach, the existing token's category is reused. */}
-                          {importTarget === "new" && (
-                            <div
-                              className="space-y-1.5 relative"
-                              id="field-category"
-                              tabIndex={-1}
-                            >
-                              <FieldLabel label="Category" required />
-                              <div
-                                onClick={() =>
-                                  setIsCategoryOpen(!isCategoryOpen)
-                                }
-                                className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl cursor-pointer flex justify-between items-center text-sm focus-within:ring-1 focus-within:ring-primary transition-all"
-                              >
-                                <span
-                                  className={
-                                    category
-                                      ? "text-foreground"
-                                      : "text-muted-foreground"
-                                  }
-                                >
-                                  {category || "Select a category"}
-                                </span>
-                                <svg
-                                  className={`w-4 h-4 text-foreground transition-transform ${isCategoryOpen ? "rotate-180" : ""}`}
-                                  fill="none"
-                                  viewBox="0 0 24 24"
-                                  stroke="currentColor"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M19 9l-7 7-7-7"
-                                  />
-                                </svg>
-                              </div>
-                              {isCategoryOpen && (
-                                <div className="absolute top-full mt-2 w-full bg-background border border-border rounded-2xl shadow-lg z-50 overflow-hidden max-h-60 overflow-y-auto">
-                                  {[
-                                    "crypto x AI",
-                                    "Launchpad",
-                                    "Prediction Market",
-                                    "DeFi",
-                                    "Stablecoin & Payments",
-                                    "Utility",
-                                    "SocialFi",
-                                  ].map((cat) => (
-                                    <div
-                                      key={cat}
-                                      onClick={() => {
-                                        setCategory(cat);
-                                        setIsCategoryOpen(false);
-                                      }}
-                                      className="px-4 py-3 hover:bg-secondary cursor-pointer text-sm text-foreground"
-                                    >
-                                      {cat}
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          )}
-                          <div className="space-y-1.5">
-                            <FieldLabel label="App URL" required />
-                            <input
-                              id="field-appUrl"
-                              type="url"
-                              placeholder="https://yourapp.com"
-                              value={appUrl}
-                              onChange={(e) => setAppUrl(e.target.value)}
-                              className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
-                            />
-                            {appUrl && isBlockedAppUrl(appUrl) && (
-                              <p className="text-xs text-red-600 flex items-center gap-1 mt-1">
-                                <span>⚠</span> App URL must be a real app or website — social media and messaging links are not allowed.
-                              </p>
-                            )}
-                          </div>
+                          {/* No URL field: an agent isn't a website. The apps
+                              it builds (which do have URLs) are added later via
+                              the Skill. */}
 
                           {/* App image — optional, lands on token_apps.image_url.
                               Shown inline on app cards and the coin-page chip.
@@ -2111,7 +2068,7 @@ export default function CreateSection({
                               upload handler, which handleAttachToExisting
                               already forwards as imageUrl. */}
                           <div className="space-y-2">
-                            <FieldLabel label="App Image" optional />
+                            <FieldLabel label="Agent Image" optional />
                             <div className="flex items-start gap-4 p-4 bg-secondary/40 border border-border border-dashed rounded-2xl">
                               {appIconPreview ? (
                                 <div className="relative flex flex-col items-center gap-1.5 p-1">
@@ -2195,38 +2152,10 @@ export default function CreateSection({
                         </>
                       )}
 
-                      <div
-                        className={`space-y-1.5 outline-none rounded-xl p-1 -m-1 transition-all ${
-                          !audience
-                            ? "focus:ring-1 focus:p-3 focus:ring-red-500"
-                            : ""
-                        }`}
-                        id="field-audience"
-                        tabIndex={-1}
-                      >
-                        <FieldLabel label="Audience" required />
-                        <div className="flex flex-wrap gap-2">
-                          {["Humans Only", "Agents & Humans", "Agents Only"].map((aud) => (
-                            <button
-                              key={aud}
-                              type="button"
-                              onClick={() => setAudience(aud)}
-                              className={`flex items-center justify-center px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
-                                audience === aud
-                                  ? "bg-[#34C759]/10 border-primary text-primary"
-                                  : "bg-secondary border-border text-muted-foreground"
-                              }`}
-                            >
-                              {aud}
-                            </button>
-                          ))}
-                          <p className="text-xs text-muted-foreground/50 mt-1">
-                            Who — or what — will be using your app? Picking
-                            "Agents Only" strips the UI and ships a docs page
-                            + MCP endpoint built for AI agents to call.
-                          </p>
-                        </div>
-                      </div>
+                      {/* Audience selector removed — irrelevant for agent coins.
+                          `audience` stays at its default ("Agents & Humans") so
+                          the (paused) build-it-for-me backend payload still has a
+                          valid value; it's just no longer asked. */}
 
                       {appType === "Build it for me" &&
                         buildMethod === "template" && (
@@ -2569,10 +2498,10 @@ export default function CreateSection({
                       Revenue and buybacks
                     </h2>
                     <p className="text-sm text-muted-foreground">
-                      Connect a wallet for your agent's earnings, and choose how
-                      much flows back into your token. A share of your agent's
-                      revenue automatically buys back your token, onchain and
-                      verifiable.
+                      Connect a wallet for your agent&apos;s x402 earnings, and
+                      choose how much flows back into your token. A share of your
+                      agent&apos;s revenue automatically buys back your token,
+                      onchain and verifiable.
                     </p>
                   </div>
 
@@ -2601,7 +2530,7 @@ export default function CreateSection({
                             type="number"
                             inputMode="numeric"
                             min={0}
-                            max={95}
+                            max={X402_SPLIT.userPercent}
                             placeholder="0"
                             value={buybackPercent === 0 ? "" : String(buybackPercent)}
                             onChange={(e) => {
@@ -2612,7 +2541,9 @@ export default function CreateSection({
                               }
                               const v = parseInt(raw, 10);
                               if (Number.isNaN(v)) return;
-                              setBuybackPercent(Math.max(0, Math.min(95, v)));
+                              setBuybackPercent(
+                                Math.max(0, Math.min(X402_SPLIT.userPercent, v)),
+                              );
                             }}
                             className="w-full px-4 py-3 pr-10 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
                           />
@@ -2628,17 +2559,16 @@ export default function CreateSection({
                           Trading fees are distributed to LP position holders
                           based on the shares below.
                         </p>
+                        {/* x402 revenue split — dynamic, display only. The
+                            on-chain split (0xSplits, deployed by earnkit) is the
+                            source of truth. */}
                         <div className="space-y-2">
                           <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
                             <span className="text-xs text-muted-foreground">
                               Creator (you)
                             </span>
                             <span className="text-sm font-bold text-foreground">
-                              {100 -
-                                buybackPercent -
-                                5 -
-                                (referrerWallet ? 5 : 0)}
-                              %
+                              {X402_SPLIT.userPercent - buybackPercent}%
                             </span>
                           </div>
                           {buybackPercent > 0 && (
@@ -2653,22 +2583,20 @@ export default function CreateSection({
                               </span>
                             </div>
                           )}
-                          {referrerWallet && (
-                            <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-muted-foreground">
-                                Referrer
-                              </span>
-                              <span className="text-sm font-bold text-foreground">
-                                5%
-                              </span>
-                            </div>
-                          )}
+                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-foreground font-medium">
+                              MINI Buyback
+                            </span>
+                            <span className="text-sm font-bold text-primary">
+                              {X402_SPLIT.miniBuybackPercent}%
+                            </span>
+                          </div>
                           <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
                             <span className="text-xs text-muted-foreground">
-                              Doppler Protocol
+                              Platform Fee
                             </span>
                             <span className="text-sm font-bold text-foreground">
-                              5%
+                              {X402_SPLIT.platformFeePercent}%
                             </span>
                           </div>
                         </div>
@@ -2719,151 +2647,302 @@ export default function CreateSection({
                     </>
                   ) : (
                     <div className="space-y-4">
-                      {/* Buyback config only applies when actually deploying a
-                          new token — not when attaching the app to an
-                          existing or external token. */}
-                      {importTarget === "new" && (
-                        <>
-                          <div className="space-y-1.5">
-                            <FieldLabel label="Token Buyback & Burn" optional />
-                            <p className="text-xs text-muted-foreground mb-2">
-                              % of your LP fee revenue auto-routed to a
-                              buyback wallet that swaps fees into{" "}
-                              <strong>your token</strong> and burns them.
-                              Leave empty (0) to disable.
-                            </p>
-                            <div className="relative">
-                              <input
-                                type="number"
-                                inputMode="numeric"
-                                min={0}
-                                max={95}
-                                placeholder="0"
-                                value={
-                                  buybackPercent === 0
-                                    ? ""
-                                    : String(buybackPercent)
-                                }
-                                onChange={(e) => {
-                                  const raw = e.target.value.trim();
-                                  if (raw === "") {
-                                    setBuybackPercent(0);
-                                    return;
-                                  }
-                                  const v = parseInt(raw, 10);
-                                  if (Number.isNaN(v)) return;
-                                  setBuybackPercent(Math.max(0, Math.min(95, v)));
-                                }}
-                                className="w-full px-4 py-3 pr-10 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
-                              />
-                              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground pointer-events-none">
-                                %
-                              </span>
-                            </div>
-                            <div className="mt-2 space-y-2">
-                              <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
-                                <span className="text-xs text-muted-foreground">
-                                  Creator (you)
-                                </span>
-                                <span className="text-sm font-bold text-foreground">
-                                  {100 -
-                                    buybackPercent -
-                                    5 -
-                                    (referrerWallet ? 5 : 0)}
-                                  %
-                                </span>
-                              </div>
-                              {buybackPercent > 0 && (
-                                <div className="flex items-center justify-between p-2.5 bg-primary/10 border border-primary/40 rounded-xl">
-                                  <span className="text-xs text-foreground font-medium">
-                                    {tokenSymbol
-                                      ? `${tokenSymbol.toUpperCase()} Buyback & Burn`
-                                      : "Token Buyback & Burn"}
-                                  </span>
-                                  <span className="text-sm font-bold text-primary">
-                                    {buybackPercent}%
-                                  </span>
-                                </div>
-                              )}
-                              {referrerWallet && (
-                                <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
-                                  <span className="text-xs text-muted-foreground">
-                                    Referrer
-                                  </span>
-                                  <span className="text-sm font-bold text-foreground">
-                                    5%
-                                  </span>
-                                </div>
-                              )}
-                              <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
-                                <span className="text-xs text-muted-foreground">
-                                  Doppler Protocol
-                                </span>
-                                <span className="text-sm font-bold text-foreground">
-                                  5%
-                                </span>
-                              </div>
-                            </div>
-                            <p className="text-xs text-amber-500/90 font-medium mt-2">
-                              ⚠ Fee splits are baked into the on-chain fee
-                              locker at deployment and{" "}
-                              <strong>
-                                cannot be changed once your token is live
-                              </strong>
-                              .
-                            </p>
-                          </div>
-                        </>
-                      )}
-
+                      {/* Revenue wallet — the connected wallet that receives the
+                          agent's earnings. Read-only (it's the signed-in wallet). */}
                       <div className="space-y-1.5">
-                        <FieldLabel label="Dune Query ID" optional />
+                        <FieldLabel label="Revenue wallet" />
                         <input
                           type="text"
-                          placeholder="e.g., 1234567"
-                          value={duneQueryIds}
-                          onChange={(e) => setDuneQueryIds(e.target.value)}
-                          className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
+                          readOnly
+                          value={creatorWallet}
+                          className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed"
                         />
                         <p className="text-xs text-muted-foreground/50 mt-1">
-                          The numeric ID from your Dune query URL (e.g.
-                          dune.com/queries/<strong>1234567</strong>).{" "}
-                          <strong>The query must be set to public.</strong>
+                          This connected wallet will receive your agent&apos;s
+                          revenue.
                         </p>
                       </div>
 
-                      <div className="space-y-1.5">
-                        <FieldLabel
-                          label="Revenue Column Name"
-                          optional={!duneQueryIds.trim()}
-                        />
-                        <input
-                          type="text"
-                          placeholder="e.g., revenue_usd"
-                          value={duneRevenueColumn}
-                          onChange={(e) => setDuneRevenueColumn(e.target.value)}
-                          className={`w-full px-4 py-3 bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all ${
-                            duneQueryIds.trim() && !duneRevenueColumn.trim()
-                              ? "border-red-400"
-                              : "border-border"
-                          }`}
-                        />
-                        {duneQueryIds.trim() && !duneRevenueColumn.trim() ? (
-                          <p className="text-xs text-red-400 mt-1">
-                            Required when a Dune Query ID is provided.
+                      {/* Buyback — opt-in via a toggle. Only applies when
+                          launching a fresh coin. When on, a share of revenue
+                          buys back & burns the token. */}
+                      {importTarget === "new" && (
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-4 p-4 bg-secondary/40 border border-border rounded-2xl">
+                            <div>
+                              <p className="text-sm font-semibold text-foreground">
+                                Token buyback &amp; burn
+                              </p>
+                              <p className="text-xs text-muted-foreground mt-0.5">
+                                Use a share of revenue to buy back and burn your
+                                token automatically.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={buybackEnabled}
+                              onClick={() => {
+                                const next = !buybackEnabled;
+                                setBuybackEnabled(next);
+                                // Default 0 — turning on just reveals the input;
+                                // turning off resets the buyback to 0.
+                                if (!next) setBuybackPercent(0);
+                              }}
+                              className={`relative shrink-0 inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                                buybackEnabled ? "bg-primary" : "bg-border"
+                              }`}
+                            >
+                              <span
+                                className={`inline-block h-5 w-5 transform rounded-full bg-background transition-transform ${
+                                  buybackEnabled
+                                    ? "translate-x-5"
+                                    : "translate-x-0.5"
+                                }`}
+                              />
+                            </button>
+                          </div>
+
+                          {buybackEnabled && (
+                            <div className="space-y-1.5">
+                              <FieldLabel label="Buyback %" optional />
+                              <p className="text-xs text-muted-foreground mb-2">
+                                % of revenue routed to a buyback wallet that
+                                swaps fees into <strong>your token</strong> and
+                                burns them. Comes out of your{" "}
+                                {X402_SPLIT.userPercent}% share.
+                              </p>
+                              <div className="relative">
+                                <input
+                                  type="number"
+                                  inputMode="numeric"
+                                  min={0}
+                                  max={X402_SPLIT.userPercent}
+                                  placeholder="0"
+                                  value={
+                                    buybackPercent === 0
+                                      ? ""
+                                      : String(buybackPercent)
+                                  }
+                                  onChange={(e) => {
+                                    const raw = e.target.value.trim();
+                                    if (raw === "") {
+                                      setBuybackPercent(0);
+                                      return;
+                                    }
+                                    const v = parseInt(raw, 10);
+                                    if (Number.isNaN(v)) return;
+                                    setBuybackPercent(
+                                      Math.max(
+                                        0,
+                                        Math.min(X402_SPLIT.userPercent, v),
+                                      ),
+                                    );
+                                  }}
+                                  className="w-full px-4 py-3 pr-10 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
+                                />
+                                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground pointer-events-none">
+                                  %
+                                </span>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* x402 revenue split — always shown, regardless of
+                              the toggle. Dynamic: the buyback is carved out of
+                              the user's cut so the rows always sum to 100.
+                              Display only; the on-chain split (0xSplits, deployed
+                              by earnkit) is the source of truth. */}
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
+                              <span className="text-xs text-muted-foreground">
+                                Creator (you)
+                              </span>
+                              <span className="text-sm font-bold text-foreground">
+                                {X402_SPLIT.userPercent - buybackPercent}%
+                              </span>
+                            </div>
+                            {buybackPercent > 0 && (
+                              <div className="flex items-center justify-between p-2.5 bg-primary/10 border border-primary/40 rounded-xl">
+                                <span className="text-xs text-foreground font-medium">
+                                  {tokenSymbol
+                                    ? `${tokenSymbol.toUpperCase()} Buyback & Burn`
+                                    : "Token Buyback & Burn"}
+                                </span>
+                                <span className="text-sm font-bold text-primary">
+                                  {buybackPercent}%
+                                </span>
+                              </div>
+                            )}
+                            <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
+                              <span className="text-xs text-muted-foreground">
+                                MINI Buyback
+                              </span>
+                              <span className="text-sm font-bold text-foreground">
+                                {X402_SPLIT.miniBuybackPercent}%
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
+                              <span className="text-xs text-muted-foreground">
+                                Platform Fee
+                              </span>
+                              <span className="text-sm font-bold text-foreground">
+                                {X402_SPLIT.platformFeePercent}%
+                              </span>
+                            </div>
+                          </div>
+                          <p className="text-xs text-amber-500/90 font-medium mt-2">
+                            ⚠ Fee splits are baked into the on-chain fee locker at
+                            deployment and{" "}
+                            <strong>
+                              cannot be changed once your token is live
+                            </strong>
+                            .
                           </p>
-                        ) : (
-                          <p className="text-xs text-muted-foreground/50 mt-1">
-                            The exact column name in your query results that
-                            holds the revenue value. Open your Dune query, check
-                            the results table, and copy the column header
-                            exactly (e.g. <code>revenue_usd</code>,{" "}
-                            <code>total_fees</code>).
-                          </p>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </div>
                   )}
+                </div>
+              )}
+
+              {activeSection === "capabilities" && (
+                <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
+                  <div className="mb-8">
+                    <h2 className="text-3xl font-bold mb-2 text-foreground">
+                      What your agent can do
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      Choose your agent&apos;s skills. More are coming soon.
+                    </p>
+                  </div>
+
+                  {/* Build apps — the default skill */}
+                  <div className="p-5 rounded-2xl border border-primary/40 bg-primary/5">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h3 className="font-bold text-foreground">Build apps</h3>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          Your agent designs and ships apps with x402 payments
+                          built in, so it can earn onchain.
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-[10px] font-bold uppercase tracking-widest text-primary bg-background border border-primary/30 rounded-full px-2.5 py-1">
+                        Default
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Skill hand-off — create an API key (same endpoint as the
+                      navbar Skill dialog) and copy a ready-to-paste prompt the
+                      agent can run to install the skill and start building. */}
+                  <div className="p-5 rounded-2xl border border-border bg-secondary/40 space-y-5">
+                    <div>
+                      <h3 className="font-bold text-foreground text-sm">
+                        Add the tokens.fun Skill
+                      </h3>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Create a key, then send the prompt to your agent — it
+                        installs the skill and starts building.
+                      </p>
+                    </div>
+
+                    {/* Step 1 — Skill repo */}
+                    <div className="space-y-2">
+                      <span className="text-[11px] font-bold uppercase tracking-widest text-subtle-foreground">
+                        Step 1 — Skill
+                      </span>
+                      <div className="flex items-center gap-2 p-3 bg-background border border-border rounded-xl">
+                        <code className="text-xs text-subtle-foreground truncate flex-1">
+                          github.com/minidevai/minidev-skills
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            copyToClipboard(
+                              "https://github.com/minidevai/minidev-skills",
+                              "skill",
+                            )
+                          }
+                          className="shrink-0 text-xs font-semibold text-primary hover:underline"
+                        >
+                          {copiedField === "skill" ? "Copied ✓" : "Copy"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Step 2 — API key */}
+                    <div className="space-y-2">
+                      <span className="text-[11px] font-bold uppercase tracking-widest text-subtle-foreground">
+                        Step 2 — API key
+                      </span>
+                      {agentApiKey ? (
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-2 p-3 bg-background border border-primary/40 rounded-xl">
+                            <code className="text-xs font-mono text-foreground truncate flex-1">
+                              {agentApiKey}
+                            </code>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyToClipboard(agentApiKey, "key")
+                              }
+                              className="shrink-0 text-xs font-semibold text-primary hover:underline"
+                            >
+                              {copiedField === "key" ? "Copied ✓" : "Copy"}
+                            </button>
+                          </div>
+                          <p className="text-[11px] text-amber-500/90 font-medium">
+                            Copy it now — it won&apos;t be shown again.
+                          </p>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={createAgentApiKey}
+                          disabled={agentApiKeyCreating}
+                          className="w-full py-3 bg-primary text-primary-foreground rounded-full font-medium hover:bg-primary-hover transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                        >
+                          {agentApiKeyCreating
+                            ? "Creating…"
+                            : "Create API key"}
+                        </button>
+                      )}
+                      {agentApiKeyError && (
+                        <p className="text-xs text-red-500">{agentApiKeyError}</p>
+                      )}
+                    </div>
+
+                    {/* Step 3 — Prompt for the agent */}
+                    <div className="space-y-2">
+                      <span className="text-[11px] font-bold uppercase tracking-widest text-subtle-foreground">
+                        Step 3 — Send this to your agent
+                      </span>
+                      <div className="p-3 bg-background border border-border rounded-xl">
+                        <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
+                          {agentSkillPrompt}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyToClipboard(agentSkillPrompt, "prompt")
+                        }
+                        disabled={!agentApiKey}
+                        className="text-xs font-semibold text-primary hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed"
+                      >
+                        {copiedField === "prompt"
+                          ? "Copied ✓"
+                          : agentApiKey
+                            ? "Copy prompt"
+                            : "Create a key first"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-muted-foreground/60">
+                    More skills are coming soon.
+                  </p>
                 </div>
               )}
 
@@ -3705,9 +3784,7 @@ export default function CreateSection({
                           (!farcasterAccount && !twitterAccount) ||
                           (appType === "Build it for me" &&
                             buildMethod === "template" &&
-                            (!appPrompt || !template || !audience)) ||
-                          (appType === "Import my app" && !appUrl) ||
-                          (appType === "Import my app" && !!appUrl && isBlockedAppUrl(appUrl)) ||
+                            (!appPrompt || !template)) ||
                           // Insufficient EarnKit credits — backend's
                           // /api/internal/idea would 402 anyway. Block client-
                           // side so the user gets a clear UI hint with a path

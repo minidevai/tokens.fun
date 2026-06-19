@@ -2,7 +2,7 @@ import Link from "next/link";
 import { IoArrowBack } from "react-icons/io5";
 import CoinDetailsPage from "@/components/coin/CoinDetailsPage";
 import Navbar from "@/components/layout/NavBar";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { FiArrowUpRight } from "react-icons/fi";
 import TokenViewSection from "@/components/coin/TokenViewSection";
 import { type TokenAppSummary } from "@/components/TokenAppsGallery";
@@ -17,7 +17,7 @@ import {
   resolveDisplayRevenueUsd,
 } from "@/lib/server/token-read-model";
 import { db } from "@/db";
-import { tokenApps } from "@/db/schema";
+import { tokenApps, agents } from "@/db/schema";
 import { sql } from "drizzle-orm";
 
 export const revalidate = 60;
@@ -116,6 +116,15 @@ export default async function CoinPage({ params }: Props) {
   const row = await getTokenWithUserByAddress(id);
 
   if (!row) notFound();
+
+  // Agent coins live on /agent/[id], not here. Redirect so the same coin never
+  // renders on both surfaces.
+  const agentRow = await db
+    .select({ id: agents.id })
+    .from(agents)
+    .where(sql`lower(${agents.tokenAddress}) = ${id.toLowerCase()}`)
+    .limit(1);
+  if (agentRow.length > 0) redirect(`/agent/${id}`);
 
   const { token, user } = row;
   const market = getCachedMarketSnapshot(token);

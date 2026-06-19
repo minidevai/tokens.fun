@@ -306,6 +306,125 @@ export const tokenApps = pgTable(
   }),
 );
 
+// Agents table - first-class AI agents launched on tokens.fun.
+// Each agent owns exactly one coin (deployed_tokens) referenced by
+// tokenAddress, and 0..N agent_apps it has built. Agent-specific config
+// (x402 split, revenue wallet, buyback, skills) lives here so the token row
+// stays purely on-chain data. New agents only — existing isAgentToken rows
+// are not backfilled.
+export const agents = pgTable(
+  "agents",
+  {
+    id: text("id").primaryKey(), // uuid, generated server-side
+
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+
+    // The agent's coin. One agent <-> one token. The on-chain token row stays
+    // the source of truth for chain data; the agent just references it.
+    tokenAddress: varchar("token_address", { length: 42 })
+      .notNull()
+      .unique()
+      .references(() => deployedTokens.tokenAddress, { onDelete: "cascade" }),
+
+    // ---- Identity (display) ----
+    name: varchar("name", { length: 255 }).notNull(),
+    symbol: varchar("symbol", { length: 20 }),
+    imageUrl: text("image_url"),
+    description: text("description"),
+
+    // ---- Creator socials (verified via Privy OAuth) ----
+    creatorFarcasterFid: integer("creator_farcaster_fid"),
+    creatorFarcasterUsername: varchar("creator_farcaster_username", {
+      length: 255,
+    }),
+    creatorTwitterHandle: varchar("creator_twitter_handle", { length: 255 }),
+    creatorTwitterUserId: varchar("creator_twitter_user_id", { length: 255 }),
+
+    // ---- x402 revenue routing ----
+    // Connected wallet that receives the agent's cut of x402 revenue.
+    revenueWalletAddress: varchar("revenue_wallet_address", { length: 42 }),
+    // 0xSplits contract that routes x402 revenue (deployed by earnkit).
+    splitAddress: varchar("split_address", { length: 42 }),
+
+    // ---- Buyback (drawn from the user's cut; mirrors deployed_tokens) ----
+    buybackEnabled: boolean("buyback_enabled").default(false).notNull(),
+    buybackPercent: integer("buyback_percent").default(0).notNull(),
+    buybackWalletAddress: varchar("buyback_wallet_address", { length: 42 }),
+    buybackConfigId: text("buyback_config_id"),
+
+    // ---- Capabilities ----
+    skills: jsonb("skills").$type<string[]>(), // e.g. ["build-apps"]
+    autonomousBuild: boolean("autonomous_build").default(false).notNull(),
+
+    // ---- Status ----
+    isActive: boolean("is_active").default(true).notNull(),
+    isFeatured: boolean("is_featured").default(false).notNull(),
+
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    userIdx: index("agents_user_id_idx").on(t.userId),
+  }),
+);
+
+// Agent apps - 0..N apps an agent has built. Mirror of token_apps but keyed
+// by agentId instead of tokenAddress.
+export const agentApps = pgTable(
+  "agent_apps",
+  {
+    id: text("id").primaryKey(),
+
+    agentId: text("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+
+    addedByUserId: text("added_by_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+
+    source: varchar("source", { length: 20 }).notNull(), // 'minidev' | 'external'
+
+    name: varchar("name", { length: 255 }).notNull(),
+    description: text("description"),
+    imageUrl: text("image_url"),
+    url: text("url").notNull(),
+
+    minidevProjectId: text("minidev_project_id").unique(),
+    minidevPreviewUrl: text("minidev_preview_url"),
+    minidevBuildStatus: varchar("minidev_build_status", { length: 20 }),
+    minidevSetupUrl: text("minidev_setup_url"),
+    customSlug: text("custom_slug").unique(),
+
+    isLive: boolean("is_live").default(false).notNull(),
+    isPrimary: boolean("is_primary").default(false).notNull(),
+    sortOrder: integer("sort_order").default(0).notNull(),
+
+    duneQueryIds: jsonb("dune_query_ids").$type<string[]>(),
+    duneRevenueColumn: text("dune_revenue_column"),
+    cachedRevenueUsd: text("cached_revenue_usd"),
+    duneLastFetchedAt: timestamp("dune_last_fetched_at"),
+
+    buildExperienceEnabled: boolean("build_experience_enabled")
+      .default(false)
+      .notNull(),
+
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    agentSortIdx: index("agent_apps_agent_id_sort_idx").on(
+      t.agentId,
+      t.sortOrder,
+    ),
+    onePrimaryPerAgentIdx: uniqueIndex("one_primary_per_agent")
+      .on(t.agentId)
+      .where(sql`is_primary = true`),
+  }),
+);
+
 // Token announcements table - social post links (Twitter/Farcaster) curated by token admin
 export const tokenAnnouncements = pgTable(
   "token_announcements",
@@ -341,6 +460,7 @@ export const referralCodes = pgTable("referral_codes", {
 // Relations
 export const usersRelations = relations(users, ({ many, one }) => ({
   deployedTokens: many(deployedTokens),
+  agents: many(agents),
   referralCode: one(referralCodes),
 }));
 
@@ -350,6 +470,30 @@ export const deployedTokensRelations = relations(deployedTokens, ({ one, many })
     references: [users.id],
   }),
   tokenApps: many(tokenApps),
+  agent: one(agents),
+}));
+
+export const agentsRelations = relations(agents, ({ one, many }) => ({
+  user: one(users, {
+    fields: [agents.userId],
+    references: [users.id],
+  }),
+  token: one(deployedTokens, {
+    fields: [agents.tokenAddress],
+    references: [deployedTokens.tokenAddress],
+  }),
+  apps: many(agentApps),
+}));
+
+export const agentAppsRelations = relations(agentApps, ({ one }) => ({
+  agent: one(agents, {
+    fields: [agentApps.agentId],
+    references: [agents.id],
+  }),
+  addedBy: one(users, {
+    fields: [agentApps.addedByUserId],
+    references: [users.id],
+  }),
 }));
 
 export const tokenAppsRelations = relations(tokenApps, ({ one }) => ({
