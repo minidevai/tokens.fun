@@ -1216,6 +1216,12 @@ export default function CreateSection({
         } catch (agentErr) {
           console.error("[CreateSection] Failed to create agent row:", agentErr);
         }
+
+        // Agent launch → go straight to the agent page. Redirect NOW, before the
+        // form reset / toast, so the create page never flashes and we land on
+        // /agent/<coin> directly. Full reload so the server component is fresh.
+        window.location.href = `${window.location.origin}/agent/${tokenAddress}`;
+        return;
       }
 
       // Success path actions
