@@ -51,7 +51,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { walletAddress } = await params;
   return {
     title: `Builder ${shortAddr(walletAddress)} | Tokens`,
-    description: `Apps and tokens built by ${shortAddr(walletAddress)} on tokens.fun`,
+    description: `Agents and tokens built by ${shortAddr(walletAddress)} on tokens.fun`,
   };
 }
 
@@ -271,8 +271,8 @@ export default async function BuilderProfilePage({ params }: Props) {
               </p>
               <p className="text-sm text-muted-foreground mt-1">
                 {cards.length === 0
-                  ? "No apps yet"
-                  : `${cards.length} app${cards.length === 1 ? "" : "s"} across ${tokens.length} token${tokens.length === 1 ? "" : "s"}`}
+                  ? "No agents yet"
+                  : `${cards.length} agent${cards.length === 1 ? "" : "s"} across ${tokens.length} token${tokens.length === 1 ? "" : "s"}`}
               </p>
               {/* Builder's own vision / bio. Reads the current stored value
                   server-side for SEO + fast paint; the owner-only edit
@@ -288,7 +288,7 @@ export default async function BuilderProfilePage({ params }: Props) {
         {cards.length > 0 ? (
           <section className="w-full max-w-7xl px-4 lg:px-6">
             <h2 className="text-xl md:text-2xl font-bold font-title text-foreground mb-6">
-              Apps
+              Agents
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {cards.map((card) => (
@@ -300,7 +300,7 @@ export default async function BuilderProfilePage({ params }: Props) {
           </section>
         ) : (
           <section className="w-full max-w-7xl px-4 lg:px-6 text-center py-16 text-muted-foreground text-sm">
-            This builder hasn't published any apps yet.
+            This builder hasn't published any agents yet.
           </section>
         )}
       </main>

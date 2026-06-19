@@ -138,6 +138,11 @@ export default async function AppFocusPage({ params }: Props) {
   if (!row) notFound();
 
   const { app, token, user } = row;
+  // MINI is the platform's own token — this app page is curated: fixed
+  // tokens.fun social links, the homepage hero subtitle as its description,
+  // no announcement feed, and the preview tab relabelled "Agent Activity".
+  const isMini =
+    token.tokenAddress.toLowerCase() === DOPPLER_CONTRACTS.MINI.toLowerCase();
   const market = getCachedMarketSnapshot(token);
   // MINI-aware revenue: resolveDisplayRevenueUsd substitutes the platform
   // total for the MINI token and falls back to the cached per-row value
@@ -157,8 +162,9 @@ export default async function AppFocusPage({ params }: Props) {
     return `$${num.toFixed(2)}`;
   };
 
-  const description =
-    app.description || token.description || `${token.symbol} token`;
+  const description = isMini
+    ? "Tokenize your AI agent. It builds apps, earns onchain, and buys back your token, automatically."
+    : app.description || token.description || `${token.symbol} token`;
   const creatorAvatar =
     user?.avatarUrl || social?.avatarUrl || undefined;
   const farcasterAvatar = social?.farcaster?.avatarUrl || creatorAvatar;
@@ -240,10 +246,15 @@ export default async function AppFocusPage({ params }: Props) {
     poolHook: token.poolHook,
     locker: token.locker,
     feeType: token.feeType,
-    socialLinks: token.socialMediaUrls?.map((item) => ({
-      name: item.platform,
-      link: item.url,
-    })),
+    socialLinks: isMini
+      ? [
+          { name: "website", link: "https://tokens.fun" },
+          { name: "twitter", link: "https://x.com/tokensdotfun" },
+        ]
+      : token.socialMediaUrls?.map((item) => ({
+          name: item.platform,
+          link: item.url,
+        })),
     user:
       user || creatorAvatar
         ? {
@@ -324,8 +335,7 @@ export default async function AppFocusPage({ params }: Props) {
           />
           {/* Admin button gated the same way as /coin/[id] — MINI token has
               no admin page exposed to creators. */}
-          {token.tokenAddress.toLowerCase() !==
-          DOPPLER_CONTRACTS.MINI.toLowerCase() ? (
+          {!isMini ? (
             <Link href={`/coin/${token.tokenAddress}/admin`}>
               <button className="font-normal text-foreground bg-background border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-border-hover cursor-pointer">
                 Admin <FiArrowUpRight />
@@ -366,6 +376,7 @@ export default async function AppFocusPage({ params }: Props) {
             tokenSource={token.tokenSource}
             tokenAdmin={token.tokenAdmin}
             apps={apps}
+            isMini={isMini}
           />
         </section>
       </main>

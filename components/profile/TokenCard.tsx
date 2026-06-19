@@ -249,7 +249,7 @@ export default function TokenCard({ data, className = "" }: Props) {
         </div>
       </div>
 
-      {/* Apps Carousel */}
+      {/* Agents Carousel */}
       {apps.length > 0 ? (
         <div className="px-6 pt-6 pb-5 relative">
           {/* Navigation Buttons for Carousel */}
@@ -314,7 +314,7 @@ export default function TokenCard({ data, className = "" }: Props) {
       ) : (
         <div className="px-6 pb-6 mt-2">
           <div className="bg-background border border-border rounded-3xl py-8 text-center">
-            <p className="text-muted-foreground text-sm">No apps yet</p>
+            <p className="text-muted-foreground text-sm">No agents yet</p>
           </div>
         </div>
       )}

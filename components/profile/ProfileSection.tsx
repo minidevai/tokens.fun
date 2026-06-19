@@ -338,7 +338,7 @@ function UnauthenticatedState() {
         </h2>
         <p className="text-muted-foreground text-sm mb-8 leading-relaxed">
           Please connect your wallet to view your profile, manage your deployed
-          apps, and get started.
+          agents, and get started.
         </p>
         <button
           onClick={login}

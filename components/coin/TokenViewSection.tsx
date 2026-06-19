@@ -47,6 +47,9 @@ interface TokenViewSectionProps {
   variant?: "coin" | "agent";
   // Whether this agent has a buyback configured (drives the Buybacks tab).
   buybackConfigured?: boolean;
+  // MINI is the platform's own token: the X announcement feed is suppressed and
+  // the "App Preview" tab is relabelled "Agent Activity" (same iframe content).
+  isMini?: boolean;
   // goLiveHref prop removed 2026-05-15 alongside the "Preview mode — using
   // platform keys" banner it powered. The keys-setup affordance now lives
   // in the Continue Building flow (notification dot on the button + chat
@@ -68,6 +71,7 @@ export default function TokenViewSection({
   apps,
   variant = "coin",
   buybackConfigured = false,
+  isMini = false,
 }: TokenViewSectionProps) {
   const isAgent = variant === "agent";
   const hasMultipleApps = (apps?.length ?? 0) >= 2;
@@ -222,7 +226,10 @@ export default function TokenViewSection({
   const [isAppSelectOpen, setIsAppSelectOpen] = useState(false);
 
   const tabs = [
-    { id: "preview" as const, label: isAgent ? "Agentic apps" : "App Preview" },
+    {
+      id: "preview" as const,
+      label: isAgent ? "Agentic apps" : isMini ? "Agent Activity" : "App Preview",
+    },
     { id: "gecko" as const, label: "GeckoTerminal" },
     // Public Buybacks tab — only on the agent page when a buyback is configured.
     ...(isAgent && buybackConfigured
@@ -595,8 +602,8 @@ export default function TokenViewSection({
 
       {/* Preview Status + Go Live — intentionally empty here, moved ABOVE the content area */}
 
-      {/* X announcement feed — hidden on the agent page. */}
-      {!isAgent && (
+      {/* X announcement feed — hidden on the agent page and for MINI. */}
+      {!isAgent && !isMini && (
         <AnnouncementFeed
           tokenAddress={contractAddress}
           deployerAddress={deployerAddress}
