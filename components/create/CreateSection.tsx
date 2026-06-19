@@ -1389,19 +1389,13 @@ export default function CreateSection({
 
             <div className="w-full max-w-4xl mx-auto px-4 md:px-8 mt-4 relative md:z-20">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* "Build it for me" is paused until the agent infra
-                    (openclaw agents on our infra + the build-apps skill) ships.
-                    Card is disabled with a "Coming soon" badge — logic is left
-                    intact so it can be re-enabled by restoring the onClick. */}
-                <button
-                  type="button"
-                  disabled
-                  aria-disabled="true"
-                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-secondary opacity-60 cursor-not-allowed transition-all duration-300"
+                {/* "Build it for me" now lives on the external Founders site.
+                    The internal flow code is kept intact; the card just routes
+                    out to founders.tokens.fun. */}
+                <a
+                  href="https://founders.tokens.fun/"
+                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-secondary hover:border-border-hover transition-all duration-300"
                 >
-                  <span className="absolute top-5 right-6 text-[10px] font-bold uppercase tracking-widest text-muted-foreground bg-background border border-border rounded-full px-2.5 py-1">
-                    Coming soon
-                  </span>
                   <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-background border border-border">
                     <img
                       src="/images/start_from_scratch_icon.png"
@@ -1414,11 +1408,11 @@ export default function CreateSection({
                       Build it for me
                     </h4>
                     <p className="text-sm text-muted-foreground mt-3 leading-relaxed">
-                      We launch an agent for you on our infra and it builds your
-                      apps. Coming soon.
+                      We launch an agent for you and it builds your apps. Apply
+                      on Founders.
                     </p>
                   </div>
-                </button>
+                </a>
 
                 <button
                   onClick={() => {
