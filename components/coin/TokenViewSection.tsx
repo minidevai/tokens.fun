@@ -6,7 +6,6 @@ import { usePrivy } from "@privy-io/react-auth";
 import { Safari } from "@/components/ui/safari";
 import { ChevronDown } from "lucide-react";
 import type { TokenAppSummary } from "@/components/TokenAppsGallery";
-import AnnouncementFeed from "@/components/coin/AnnouncementFeed";
 import BuybacksHistory from "@/components/coin/BuybacksHistory";
 import AgentAppsGrid from "@/components/coin/AgentAppsGrid";
 import AppPreviewLogs from "@/components/coin/AppPreviewLogs";
@@ -601,15 +600,6 @@ export default function TokenViewSection({
       </div>
 
       {/* Preview Status + Go Live — intentionally empty here, moved ABOVE the content area */}
-
-      {/* X announcement feed — hidden on the agent page and for MINI. */}
-      {!isAgent && !isMini && (
-        <AnnouncementFeed
-          tokenAddress={contractAddress}
-          deployerAddress={deployerAddress}
-          tokenAdmin={tokenAdmin}
-        />
-      )}
     </section>
   );
 }
