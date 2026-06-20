@@ -30,7 +30,6 @@ export default function ConnectWalletButton({
 
   // States for Terms Popup
   const [showTermsModal, setShowTermsModal] = useState(false);
-  const [agreed, setAgreed] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -268,7 +267,7 @@ export default function ConnectWalletButton({
             </h2>
 
             <div className="flex-col items-end justify-center gap-3 mb-8 text-center">
-              <div className="mb-8 text-foreground">
+              <div className="text-foreground">
                 By connecting your wallet, you agree to the{" "}
                 <a
                   href="/terms"
@@ -285,29 +284,12 @@ export default function ConnectWalletButton({
                 </a>
                 .
               </div>
-              <div className=" flex gap-4 bg-accent px-4 py-5 rounded-[1.75rem] items-start">
-                <input
-                  type="checkbox"
-                  id="terms-popup"
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  className="h-7 w-7 rounded border-border accent-text cursor-pointer"
-                />
-                <label
-                  htmlFor="terms-popup"
-                  className="text-sm text-left text-muted-subtle cursor-pointer select-none leading-relaxed"
-                >
-                  I am not a U.S. Person and am not located in the United States
-                  or any Prohibited Jurisdiction
-                </label>
-              </div>
             </div>
 
             <div className="flex flex-row justify-center items-center gap-3">
               <button
                 onClick={() => {
                   setShowTermsModal(false);
-                  setAgreed(false);
                 }}
                 className="px-8 py-4 text-muted-foreground text-sm font-medium hover:text-destructive transition-colors cursor-pointer"
               >
@@ -315,12 +297,7 @@ export default function ConnectWalletButton({
               </button>
               <button
                 onClick={handleTermsProceed}
-                disabled={!agreed}
-                className={`px-8 py-4 rounded-full font-semibold transition-all ${
-                  agreed
-                    ? "bg-primary text-primary-foreground cursor-pointer "
-                    : "bg-muted text-muted-subtle cursor-not-allowed"
-                }`}
+                className="px-8 py-4 rounded-full font-semibold transition-all bg-primary text-primary-foreground cursor-pointer"
               >
                 Connect Wallet
               </button>
