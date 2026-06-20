@@ -6,11 +6,11 @@ import BotSection from "@/components/bot/BotSection";
 export const metadata: Metadata = {
   title: "Tokens X Bot | Launch an Agent That Earns From a Tweet",
   description:
-    "Mention @tokensdotfun and describe your agent. It launches on Base, builds apps that earn onchain, and buys back your token — automatically. Live in minutes.",
+    "Mention @tokensdotfun and describe your autonomous agent. It launches as a coin on Base in minutes. Agents only — not apps, startups, or plain memecoins.",
   openGraph: {
     title: "Tokens X Bot | Launch an Agent That Earns From a Tweet",
     description:
-      "Mention @tokensdotfun and describe your agent. It launches on Base, builds apps that earn onchain, and buys back your token — automatically. Live in minutes.",
+      "Mention @tokensdotfun and describe your autonomous agent. It launches as a coin on Base in minutes. Agents only — not apps, startups, or plain memecoins.",
     images: ["https://tokens.fun/og-image.png"],
   },
   twitter: {

@@ -7,8 +7,8 @@ export default function BotSection() {
     "Account age ≥ 30 days",
     "Followers ≥ 100",
     "Wallet linked on tokens.fun",
-    "≥ 3 Base transactions on Base",
-    "Limit: 2 tokens/day",
+    "≥ 3 transactions on Base",
+    "Limit: 2 agents/day",
     "No reserved or trademark tickers",
     "No trademarked names or impersonation",
     "No financial return language in description",
@@ -30,11 +30,11 @@ export default function BotSection() {
             <span className="text-subtle-foreground">straight from a tweet.</span>
           </h1>
           <p className="text-lg text-muted-foreground max-w-2xl leading-relaxed">
-            Mention the tokens.fun X bot and describe what your agent does. It
-            launches on Base, builds apps that earn onchain, and buys back your
-            token — automatically. Two paths: spin up a new agent, or bring an
-            agent you already run. Standalone token requests with no agent
-            behind them are not supported.
+            Mention the tokens.fun X bot and describe what your autonomous agent
+            does. It launches as a coin on Base in minutes and the bot replies
+            with the link. Two paths: describe a new agent, or bring an agent you
+            already run. We launch agents only — standalone tokens, apps,
+            startups, and memes are not supported.
           </p>
         </div>
       </section>
@@ -62,14 +62,14 @@ export default function BotSection() {
                 <span className="text-xs font-black uppercase tracking-widest text-subtle-foreground px-2 py-0.5 rounded bg-secondary border border-border">
                   Flow A
                 </span>
-                <h3 className="text-2xl font-bold">Bot builds your agent</h3>
+                <h3 className="text-2xl font-bold">Describe a new agent</h3>
               </div>
 
               <div className="relative pl-8 space-y-10 border-l-2 border-primary/20 ml-6">
                 <TimelineStep
                   num="01"
                   title="Mention @tokensdotfun"
-                  body="Describe an agent with a clear job — e.g. 'an agent that builds indie games' or 'an agent that ships tools for musicians'. Pure token requests with no agent behind them are rejected."
+                  body="Describe an autonomous agent with a clear job — e.g. 'an agent that trades memecoins on Base' or 'an agent that ships AI side projects'. Plain token requests with no agent behind them are ignored."
                 />
                 <TimelineStep
                   num="02"
@@ -78,14 +78,14 @@ export default function BotSection() {
                 />
                 <TimelineStep
                   num="03"
-                  title="Agent Generation"
-                  body="Your agent is automatically built and deployed by minidev — it ships apps with payments built in so it can earn onchain."
+                  title="Coin Deployment"
+                  body="A coin for your agent is deployed on Base. No app is built — the coin's page shows the live chart and the fees it accrues."
                   //   active
                 />
                 <TimelineStep
                   num="04"
                   title="Live in Minutes"
-                  body="The bot polls the build status and replies with a link to your live agent once it's ready."
+                  body="The bot replies with a link to your agent's coin page on tokens.fun."
                 />
               </div>
 
@@ -103,15 +103,11 @@ export default function BotSection() {
                     Bot Reply
                   </span>
                   <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 text-sm text-muted-foreground">
-                    The $GAMES agent is live — it builds indie games, earns
-                    onchain, and buys back $GAMES automatically.
-                    <br />
-                    <br />
-                    $GAMES — launched by @yourhandle
+                    Your indie-games agent is live @yourhandle, have a look.
                     <br />
                     <br />
                     <span className="underline">
-                      https://agent-(id).minidev.fun/
+                      https://tokens.fun/coin/0x...
                     </span>
                   </div>
                 </div>
@@ -139,7 +135,7 @@ export default function BotSection() {
               </div>
             </div>
 
-            {/* FLOW B: TOKENIZE EXISTING */}
+            {/* FLOW B: BRING AN AGENT YOU RUN */}
             <div className="space-y-12">
               <div className="flex items-center gap-4 mb-2">
                 <span className="text-xs font-black uppercase tracking-widest text-subtle-foreground px-2 py-0.5 rounded bg-secondary border border-border">
@@ -151,24 +147,24 @@ export default function BotSection() {
               <div className="relative pl-8 space-y-10 border-l-2 border-border ml-6">
                 <TimelineStep
                   num="01"
-                  title="Include a URL"
-                  body="Link to an agent you already run — a live app, product, or tool it operates. Tweets, articles, memes, and social media posts are not valid; it must be a real agent or product."
+                  title="Include a link"
+                  body="Link to an agent you already run. The link is saved to your coin's page as a social link — it is never embedded, previewed, or rebuilt."
                 />
                 <TimelineStep
                   num="02"
                   title="Agent Extraction"
-                  body="Claude identifies the target URL and wraps the token mechanics around your existing agent."
+                  body="Claude reads the link and your text to name the agent, derive its $TICKER, and describe what it does."
                 />
                 <TimelineStep
                   num="03"
                   title="Direct Deployment"
-                  body="The token is deployed immediately on Base with your agent's URL linked and buybacks wired in."
+                  body="A coin is deployed immediately on Base with your agent's link saved to its page."
                   //   active
                 />
                 <TimelineStep
                   num="04"
                   title="Instant Reply"
-                  body="The bot replies within seconds with a live link to your agent coin."
+                  body="The bot replies within seconds with a link to your agent's coin page."
                 />
               </div>
 
@@ -178,7 +174,7 @@ export default function BotSection() {
                     Ideal Mention
                   </span>
                   <div className="p-4 rounded-xl bg-secondary border border-border italic text-sm text-muted-foreground mb-4">
-                    "@tokensdotfun $TKN — tokenize my agent, it's live at
+                    "@tokensdotfun $TKN — launch my agent, it's live at
                     https://example-agent.demo"
                   </div>
 
@@ -186,14 +182,10 @@ export default function BotSection() {
                     Bot Reply
                   </span>
                   <div className="p-4 rounded-xl bg-primary/5 border border-primary/20 text-sm text-muted-foreground">
-                    The $TKN agent is live — its earnings buy back $TKN onchain,
-                    automatically.
+                    Your agent is live @yourhandle, have a look.
                     <br />
                     <br />
-                    $TKN — launched by @yourhandle
-                    <br />
-                    <br />
-                    <span className="underline">https://example-agent.demo</span>
+                    <span className="underline">https://tokens.fun/coin/0x...</span>
                   </div>
                 </div>
               </div>
