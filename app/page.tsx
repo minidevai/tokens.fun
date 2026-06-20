@@ -487,6 +487,11 @@ export default async function Home() {
         : 0;
       const isMini =
         row.token.tokenAddress.toLowerCase() === miniAddress.toLowerCase();
+      // MINI is curated: its card description must match the /app/[appId]
+      // detail page (app/app/[appId]/page.tsx), which overrides the generic
+      // token/app description with this fixed copy.
+      const miniDescription =
+        "Tokenize your AI agent. It builds apps, earns onchain, and buys back your token, automatically.";
       const rawRevenue =
         liveRevenue || parseFloat(row.token.duneRevenueCached || "0");
       const revenue =
@@ -550,7 +555,9 @@ export default async function Home() {
             id: row.token.tokenAddress,
             appName: row.token.name || "Unknown Token",
             tokenImage: row.token.imageUrl || undefined,
-            description: row.token.description || "Deployed with Minidev",
+            description: isMini
+              ? miniDescription
+              : row.token.description || "Deployed with Minidev",
           } as CardData,
         ];
       }
@@ -567,8 +574,9 @@ export default async function Home() {
         appName: app.name,
         tokenImage: app.imageUrl || row.token.imageUrl || undefined,
         linkedTokenImage: row.token.imageUrl || undefined,
-        description:
-          app.description || row.token.description || "Deployed with Minidev",
+        description: isMini
+          ? miniDescription
+          : app.description || row.token.description || "Deployed with Minidev",
         href: `/app/${app.id}`,
       }));
     }),
