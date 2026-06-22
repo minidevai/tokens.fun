@@ -5,6 +5,7 @@ import { PrivyProvider } from "@privy-io/react-auth";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
 import { TwitterLinker } from "./TwitterLinker";
+import { SocialsButton } from "@/components/navbar/SocialsButton";
 import { useSessionTracking } from "@/hooks/useSessionTracking";
 
 function SessionTracker() {
@@ -107,6 +108,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       >
         <TwitterLinker />
         <SessionTracker />
+        {/* Mounted globally so `?modal=socials` (the link the X-bot sends users
+            to connect their wallet + X) opens the Socials modal on any route,
+            including the site root. Renders nothing until the param is present. */}
+        <SocialsButton />
         {children}
         {/* Toaster for react-hot-toast — used by TopUpDialog for tx feedback. */}
         <Toaster
