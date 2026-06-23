@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { referralCodes, users } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 
@@ -46,7 +46,9 @@ export async function POST(request: NextRequest) {
       const existingByWallet = await db
         .select()
         .from(users)
-        .where(eq(users.walletAddress, walletAddress))
+        // Case-insensitive: older rows store mixed-case (checksummed) wallets; a
+        // plain eq would miss them and create a duplicate user for this wallet.
+        .where(sql`lower(${users.walletAddress}) = ${walletAddress.toLowerCase()}`)
         .limit(1);
 
       if (existingByWallet.length > 0) {

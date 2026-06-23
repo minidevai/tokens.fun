@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
-import { sql, eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { deployedTokens, tokenApps, users, type TokenApp } from "@/db/schema";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
@@ -200,17 +200,20 @@ export async function POST(
   // is a good example — seeded directly, no users row). Mirror what
   // /api/v1/tokens/import does: insert a stub keyed by wallet so the
   // token_apps FK can resolve.
+  // Canonicalize to lowercase so the lookup matches and we never store a
+  // mixed-case (checksummed) wallet, which would spawn a duplicate user row.
+  const walletLower = auth.walletAddress.toLowerCase();
   let user = await db.query.users.findFirst({
-    where: sql`lower(wallet_address) = ${auth.walletAddress}`,
+    where: sql`lower(wallet_address) = ${walletLower}`,
     columns: { id: true },
   });
   if (!user) {
     const [created] = await db
       .insert(users)
       .values({
-        id: `wallet_${auth.walletAddress}`,
-        walletAddress: auth.walletAddress,
-        displayName: `${auth.walletAddress.slice(0, 8)}...`,
+        id: `wallet_${walletLower}`,
+        walletAddress: walletLower,
+        displayName: `${walletLower.slice(0, 8)}...`,
       })
       .returning({ id: users.id });
     user = created;

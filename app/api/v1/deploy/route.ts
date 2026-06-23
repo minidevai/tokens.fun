@@ -15,7 +15,7 @@ import { base } from "viem/chains";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { nanoid } from "nanoid";
-import { eq, and, gte, count } from "drizzle-orm";
+import { eq, and, gte, count, sql } from "drizzle-orm";
 import {
   checkRateLimit,
   getClientIp,
@@ -553,10 +553,13 @@ export async function POST(request: NextRequest) {
 
       const walletNorm = body.creatorWallet.toLowerCase();
 
+      // Case-insensitive match: wallet_address is stored mixed-case on older rows
+      // (EIP-55 checksum). A plain eq against the lowercased input misses those
+      // rows and spawns a duplicate handle-less user (the "anon" attribution bug).
       const existingUser = await db
         .select()
         .from(users)
-        .where(eq(users.walletAddress, walletNorm))
+        .where(sql`lower(${users.walletAddress}) = ${walletNorm}`)
         .limit(1);
 
       if (existingUser.length > 0) {
