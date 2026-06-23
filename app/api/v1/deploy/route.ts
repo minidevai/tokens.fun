@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
       const userByWallet = await db
         .select({ id: users.id })
         .from(users)
-        .where(eq(users.walletAddress, walletLower))
+        .where(sql`lower(${users.walletAddress}) = ${walletLower}`)
         .limit(1);
       if (userByWallet.length > 0) {
         const startOfDay = new Date();
@@ -197,6 +197,44 @@ export async function POST(request: NextRequest) {
             { status: 429 }
           );
         }
+      }
+    }
+
+    // ── Bot-launch revoke guard (defense in depth) ───────────────────────
+    // The X-bot already pre-checks /api/linked-wallet, but enforce it AGAIN here,
+    // BEFORE any irreversible on-chain mint, so a disconnected/revoked user can
+    // never have a coin launched on their behalf — regardless of bot bugs, races,
+    // or anything else holding the deploy key. Scoped to bot launches only;
+    // website deploys are the user acting directly with their own wallet and may
+    // legitimately have no linked X.
+    if ((body as any).source === "x-bot") {
+      if (!walletLower) {
+        return NextResponse.json(
+          { error: "creatorWallet is required for bot launches" },
+          { status: 400 }
+        );
+      }
+      const botUser = await db
+        .select({ revoked: users.botLaunchRevoked, handle: users.twitterHandle })
+        .from(users)
+        .where(sql`lower(${users.walletAddress}) = ${walletLower}`)
+        .limit(1);
+      const linked = botUser[0];
+      if (!linked || linked.revoked || !linked.handle) {
+        console.warn("[API v1] Blocked x-bot deploy (not linked / revoked):", {
+          walletLower,
+          userFound: !!linked,
+          revoked: linked?.revoked ?? null,
+          hasHandle: !!linked?.handle,
+        });
+        return NextResponse.json(
+          {
+            error: "X account not linked",
+            message:
+              "This wallet has no linked X account, or the user has disconnected X. The bot cannot launch on their behalf.",
+          },
+          { status: 403 }
+        );
       }
     }
 
