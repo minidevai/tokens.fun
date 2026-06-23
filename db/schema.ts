@@ -21,7 +21,12 @@ export const users = pgTable("users", {
   // Linked social accounts
   twitterHandle: varchar("twitter_handle", { length: 255 }),
   twitterUserId: varchar("twitter_user_id", { length: 255 }),
-  
+  // Set true when the user explicitly disconnects X. Past tokens keep their
+  // attribution, but the X-bot must NOT launch on their behalf — linked-wallet
+  // skips the deployedTokens fallback for revoked users. Reset to false when they
+  // reconnect X via /api/link-twitter.
+  botLaunchRevoked: boolean("bot_launch_revoked").default(false).notNull(),
+
   // Timestamps
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),

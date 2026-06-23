@@ -49,6 +49,8 @@ export async function POST(request: NextRequest) {
         .set({
           twitterHandle,
           twitterUserId: linkedTwitter.subject,
+          // Reconnecting X clears any prior disconnect revocation.
+          botLaunchRevoked: false,
         })
         .where(eq(users.id, existing[0].id));
       console.log("[link-twitter] Updated existing user:", existing[0].id);
@@ -58,6 +60,7 @@ export async function POST(request: NextRequest) {
         walletAddress,
         twitterHandle,
         twitterUserId: linkedTwitter.subject,
+        botLaunchRevoked: false,
       });
       console.log("[link-twitter] Created new user:", privyUserId);
     }

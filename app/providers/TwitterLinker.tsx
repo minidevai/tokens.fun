@@ -5,54 +5,72 @@ import { usePrivy } from "@privy-io/react-auth";
 
 export function TwitterLinker() {
   const { user, getAccessToken } = usePrivy();
-  // Tracks the (wallet + X account) pair we've already synced this session so we
-  // don't re-POST on every unrelated re-render. Only set on SUCCESS, so a failed
-  // attempt is retried when deps change.
+  // Last (wallet + X account) pair we successfully synced to the server. Lets us
+  // detect a link→unlink transition and skip redundant re-POSTs. Only set on a
+  // successful link; cleared on a successful unlink.
   const syncedKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const twitterAccount = user?.linkedAccounts?.find(
+    const wallet = user?.wallet?.address;
+    if (!user?.id || !wallet) return;
+
+    const twitterAccount = user.linkedAccounts?.find(
       (a) => a.type === "twitter_oauth",
     ) as { type: string; username?: string; name?: string; subject?: string } | undefined;
-    const wallet = user?.wallet?.address;
-    if (!user?.id || !wallet || !twitterAccount) return;
-
-    const subject = twitterAccount.subject ?? twitterAccount.username ?? "";
-    const key = `${wallet}:${subject}`;
-    if (syncedKeyRef.current === key) return;
 
     let cancelled = false;
 
-    // Persist the X link to our DB. Retries a few times with backoff so a
-    // transient network/auth blip doesn't leave a new account silently unlinked
-    // (the X-bot would then keep replying "no linked wallet" forever).
-    const sync = async (attempt = 1): Promise<void> => {
-      try {
-        const authToken = await getAccessToken();
-        if (!authToken) throw new Error("no Privy access token");
-
-        const res = await fetch("/api/link-twitter", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${authToken}`,
-          },
-          body: JSON.stringify({}), // Body is ignored — server reads from verified JWT
-        });
-        if (!res.ok) throw new Error(`/api/link-twitter responded ${res.status}`);
-
-        if (!cancelled) syncedKeyRef.current = key;
-      } catch (err) {
-        console.error(`[TwitterLinker] link attempt ${attempt} failed:`, err);
-        if (!cancelled && attempt < 3) {
-          setTimeout(() => {
-            if (!cancelled) void sync(attempt + 1);
-          }, attempt * 1500);
-        }
-      }
+    // Server reads the user's identity from the verified Privy JWT, not the body.
+    const postWithAuth = async (path: string): Promise<void> => {
+      const authToken = await getAccessToken();
+      if (!authToken) throw new Error("no Privy access token");
+      const res = await fetch(path, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) throw new Error(`${path} responded ${res.status}`);
     };
 
-    void sync();
+    // Retry a few times with backoff so a transient network/auth blip doesn't
+    // leave the DB out of sync with Privy (new account never linked, or a
+    // disconnect never revoked → bot keeps launching on their behalf).
+    const withRetry = (path: string, onSuccess: () => void) => {
+      const attemptOnce = async (attempt = 1): Promise<void> => {
+        try {
+          await postWithAuth(path);
+          if (!cancelled) onSuccess();
+        } catch (err) {
+          console.error(`[TwitterLinker] ${path} attempt ${attempt} failed:`, err);
+          if (!cancelled && attempt < 3) {
+            setTimeout(() => {
+              if (!cancelled) void attemptOnce(attempt + 1);
+            }, attempt * 1500);
+          }
+        }
+      };
+      void attemptOnce();
+    };
+
+    if (twitterAccount) {
+      // LINK: persist the X link for this wallet + account pair.
+      const subject = twitterAccount.subject ?? twitterAccount.username ?? "";
+      const key = `${wallet}:${subject}`;
+      if (syncedKeyRef.current === key) return;
+      withRetry("/api/link-twitter", () => {
+        syncedKeyRef.current = key;
+      });
+    } else if (syncedKeyRef.current) {
+      // UNLINK: X was linked earlier this session and is now gone — revoke on the
+      // server so the X-bot can no longer launch on this user's behalf.
+      withRetry("/api/unlink-twitter", () => {
+        syncedKeyRef.current = null;
+      });
+    }
+
     return () => {
       cancelled = true;
     };

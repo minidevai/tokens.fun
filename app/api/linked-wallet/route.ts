@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
-import { eq, or } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
 
 export async function GET(request: NextRequest) {
@@ -46,11 +46,15 @@ export async function GET(request: NextRequest) {
     if (twitterUserId) tokenConditions.push(eq(deployedTokens.creatorTwitterUserId, twitterUserId));
     if (twitterHandle) tokenConditions.push(eq(deployedTokens.creatorTwitterHandle, twitterHandle.toLowerCase()));
 
+    // Exclude users who disconnected X — a revoked user keeps their past tokens'
+    // attribution, but the bot must not launch for them off that history.
+    const tokenMatch = tokenConditions.length === 1 ? tokenConditions[0] : or(...tokenConditions);
+
     const fromTokens = await db
       .select({ walletAddress: users.walletAddress })
       .from(deployedTokens)
       .innerJoin(users, eq(deployedTokens.userId, users.id))
-      .where(tokenConditions.length === 1 ? tokenConditions[0] : or(...tokenConditions))
+      .where(and(tokenMatch, eq(users.botLaunchRevoked, false)))
       .limit(1);
 
     console.log("[linked-wallet] deployedTokens table result:", fromTokens.length > 0 ? fromTokens[0].walletAddress : "none");

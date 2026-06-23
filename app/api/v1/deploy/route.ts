@@ -571,6 +571,19 @@ export async function POST(request: NextRequest) {
         userId = newUser[0].id;
       }
 
+      // Creator socials for attribution. Prefer the live Privy-by-wallet lookup,
+      // but fall back to the VERIFIED handle already stored on the user's row
+      // (written by the Privy-authenticated /api/link-twitter flow). Without this
+      // fallback, a bot/API deploy whose wallet->socials Privy lookup misses —
+      // e.g. the user is linked in our DB but Privy's by-wallet lookup returns no
+      // twitter — would store a null handle and the token renders as "anon".
+      // A user who has revoked/disconnected X has a null twitterHandle on their
+      // row, so this correctly yields null (no attribution) for them.
+      const creatorTwitterHandle =
+        privySocials?.twitter?.username || existingUser[0]?.twitterHandle || null;
+      const creatorTwitterUserId =
+        privySocials?.twitter?.subject || existingUser[0]?.twitterUserId || null;
+
       await db.insert(deployedTokens).values({
         id: nanoid(),
         userId,
@@ -609,11 +622,12 @@ export async function POST(request: NextRequest) {
         isVerified: false,
         isActive: true,
         isAgentToken: body.isAgentToken || false,
-        // Social accounts: verified from Privy by wallet address (not from body)
+        // Social accounts: live Privy lookup, falling back to the verified handle
+        // stored on the user's row (see creatorTwitterHandle/UserId above).
         creatorFarcasterFid: privySocials?.farcaster?.fid || null,
         creatorFarcasterUsername: privySocials?.farcaster?.username || null,
-        creatorTwitterHandle: privySocials?.twitter?.username || null,
-        creatorTwitterUserId: privySocials?.twitter?.subject || null,
+        creatorTwitterHandle,
+        creatorTwitterUserId,
         tokenSource: body.tokenSource || "minidev",
         appUrl: body.appUrl || null,
         duneQueryIds: body.duneQueryId ? [body.duneQueryId] : null,
