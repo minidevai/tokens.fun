@@ -12,15 +12,23 @@ function SocialsButtonInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
+
+  const isSocialsDeepLink = () => {
+    if (searchParams.get("modal") === "socials") return true;
+    if (typeof window === "undefined") return false;
+    const hash = window.location.hash.replace(/^#/, "");
+    return hash === "socials" || hash === "modal=socials";
+  };
+
   useEffect(() => {
-    if (searchParams.get("modal") === "socials") {
+    if (isSocialsDeepLink()) {
       onOpenChange(true);
     }
   }, []);
 
   const handleOpenChange = (value: boolean) => {
     onOpenChange(value);
-    if (!value && searchParams.get("modal") === "socials") {
+    if (!value && isSocialsDeepLink()) {
       router.replace("/", { scroll: false });
     }
   };

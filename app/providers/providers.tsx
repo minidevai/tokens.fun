@@ -108,9 +108,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       >
         <TwitterLinker />
         <SessionTracker />
-        {/* Mounted globally so `?modal=socials` (the link the X-bot sends users
-            to connect their wallet + X) opens the Socials modal on any route,
-            including the site root. Renders nothing until the param is present. */}
+        {/* Mounted globally so the X-bot's connect link opens the Socials modal
+            on any route, including the site root. Accepts both `?modal=socials`
+            and `#socials` (the bot uses the hash form so link unfurlers resolve
+            the preview card to bare tokens.fun). Renders nothing until present. */}
         <SocialsButton />
         {children}
         {/* Toaster for react-hot-toast — used by TopUpDialog for tx feedback. */}
