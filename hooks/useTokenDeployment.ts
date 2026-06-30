@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
-import { createWalletClient, createPublicClient, http, custom, type Hex, type Address } from "viem";
+import { createWalletClient, createPublicClient, http, custom, isAddress, type Hex, type Address } from "viem";
 import { base } from "viem/chains";
 import { nanoid } from "nanoid";
 import { DopplerV4, type Beneficiary } from "@/sdk";
@@ -93,6 +93,13 @@ interface DeploymentResult {
 
 // Platform wallet (treasury) — receives 50% as pure WETH via DirectBuyback
 const PLATFORM_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET as Address;
+
+// Shared MINI buyback wallet — a fixed cut of every token's LP fees lands here.
+const MINI_BUYBACK_WALLET = process.env.NEXT_PUBLIC_BUYBACK_WALLET as Address | undefined;
+const MINI_BUYBACK_PCT = (() => {
+  const raw = Number(process.env.NEXT_PUBLIC_MINI_BUYBACK_PERCENT);
+  return Number.isFinite(raw) ? Math.max(0, Math.min(95, Math.round(raw))) : 10;
+})();
 
 // Doppler / Uniswap V4 constants for pool key construction (mirror /api/pool-key)
 const WETH_BASE = "0x4200000000000000000000000000000000000006" as Address;
@@ -203,15 +210,14 @@ export function useTokenDeployment() {
         const hasReferral = config.referrerWallet && /^0x[0-9a-fA-F]{40}$/.test(config.referrerWallet);
         const referrerPct = hasReferral ? 5 : 0;
         const dopplerPct = 5;
-        // Buyback is optional: 0 disables it entirely (no Turnkey wallet
-        // provisioned, no buyback beneficiary in the Doppler config).
-        // Upper bound is the physical max — Doppler always takes 5% and an
-        // optional referrer takes 5%, so the creator+buyback pool is at most 95%
-        // (or 90% with referrer). Inputs are clamped here, not capped at 40%.
-        const maxBuyback = 95 - referrerPct;
+        const miniBuybackEnabled = MINI_BUYBACK_PCT > 0 && !!MINI_BUYBACK_WALLET && isAddress(MINI_BUYBACK_WALLET);
+        const miniPct = miniBuybackEnabled ? MINI_BUYBACK_PCT : 0;
+        // Creator buyback is optional (0 disables it). Doppler takes 5%, an
+        // optional referrer 5%, and the shared MINI buyback miniPct.
+        const maxBuyback = 95 - referrerPct - miniPct;
         const buybackPctInput = Math.max(0, Math.round(config.buybackPercent ?? 0));
         const buybackPct = Math.min(buybackPctInput, maxBuyback);
-        const creatorPct = 100 - buybackPct - dopplerPct - referrerPct;
+        const creatorPct = 100 - buybackPct - dopplerPct - referrerPct - miniPct;
 
         // Phase 1: provision a Turnkey buyback wallet BEFORE the deploy tx,
         // because Doppler beneficiaries are immutable once the deploy lands.
@@ -267,11 +273,14 @@ export function useTokenDeployment() {
           ...(buybackWalletAddress && buybackPct > 0
             ? [{ address: buybackWalletAddress, sharePercent: buybackPct }]
             : []),
+          ...(miniBuybackEnabled
+            ? [{ address: MINI_BUYBACK_WALLET as Address, sharePercent: miniPct }]
+            : []),
           ...(hasReferral
             ? [{ address: config.referrerWallet as Address, sharePercent: 5 }]
             : []),
         ];
-        console.log("[deploy] beneficiaries:", { creatorPct, buybackPct, referrerPct, dopplerPct, hasReferral: !!hasReferral, buybackWallet: buybackWalletAddress, buybackConfigId });
+        console.log("[deploy] beneficiaries:", { creatorPct, buybackPct, miniPct, referrerPct, dopplerPct, hasReferral: !!hasReferral, buybackWallet: buybackWalletAddress, miniBuybackWallet: miniBuybackEnabled ? MINI_BUYBACK_WALLET : null, buybackConfigId });
 
         // Build IPFS token URI with correct name/symbol
         // If imageCID is available, regenerate metadata JSON with proper fields
