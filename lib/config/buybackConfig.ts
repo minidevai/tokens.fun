@@ -12,11 +12,15 @@ export const BUYBACK_CONFIG = {
   // Slippage tolerance in basis points (default 500 = 5%)
   slippageBps: Number(process.env.BUYBACK_SLIPPAGE_BPS) || 500,
 
-  // Buyback wallet that accumulates WETH from 10% fee split
+  // Accumulates LP fees from every token's MINI-buyback share. Must match the
+  // on-chain beneficiary set at deploy (NEXT_PUBLIC_BUYBACK_WALLET).
   buybackWallet: process.env.BUYBACK_WALLET_ADDRESS,
 
   // Private key for executing swaps (server-side only)
   buybackPrivateKey: process.env.BUYBACK_WALLET_PRIVATE_KEY,
+
+  // Shared MINI-buyback share of each token's LP fees (default 10%).
+  miniBuybackPercent: Number(process.env.MINI_BUYBACK_PERCENT) || 10,
 
   // MINI token address on Base
   miniToken:

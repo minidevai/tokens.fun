@@ -362,15 +362,19 @@ export async function POST(request: NextRequest) {
     }
     const platformWallet = ADMIN_WALLET;
 
-    // Buyback is optional and defaults to 0 (disabled). Callers opt in by
-    // passing buybackPercent. Upper bound is the physical max — Doppler
-    // always reserves 5%, so the creator+buyback pool is at most 95%.
+    // Shared MINI buyback: a fixed cut of every token's LP fees to the platform
+    // buyback wallet, later swapped → WETH → MINI → burned.
+    const miniPctRaw = Number(process.env.MINI_BUYBACK_PERCENT);
+    const miniPct = Number.isFinite(miniPctRaw) ? Math.max(0, Math.min(95, Math.round(miniPctRaw))) : 10;
+    const miniBuybackEnabled = miniPct > 0 && !!BUYBACK_WALLET && isAddress(BUYBACK_WALLET);
+    const effectiveMiniPct = miniBuybackEnabled ? miniPct : 0;
+
     const buybackPctRaw = typeof body.buybackPercent === "number" ? body.buybackPercent : 0;
     const buybackPct = Math.max(0, Math.min(95, Math.round(buybackPctRaw)));
-    const creatorPct = 100 - buybackPct - 5; // -5 for Doppler protocol; no referrer in v1 API
+    const creatorPct = 100 - buybackPct - effectiveMiniPct - 5; // -5 Doppler, -effectiveMiniPct shared MINI buyback; no referrer in v1 API
     if (creatorPct < 0) {
       return NextResponse.json(
-        { error: `Invalid buybackPercent ${buybackPct} — creator share would be ${creatorPct}%` },
+        { error: `Invalid buybackPercent ${buybackPct} — creator share would be ${creatorPct}% after MINI buyback (${effectiveMiniPct}%) and Doppler (5%)` },
         { status: 400 },
       );
     }
@@ -448,6 +452,9 @@ export async function POST(request: NextRequest) {
       { address: body.creatorWallet as Address, sharePercent: creatorPct },
       ...(buybackWalletAddress && buybackPct > 0
         ? [{ address: buybackWalletAddress, sharePercent: buybackPct }]
+        : []),
+      ...(miniBuybackEnabled
+        ? [{ address: BUYBACK_WALLET, sharePercent: effectiveMiniPct }]
         : []),
     ];
 
@@ -694,6 +701,15 @@ export async function POST(request: NextRequest) {
       urls: {
         tokensfun: `https://tokens.fun/coin/${tokenAddress}`,
         basescan: `https://basescan.org/address/${tokenAddress}`,
+      },
+      miniBuyback: miniBuybackEnabled
+        ? { configured: true, wallet: BUYBACK_WALLET, percent: effectiveMiniPct }
+        : { configured: false, reason: "MINI_BUYBACK_PERCENT is 0 or NEXT_PUBLIC_BUYBACK_WALLET unset" },
+      feeSplit: {
+        creator: creatorPct,
+        creatorBuyback: buybackPct,
+        miniBuyback: effectiveMiniPct,
+        doppler: 5,
       },
       buyback:
         buybackPct === 0
