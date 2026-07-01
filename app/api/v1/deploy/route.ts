@@ -5,6 +5,7 @@ import { getVerifiedSocialsByWallet } from "@/lib/auth/verifyPrivyToken";
 import {
   createWalletClient,
   createPublicClient,
+  fallback,
   http,
   isAddress,
   type Hex,
@@ -261,24 +262,31 @@ export async function POST(request: NextRequest) {
     // Create account from gas wallet private key
     const account = privateKeyToAccount(TOKENS_GAS_WALLET_PRIVATE_KEY);
 
-    // Create clients
-    const alchemyKey = process.env.ALCHEMY_API_KEY;
-    const rpcUrl = process.env.BASE_RPC_URL
-      || (alchemyKey ? `https://base-mainnet.g.alchemy.com/v2/${alchemyKey}` : null)
-      || "https://base.publicnode.com";
+    // Reliable Base RPC: a configured provider (BASE_RPC_URL) as primary, plus
+    // public endpoints for automatic failover via viem's fallback transport.
+    // No Alchemy dependency — set BASE_RPC_URL to any provider you trust.
+    const BASE_RPC_FALLBACKS = [
+      "https://mainnet.base.org",
+      "https://base.publicnode.com",
+      "https://base.llamarpc.com",
+      "https://base.drpc.org",
+    ];
+    const rpcUrls = [
+      ...(process.env.BASE_RPC_URL ? [process.env.BASE_RPC_URL] : []),
+      ...BASE_RPC_FALLBACKS,
+    ];
+    const transport = fallback(
+      rpcUrls.map((url) => http(url, { timeout: 60_000 })),
+      { retryCount: 2 },
+    );
 
-    console.log(`[API v1] Using RPC: ${rpcUrl.includes("alchemy") ? "Alchemy" : rpcUrl.includes("publicnode") ? "PublicNode" : "Custom"}`);
+    console.log(
+      `[API v1] RPC: ${process.env.BASE_RPC_URL ? "custom primary + " : ""}${BASE_RPC_FALLBACKS.length} public fallbacks`,
+    );
 
-    const publicClient = createPublicClient({
-      chain: base,
-      transport: http(rpcUrl, { timeout: 60_000 }),
-    });
+    const publicClient = createPublicClient({ chain: base, transport });
 
-    const walletClient = createWalletClient({
-      account,
-      chain: base,
-      transport: http(rpcUrl, { timeout: 60_000 }),
-    });
+    const walletClient = createWalletClient({ account, chain: base, transport });
 
     // Check for pending transactions
     const [confirmedNonce, pendingNonce] = await Promise.all([
@@ -569,7 +577,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Verify name/symbol on-chain (don't trust body)
-    const publicClientForVerify = createPublicClient({ chain: base, transport: http(rpcUrl) });
+    const publicClientForVerify = createPublicClient({ chain: base, transport });
     const ERC20_READ_ABI = [
       { name: "name", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "string" }] },
       { name: "symbol", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "string" }] },
