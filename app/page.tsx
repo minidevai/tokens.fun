@@ -12,7 +12,7 @@ import {
   getTotalPlatformRevenue,
 } from "@/lib/dune-revenue";
 import CountdownOverlay from "@/components/home/CountdownOverlay";
-import { getSocialProfile } from "@/lib/social-profile";
+import { getSocialProfileByIds } from "@/lib/social-profile";
 import LeaderboardClient from "@/components/home/LeaderboardClient";
 
 // ISR: revalidate every 60 seconds — home page reads from cached DB columns so
@@ -64,10 +64,12 @@ async function getOurTokens(
     // Use cached market data — no per-token DexScreener calls
     const tokensWithSocial = await Promise.all(
       tokens.map(async (row) => {
-        const social = await getSocialProfile(
-          row.token.creatorFarcasterUsername,
-          row.token.creatorTwitterHandle,
-        );
+        const social = await getSocialProfileByIds({
+          farcasterFid: row.token.creatorFarcasterFid,
+          farcasterUsername: row.token.creatorFarcasterUsername,
+          twitterSubject: row.token.creatorTwitterUserId,
+          twitterHandle: row.token.creatorTwitterHandle,
+        });
 
         const mcap = parseFloat(row.token.cachedMarketCap || "0");
         const vol = parseFloat(row.token.cachedVolume24h || "0");
@@ -81,12 +83,16 @@ async function getOurTokens(
             ? parseFloat(row.token.duneRevenueCached)
             : 0);
 
+        // Prefer freshly-resolved Privy avatar/handle; fall back to stored.
         const creatorAvatar =
-          row.user?.avatarUrl ||
+          social?.avatarUrl ||
           social?.farcaster?.avatarUrl ||
           social?.twitter?.avatarUrl ||
+          row.user?.avatarUrl ||
           undefined;
         const displayHandle =
+          social?.farcaster?.username ||
+          social?.twitter?.username ||
           row.token.creatorFarcasterUsername ||
           row.token.creatorTwitterHandle ||
           "";
@@ -245,22 +251,32 @@ async function getLeaderboardTokens(
 
     // Deduplicate social fetches across the 100 tokens
     const socialCache = new Map<string, Promise<any>>();
-    const getSocial = (
-      fc: string | null | undefined,
-      tw: string | null | undefined,
-    ) => {
-      const key = `${fc || ""}|${tw || ""}`;
-      if (key === "|") return Promise.resolve(null);
-      if (!socialCache.has(key)) socialCache.set(key, getSocialProfile(fc, tw));
+    const getSocial = (opts: {
+      farcasterFid?: number | null;
+      farcasterUsername?: string | null;
+      twitterSubject?: string | null;
+      twitterHandle?: string | null;
+    }) => {
+      const key = [
+        opts.farcasterFid ?? "",
+        opts.twitterSubject ?? "",
+        opts.farcasterUsername ?? "",
+        opts.twitterHandle ?? "",
+      ].join("|");
+      if (key === "|||") return Promise.resolve(null);
+      if (!socialCache.has(key))
+        socialCache.set(key, getSocialProfileByIds(opts));
       return socialCache.get(key);
     };
 
     const leaderboardRows = await Promise.all(
       rows.map(async (row) => {
-        const social = await getSocial(
-          row.token.creatorFarcasterUsername,
-          row.token.creatorTwitterHandle,
-        );
+        const social = await getSocial({
+          farcasterFid: row.token.creatorFarcasterFid,
+          farcasterUsername: row.token.creatorFarcasterUsername,
+          twitterSubject: row.token.creatorTwitterUserId,
+          twitterHandle: row.token.creatorTwitterHandle,
+        });
 
         const mcap = parseFloat(row.token.cachedMarketCap || "0");
         const vol = parseFloat(row.token.cachedVolume24h || "0");
@@ -274,13 +290,16 @@ async function getLeaderboardTokens(
           ? liveRev || parseFloat(row.token.duneRevenueCached || "0")
           : parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
 
+        // Prefer freshly-resolved Privy avatar; fall back to stored user row.
         const avatar =
-          row.user?.avatarUrl ||
+          social?.avatarUrl ||
           social?.farcaster?.avatarUrl ||
           social?.twitter?.avatarUrl ||
+          row.user?.avatarUrl ||
           undefined;
 
-        // Apply the high-res fix if it's a twitter image
+        // Privy already returns the 400px avatar; keep a defensive upgrade for
+        // any legacy `_normal` twitter URL that slips through the fallback path.
         const resolvedTwitterAvatar = social?.twitter?.avatarUrl?.includes(
           "twimg.com",
         )
@@ -295,6 +314,8 @@ async function getLeaderboardTokens(
         };
         const creator = {
           handle:
+            social?.farcaster?.username ||
+            social?.twitter?.username ||
             row.token.creatorFarcasterUsername ||
             row.token.creatorTwitterHandle ||
             "anon",
@@ -475,10 +496,12 @@ export default async function Home() {
   // each token into one or more app-centric cards.
   const featuredCardsNested: CardData[][] = await Promise.all(
     featuredRows.map(async (row) => {
-      const social = await getSocialProfile(
-        row.token.creatorFarcasterUsername,
-        row.token.creatorTwitterHandle,
-      );
+      const social = await getSocialProfileByIds({
+        farcasterFid: row.token.creatorFarcasterFid,
+        farcasterUsername: row.token.creatorFarcasterUsername,
+        twitterSubject: row.token.creatorTwitterUserId,
+        twitterHandle: row.token.creatorTwitterHandle,
+      });
       const mcap = parseFloat(row.token.cachedMarketCap || "0");
       const vol = parseFloat(row.token.cachedVolume24h || "0");
       const change = parseFloat(row.token.cachedPriceChange24h || "0");
@@ -497,12 +520,16 @@ export default async function Home() {
       const revenue =
         isMini && totalPlatformRevenue > 0 ? totalPlatformRevenue : rawRevenue;
 
+      // Prefer freshly-resolved Privy avatar/handle; fall back to stored.
       const creatorAvatar =
-        row.user?.avatarUrl ||
+        social?.avatarUrl ||
         social?.farcaster?.avatarUrl ||
         social?.twitter?.avatarUrl ||
+        row.user?.avatarUrl ||
         undefined;
       const displayHandle =
+        social?.farcaster?.username ||
+        social?.twitter?.username ||
         row.token.creatorFarcasterUsername ||
         row.token.creatorTwitterHandle ||
         "";

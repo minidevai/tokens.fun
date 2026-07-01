@@ -1,7 +1,7 @@
 import { desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { deployedTokens, tokenApps, users } from "@/db/schema";
-import { getSocialProfile } from "@/lib/social-profile";
+import { getSocialProfileByIds } from "@/lib/social-profile";
 import type { Leaderboard } from "@/types/leaderboard";
 
 type LeaderboardOptions = {
@@ -42,23 +42,35 @@ export async function getLeaderboardTokens({
       .orderBy(orderByExpr)
       .limit(limit);
 
-    const socialCache = new Map<string, ReturnType<typeof getSocialProfile>>();
+    const socialCache = new Map<
+      string,
+      ReturnType<typeof getSocialProfileByIds>
+    >();
 
-    const getSocial = (
-      farcasterUsername?: string | null,
-      twitterHandle?: string | null,
-    ) => {
-      const key = `${farcasterUsername || ""}|${twitterHandle || ""}`;
+    // Resolve creator socials from Privy by the *immutable* Twitter subject /
+    // Farcaster FID so renamed handles never render stale and avatars load
+    // reliably. Stored handles are passed only as a fallback. Deduped per
+    // distinct creator, so a 100-row board makes at most a handful of Privy
+    // calls.
+    const getSocial = (opts: {
+      farcasterFid?: number | null;
+      farcasterUsername?: string | null;
+      twitterSubject?: string | null;
+      twitterHandle?: string | null;
+    }) => {
+      const key = [
+        opts.farcasterFid ?? "",
+        opts.twitterSubject ?? "",
+        opts.farcasterUsername ?? "",
+        opts.twitterHandle ?? "",
+      ].join("|");
 
-      if (key === "|") {
+      if (key === "|||") {
         return Promise.resolve(null);
       }
 
       if (!socialCache.has(key)) {
-        socialCache.set(
-          key,
-          getSocialProfile(farcasterUsername, twitterHandle),
-        );
+        socialCache.set(key, getSocialProfileByIds(opts));
       }
 
       return socialCache.get(key)!;
@@ -120,14 +132,18 @@ export async function getLeaderboardTokens({
 
     const results = await Promise.all(
       rows.map(async (row) => {
-        const social = await getSocial(
-          row.token.creatorFarcasterUsername,
-          row.token.creatorTwitterHandle,
-        );
+        const social = await getSocial({
+          farcasterFid: row.token.creatorFarcasterFid,
+          farcasterUsername: row.token.creatorFarcasterUsername,
+          twitterSubject: row.token.creatorTwitterUserId,
+          twitterHandle: row.token.creatorTwitterHandle,
+        });
 
+        // Prefer the freshly-resolved Privy avatar/handle; fall back to the
+        // (possibly stale) values stored on the user/token rows.
         const avatar =
-          row.user?.avatarUrl ||
           social?.avatarUrl ||
+          row.user?.avatarUrl ||
           undefined;
 
         const tokenInfo = {
@@ -138,6 +154,8 @@ export async function getLeaderboardTokens({
         };
         const creator = {
           handle:
+            social?.farcaster?.username ||
+            social?.twitter?.username ||
             row.token.creatorFarcasterUsername ||
             row.token.creatorTwitterHandle ||
             "anon",

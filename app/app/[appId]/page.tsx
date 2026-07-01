@@ -9,7 +9,7 @@ import { type TokenAppSummary } from "@/components/TokenAppsGallery";
 import type { TokenDetails } from "@/components/coin/CoinDetailsPage";
 import { Metadata } from "next";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
-import { getSocialProfile } from "@/lib/social-profile";
+import { getSocialProfileByIds } from "@/lib/social-profile";
 import {
   getCachedMarketSnapshot,
   getCachedRevenueUsd,
@@ -150,10 +150,12 @@ export default async function AppFocusPage({ params }: Props) {
   // pages for MINI apps don't silently show $0.
   const [revenueUsd, social] = await Promise.all([
     resolveDisplayRevenueUsd(token),
-    getSocialProfile(
-      token.creatorFarcasterUsername,
-      token.creatorTwitterHandle,
-    ),
+    getSocialProfileByIds({
+      farcasterFid: token.creatorFarcasterFid,
+      farcasterUsername: token.creatorFarcasterUsername,
+      twitterSubject: token.creatorTwitterUserId,
+      twitterHandle: token.creatorTwitterHandle,
+    }),
   ]);
 
   const formatNumber = (num: number) => {
@@ -165,11 +167,14 @@ export default async function AppFocusPage({ params }: Props) {
   const description = isMini
     ? "Tokenize your AI agent. It builds apps, earns onchain, and buys back your token, automatically."
     : app.description || token.description || `${token.symbol} token`;
+  // Prefer freshly-resolved Privy avatar/handle; fall back to stored values.
   const creatorAvatar =
-    user?.avatarUrl || social?.avatarUrl || undefined;
+    social?.avatarUrl || user?.avatarUrl || undefined;
   const farcasterAvatar = social?.farcaster?.avatarUrl || creatorAvatar;
   const twitterAvatar = social?.twitter?.avatarUrl || creatorAvatar;
   const displayHandle =
+    social?.farcaster?.username ||
+    social?.twitter?.username ||
     token.creatorFarcasterUsername ||
     token.creatorTwitterHandle ||
     user?.displayName ||
