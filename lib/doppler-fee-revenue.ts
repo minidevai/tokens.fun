@@ -1,6 +1,6 @@
 import { createPublicClient, http, parseAbiItem, type Hex } from "viem";
 import { base } from "viem/chains";
-import { eq, isNotNull } from "drizzle-orm";
+import { eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
@@ -406,6 +406,86 @@ async function getEthPriceUsdForRefresh(): Promise<number> {
   }
 }
 
+// Free RPCs cap eth_getLogs at ~10k blocks; keep chunks under that so the cron
+// can run on mainnet.base.org (no Alchemy) — set BASE_RPC_URL to it.
+const INCREMENTAL_BATCH = BigInt(9000);
+
+// Global scan cursor (last block we've folded fees up to). Kept in a tiny table
+// to avoid a schema migration.
+async function getScanCursor(): Promise<bigint | null> {
+  await db.execute(
+    sql`CREATE TABLE IF NOT EXISTS revenue_scan_state (id text PRIMARY KEY, last_block bigint NOT NULL)`,
+  );
+  const res = await db.execute(
+    sql`SELECT last_block FROM revenue_scan_state WHERE id = 'doppler' LIMIT 1`,
+  );
+  const r = res.rows?.[0] as { last_block: string } | undefined;
+  return r ? BigInt(r.last_block) : null;
+}
+async function setScanCursor(block: bigint) {
+  await db.execute(
+    sql`INSERT INTO revenue_scan_state (id, last_block) VALUES ('doppler', ${block.toString()})
+        ON CONFLICT (id) DO UPDATE SET last_block = ${block.toString()}`,
+  );
+}
+
+// One batched pass over [from, to] across ALL Doppler fee contracts (no poolId
+// filter), summing Collect fees per poolId — turns N per-token scans into a few
+// range scans total, regardless of token count.
+async function collectFeesByPool(poolIds: Set<string>, from: bigint, to: bigint) {
+  const client = createPublicClient({
+    chain: base,
+    transport: http(getRpcUrl(), { timeout: 20_000 }),
+  });
+  const out = new Map<string, { f0: bigint; f1: bigint; n: number }>();
+  const contracts = getCollectEventContractCandidates();
+  for (let b = from; b <= to; b += INCREMENTAL_BATCH + BigInt(1)) {
+    const end = b + INCREMENTAL_BATCH > to ? to : b + INCREMENTAL_BATCH;
+    const logs = await client.getLogs({
+      address: contracts,
+      event: COLLECT_EVENT_ABI,
+      fromBlock: b,
+      toBlock: end,
+      strict: false,
+    });
+    for (const log of logs) {
+      const pid = (log.args.poolId as string | undefined)?.toLowerCase();
+      const f0 = log.args.fees0;
+      const f1 = log.args.fees1;
+      if (!pid || !poolIds.has(pid)) continue;
+      if (typeof f0 !== "bigint" || typeof f1 !== "bigint") continue;
+      const cur = out.get(pid) ?? { f0: BigInt(0), f1: BigInt(0), n: 0 };
+      cur.f0 += f0;
+      cur.f1 += f1;
+      cur.n += 1;
+      out.set(pid, cur);
+    }
+  }
+  return out;
+}
+
+function revenueUsdFor(
+  token: { tokenAddress: string; pairedToken: string | null; cachedPriceUsd: string | null },
+  fees0Raw: string,
+  fees1Raw: string,
+  ethPriceUsd: number,
+): number {
+  const fees = mapPoolFeesToTokenSides({
+    tokenAddress: token.tokenAddress,
+    pairedToken: token.pairedToken,
+    fees0Raw,
+    fees1Raw,
+  });
+  const tokenPriceUsd = Number(token.cachedPriceUsd || "0");
+  const tokenFees = Number(BigInt(fees.tokenFeesRaw)) / 1e18;
+  const wethFees = Number(BigInt(fees.wethFeesRaw)) / 1e18;
+  return tokenFees * tokenPriceUsd + wethFees * ethPriceUsd;
+}
+
+// Incremental + batched refresh. First run bootstraps each pool's cumulative
+// fees via a one-time targeted scan; every run after that only scans new blocks
+// (one batched pass) and folds the delta into the cached cumulative — a few
+// eth_getLogs per run instead of re-scanning all history for every token.
 export async function refreshDopplerFeeRevenue() {
   const tokens = await db
     .select({
@@ -415,54 +495,85 @@ export async function refreshDopplerFeeRevenue() {
       poolId: deployedTokens.poolId,
       blockNumber: deployedTokens.blockNumber,
       cachedPriceUsd: deployedTokens.cachedPriceUsd,
+      fees0: deployedTokens.dopplerCollectedFees0Raw,
+      fees1: deployedTokens.dopplerCollectedFees1Raw,
+      count: deployedTokens.dopplerCollectCount,
     })
     .from(deployedTokens)
     .where(isNotNull(deployedTokens.poolId));
 
   const ethPriceUsd = await getEthPriceUsdForRefresh();
   const fetchedAt = new Date();
+  const client = createPublicClient({
+    chain: base,
+    transport: http(getRpcUrl(), { timeout: 20_000 }),
+  });
+  const latest = await client.getBlockNumber();
+  const cursor = await getScanCursor();
+
+  // ── Bootstrap (first run only): targeted per-token full scan, once. ────────
+  if (cursor === null) {
+    let updated = 0;
+    for (const token of tokens) {
+      const collected = await getCollectedPoolFees({
+        poolId: token.poolId,
+        fromBlock: token.blockNumber ?? null,
+      });
+      const revenueUsd = revenueUsdFor(token, collected.collectedFees0Raw, collected.collectedFees1Raw, ethPriceUsd);
+      await db
+        .update(deployedTokens)
+        .set({
+          dopplerCollectedFees0Raw: collected.collectedFees0Raw,
+          dopplerCollectedFees1Raw: collected.collectedFees1Raw,
+          dopplerCollectedRevenueUsd: revenueUsd > 0 ? revenueUsd.toString() : null,
+          dopplerCollectCount: collected.collectCount,
+          dopplerLastCollectedAt: collected.lastCollectAt,
+          dopplerFeeLastFetchedAt: fetchedAt,
+        })
+        .where(eq(deployedTokens.id, token.id));
+      if (collected.collectCount > 0) updated++;
+    }
+    await setScanCursor(latest);
+    return { mode: "bootstrap", updated, totalTokens: tokens.length, source: "chain-logs" };
+  }
+
+  // ── Incremental: one batched pass over new blocks, fold deltas in. ─────────
+  const poolIds = new Set(tokens.filter((t) => t.poolId).map((t) => t.poolId!.toLowerCase()));
+  const from = cursor + BigInt(1);
+  const byPool = latest >= from
+    ? await collectFeesByPool(poolIds, from, latest)
+    : new Map<string, { f0: bigint; f1: bigint; n: number }>();
+
+  // Single pass over all tokens: add any new fees to the cumulative, and
+  // recompute USD (no RPC) so revenue tracks the latest price either way.
   let updated = 0;
-  let zeroed = 0;
-
   for (const token of tokens) {
-    const collected = await getCollectedPoolFees({
-      poolId: token.poolId,
-      fromBlock: token.blockNumber ?? null,
-    });
-
-    const fees = mapPoolFeesToTokenSides({
-      tokenAddress: token.tokenAddress,
-      pairedToken: token.pairedToken,
-      fees0Raw: collected.collectedFees0Raw,
-      fees1Raw: collected.collectedFees1Raw,
-    });
-
-    const tokenPriceUsd = Number(token.cachedPriceUsd || "0");
-    const tokenFees = Number(BigInt(fees.tokenFeesRaw)) / 1e18;
-    const wethFees = Number(BigInt(fees.wethFeesRaw)) / 1e18;
-    const revenueUsd = tokenFees * tokenPriceUsd + wethFees * ethPriceUsd;
-
+    const delta = token.poolId ? byPool.get(token.poolId.toLowerCase()) : undefined;
+    const newF0 = (BigInt(token.fees0 || "0") + (delta?.f0 ?? BigInt(0))).toString();
+    const newF1 = (BigInt(token.fees1 || "0") + (delta?.f1 ?? BigInt(0))).toString();
+    if (newF0 === "0" && newF1 === "0") continue; // nothing collected ever
+    const revenueUsd = revenueUsdFor(token, newF0, newF1, ethPriceUsd);
     await db
       .update(deployedTokens)
       .set({
-        dopplerCollectedFees0Raw: collected.collectedFees0Raw,
-        dopplerCollectedFees1Raw: collected.collectedFees1Raw,
+        dopplerCollectedFees0Raw: newF0,
+        dopplerCollectedFees1Raw: newF1,
         dopplerCollectedRevenueUsd: revenueUsd > 0 ? revenueUsd.toString() : null,
-        dopplerCollectCount: collected.collectCount,
-        dopplerLastCollectedAt: collected.lastCollectAt,
+        dopplerCollectCount: (token.count || 0) + (delta?.n ?? 0),
+        ...(delta ? { dopplerLastCollectedAt: fetchedAt } : {}),
         dopplerFeeLastFetchedAt: fetchedAt,
       })
       .where(eq(deployedTokens.id, token.id));
-
-    if (collected.collectCount > 0) updated++;
-    else zeroed++;
+    if (delta) updated++;
   }
 
+  await setScanCursor(latest);
   return {
+    mode: "incremental",
     updated,
-    zeroed,
-    totalTokens: tokens.length,
-    source: "chain-logs",
+    scannedFrom: from.toString(),
+    scannedTo: latest.toString(),
+    source: "chain-logs-incremental",
   };
 }
 
