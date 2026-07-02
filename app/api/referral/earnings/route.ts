@@ -21,17 +21,17 @@ export async function GET(request: NextRequest) {
         name: deployedTokens.name,
         symbol: deployedTokens.symbol,
         imageUrl: deployedTokens.imageUrl,
-        duneRevenueCached: deployedTokens.duneRevenueCached,
+        dopplerCollectedRevenueUsd: deployedTokens.dopplerCollectedRevenueUsd,
       })
       .from(deployedTokens)
       .where(eq(deployedTokens.referrerWallet, walletAddress));
 
     let totalEarnings = 0;
     const tokens = referredTokens.map((token) => {
-      const duneRevenue = token.duneRevenueCached
-        ? parseFloat(token.duneRevenueCached)
+      const revenue = token.dopplerCollectedRevenueUsd
+        ? parseFloat(token.dopplerCollectedRevenueUsd)
         : 0;
-      const referralEarning = duneRevenue * 0.10;
+      const referralEarning = revenue * 0.10;
       totalEarnings += referralEarning;
 
       return {
@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
         name: token.name,
         symbol: token.symbol,
         imageUrl: token.imageUrl,
-        duneRevenue,
+        revenue,
         referralEarning,
       };
     });

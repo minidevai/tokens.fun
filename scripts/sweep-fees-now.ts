@@ -2,7 +2,7 @@
  * Sweep Fees Now
  *
  * Swaps every launched token sitting in the buyback wallet (0x6DCe) to WETH and
- * forwards all WETH to MINI_BUYBACK_SPLITS_ADDRESS. Full reconcile (no candidate
+ * forwards all WETH to MINI_BUYBACK_DESTINATION. Full reconcile (no candidate
  * restriction). Keeps the treasury ETH above the $ gas floor.
  *
  * Run with: npx tsx scripts/sweep-fees-now.ts

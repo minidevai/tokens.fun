@@ -7,10 +7,6 @@ import { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
 import { deployedTokens, tokenApps, users, agents } from "@/db/schema";
 import { desc, eq, and, or, isNull, inArray, sql } from "drizzle-orm";
-import {
-  getRevenueByWallet,
-  getTotalPlatformRevenue,
-} from "@/lib/dune-revenue";
 import CountdownOverlay from "@/components/home/CountdownOverlay";
 import { getSocialProfileByIds } from "@/lib/social-profile";
 import LeaderboardClient from "@/components/home/LeaderboardClient";
@@ -26,6 +22,26 @@ const formatMoney = (n: number) => {
   if (n > 0) return `$${n.toFixed(2)}`;
   return "$0";
 };
+
+// MINI is the platform's own token; excluded from platform-wide aggregates.
+const MINI_ADDRESS_LC = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
+
+// Platform revenue = sum of every launched token's Doppler-collected swap-fee
+// revenue (USD), excluding MINI. Replaces the removed Dune aggregate; MINI's
+// card shows this platform total instead of its own per-row value.
+async function getPlatformRevenueUsd(): Promise<number> {
+  try {
+    const rows = await db
+      .select({
+        total: sql<string>`COALESCE(SUM(CASE WHEN LOWER(${deployedTokens.tokenAddress}) <> ${MINI_ADDRESS_LC} THEN ${deployedTokens.dopplerCollectedRevenueUsd}::numeric ELSE 0 END), 0)`,
+      })
+      .from(deployedTokens);
+    return Number(rows[0]?.total || 0);
+  } catch (err) {
+    console.error("[Home] Failed to compute platform revenue:", err);
+    return 0;
+  }
+}
 
 // Fetch tokens deployed by us from our database — uses cached market data (no DexScreener calls)
 async function getOurTokens(
@@ -74,14 +90,7 @@ async function getOurTokens(
         const mcap = parseFloat(row.token.cachedMarketCap || "0");
         const vol = parseFloat(row.token.cachedVolume24h || "0");
         const change = parseFloat(row.token.cachedPriceChange24h || "0");
-        const liveRevenue = row.token.tokenAdmin
-          ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0)
-          : 0;
-        const revenue =
-          liveRevenue ||
-          (row.token.duneRevenueCached
-            ? parseFloat(row.token.duneRevenueCached)
-            : 0);
+        const revenue = parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
 
         // Prefer freshly-resolved Privy avatar/handle; fall back to stored.
         const creatorAvatar =
@@ -182,7 +191,6 @@ function toLeaderboard(cards: CardData[]): Leaderboard[] {
 // ---------------------------------------------------------------------------
 async function getLeaderboardTokens(
   limit: number = 100,
-  revenueMap?: Map<string, number>,
   sortBy: "volume" | "marketCap" | "revenue" = "volume",
 ): Promise<Leaderboard[]> {
   try {
@@ -190,7 +198,7 @@ async function getLeaderboardTokens(
       sortBy === "marketCap"
         ? desc(sql`COALESCE(${deployedTokens.cachedMarketCap}::numeric, 0)`)
         : sortBy === "revenue"
-          ? desc(sql`COALESCE(${deployedTokens.duneRevenueCached}::numeric, 0)`)
+          ? desc(sql`COALESCE(${deployedTokens.dopplerCollectedRevenueUsd}::numeric, 0)`)
           : desc(sql`COALESCE(${deployedTokens.cachedVolume24h}::numeric, 0)`);
 
     const rows = await db
@@ -281,14 +289,9 @@ async function getLeaderboardTokens(
         const mcap = parseFloat(row.token.cachedMarketCap || "0");
         const vol = parseFloat(row.token.cachedVolume24h || "0");
         const change = parseFloat(row.token.cachedPriceChange24h || "0");
-        const miniAddress = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
-        const isMini = row.token.tokenAddress.toLowerCase() === miniAddress;
-        const liveRev = row.token.tokenAdmin
-          ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0)
-          : 0;
-        const revenue = isMini
-          ? liveRev || parseFloat(row.token.duneRevenueCached || "0")
-          : parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
+        // Per-token revenue is Doppler-collected fee revenue. MINI's row gets
+        // overridden to the platform total in applyMiniOverride() below.
+        const revenue = parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
 
         // Prefer freshly-resolved Privy avatar; fall back to stored user row.
         const avatar =
@@ -393,19 +396,12 @@ async function getLeaderboardTokens(
 export default async function Home() {
   const miniAddress = "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07";
 
-  let revenueMap: Map<string, number> | undefined;
-  try {
-    revenueMap = await getRevenueByWallet();
-  } catch (err) {
-    console.error("[Home] Failed to fetch Dune revenue map:", err);
-  }
-
   const [rowsByVolume, rowsByMarketCap, rowsByRevenue, totalPlatformRevenue] =
     await Promise.all([
-      getLeaderboardTokens(100, revenueMap, "volume"),
-      getLeaderboardTokens(100, revenueMap, "marketCap"),
-      getLeaderboardTokens(100, revenueMap, "revenue"),
-      getTotalPlatformRevenue(),
+      getLeaderboardTokens(100, "volume"),
+      getLeaderboardTokens(100, "marketCap"),
+      getLeaderboardTokens(100, "revenue"),
+      getPlatformRevenueUsd(),
     ]);
 
   // Post-fan-out: Leaderboard.id is the APP id (uuid), not the token
@@ -505,9 +501,6 @@ export default async function Home() {
       const mcap = parseFloat(row.token.cachedMarketCap || "0");
       const vol = parseFloat(row.token.cachedVolume24h || "0");
       const change = parseFloat(row.token.cachedPriceChange24h || "0");
-      const liveRevenue = row.token.tokenAdmin
-        ? (revenueMap?.get(row.token.tokenAdmin.toLowerCase()) ?? 0)
-        : 0;
       const isMini =
         row.token.tokenAddress.toLowerCase() === miniAddress.toLowerCase();
       // MINI is curated: its card description must match the /app/[appId]
@@ -515,8 +508,7 @@ export default async function Home() {
       // token/app description with this fixed copy.
       const miniDescription =
         "Tokenize your AI agent. It builds apps, earns onchain, and buys back your token, automatically.";
-      const rawRevenue =
-        liveRevenue || parseFloat(row.token.duneRevenueCached || "0");
+      const rawRevenue = parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
       const revenue =
         isMini && totalPlatformRevenue > 0 ? totalPlatformRevenue : rawRevenue;
 

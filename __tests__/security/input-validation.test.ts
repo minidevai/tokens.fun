@@ -68,8 +68,6 @@ describe("Security: Timing-safe secret comparisons", () => {
 
   const cronRoutes = [
     { file: "buyback/route.ts", label: "buyback" },
-    { file: "dune/route.ts", label: "dune POST" },
-    { file: "dune-revenue/route.ts", label: "dune-revenue POST" },
   ];
 
   for (const { file, label } of cronRoutes) {
@@ -191,19 +189,6 @@ describe("Security: Cron endpoints fail-closed (updated pattern)", () => {
     expect(route).not.toMatch(/if\s*\(\s*cronSecret\s*&&/);
   });
 
-  it("dune POST auth block should fail closed when CRON_SECRET env var is missing", () => {
-    const route = readRoute("dune/route.ts");
-    expect(route).not.toBeNull();
-    expect(route).toContain("!cronSecret");
-    expect(route).not.toMatch(/if\s*\(\s*cronSecret\s*&&/);
-  });
-
-  it("dune-revenue POST auth block should fail closed when CRON_SECRET env var is missing", () => {
-    const route = readRoute("dune-revenue/route.ts");
-    expect(route).not.toBeNull();
-    expect(route).toContain("!cronSecret");
-    expect(route).not.toMatch(/if\s*\(\s*cronSecret\s*&&/);
-  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

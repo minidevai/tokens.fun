@@ -5,11 +5,7 @@ import { deployedTokens } from "@/db/schema";
 import { BUYBACK_CONFIG } from "../config/buybackConfig";
 import { getEthPriceUsd } from "./buybackService";
 
-// Sweep service: takes the LP fees that land in the shared buyback wallet
-// (0x6DCe) — a mix of WETH + every launched token — swaps each token to WETH,
-// and forwards all WETH to an env-configured 0xSplits contract where the MINI
-// buyback (configured in earnkit) consumes it. Runs server-side as the buyback
-// wallet. Treasury ETH is kept above a USD gas floor (auto-unwrapped from WETH).
+
 
 // ---- Base mainnet constants (proven in app/lib/uniswap/baseSwap.ts) ----
 const WETH = "0x4200000000000000000000000000000000000006";
@@ -21,9 +17,10 @@ const DEFAULT_TICK_SPACING = 200;
 const DYNAMIC_FEE_SLIPPAGE_BPS = 1000; // 10% — dynamic-fee pools
 
 // ---- Tunables (env-overridable) ----
-const SPLITS_ADDRESS = process.env.MINI_BUYBACK_SPLITS_ADDRESS;
-const MIN_GAS_USD = Number(process.env.FEE_SWEEP_MIN_GAS_USD) || 2; // never spend below this
-const GAS_TOPUP_TARGET_USD = Number(process.env.FEE_SWEEP_GAS_TOPUP_USD) || 5;
+// Destination for swept WETH — the earnkit Turnkey buyback wallet.
+const BUYBACK_DESTINATION = process.env.MINI_BUYBACK_DESTINATION;
+const MIN_GAS_USD = Number(process.env.FEE_SWEEP_MIN_GAS_USD) || 0.5; // never spend below this
+const GAS_TOPUP_TARGET_USD = Number(process.env.FEE_SWEEP_GAS_TOPUP_USD) || 1;
 const MIN_TOKEN_USD = Number(process.env.FEE_SWEEP_MIN_TOKEN_USD) || 1; // per-token dust floor
 const MAX_SWAPS_PER_RUN = Number(process.env.FEE_SWEEP_MAX_SWAPS) || 25;
 const DEFAULT_TIME_BUDGET_MS = Number(process.env.FEE_SWEEP_TIME_BUDGET_MS) || 45_000;
@@ -333,8 +330,8 @@ export async function sweepFeesToSplits(opts?: {
   if (!BUYBACK_CONFIG.buybackPrivateKey) {
     return { success: false, error: "BUYBACK_WALLET_PRIVATE_KEY not configured" };
   }
-  if (!SPLITS_ADDRESS || !ethers.utils.isAddress(SPLITS_ADDRESS)) {
-    return { success: false, error: "MINI_BUYBACK_SPLITS_ADDRESS not configured or invalid" };
+  if (!BUYBACK_DESTINATION || !ethers.utils.isAddress(BUYBACK_DESTINATION)) {
+    return { success: false, error: "MINI_BUYBACK_DESTINATION not configured or invalid" };
   }
 
   const start = Date.now();
@@ -408,13 +405,13 @@ export async function sweepFeesToSplits(opts?: {
     }
   }
 
-  // Forward all WETH to the Splits contract (keep gas reserve intact).
+  // Forward all WETH to the buyback destination (keep gas reserve intact).
   await ensureGasReserve(signer, ethPriceUsd);
   let forward: { transferred: string; txHash: string | null } = { transferred: "0", txHash: null };
   try {
-    forward = await transferAllWeth(signer, SPLITS_ADDRESS);
+    forward = await transferAllWeth(signer, BUYBACK_DESTINATION);
     if (forward.txHash) {
-      console.log(`[FeeSweep] Forwarded ${forward.transferred} WETH -> Splits ${SPLITS_ADDRESS} (${forward.txHash})`);
+      console.log(`[FeeSweep] Forwarded ${forward.transferred} WETH -> ${BUYBACK_DESTINATION} (${forward.txHash})`);
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

@@ -1,15 +1,91 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { withDbRetry } from "@/lib/db-retry";
+
+// MINI is excluded from the platform aggregates (it's the platform's own token).
+const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
+
+// Upsert today's platform aggregates into the dashboard's daily-snapshot table
+// so the dashboard's window filter (7d/30d/all) has gap-free daily history
+// without a separate cron. Runs off the back of the every-10-min market refresh.
+// Only the platform columns are written here; the dashboard fills mini_* itself.
+async function recordDailySnapshot(): Promise<void> {
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS dashboard_daily_snapshots (
+      day date PRIMARY KEY,
+      market_cap double precision, volume24h double precision, liquidity double precision,
+      mini_price double precision, mini_market_cap double precision, mini_volume double precision,
+      mini_fees_usd double precision, launched_fees_usd double precision,
+      updated_at timestamptz NOT NULL DEFAULT now()
+    )`);
+  await db.execute(sql`
+    INSERT INTO dashboard_daily_snapshots (day, market_cap, volume24h, liquidity, launched_fees_usd, updated_at)
+    SELECT CURRENT_DATE,
+      COALESCE(SUM(CASE WHEN lower(token_address) <> ${MINI_TOKEN_ADDRESS} THEN CAST(NULLIF(cached_market_cap, '') AS numeric) END), 0),
+      COALESCE(SUM(CASE WHEN lower(token_address) <> ${MINI_TOKEN_ADDRESS} THEN CAST(NULLIF(cached_volume_24h, '') AS numeric) END), 0),
+      COALESCE(SUM(CASE WHEN lower(token_address) <> ${MINI_TOKEN_ADDRESS} THEN CAST(NULLIF(cached_liquidity_usd, '') AS numeric) END), 0),
+      COALESCE(SUM(CASE WHEN lower(token_address) <> ${MINI_TOKEN_ADDRESS} THEN CAST(NULLIF(doppler_collected_revenue_usd, '') AS numeric) END), 0),
+      now()
+    FROM deployed_tokens
+    ON CONFLICT (day) DO UPDATE SET
+      market_cap = EXCLUDED.market_cap, volume24h = EXCLUDED.volume24h,
+      liquidity = EXCLUDED.liquidity, launched_fees_usd = EXCLUDED.launched_fees_usd,
+      updated_at = now()`);
+}
 
 /**
  * GET /api/cron/refresh-market-data
- * Batch-fetches market data from DexScreener for all active tokens
- * and caches it in the DB for fast leaderboard sorting.
+ * Batch-fetches market data from DexScreener (with a GeckoTerminal fallback) for
+ * all active tokens and caches it in the DB for fast leaderboard sorting and the
+ * dashboard's platform-volume aggregate.
  * Protected by CRON_SECRET.
+ *
+ * Reliability: DexScreener does not index every Base token, and when it returns
+ * no pair for a token we must NOT overwrite the last-good cached values with 0
+ * (that zeroed out the platform volume total). We fall back to GeckoTerminal and
+ * skip the write entirely when neither provider knows the token.
  */
+
+type LiveMkt = {
+  price: number;
+  marketCap: number;
+  volume24h: number;
+  priceChange24h: number | null;
+  liquidityUsd: number | null;
+};
+
+// GeckoTerminal multi endpoint (30 addresses/call) — fallback source for tokens
+// DexScreener doesn't return. Only price/marketCap/volume are available here.
+async function fetchGeckoTerminal(
+  addresses: string[],
+): Promise<Map<string, LiveMkt>> {
+  const map = new Map<string, LiveMkt>();
+  try {
+    const res = await fetch(
+      `https://api.geckoterminal.com/api/v2/networks/base/tokens/multi/${addresses.join(",")}`,
+      { cache: "no-store", signal: AbortSignal.timeout(15_000) },
+    );
+    if (!res.ok) return map;
+    const arr = (await res.json())?.data ?? [];
+    for (const t of arr) {
+      const a = t?.attributes;
+      const addr = a?.address?.toLowerCase();
+      if (!addr) continue;
+      map.set(addr, {
+        price: Number(a.price_usd) || 0,
+        marketCap: Number(a.market_cap_usd ?? a.fdv_usd) || 0,
+        volume24h: Number(a.volume_usd?.h24) || 0,
+        priceChange24h: null,
+        liquidityUsd: null,
+      });
+    }
+  } catch {
+    // GeckoTerminal unavailable — callers fall back to skipping the write.
+  }
+  return map;
+}
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   const auth = request.headers.get("authorization");
@@ -80,20 +156,46 @@ export async function GET(request: NextRequest) {
           }
         }
 
+        // Tokens DexScreener didn't return a Base pair for — try GeckoTerminal
+        // rather than zeroing out their last-good cached values.
+        const missing = batch
+          .filter((t) => !pairMap.has(t.tokenAddress.toLowerCase()))
+          .map((t) => t.tokenAddress);
+        const gtMap =
+          missing.length > 0 ? await fetchGeckoTerminal(missing) : new Map();
+
         // Update each token in this batch
         for (const token of batch) {
-          const pair = pairMap.get(token.tokenAddress.toLowerCase());
+          const addr = token.tokenAddress.toLowerCase();
+          const pair = pairMap.get(addr);
+          const gt = gtMap.get(addr);
+
+          // Neither provider knows this token — preserve the last-good cached
+          // values instead of clobbering them with zeros.
+          if (!pair && !gt) continue;
+
+          const set = pair
+            ? {
+                cachedPriceUsd: pair.priceUsd || "0",
+                cachedMarketCap: String(pair.marketCap || 0),
+                cachedVolume24h: String(pair.volume?.h24 || 0),
+                cachedPriceChange24h: String(pair.priceChange?.h24 || 0),
+                cachedLiquidityUsd: String(pair.liquidity?.usd || 0),
+                marketDataUpdatedAt: new Date(),
+              }
+            : {
+                // GeckoTerminal fallback: price/mcap/volume only. Leave
+                // priceChange/liquidity untouched (no reliable source here).
+                cachedPriceUsd: String(gt.price || 0),
+                cachedMarketCap: String(gt.marketCap || 0),
+                cachedVolume24h: String(gt.volume24h || 0),
+                marketDataUpdatedAt: new Date(),
+              };
+
           await withDbRetry(() =>
             db
               .update(deployedTokens)
-              .set({
-                cachedPriceUsd: pair?.priceUsd || "0",
-                cachedMarketCap: String(pair?.marketCap || 0),
-                cachedVolume24h: String(pair?.volume?.h24 || 0),
-                cachedPriceChange24h: String(pair?.priceChange?.h24 || 0),
-                cachedLiquidityUsd: String(pair?.liquidity?.usd || 0),
-                marketDataUpdatedAt: new Date(),
-              })
+              .set(set)
               .where(eq(deployedTokens.id, token.id)),
           );
           updated++;
@@ -106,6 +208,14 @@ export async function GET(request: NextRequest) {
       if (i + batchSize < tokens.length) {
         await new Promise((r) => setTimeout(r, 500));
       }
+    }
+
+    // Snapshot the platform aggregates for today (gap-free window history).
+    // Never let a snapshot failure fail the market refresh itself.
+    try {
+      await withDbRetry(() => recordDailySnapshot());
+    } catch (err) {
+      console.error("[RefreshMarketData] Daily snapshot failed:", err);
     }
 
     console.log(`[RefreshMarketData] Done: ${updated}/${tokens.length} updated`);

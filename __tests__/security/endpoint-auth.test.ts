@@ -81,10 +81,7 @@ describe("Security: Endpoints require Privy auth", () => {
 
 describe("Security: Cron endpoints fail closed", () => {
   const cronFiles = [
-    "cron/refresh-dune/route.ts",
     "cron/refresh-market-data/route.ts",
-    "dune/route.ts",
-    "dune-revenue/route.ts",
   ];
 
   for (const file of cronFiles) {
@@ -147,23 +144,6 @@ describe("Security: Internal/admin endpoints require auth", () => {
     expect(route).toContain("!deployApiKey");
   });
 
-  it("dune GET should NOT require authentication (public cache read)", () => {
-    const route = readRoute("dune/route.ts");
-    expect(route).not.toBeNull();
-    // The GET handler reads cached data — no auth needed
-    // The POST handler IS protected — verify GET does not contain 401 auth logic
-    const getBlock = route!.split("export async function POST")[0];
-    expect(getBlock).not.toContain("Unauthorized");
-  });
-
-  it("dune POST (refresh) must require CRON_SECRET", () => {
-    const route = readRoute("dune/route.ts");
-    expect(route).not.toBeNull();
-    expect(route).toContain("CRON_SECRET");
-    // POST block must contain 401
-    const postBlock = route!.split("export async function POST")[1] || "";
-    expect(postBlock).toContain("401");
-  });
 });
 
 describe("Security: Social account impersonation prevention", () => {

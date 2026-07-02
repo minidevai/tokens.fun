@@ -15,7 +15,6 @@
     "test:watch": "vitest",
     "test:buyback": "npx tsx scripts/test-buyback.ts",
     "test:buyback:interactive": "npx tsx scripts/test-buyback-interactive.ts",
-    "cron:refresh-dune": "npx tsx scripts/refresh-dune.ts",
     "cron:refresh-revenue": "npx tsx scripts/refresh-revenue.ts"
   },
   "dependencies": {

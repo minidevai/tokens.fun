@@ -26,28 +26,24 @@ export function getCachedMarketSnapshot(
 }
 
 export function getCachedRevenueUsd(token: typeof deployedTokens.$inferSelect) {
-  return (
-    Number(
-      token.dopplerCollectedRevenueUsd || token.duneRevenueCached || "0",
-    ) || 0
-  );
+  return Number(token.dopplerCollectedRevenueUsd || "0") || 0;
 }
 
 // MINI token is the platform's own coin — its displayed revenue should be
-// the total across all tokens launched on tokens.fun (computed upstream via
-// Dune query 6817924), not the per-wallet revenue cached on the row. The
-// homepage Featured section already overrides this way; use this helper so
-// the coin page, /app/[appId], and anywhere else rendering MINI's revenue
-// stay consistent instead of silently showing $0.
+// the total across all tokens launched on tokens.fun (sum of each token's
+// Doppler-collected fee revenue), not the per-row revenue cached on the MINI
+// row. The homepage Featured section already overrides this way; use this
+// helper so the coin page, /app/[appId], and anywhere else rendering MINI's
+// revenue stay consistent instead of silently showing $0.
 const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
 
 /**
- * Resolve the revenue value to display for a token. Falls back to the
- * cached per-row value for every token except MINI, where we substitute
- * the total platform revenue (aggregate from Dune).
+ * Resolve the revenue value to display for a token. Returns the cached
+ * per-row Doppler revenue for every token except MINI, where we substitute
+ * the platform total (sum of all non-MINI tokens' Doppler revenue).
  *
- * Async because fetching the platform total hits Dune. Dune fetch failures
- * are swallowed and we fall back to the cached value.
+ * Async because the MINI branch runs an aggregate query. Failures fall back
+ * to the cached value.
  */
 export async function resolveDisplayRevenueUsd(
   token: typeof deployedTokens.$inferSelect,
@@ -57,10 +53,12 @@ export async function resolveDisplayRevenueUsd(
     return cached;
   }
   try {
-    // Dynamic import so non-MINI pages aren't importing the Dune module
-    // just to read the cached value.
-    const { getTotalPlatformRevenue } = await import("@/lib/dune-revenue");
-    const platform = await getTotalPlatformRevenue();
+    const rows = await db
+      .select({
+        total: sql<string>`COALESCE(SUM(CASE WHEN LOWER(${deployedTokens.tokenAddress}) <> ${MINI_TOKEN_ADDRESS} THEN ${deployedTokens.dopplerCollectedRevenueUsd}::numeric ELSE 0 END), 0)`,
+      })
+      .from(deployedTokens);
+    const platform = Number(rows[0]?.total || 0);
     return platform > 0 ? platform : cached;
   } catch {
     return cached;

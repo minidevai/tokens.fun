@@ -71,11 +71,8 @@ export async function GET(request: NextRequest) {
         minidevIdeaId: token.minidevIdeaId,
         minidevBuildStatus: token.minidevBuildStatus,
         minidevPreviewUrl: token.minidevPreviewUrl,
-        // Token source & Dune revenue
+        // Token source
         tokenSource: token.tokenSource,
-        duneQueryIds: token.duneQueryIds,
-        duneRevenueColumn: token.duneRevenueColumn,
-        duneRevenueCached: token.duneRevenueCached,
       },
     });
   } catch (error) {

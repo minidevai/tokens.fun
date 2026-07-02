@@ -137,7 +137,7 @@ async function main() {
     console.log(`  collectable fees0 (${poolKey.currency0}): ${formatEther(fees0)}`);
     console.log(`  collectable fees1 (${poolKey.currency1}): ${formatEther(fees1)}`);
 
-    if (fees0 === 0n && fees1 === 0n) {
+    if (fees0 === BigInt(0) && fees1 === BigInt(0)) {
       console.log("\nNothing collectable right now — no LP fees have accrued since the last collect.");
       return;
     }
@@ -165,7 +165,7 @@ async function main() {
   });
   console.log(`\nRehype hook path. initializer: ${rehypeInit}`);
   console.log(`  balanceDelta: ${(sim.result as bigint).toString()}`);
-  if ((sim.result as bigint) === 0n) {
+  if ((sim.result as bigint) === BigInt(0)) {
     console.log("\nNothing collectable right now via rehype either.");
     return;
   }

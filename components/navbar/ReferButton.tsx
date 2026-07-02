@@ -29,7 +29,7 @@ export function ReferButton() {
       name: string;
       symbol: string;
       imageUrl: string | null;
-      duneRevenue: number;
+      revenue: number;
       referralEarning: number;
     }>;
   } | null>(null);
