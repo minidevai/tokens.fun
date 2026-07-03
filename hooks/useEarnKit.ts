@@ -58,9 +58,10 @@ export type UseEarnKitResult = {
 };
 
 export function useEarnKit(): UseEarnKitResult {
-  const { ready, authenticated } = usePrivy();
+  const { ready, authenticated, user } = usePrivy();
   const { wallets } = useWallets();
-  const walletAddress = wallets[0]?.address;
+
+  const walletAddress = wallets[0]?.address ?? user?.wallet?.address;
 
   const earnKit = useMemo(() => getEarnKit(), []);
 
