@@ -540,7 +540,7 @@ export default function BalanceChip() {
           strokeWidth={2.2}
         />
         <span className="font-medium">
-          {earnKitAddress ? compactDisplay : "Credits"}
+          {earnKitAddress ? compactDisplay : "Connect wallet"}
         </span>
       </button>
 
