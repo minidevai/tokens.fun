@@ -173,7 +173,13 @@ export default function BalanceChip() {
 
   const { ready, authenticated } = usePrivy();
   const { wallets } = useWallets();
-  const walletAddress = wallets[0]?.address;
+  // Single source of truth for the credits UI: the wallet resolved by
+  // useEarnKit (the connected wallet). Display and top-up gating both key off
+  // this so the chip and the dropdown can never disagree — on disconnect it
+  // goes undefined and every branch falls back to the "Connect wallet" state.
+  // The live connector object (`wallets[0]`) is still used directly for
+  // signing, guarded so we never sign from a wallet that isn't connected.
+  const walletAddress = earnKitAddress;
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -288,7 +294,7 @@ export default function BalanceChip() {
       address: tokenAddress as `0x${string}`,
       abi: parseAbi(["function balanceOf(address) view returns (uint256)"]),
       functionName: "balanceOf",
-      args: [walletAddress as `0x${string}`],
+      args: [wallet.address as `0x${string}`],
     });
     const requiredAmount = BigInt(atomicAmount);
     if (bal < requiredAmount) {
@@ -314,7 +320,7 @@ export default function BalanceChip() {
       method: "eth_sendTransaction",
       params: [
         {
-          from: walletAddress as `0x${string}`,
+          from: wallet.address as `0x${string}`,
           to: tokenAddress as `0x${string}`,
           data,
         },
@@ -335,10 +341,18 @@ export default function BalanceChip() {
     )
       return;
 
+    const wallet = wallets[0];
+    // walletAddress may be known from the persisted session while the live
+    // connector hasn't reattached yet. Signing needs the live wallet, so bail
+    // with a clear prompt rather than throwing on an undefined connector.
+    if (!wallet) {
+      toast.error("Reconnect your wallet to top up");
+      return;
+    }
+
     setProcessingOption(option.label);
     const isToken = selectedPayment !== "eth";
     const tokenInfo = isToken ? TOKEN_INFO[selectedPayment] : null;
-    const wallet = wallets[0];
 
     // Splits-mode agents with a server-issued packageId use the new
     // payment-intents flow. Escrow-mode and hardcoded-fallback options
