@@ -1,0 +1,17 @@
+[build]
+builder = "NIXPACKS"
+buildCommand = "npm install --include=dev --legacy-peer-deps"
+
+[deploy]
+startCommand = "npm run cron:fee-pipeline"
+
+# ─── MINI Fee Pipeline Cron (single service) ──────────────────────────────────
+# In Railway: add ONE Cron service using this config to drive the whole fee flow.
+# Command : npm run cron:fee-pipeline
+# Schedule: 0 */4 * * *   (every 4 hours)
+# Effect  : (1) collect-fees — distributes each active token's LP-fee share to the
+#           buyback wallet + sweeps those tokens to WETH, then
+#           (2) sweep-fees — full reconcile: all held tokens -> WETH -> MINI_BUYBACK_DESTINATION.
+# Env vars required: APP_URL (deployed app base URL), CRON_SECRET
+#
+# The WETH -> MINI -> burn step stays separate (Vercel Cron /api/buyback @ 0 14 * * *).

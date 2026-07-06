@@ -58,33 +58,69 @@ COLLECT_TIME_BUDGET_MS=25000  COLLECT_MAX_PER_RUN=40
 
 One-time: seed `0x6DCe` with ~\$1–2 of ETH for gas. After that it self-tops-up from WETH. Keep `TOKENS_GAS_WALLET` funded too.
 
-## Railway cron setup
+## Railway cron setup (single cron)
 
 The cron endpoints are HTTP routes on the tokens.fun deployment, guarded by
-`Authorization: Bearer $CRON_SECRET`. Railway invokes them on a schedule.
+`Authorization: Bearer $CRON_SECRET`. One Railway Cron service drives the whole
+fee flow by running `npm run cron:fee-pipeline`, which triggers the two routes in
+order via `scripts/run-fee-pipeline.ts` — no on-chain logic is duplicated, it
+just reuses the deployed, tested routes.
 
-Create two Railway **Cron** services (Settings → Cron Schedule), each running a
-one-shot command that curls the endpoint:
+| Piece | Value |
+|---|---|
+| Railway config | `railway.fee-pipeline-cron.toml` |
+| Command | `npm run cron:fee-pipeline` |
+| Schedule | `0 */4 * * *` (every 4h) |
+| Env vars | `APP_URL` (deployed base URL), `CRON_SECRET` |
 
-**collect-fees — every 4 hours** (`0 */4 * * *`):
+### How the pipeline works
+
+`run-fee-pipeline.ts` makes two authenticated GETs, in sequence, awaiting each:
+
+1. **`/api/cron/collect-fees`** — `collectFees()` distributes each active token's
+   LP-fee share (TOKEN + WETH) to the buyback wallet `0x6DCe`, then sweeps the
+   tokens it just collected to WETH. Internally pre-filtered + time/count-bounded,
+   so it never blows the serverless budget; leftovers roll to the next run.
+2. **`/api/cron/sweep-fees`** — full reconcile: swaps **every** token held by the
+   buyback wallet to WETH (keeping native ETH ≥ the gas floor) and forwards all
+   WETH to `MINI_BUYBACK_DESTINATION`.
+
+Step 2 runs even if step 1 fails — the reconcile is independent and still useful.
+The script exits non-zero if **either** step returned a non-2xx, so a bad run
+shows up red in Railway logs (and its alerts).
+
+Step 1 already sweeps what it just collected; step 2 is the safety net that also
+catches dust and anything a prior time-budgeted run deferred. Both on the same 4h
+cadence costs only a few extra no-op swaps — cheap, and keeps everything in one
+service.
+
+### Steps
+
+1. **New service → Empty Service** in the tokens.fun Railway project (or *New →
+   GitHub Repo* pointing at this repo).
+2. **Settings → Config-as-code path**: `railway.fee-pipeline-cron.toml`. This
+   pulls in the build + `startCommand`.
+3. **Settings → Cron Schedule**: `0 */4 * * *`. Railway reads the schedule from
+   this field, not the toml (the toml comment only documents intent).
+4. **Variables**: add
+   - `APP_URL` = deployed app base URL, e.g. `https://tokens.fun`
+   - `CRON_SECRET` = same value as the tokens.fun deployment
+5. **Deploy.** The cron service starts on schedule, runs the pipeline to
+   completion (exit 0 = success), then sleeps until the next tick.
+
+Test locally before deploying:
 ```bash
-curl -fsS -X GET https://tokens.fun/api/cron/collect-fees \
-  -H "Authorization: Bearer $CRON_SECRET"
+APP_URL=https://tokens.fun CRON_SECRET=… npm run cron:fee-pipeline
 ```
 
-**sweep-fees (full reconcile) — twice daily** (`30 */12 * * *`):
-```bash
-curl -fsS -X GET https://tokens.fun/api/cron/sweep-fees \
-  -H "Authorization: Bearer $CRON_SECRET"
-```
+> Splitting back into two crons: if you ever want the full sweep on a lighter
+> cadence than collection, the building-block scripts still exist —
+> `npm run cron:collect-fees` (`0 */4 * * *`) and `npm run cron:sweep-fees`
+> (e.g. `45 13 * * *`) — each as its own Railway Cron service. The single
+> pipeline is the default because it's one service to operate.
 
-Set `CRON_SECRET` as a Railway variable on these services (same value as the
-tokens.fun deployment). `collect-fees` already triggers the sweep at its end, so
-`sweep-fees` is only a safety reconcile for leftovers.
-
-> Alternative: if the cron service has the repo + env, run the scripts directly
-> instead of curl — `npx tsx scripts/sweep-fees-now.ts`. The curl approach is
-> simpler and reuses the deployed code.
+> The final WETH→MINI→burn is a separate concern: it runs on Vercel Cron
+> (`/api/buyback` @ `0 14 * * *`) / earnkit, not this Railway cron.
 
 ## Run manually (npx)
 
