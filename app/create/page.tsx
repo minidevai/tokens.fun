@@ -1,5 +1,5 @@
 import NavBar from "@/components/layout/NavBar";
-import CreateSection from "@/components/create/CreateSection";
+import CreateAgentCoin from "@/components/create/CreateAgentCoin";
 import Footer from "@/components/layout/Footer";
 import { Metadata } from "next";
 
@@ -30,7 +30,7 @@ export default async function Home({
     <div className="">
       <NavBar authMode="context" />
       <main className="mb-32">
-        <CreateSection referralCode={params.ref} mode={params.mode} />
+        <CreateAgentCoin referralCode={params.ref} />
       </main>
       <Footer />
     </div>

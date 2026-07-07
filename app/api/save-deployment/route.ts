@@ -85,8 +85,8 @@ interface SaveDeploymentRequest {
     privyDid?: string;
   };
 
-  // External app & Dune revenue tracking
-  tokenSource?: "minidev" | "external";
+  // External app & Dune revenue tracking. "agent" = plain coin, chart-only page.
+  tokenSource?: "minidev" | "external" | "agent";
   appUrl?: string;
   category?: string;
   customSlug?: string;

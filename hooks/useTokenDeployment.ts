@@ -64,8 +64,8 @@ export interface DeploymentConfig {
     recipient?: string; // single recipient — defaults to deployer if not set
     recipients?: { address: string; percentage: number }[]; // multiple recipients with % share
   };
-  // External app & Dune revenue tracking
-  tokenSource?: "minidev" | "external";
+  // External app & Dune revenue tracking. "agent" = plain coin, chart-only page.
+  tokenSource?: "minidev" | "external" | "agent";
   category?: string;
   appUrl?: string;
   customSlug?: string;

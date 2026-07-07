@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
-import { uploadJsonToIPFS } from "@/lib/ipfs/upload";
+import { uploadJsonToIPFS, uploadFileToIPFS, ipfsToHttp } from "@/lib/ipfs/upload";
 import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
 
 const DEPLOY_API_KEY = process.env.DEPLOY_API_KEY || "";
@@ -44,10 +44,35 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    // Build the image reference — prefer direct CID if available
-    const imageRef = imageCID
-      ? `ipfs://${imageCID}`
-      : imageUrl || "";
+    // Prefer a direct CID. For a plain http(s) URL, pin it to IPFS so the
+    // on-chain metadata references a permanent asset (matches the web flow).
+    let imageRef: string;
+    let displayImageUrl: string | undefined;
+
+    if (imageCID) {
+      imageRef = `ipfs://${imageCID}`;
+      displayImageUrl = ipfsToHttp(imageRef);
+    } else if (imageUrl && imageUrl.startsWith("ipfs://")) {
+      imageRef = imageUrl;
+      displayImageUrl = ipfsToHttp(imageUrl);
+    } else if (imageUrl) {
+      try {
+        const imgRes = await fetch(imageUrl, { signal: AbortSignal.timeout(20_000) });
+        if (!imgRes.ok) throw new Error(`fetch returned ${imgRes.status}`);
+        const contentType = imgRes.headers.get("content-type") || "image/png";
+        const buffer = Buffer.from(await imgRes.arrayBuffer());
+        const pinnedCID = await uploadFileToIPFS(buffer, `${symbol.toUpperCase()}-image`, contentType);
+        imageRef = `ipfs://${pinnedCID}`;
+        displayImageUrl = ipfsToHttp(imageRef);
+      } catch (pinErr) {
+        // Non-fatal: reference the URL directly rather than fail the launch.
+        console.warn("[generate-token-uri] image pin failed, referencing URL directly:", pinErr);
+        imageRef = imageUrl;
+        displayImageUrl = imageUrl;
+      }
+    } else {
+      imageRef = "";
+    }
 
     const metadata: Record<string, string> = {
       name,
@@ -62,7 +87,10 @@ export async function POST(request: NextRequest) {
 
     console.log(`[generate-token-uri] tokenUri: ipfs://${metadataCID}`);
 
-    return NextResponse.json({ tokenUri: `ipfs://${metadataCID}` });
+    return NextResponse.json({
+      tokenUri: `ipfs://${metadataCID}`,
+      imageUrl: displayImageUrl,
+    });
   } catch (error) {
     console.error("[generate-token-uri] Error:", error);
     return NextResponse.json(
