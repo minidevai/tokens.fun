@@ -19,6 +19,7 @@ import { getSplitRevenueUsd } from "@/lib/server/x402-revenue";
 import { db } from "@/db";
 import { agents, tokenApps } from "@/db/schema";
 import { sql } from "drizzle-orm";
+import { ipfsToHttp } from "@/lib/ipfs/upload";
 
 export const revalidate = 60;
 
@@ -115,12 +116,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
   ogUrl.searchParams.set("revenue", formatMoney(revenueUsd));
   const heroImage = agent?.imageUrl || token.imageUrl;
-  if (heroImage) ogUrl.searchParams.set("image", heroImage);
+  if (heroImage) ogUrl.searchParams.set("image", ipfsToHttp(heroImage));
 
   return {
     title: `${agent?.name || token.name} (${token.symbol}) — Agent`,
     openGraph: {
-      images: [{ url: ogUrl.toString(), width: 1200, height: 630 }],
+      images: [
+        { url: ogUrl.toString(), width: 1200, height: 630, type: "image/png" },
+      ],
     },
     twitter: { card: "summary_large_image", images: [ogUrl.toString()] },
   };

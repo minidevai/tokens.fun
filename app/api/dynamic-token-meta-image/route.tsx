@@ -7,15 +7,18 @@ const fontPromise = fetch(
   new URL("../../../public/fonts/FunnelDisplay-Bold.ttf", import.meta.url),
 ).then((res) => res.arrayBuffer());
 
+// Use the PNG, not the WebP: Satori/resvg (bundled with next/og) fails to
+// decode embedded WebP and throws "u2 is not iterable" → "failed to pipe
+// response" (500), which surfaces as a blank card on every share/crawl.
 const bgImagePromise = fetch(
   new URL(
-    "../../../public/Dynamic_Token_Background_image.webp",
+    "../../../public/Dynamic_Token_Background_image.png",
     import.meta.url,
   ),
 )
   .then((res) => res.arrayBuffer())
   .then(
-    (buf) => `data:image/webp;base64,${Buffer.from(buf).toString("base64")}`,
+    (buf) => `data:image/png;base64,${Buffer.from(buf).toString("base64")}`,
   );
 
 export async function GET(request: Request) {
@@ -52,7 +55,12 @@ export async function GET(request: Request) {
   async function safeImageDataUrl(url: string | null): Promise<string | null> {
     if (!url) return null;
     try {
-      const parsed = new URL(url);
+      // Normalize ipfs:// URIs (persisted by the external deploy/bot path) to an
+      // https gateway URL so they survive the protocol + allowlist checks below.
+      const normalized = url.startsWith("ipfs://")
+        ? `https://gateway.pinata.cloud/ipfs/${url.slice("ipfs://".length)}`
+        : url;
+      const parsed = new URL(normalized);
       if (parsed.protocol !== "https:") return null;
       if (!ALLOWED_IMAGE_HOSTS.test(parsed.hostname)) return null;
       const res = await fetch(parsed.toString(), {
@@ -271,6 +279,16 @@ export async function GET(request: Request) {
       width: 1200,
       height: 630,
       fonts: [{ name: "FunnelDisplay", data: boldFont, weight: 700 }],
+      headers: {
+        // Let social crawlers (X/Twitter, Facebook) and any CDN cache the
+        // generated PNG instead of regenerating — plus doing a live IPFS fetch —
+        // on every crawl. Without this, a cold edge start + slow Pinata gateway
+        // can exceed the crawler's fetch budget and produce a blank card.
+        // Market numbers may lag up to the shared TTL, which is fine (X caches
+        // previews aggressively regardless).
+        "Cache-Control":
+          "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+      },
     },
   );
 }

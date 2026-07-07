@@ -19,6 +19,7 @@ import { db } from "@/db";
 import { deployedTokens, tokenApps, users } from "@/db/schema";
 import { eq, or, sql } from "drizzle-orm";
 import ContinueBuildingButton from "@/components/build/ContinueBuildingButton";
+import { ipfsToHttp } from "@/lib/ipfs/upload";
 
 export const revalidate = 60;
 
@@ -115,12 +116,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   ogUrl.searchParams.set("revenue", formatMoney(revenueUsd));
 
   const heroImage = app.imageUrl || token.imageUrl;
-  if (heroImage) ogUrl.searchParams.set("image", heroImage);
+  if (heroImage) ogUrl.searchParams.set("image", ipfsToHttp(heroImage));
 
   return {
     title: `${app.name} (on ${token.symbol})`,
     openGraph: {
-      images: [{ url: ogUrl.toString(), width: 1200, height: 630 }],
+      images: [
+        { url: ogUrl.toString(), width: 1200, height: 630, type: "image/png" },
+      ],
     },
     twitter: {
       card: "summary_large_image",

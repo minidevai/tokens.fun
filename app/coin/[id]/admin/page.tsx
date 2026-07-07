@@ -8,11 +8,23 @@ import AdminPageClient from "@/components/admin/AdminPageClient";
 import BuybackStatusCard from "@/components/admin/BuybackStatusCard";
 import ManageAppsSection from "@/components/admin/ManageAppsSection";
 import { Metadata } from "next";
-import { getTokenWithUserByAddress } from "@/lib/server/token-read-model";
+import {
+  getCachedMarketSnapshot,
+  getCachedRevenueUsd,
+  getTokenWithUserByAddress,
+} from "@/lib/server/token-read-model";
 import { getSocialProfile } from "@/lib/social-profile";
+import { ipfsToHttp } from "@/lib/ipfs/upload";
 
 type ParamsPromise = Promise<{ id: string }>;
 type Props = { params: ParamsPromise };
+
+const formatMoney = (n: number) => {
+  if (n >= 1e6) return `$${(n / 1e6).toFixed(2)}m`;
+  if (n >= 1e3) return `$${(n / 1e3).toFixed(2)}k`;
+  if (n > 0) return `$${n.toFixed(2)}`;
+  return "$0";
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -22,20 +34,44 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Token Admin" };
   }
 
-  const title = `${row.token.name} admin | Tokens`;
+  const { token } = row;
+  const title = `${token.name} admin | Tokens`;
+  const description = `Manage settings and configuration for ${token.name} on Tokens.`;
+
+  // Reuse the same rich card as the public coin page so admin links unfurl with
+  // a proper 1200x630 PNG instead of the raw (possibly ipfs://, possibly square)
+  // token image.
+  const market = getCachedMarketSnapshot(token);
+  const revenueUsd = getCachedRevenueUsd(token);
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://tokens.fun";
+  const ogUrl = new URL(`${baseUrl}/api/dynamic-token-meta-image`);
+  ogUrl.searchParams.set("name", token.name || "");
+  ogUrl.searchParams.set("symbol", token.symbol || "");
+  ogUrl.searchParams.set("mcap", formatMoney(market.marketCap));
+  ogUrl.searchParams.set("volume", formatMoney(market.volume24h));
+  ogUrl.searchParams.set(
+    "change",
+    `${market.priceChange24h > 0 ? "+" : ""}${market.priceChange24h.toFixed(2)}%`,
+  );
+  ogUrl.searchParams.set("revenue", formatMoney(revenueUsd));
+  if (token.imageUrl) {
+    ogUrl.searchParams.set("image", ipfsToHttp(token.imageUrl));
+  }
 
   return {
     title,
-    description: `Manage settings and configuration for ${row.token.name} on Tokens.`,
+    description,
     openGraph: {
       title,
-      description: `Manage settings and configuration for ${row.token.name} on Tokens.`,
-      images: [row.token.imageUrl || "https://tokens.fun/og-image.png"],
+      description,
+      images: [
+        { url: ogUrl.toString(), width: 1200, height: 630, type: "image/png" },
+      ],
     },
     twitter: {
       card: "summary_large_image",
       title,
-      images: [row.token.imageUrl || "https://tokens.fun/og-image.png"],
+      images: [ogUrl.toString()],
     },
   };
 }

@@ -30,6 +30,9 @@ const jetBrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_BASE_URL || "https://tokens.fun",
+  ),
   title: {
     template: "%s",
     default: "Tokens | Launch Autonomous Agents That Earn",
@@ -84,9 +87,10 @@ export const metadata: Metadata = {
       "Tokenize your AI agent. It builds apps, earns onchain, and buys back your token, automatically. Free to launch, live in minutes.",
     images: [
       {
-        url: "https://tokens.fun/og-image.webp",
+        url: "https://tokens.fun/og-image.png",
         width: 1200,
         height: 630,
+        type: "image/png",
         alt: "Tokens | Launch Autonomous Agents That Earn",
       },
     ],
@@ -103,7 +107,7 @@ export const metadata: Metadata = {
       "Tokenize your AI agent. It builds apps, earns onchain, and buys back your token, automatically.",
     images: [
       {
-        url: "https://tokens.fun/og-image.webp",
+        url: "https://tokens.fun/og-image.png",
         alt: "Tokens | Launch Autonomous Agents That Earn",
       },
     ],
