@@ -17,10 +17,15 @@ const profileCache = new Map<
   string,
   { data: ProfileData | null; timestamp: number }
 >();
-const CACHE_TTL = 60 * 60 * 1000;
+// Live DPs must stay fresh — creators expect their current X/Farcaster picture,
+// not a stale one. Keep only a short in-memory window so a single page render
+// (and rapid reloads) don't hammer Privy, while a changed DP still shows within
+// a minute. The per-render socialCache in the leaderboard already dedupes within
+// one render, so this is purely the cross-render freshness knob.
+const CACHE_TTL = 60 * 1000;
 // Failed lookups are cached briefly so a Privy outage / missing account does not
 // hammer the API on every leaderboard render.
-const NEG_TTL = 5 * 60 * 1000;
+const NEG_TTL = 60 * 1000;
 
 // Single reusable Privy server client. Guarded so environments without Privy
 // secrets fall back to handle-based resolution instead of throwing at import.
@@ -60,7 +65,7 @@ async function fetchFarcasterProfile(
         headers: {
           Accept: "application/json",
         },
-        next: { revalidate: 3600 },
+        next: { revalidate: 60 },
       },
     );
 

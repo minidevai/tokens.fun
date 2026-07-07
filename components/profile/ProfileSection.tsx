@@ -32,7 +32,7 @@ async function fetchSocialProfile(
     if (twitterHandle) params.set("twitterHandle", twitterHandle);
     const res = await fetch(
       `${process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000"}/api/social-profile?${params.toString()}`,
-      { next: { revalidate: 3600 } },
+      { next: { revalidate: 60 } },
     );
     if (!res.ok) return null;
     const json = await res.json();

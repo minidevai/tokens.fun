@@ -160,7 +160,7 @@ export async function getSocialProfile(farcasterUsername?: string, twitterHandle
     
     const res = await fetch(
       `${baseUrl}/api/social-profile?${params.toString()}`,
-      { next: { revalidate: 3600 } } // Cache for 1 hour
+      { next: { revalidate: 60 } } // Keep the live DP fresh
     );
     if (!res.ok) return null;
     const json = await res.json();
