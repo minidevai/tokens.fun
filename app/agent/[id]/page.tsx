@@ -9,7 +9,7 @@ import { type TokenAppSummary } from "@/components/TokenAppsGallery";
 import type { TokenDetails } from "@/components/coin/CoinDetailsPage";
 import { Metadata } from "next";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
-import { getSocialProfile } from "@/lib/social-profile";
+import { getSocialProfileByIds } from "@/lib/social-profile";
 import {
   getCachedMarketSnapshot,
   getCachedRevenueUsd,
@@ -140,10 +140,16 @@ export default async function AgentPage({ params }: Props) {
 
   const [x402RevenueUsd, social, apps] = await Promise.all([
     getSplitRevenueUsd(agent?.splitAddress),
-    getSocialProfile(
-      token.creatorFarcasterUsername,
-      token.creatorTwitterHandle,
-    ),
+    getSocialProfileByIds({
+      farcasterFid:
+        agent?.creatorFarcasterFid ?? token.creatorFarcasterFid,
+      farcasterUsername:
+        agent?.creatorFarcasterUsername || token.creatorFarcasterUsername,
+      twitterSubject:
+        agent?.creatorTwitterUserId || token.creatorTwitterUserId,
+      twitterHandle:
+        agent?.creatorTwitterHandle || token.creatorTwitterHandle,
+    }),
     fetchTokenApps(id),
   ]);
   // Combined agent revenue: token Doppler LP fees + x402 split earnings.

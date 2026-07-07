@@ -8,7 +8,7 @@ import { db } from "@/db";
 import { deployedTokens, tokenApps, users, agents } from "@/db/schema";
 import { desc, eq, and, or, isNull, inArray, sql } from "drizzle-orm";
 import CountdownOverlay from "@/components/home/CountdownOverlay";
-import { getSocialProfile } from "@/lib/social-profile";
+import { getSocialProfileByIds } from "@/lib/social-profile";
 import LeaderboardClient from "@/components/home/LeaderboardClient";
 
 // ISR: revalidate every 60 seconds — home page reads from cached DB columns so
@@ -80,10 +80,12 @@ async function getOurTokens(
     // Use cached market data — no per-token DexScreener calls
     const tokensWithSocial = await Promise.all(
       tokens.map(async (row) => {
-        const social = await getSocialProfile(
-          row.token.creatorFarcasterUsername,
-          row.token.creatorTwitterHandle,
-        );
+        const social = await getSocialProfileByIds({
+          farcasterFid: row.token.creatorFarcasterFid,
+          farcasterUsername: row.token.creatorFarcasterUsername,
+          twitterSubject: row.token.creatorTwitterUserId,
+          twitterHandle: row.token.creatorTwitterHandle,
+        });
 
         const mcap = parseFloat(row.token.cachedMarketCap || "0");
         const vol = parseFloat(row.token.cachedVolume24h || "0");
@@ -258,26 +260,28 @@ async function getLeaderboardTokens(
     // Deduplicate social fetches across the 100 tokens
     const socialCache = new Map<string, Promise<any>>();
     const getSocial = (opts: {
+      farcasterFid?: number | null;
       farcasterUsername?: string | null;
+      twitterSubject?: string | null;
       twitterHandle?: string | null;
     }) => {
       const key = [
+        opts.farcasterFid ?? "",
         opts.farcasterUsername ?? "",
+        opts.twitterSubject ?? "",
         opts.twitterHandle ?? "",
       ].join("|");
-      if (key === "|") return Promise.resolve(null);
-      if (!socialCache.has(key))
-        socialCache.set(
-          key,
-          getSocialProfile(opts.farcasterUsername, opts.twitterHandle),
-        );
+      if (key === "|||") return Promise.resolve(null);
+      if (!socialCache.has(key)) socialCache.set(key, getSocialProfileByIds(opts));
       return socialCache.get(key);
     };
 
     const leaderboardRows = await Promise.all(
       rows.map(async (row) => {
         const social = await getSocial({
+          farcasterFid: row.token.creatorFarcasterFid,
           farcasterUsername: row.token.creatorFarcasterUsername,
+          twitterSubject: row.token.creatorTwitterUserId,
           twitterHandle: row.token.creatorTwitterHandle,
         });
 
@@ -487,10 +491,12 @@ export default async function Home() {
   // each token into one or more app-centric cards.
   const featuredCardsNested: CardData[][] = await Promise.all(
     featuredRows.map(async (row) => {
-      const social = await getSocialProfile(
-        row.token.creatorFarcasterUsername,
-        row.token.creatorTwitterHandle,
-      );
+      const social = await getSocialProfileByIds({
+        farcasterFid: row.token.creatorFarcasterFid,
+        farcasterUsername: row.token.creatorFarcasterUsername,
+        twitterSubject: row.token.creatorTwitterUserId,
+        twitterHandle: row.token.creatorTwitterHandle,
+      });
       const mcap = parseFloat(row.token.cachedMarketCap || "0");
       const vol = parseFloat(row.token.cachedVolume24h || "0");
       const change = parseFloat(row.token.cachedPriceChange24h || "0");
