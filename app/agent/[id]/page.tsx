@@ -176,9 +176,19 @@ export default async function AgentPage({ params }: Props) {
     return `$${num.toFixed(2)}`;
   };
 
-  const creatorAvatar = user?.avatarUrl || social?.avatarUrl || undefined;
-  const farcasterAvatar = social?.farcaster?.avatarUrl || creatorAvatar;
-  const twitterAvatar = social?.twitter?.avatarUrl || creatorAvatar;
+  // Match the profile page exactly: the stored users.avatar_url wins, and a
+  // live social avatar is only a fallback. Both network chips render this same
+  // resolved image so the agent page never shows a worse-looking avatar than
+  // the creator's profile page.
+  let creatorAvatar =
+    user?.avatarUrl ||
+    social?.farcaster?.avatarUrl ||
+    social?.twitter?.avatarUrl ||
+    undefined;
+  if (creatorAvatar?.includes("twimg.com"))
+    creatorAvatar = creatorAvatar.replace("_normal.", "_400x400.");
+  const farcasterAvatar = creatorAvatar;
+  const twitterAvatar = creatorAvatar;
   const displayHandle =
     agent?.creatorFarcasterUsername ||
     agent?.creatorTwitterHandle ||

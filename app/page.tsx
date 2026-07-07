@@ -92,13 +92,15 @@ async function getOurTokens(
         const change = parseFloat(row.token.cachedPriceChange24h || "0");
         const revenue = parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
 
-        // Prefer freshly-resolved Privy avatar/handle; fall back to stored.
-        const creatorAvatar =
-          social?.avatarUrl ||
+        // Match the profile page: prefer the stored users.avatar_url first,
+        // then fall back to a live social avatar.
+        let creatorAvatar =
+          row.user?.avatarUrl ||
           social?.farcaster?.avatarUrl ||
           social?.twitter?.avatarUrl ||
-          row.user?.avatarUrl ||
           undefined;
+        if (creatorAvatar?.includes("twimg.com"))
+          creatorAvatar = creatorAvatar.replace("_normal.", "_400x400.");
         const displayHandle =
           social?.farcaster?.username ||
           social?.twitter?.username ||
@@ -292,13 +294,15 @@ async function getLeaderboardTokens(
         // overridden to the platform total in applyMiniOverride() below.
         const revenue = parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
 
-        // Prefer freshly-resolved Privy avatar; fall back to stored user row.
-        const avatar =
-          social?.avatarUrl ||
+        // Match the profile page: prefer the stored users.avatar_url first,
+        // then fall back to a live social avatar.
+        let avatar =
+          row.user?.avatarUrl ||
           social?.farcaster?.avatarUrl ||
           social?.twitter?.avatarUrl ||
-          row.user?.avatarUrl ||
           undefined;
+        if (avatar?.includes("twimg.com"))
+          avatar = avatar.replace("_normal.", "_400x400.");
 
         // Privy already returns the 400px avatar; keep a defensive upgrade for
         // any legacy `_normal` twitter URL that slips through the fallback path.
@@ -511,13 +515,15 @@ export default async function Home() {
       const revenue =
         isMini && totalPlatformRevenue > 0 ? totalPlatformRevenue : rawRevenue;
 
-      // Prefer freshly-resolved Privy avatar/handle; fall back to stored.
-      const creatorAvatar =
-        social?.avatarUrl ||
+      // Match the profile page: prefer the stored users.avatar_url first,
+      // then fall back to a live social avatar.
+      let creatorAvatar =
+        row.user?.avatarUrl ||
         social?.farcaster?.avatarUrl ||
         social?.twitter?.avatarUrl ||
-        row.user?.avatarUrl ||
         undefined;
+      if (creatorAvatar?.includes("twimg.com"))
+        creatorAvatar = creatorAvatar.replace("_normal.", "_400x400.");
       const displayHandle =
         social?.farcaster?.username ||
         social?.twitter?.username ||
