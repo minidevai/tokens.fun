@@ -8,7 +8,7 @@ import { db } from "@/db";
 import { deployedTokens, tokenApps, users, agents } from "@/db/schema";
 import { desc, eq, and, or, isNull, inArray, sql } from "drizzle-orm";
 import CountdownOverlay from "@/components/home/CountdownOverlay";
-import { getSocialProfileByIds } from "@/lib/social-profile";
+import { getSocialProfileByIds, pickCreatorAvatar } from "@/lib/social-profile";
 import LeaderboardClient from "@/components/home/LeaderboardClient";
 
 // ISR: revalidate every 60 seconds — home page reads from cached DB columns so
@@ -92,15 +92,7 @@ async function getOurTokens(
         const change = parseFloat(row.token.cachedPriceChange24h || "0");
         const revenue = parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
 
-        // Match the profile page: prefer the stored users.avatar_url first,
-        // then fall back to a live social avatar.
-        let creatorAvatar =
-          row.user?.avatarUrl ||
-          social?.farcaster?.avatarUrl ||
-          social?.twitter?.avatarUrl ||
-          undefined;
-        if (creatorAvatar?.includes("twimg.com"))
-          creatorAvatar = creatorAvatar.replace("_normal.", "_400x400.");
+        const creatorAvatar = pickCreatorAvatar(row.user?.avatarUrl, social);
         const displayHandle =
           social?.farcaster?.username ||
           social?.twitter?.username ||
@@ -137,8 +129,8 @@ async function getOurTokens(
             row.token.creatorFarcasterUsername || undefined,
           creatorTwitterHandle: row.token.creatorTwitterHandle || undefined,
           creatorAvatar: creatorAvatar,
-          farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
-          twitterAvatarUrl: social?.twitter?.avatarUrl || creatorAvatar,
+          farcasterAvatarUrl: creatorAvatar,
+          twitterAvatarUrl: creatorAvatar,
           marketData: {
             marketCap: mcap,
             volume: { h24: vol },
@@ -294,15 +286,7 @@ async function getLeaderboardTokens(
         // overridden to the platform total in applyMiniOverride() below.
         const revenue = parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
 
-        // Match the profile page: prefer the stored users.avatar_url first,
-        // then fall back to a live social avatar.
-        let avatar =
-          row.user?.avatarUrl ||
-          social?.farcaster?.avatarUrl ||
-          social?.twitter?.avatarUrl ||
-          undefined;
-        if (avatar?.includes("twimg.com"))
-          avatar = avatar.replace("_normal.", "_400x400.");
+        const avatar = pickCreatorAvatar(row.user?.avatarUrl, social);
 
         // Privy already returns the 400px avatar; keep a defensive upgrade for
         // any legacy `_normal` twitter URL that slips through the fallback path.
@@ -515,15 +499,7 @@ export default async function Home() {
       const revenue =
         isMini && totalPlatformRevenue > 0 ? totalPlatformRevenue : rawRevenue;
 
-      // Match the profile page: prefer the stored users.avatar_url first,
-      // then fall back to a live social avatar.
-      let creatorAvatar =
-        row.user?.avatarUrl ||
-        social?.farcaster?.avatarUrl ||
-        social?.twitter?.avatarUrl ||
-        undefined;
-      if (creatorAvatar?.includes("twimg.com"))
-        creatorAvatar = creatorAvatar.replace("_normal.", "_400x400.");
+      const creatorAvatar = pickCreatorAvatar(row.user?.avatarUrl, social);
       const displayHandle =
         social?.farcaster?.username ||
         social?.twitter?.username ||
@@ -556,8 +532,8 @@ export default async function Home() {
           row.token.creatorFarcasterUsername || undefined,
         creatorTwitterHandle: row.token.creatorTwitterHandle || undefined,
         creatorAvatar,
-        farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
-        twitterAvatarUrl: social?.twitter?.avatarUrl || creatorAvatar,
+        farcasterAvatarUrl: creatorAvatar,
+        twitterAvatarUrl: creatorAvatar,
         // Builder avatars on featured cards link to our own profile page,
         // not to Farcaster/Twitter. Keyed by tokenAdmin so public profiles
         // can be linked even when the builder hasn't connected socials.

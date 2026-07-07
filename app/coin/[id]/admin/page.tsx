@@ -13,7 +13,7 @@ import {
   getCachedRevenueUsd,
   getTokenWithUserByAddress,
 } from "@/lib/server/token-read-model";
-import { getSocialProfile } from "@/lib/social-profile";
+import { getSocialProfileByIds, pickCreatorAvatar } from "@/lib/social-profile";
 import { ipfsToHttp } from "@/lib/ipfs/upload";
 
 type ParamsPromise = Promise<{ id: string }>;
@@ -86,10 +86,12 @@ export default async function AdminPage({ params }: Props) {
 
   const { token, user } = row;
 
-  const social = await getSocialProfile(
-    token.creatorFarcasterUsername,
-    token.creatorTwitterHandle,
-  );
+  const social = await getSocialProfileByIds({
+    farcasterFid: token.creatorFarcasterFid,
+    farcasterUsername: token.creatorFarcasterUsername,
+    twitterSubject: token.creatorTwitterUserId,
+    twitterHandle: token.creatorTwitterHandle,
+  });
 
   const creatorHandle =
     token.creatorFarcasterUsername ||
@@ -97,11 +99,7 @@ export default async function AdminPage({ params }: Props) {
     user?.displayName ||
     undefined;
 
-  const creatorAvatar =
-    user?.avatarUrl ||
-    social?.farcaster?.avatarUrl ||
-    social?.twitter?.avatarUrl ||
-    undefined;
+  const creatorAvatar = pickCreatorAvatar(user?.avatarUrl, social);
 
   const tokenData = {
     name: token.name || "Unknown Token",

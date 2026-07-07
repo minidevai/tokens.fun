@@ -8,7 +8,7 @@ import { IoArrowBack } from "react-icons/io5";
 import { db } from "@/db";
 import { deployedTokens, tokenApps, users } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
-import { getSocialProfile } from "@/lib/social-profile";
+import { getSocialProfileByIds, pickCreatorAvatar } from "@/lib/social-profile";
 import { resolveDisplayRevenueUsd } from "@/lib/server/token-read-model";
 import type { CardData } from "@/types/card";
 import BuilderBio from "@/components/profile/BuilderBio";
@@ -134,24 +134,18 @@ export default async function BuilderProfilePage({ params }: Props) {
       // show the platform total instead of $0 — matches the homepage
       // Featured and coin page behavior.
       const [social, revenue] = await Promise.all([
-        getSocialProfile(
-          token.creatorFarcasterUsername,
-          token.creatorTwitterHandle,
-        ),
+        getSocialProfileByIds({
+          farcasterFid: token.creatorFarcasterFid,
+          farcasterUsername: token.creatorFarcasterUsername,
+          twitterSubject: token.creatorTwitterUserId,
+          twitterHandle: token.creatorTwitterHandle,
+        }),
         resolveDisplayRevenueUsd(token),
       ]);
       const mcap = parseFloat(token.cachedMarketCap || "0");
       const vol = parseFloat(token.cachedVolume24h || "0");
       const change = parseFloat(token.cachedPriceChange24h || "0");
-      let creatorAvatar =
-        userRow?.avatarUrl ||
-        social?.farcaster?.avatarUrl ||
-        social?.twitter?.avatarUrl ||
-        undefined;
-
-      if (creatorAvatar?.includes("twimg.com")) {
-        creatorAvatar = creatorAvatar.replace("_normal.", "_400x400.");
-      }
+      const creatorAvatar = pickCreatorAvatar(userRow?.avatarUrl, social);
       const displayHandle =
         token.creatorFarcasterUsername ||
         token.creatorTwitterHandle ||
@@ -182,8 +176,8 @@ export default async function BuilderProfilePage({ params }: Props) {
         creatorFarcasterUsername: token.creatorFarcasterUsername || undefined,
         creatorTwitterHandle: token.creatorTwitterHandle || undefined,
         creatorAvatar,
-        farcasterAvatarUrl: social?.farcaster?.avatarUrl || creatorAvatar,
-        twitterAvatarUrl: social?.twitter?.avatarUrl || creatorAvatar,
+        farcasterAvatarUrl: creatorAvatar,
+        twitterAvatarUrl: creatorAvatar,
         builderHref: `/profile/${walletAddress}`,
       };
 
@@ -222,16 +216,14 @@ export default async function BuilderProfilePage({ params }: Props) {
   // the first token's creator socials as a proxy if userRow has none.
   const firstToken = tokens[0];
   const headerSocial = firstToken
-    ? await getSocialProfile(
-        firstToken.creatorFarcasterUsername,
-        firstToken.creatorTwitterHandle,
-      )
+    ? await getSocialProfileByIds({
+        farcasterFid: firstToken.creatorFarcasterFid,
+        farcasterUsername: firstToken.creatorFarcasterUsername,
+        twitterSubject: firstToken.creatorTwitterUserId,
+        twitterHandle: firstToken.creatorTwitterHandle,
+      })
     : null;
-  const headerAvatar =
-    headerSocial?.farcaster?.avatarUrl ||
-    headerSocial?.twitter?.avatarUrl ||
-    userRow?.avatarUrl ||
-    undefined;
+  const headerAvatar = pickCreatorAvatar(userRow?.avatarUrl, headerSocial);
   const headerHandle =
     firstToken?.creatorFarcasterUsername ||
     firstToken?.creatorTwitterHandle ||

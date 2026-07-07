@@ -9,7 +9,7 @@ import { type TokenAppSummary } from "@/components/TokenAppsGallery";
 import type { TokenDetails } from "@/components/coin/CoinDetailsPage";
 import { Metadata } from "next";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
-import { getSocialProfileByIds } from "@/lib/social-profile";
+import { getSocialProfileByIds, pickCreatorAvatar } from "@/lib/social-profile";
 import {
   getCachedMarketSnapshot,
   getCachedRevenueUsd,
@@ -176,17 +176,10 @@ export default async function AgentPage({ params }: Props) {
     return `$${num.toFixed(2)}`;
   };
 
-  // Match the profile page exactly: the stored users.avatar_url wins, and a
-  // live social avatar is only a fallback. Both network chips render this same
-  // resolved image so the agent page never shows a worse-looking avatar than
-  // the creator's profile page.
-  let creatorAvatar =
-    user?.avatarUrl ||
-    social?.farcaster?.avatarUrl ||
-    social?.twitter?.avatarUrl ||
-    undefined;
-  if (creatorAvatar?.includes("twimg.com"))
-    creatorAvatar = creatorAvatar.replace("_normal.", "_400x400.");
+  // Single source of truth (same as the profile page and every card): stored
+  // users.avatar_url wins, then the live social avatar. Both network chips
+  // render this one resolved image.
+  const creatorAvatar = pickCreatorAvatar(user?.avatarUrl, social);
   const farcasterAvatar = creatorAvatar;
   const twitterAvatar = creatorAvatar;
   const displayHandle =

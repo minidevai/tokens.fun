@@ -248,6 +248,35 @@ export async function getSocialProfileByIds(opts: {
   };
 }
 
+/**
+ * THE single source of truth for a creator's avatar everywhere it renders
+ * (leaderboard, featured cards, coin page, agent page, builder profile page).
+ *
+ * Priority mirrors the profile page: the stored `users.avatar_url` wins, then
+ * the live social avatar (Farcaster, then X) resolved from Privy via
+ * getSocialProfileByIds. X avatars are upscaled from the 48px `_normal` variant
+ * to `_400x400` so they render crisp. Returns undefined when nothing resolves,
+ * so callers fall back to the gradient-initial placeholder.
+ *
+ * Do NOT hand-roll avatar waterfalls anywhere else — call this so every surface
+ * shows the exact same image for a given creator.
+ */
+export function pickCreatorAvatar(
+  userAvatarUrl?: string | null,
+  social?: CombinedProfileData | null,
+): string | undefined {
+  let avatar =
+    userAvatarUrl ||
+    social?.farcaster?.avatarUrl ||
+    social?.twitter?.avatarUrl ||
+    social?.avatarUrl ||
+    undefined;
+  if (avatar?.includes("twimg.com")) {
+    avatar = avatar.replace("_normal.", "_400x400.");
+  }
+  return avatar ?? undefined;
+}
+
 export async function getSocialProfile(
   farcasterUsername?: string | null,
   twitterHandle?: string | null,

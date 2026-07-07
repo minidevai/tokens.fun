@@ -3,6 +3,7 @@ import type { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
 import { tokenApps } from "@/db/schema";
 import { inArray, sql } from "drizzle-orm";
+import { pickCreatorAvatar } from "@/lib/social-profile";
 
 /* -------------------------------------------------------------------------- */
 /*                              Type Definitions                               */
@@ -206,12 +207,10 @@ export async function getOurTokens(
         const vol = market?.volume?.h24 || 0;
         const change = market?.priceChange?.h24 || 0;
         
-        // Prefer the persisted avatar on the user row over a live social
-        // fetch so a transient unavatar.io HEAD-probe failure can't mask a
-        // known-good stored URL.
-        const creatorAvatar = t.user?.avatarUrl || socialProfile?.avatarUrl || undefined;
-        const farcasterAvatarUrl = socialProfile?.farcaster?.avatarUrl || undefined;
-        const twitterAvatarUrl = socialProfile?.twitter?.avatarUrl || undefined;
+        // Single source of truth — same helper as every other surface.
+        const creatorAvatar = pickCreatorAvatar(t.user?.avatarUrl, socialProfile);
+        const farcasterAvatarUrl = creatorAvatar;
+        const twitterAvatarUrl = creatorAvatar;
         
         // Display handle: prefer Farcaster, then Twitter (no address fallback for cards)
         const displayHandle = t.creatorFarcasterUsername || t.creatorTwitterHandle || "";
