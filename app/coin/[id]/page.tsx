@@ -9,7 +9,7 @@ import { type TokenAppSummary } from "@/components/TokenAppsGallery";
 import type { TokenDetails } from "@/components/coin/CoinDetailsPage";
 import { Metadata } from "next";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
-import { getSocialProfile } from "@/lib/social-profile";
+import { getSocialProfileByIds } from "@/lib/social-profile";
 import {
   getCachedMarketSnapshot,
   getCachedRevenueUsd,
@@ -133,10 +133,12 @@ export default async function CoinPage({ params }: Props) {
   // with the social + apps fetches to keep page TTFB flat.
   const [revenueUsd, social, apps] = await Promise.all([
     resolveDisplayRevenueUsd(token),
-    getSocialProfile(
-      token.creatorFarcasterUsername,
-      token.creatorTwitterHandle,
-    ),
+    getSocialProfileByIds({
+      farcasterFid: token.creatorFarcasterFid,
+      farcasterUsername: token.creatorFarcasterUsername,
+      twitterSubject: token.creatorTwitterUserId,
+      twitterHandle: token.creatorTwitterHandle,
+    }),
     fetchTokenApps(id),
   ]);
 

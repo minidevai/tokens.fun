@@ -451,8 +451,13 @@ export default function CoinDetailsPage({
 
   // Get creator profile info for avatars
   const creatorPfp = tokenDetails.user?.pfp_url || data.creatorAvatar;
+  const upscaleTwimg = (url?: string) =>
+    url?.includes("twimg.com") ? url.replace("_normal.", "_400x400.") : url;
   const farcasterAvatar = data.farcasterAvatarUrl || creatorPfp;
-  const twitterAvatar = data.twitterAvatarUrl;
+  // Twitter icon must show the *Twitter* avatar, never the Farcaster one; only
+  // fall back to a generic creator pfp when there's no Twitter-specific image.
+  const twitterAvatar =
+    upscaleTwimg(data.twitterAvatarUrl) || upscaleTwimg(creatorPfp);
 
   // Determine display name: prefer Farcaster username, then Twitter, then authorHandle
   const hasFarcaster = !!data.creatorFarcasterUsername;
@@ -462,19 +467,6 @@ export default function CoinDetailsPage({
     data.creatorTwitterHandle ||
     data.authorHandle;
 
-  // 1. Waterfall logic
-  let rawAvatar =
-    data.farcasterAvatarUrl ||
-    data.twitterAvatarUrl ||
-    tokenDetails.user?.pfp_url ||
-    data.creatorAvatar;
-
-  // 2. Apply Twitter High-Res Fix
-  if (rawAvatar?.includes("twimg.com")) {
-    rawAvatar = rawAvatar.replace("_normal.", "_400x400.");
-  }
-
-  const displayAvatar = rawAvatar;
   const firstLetter = (creatorName || "U").charAt(0).toUpperCase();
   const tokenLetter = (data.appName || data.symbol || "T")
     .charAt(0)
@@ -507,6 +499,7 @@ export default function CoinDetailsPage({
                                 src={farcasterAvatar}
                                 alt={data.creatorFarcasterUsername}
                                 className="h-full w-full object-cover"
+                                referrerPolicy="no-referrer"
                               />
                             ) : (
                               <div
@@ -536,6 +529,7 @@ export default function CoinDetailsPage({
                                     src={farcasterAvatar}
                                     alt={data.creatorFarcasterUsername}
                                     className="h-full w-full object-cover"
+                                    referrerPolicy="no-referrer"
                                   />
                                 ) : (
                                   <div
@@ -588,11 +582,12 @@ export default function CoinDetailsPage({
                       <div className="group relative flex items-center gap-2 min-w-0">
                         <div className="relative flex-shrink-0 cursor-pointer">
                           <div className="h-7 w-7 overflow-hidden rounded-full border border-white/40 bg-gray-300">
-                            {twitterAvatar || displayAvatar || creatorPfp ? (
+                            {twitterAvatar ? (
                               <img
-                                src={displayAvatar}
+                                src={twitterAvatar}
                                 alt={data.creatorTwitterHandle}
                                 className="h-full w-full object-cover"
+                                referrerPolicy="no-referrer"
                               />
                             ) : (
                               <div
@@ -616,11 +611,12 @@ export default function CoinDetailsPage({
                         <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute top-full left-0 mt-3 w-56 p-4 bg-background border border-border rounded-2xl shadow-2xl transition-all duration-200 z-50">
                           <div className="flex flex-col items-center text-center gap-2">
                             <div className="h-16 w-16 overflow-hidden rounded-full border-2 border-white/20">
-                              {twitterAvatar || creatorPfp || displayAvatar ? (
+                              {twitterAvatar ? (
                                 <img
-                                  src={displayAvatar}
+                                  src={twitterAvatar}
                                   className="h-full w-full object-cover"
                                   alt="pfp"
+                                  referrerPolicy="no-referrer"
                                 />
                               ) : (
                                 <div className="h-full w-full bg-gradient-to-br from-gray-400 to-gray-600" />
