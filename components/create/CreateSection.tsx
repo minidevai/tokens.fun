@@ -37,17 +37,6 @@ const SECTIONS = [
     subtitle: "Connect your agent's X and any other channels.",
   },
   {
-    id: "revenue",
-    name: "REVENUE & BUYBACKS",
-    subtitle:
-      "Connect a wallet for your agent's x402 earnings, and choose how much flows back into your token.",
-  },
-  {
-    id: "capabilities",
-    name: "CAPABILITIES",
-    subtitle: "Choose your agent's skills. More are coming soon.",
-  },
-  {
     id: "token",
     name: "TOKEN",
     subtitle: "Review and go live. Your token launches with liquidity instantly.",
@@ -1062,7 +1051,8 @@ export default function CreateSection({
         creatorTwitterHandle: twitterAccount?.username || undefined,
         creatorTwitterUserId: twitterAccount?.subject || undefined,
         category: category || template || undefined,
-        tokenSource: appType === "Import my app" ? "external" : "minidev",
+        // Coin-only: every web launch is a plain agent coin (chart-only page).
+        tokenSource: "agent",
         appUrl:
           appType === "Import my app" && appUrl.trim()
             ? appUrl.trim()
@@ -1181,53 +1171,6 @@ export default function CreateSection({
         }
       }
 
-      // Bring-your-own-agent → create the first-class `agents` row now that the
-      // token (deployed_tokens) exists. Non-fatal: the coin is already live, so
-      // a failure here just means the agent row can be created later.
-      if (appType === "Import my app") {
-        try {
-          const agentAuthToken = await getAccessToken();
-          await fetch("/api/agents", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              ...(agentAuthToken
-                ? { Authorization: `Bearer ${agentAuthToken}` }
-                : {}),
-            },
-            body: JSON.stringify({
-              tokenAddress,
-              name: appName,
-              symbol: tokenSymbol,
-              imageUrl: imageUrl || undefined,
-              description: appIdea || undefined,
-              revenueWalletAddress: creatorWallet || undefined,
-              creatorEmail: creatorEmail || undefined,
-              buybackEnabled,
-              buybackPercent,
-              creatorFarcasterFid: farcasterAccount?.fid,
-              creatorFarcasterUsername:
-                farcasterAccount?.username ||
-                farcasterAccount?.displayName ||
-                undefined,
-              creatorTwitterHandle: twitterAccount?.username,
-              creatorTwitterUserId: twitterAccount?.subject,
-              skills: ["build-apps"],
-              // Bind the just-created skill key to this coin (x402 → split).
-              agentApiKeyId: agentApiKeyId || undefined,
-            }),
-          });
-        } catch (agentErr) {
-          console.error("[CreateSection] Failed to create agent row:", agentErr);
-        }
-
-        // Agent launch → go straight to the agent page. Redirect NOW, before the
-        // form reset / toast, so the create page never flashes and we land on
-        // /agent/<coin> directly. Full reload so the server component is fresh.
-        window.location.href = `${window.location.origin}/agent/${tokenAddress}`;
-        return;
-      }
-
       // Success path actions
       setLaunching(false);
       setLaunchStatus("");
@@ -1270,21 +1213,9 @@ export default function CreateSection({
       setBuildMethod("");
       setActiveSection("app");
 
-      // Redirect after showing the toast briefly. Prefer the new
-      // /app/[id] surface — that's where the iframe + Continue Building +
-      // Go Live live for newly-created apps. Fall back to /coin/[token]
-      // when no minidev project exists (e.g. Import-my-app for an
-      // existing token without a generated app).
-      // Agent launches go to the agent page; the coin page redirects there
-      // anyway, but route directly to avoid the extra hop.
-      const redirectPath =
-        appType === "Import my app"
-          ? `/agent/${tokenAddress}`
-          : createdMinidevProjectId
-            ? `/app/${createdMinidevProjectId}`
-            : `/coin/${tokenAddress}`;
+      // Coin-only: land on the coin page after the toast.
       setTimeout(() => {
-        window.location.href = `${window.location.origin}${redirectPath}`;
+        window.location.href = `${window.location.origin}/coin/${tokenAddress}`;
       }, 2000);
     } catch (error) {
       console.error("Launch failed:", error);
