@@ -167,9 +167,8 @@ export default async function AppFocusPage({ params }: Props) {
     return `$${num.toFixed(2)}`;
   };
 
-  const description = isMini
-    ? "Tokenize your AI agent. It builds apps, earns onchain, and buys back your token, automatically."
-    : app.description || token.description || `${token.symbol} token`;
+  const description =
+    app.description || token.description || `${token.symbol} token`;
   // Prefer freshly-resolved Privy avatar/handle; fall back to stored values.
   const creatorAvatar =
     social?.avatarUrl || user?.avatarUrl || undefined;
