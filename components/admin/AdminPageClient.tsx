@@ -11,12 +11,15 @@ import { ethers } from "ethers";
 import AdminCard from "@/components/admin/AdminCard";
 import BuybackStatusCard from "@/components/admin/BuybackStatusCard";
 import { useDopplerAdmin } from "@/hooks/useDopplerAdmin";
+import { ClankerAdminPanel } from "@/components/admin/ClankerAdminPanel";
 import ConnectWalletButton from "../ConnectWallet";
 
 interface TokenData {
   name: string;
   symbol: string;
   imageUrl?: string;
+  /** Chain the token lives on (8453 Base, 42161 Arbitrum). */
+  chainId?: number;
   creatorHandle?: string;
   creatorAvatar?: string;
   websiteUrl?: string;
@@ -71,7 +74,22 @@ function resolveAvatar(tokenData: TokenData, tokenAddress: string) {
   return rawAvatar;
 }
 
-export default function AdminPageClient({
+export default function AdminPageClient(props: AdminPageClientProps) {
+  // The toggle/network split renders a dedicated Arbitrum UI: Clanker tokens use
+  // a different fee-claim flow (collect → claim WETH) than Doppler. Branch here
+  // so the Doppler hooks never run for an Arbitrum token.
+  if (props.tokenData.chainId === 42161) {
+    return (
+      <ClankerAdminPanel
+        tokenAddress={props.tokenAddress}
+        symbol={props.tokenData.symbol}
+      />
+    );
+  }
+  return <DopplerAdminPageClient {...props} />;
+}
+
+function DopplerAdminPageClient({
   tokenAddress,
   tokenData,
 }: AdminPageClientProps) {

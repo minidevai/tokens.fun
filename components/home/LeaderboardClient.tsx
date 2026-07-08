@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Leaderboard } from "@/types/leaderboard";
 import { TokenSortOption } from "@/app/lib/api";
+import { useActiveChain } from "@/app/providers/ChainProvider";
 import { IoChevronBack, IoChevronForward } from "react-icons/io5";
 import { FiLoader } from "react-icons/fi";
 
@@ -113,6 +114,7 @@ export default function LeaderboardClient({
   tokensByRevenue: Leaderboard[];
 }) {
   const router = useRouter();
+  const { chainId: activeChainId } = useActiveChain();
   const [activeTab, setActiveTab] = useState<TokenSortOption>("tx-h24");
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -120,12 +122,20 @@ export default function LeaderboardClient({
 
   const [loadingRowId, setLoadingRowId] = useState<string | null>(null);
 
-  const allTokens =
+  // Reset to page 1 whenever the active chain changes (the visible set changes).
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeChainId]);
+
+  const sortedTokens =
     activeTab === "market-cap"
       ? tokensByMarketCap
       : activeTab === "deployed-at"
         ? tokensByRevenue
         : tokensByVolume;
+  // Only show tokens on the chain the user has toggled to. Rows default to
+  // chainId 8453 from the read model, so pre-Arbitrum tokens stay on Base.
+  const allTokens = sortedTokens.filter((t) => t.token.chainId === activeChainId);
   const totalPages = Math.ceil(allTokens.length / ITEMS_PER_PAGE);
 
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;

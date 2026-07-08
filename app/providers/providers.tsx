@@ -4,7 +4,9 @@ import React, { useEffect, useState } from "react";
 import { PrivyProvider } from "@privy-io/react-auth";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
+import { base, arbitrum } from "viem/chains";
 import { TwitterLinker } from "./TwitterLinker";
+import { ChainProvider } from "./ChainProvider";
 import { useSessionTracking } from "@/hooks/useSessionTracking";
 
 function SessionTracker() {
@@ -53,61 +55,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
             theme: "light",
           },
           loginMethods: ["wallet"],
-          defaultChain: {
-            id: 8453,
-            name: "Base",
-            network: "base",
-            nativeCurrency: {
-              name: "Ether",
-              symbol: "ETH",
-              decimals: 18,
-            },
-            rpcUrls: {
-              default: {
-                http: ["https://mainnet.base.org"],
-              },
-              public: {
-                http: ["https://mainnet.base.org"],
-              },
-            },
-            blockExplorers: {
-              default: {
-                name: "BaseScan",
-                url: "https://basescan.org",
-              },
-            },
-          },
-          supportedChains: [
-            {
-              id: 8453,
-              name: "Base",
-              network: "base",
-              nativeCurrency: {
-                name: "Ether",
-                symbol: "ETH",
-                decimals: 18,
-              },
-              rpcUrls: {
-                default: {
-                  http: ["https://mainnet.base.org"],
-                },
-                public: {
-                  http: ["https://mainnet.base.org"],
-                },
-              },
-              blockExplorers: {
-                default: {
-                  name: "BaseScan",
-                  url: "https://basescan.org",
-                },
-              },
-            },
-          ],
+          // Base stays the default chain; Arbitrum is added so wallets can switch
+          // when the user toggles. Active-chain selection lives in ChainProvider.
+          defaultChain: base,
+          supportedChains: [base, arbitrum],
         }}
       >
         <TwitterLinker />
         <SessionTracker />
-        {children}
+        <ChainProvider>{children}</ChainProvider>
         {/* Toaster for react-hot-toast — used by TopUpDialog for tx feedback. */}
         <Toaster
           position="top-center"

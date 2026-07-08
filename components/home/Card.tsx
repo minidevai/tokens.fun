@@ -28,6 +28,8 @@ export default React.memo(function Card({
     appName = "Untitled App",
     symbol,
     tokenAddress,
+    chainId,
+    hookAddress,
     description,
     poolAddress,
     authorHandle = "unknown",
@@ -73,6 +75,8 @@ export default React.memo(function Card({
         name: appName,
         imageUrl: tokenImage,
         poolAddress,
+        chainId,
+        hookAddress,
       }
     : undefined;
 

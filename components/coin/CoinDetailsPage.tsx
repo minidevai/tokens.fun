@@ -1,6 +1,12 @@
 "use client";
 
 import { CardData } from "@/types/card";
+import {
+  getChainDisplayName,
+  getExplorerTokenUrl,
+  getExplorerAddressUrl,
+  getExplorerName,
+} from "@/lib/chains/registry";
 import { useState } from "react";
 import {
   useTokenData,
@@ -70,12 +76,7 @@ interface CoinDetailsPageProps {
 
 // Helper to build Details from token data
 function buildDetailsFromToken(token: TokenDetails): Details {
-  const chainName =
-    token.chainId === 8453
-      ? "Base"
-      : token.chainId === 10143
-        ? "Monad"
-        : "Unknown";
+  const chainName = getChainDisplayName(token.chainId);
   const deployedDate = new Date(token.deployedAt).toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
@@ -319,8 +320,7 @@ function InfoBar({
   const [copiedOwner, setCopiedOwner] = useState(false);
   const [copiedDeployer, setCopiedDeployer] = useState(false);
 
-  const chainName =
-    chainId === 8453 ? "Base" : chainId === 10143 ? "Monad" : "Unknown";
+  const chainName = getChainDisplayName(chainId);
   const shortenAddress = (addr: string) =>
     `${addr.slice(0, 6)}...${addr.slice(-4)}`;
 
@@ -433,6 +433,8 @@ export default function CoinDetailsPage({
     name: data.appName,
     imageUrl: data.tokenImage,
     poolAddress: tokenDetails.poolAddress,
+    chainId: tokenDetails.chainId,
+    hookAddress: tokenDetails.poolHook ?? undefined,
   };
 
   // Helper function to find social links by name
@@ -846,12 +848,12 @@ export default function CoinDetailsPage({
                   <p className="text-xs mt-3">
                     View transactions on{" "}
                     <a
-                      href={`https://basescan.org/token/${tokenDetails.contractAddress}`}
+                      href={getExplorerTokenUrl(tokenDetails.chainId, tokenDetails.contractAddress)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-primary underline"
                     >
-                      Basescan
+                      {getExplorerName(tokenDetails.chainId)}
                     </a>
                   </p>
                 </div>
@@ -876,7 +878,7 @@ export default function CoinDetailsPage({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <a
-                              href={`https://basescan.org/address/${holder.address}`}
+                              href={getExplorerAddressUrl(tokenDetails.chainId, holder.address)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-sm text-primary hover:underline truncate max-w-[120px]"
@@ -910,12 +912,12 @@ export default function CoinDetailsPage({
                   <p className="text-xs text-muted-foreground mt-4 text-center">
                     View all on{" "}
                     <a
-                      href={`https://basescan.org/token/${tokenDetails.contractAddress}#balances`}
+                      href={`${getExplorerTokenUrl(tokenDetails.chainId, tokenDetails.contractAddress)}#balances`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-primary underline"
                     >
-                      Basescan
+                      {getExplorerName(tokenDetails.chainId)}
                     </a>
                   </p>
                 </div>
@@ -929,12 +931,12 @@ export default function CoinDetailsPage({
                   <p className="text-xs mt-2">
                     View on{" "}
                     <a
-                      href={`https://basescan.org/token/${tokenDetails.contractAddress}#balances`}
+                      href={`${getExplorerTokenUrl(tokenDetails.chainId, tokenDetails.contractAddress)}#balances`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-primary underline"
                     >
-                      Basescan
+                      {getExplorerName(tokenDetails.chainId)}
                     </a>
                   </p>
                 </div>

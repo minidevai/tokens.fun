@@ -577,6 +577,9 @@ export async function POST(request: NextRequest) {
         symbol: verifiedSymbol,
         decimals: 18,
         totalSupply: "100000000000000000000000000000",
+        // Chain & protocol — server gas-wallet deploy is Doppler on Base.
+        chainId: base.id, // 8453
+        protocol: "doppler",
         txHash: transactionHash,
         deployerAddress: account.address as string,
         tokenAdmin: body.creatorWallet,

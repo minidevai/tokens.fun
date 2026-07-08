@@ -6,6 +6,7 @@ import { nanoid } from "nanoid";
 import { eq, or, and, gte, count } from "drizzle-orm";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
+import { verifyClankerDeploymentOnChain } from "@/lib/server/verifyClankerDeployment";
 // verifyDeploymentOnChain removed: it hammered public RPCs with 10+ reads
 // per save and was the cause of every 429 / "App is inactive" failure during
 // testing. See the long comment in the handler for the security tradeoff.
@@ -19,8 +20,11 @@ interface SaveDeploymentRequest {
   txHash: string;
   name: string;
   symbol: string;
+  // Client-claimed chain/protocol — RE-VERIFIED server-side, never trusted.
+  chainId?: number;
+  protocol?: string;
   blockNumber?: string;
-  
+
   // Addresses
   deployerAddress: string;
   userWalletAddress: string; // This is the token admin
@@ -408,6 +412,91 @@ export async function POST(request: NextRequest) {
     // info. That risk is acceptable here because (a) the token address is the
     // primary key — duplicates collide, (b) the txHash anchors any later
     // audit, (c) we don't gate value transfer on these fields.
+    // ── Arbitrum / Clanker save path (additive; Base/Doppler path continues below) ──
+    // chainId/protocol are CONCLUSIONS of on-chain verification, not body claims.
+    // Arbitrum RPC reads are cheap, so unlike the Base path we DO verify on-chain.
+    if (body.protocol === "clanker" || body.chainId === 42161) {
+      // Authorize ANY of the user's SIWE-linked wallets as the deploy signer —
+      // the external wallet that signed may not be the primary linked one.
+      const allowedDeployers =
+        verifiedUser.linkedWalletAddresses?.length
+          ? verifiedUser.linkedWalletAddresses
+          : verifiedUser.walletAddress
+            ? [verifiedUser.walletAddress]
+            : [];
+      const verified = await verifyClankerDeploymentOnChain(
+        body.txHash as `0x${string}`,
+        allowedDeployers,
+        body.tokenAddress,
+      );
+      if ("error" in verified) {
+        return NextResponse.json(
+          { error: `On-chain verification failed: ${verified.error}` },
+          { status: 403 },
+        );
+      }
+      try {
+        await db.insert(deployedTokens).values({
+          id: nanoid(),
+          userId,
+          tokenAddress: verified.tokenAddress,
+          name: verified.name,
+          symbol: verified.symbol,
+          decimals: 18,
+          totalSupply: "100000000000000000000000000000",
+          // Derived from the verified tx — never the request body.
+          chainId: verified.chainId,
+          protocol: verified.protocol,
+          txHash: body.txHash,
+          deployerAddress: verified.msgSender,
+          tokenAdmin: verified.msgSender,
+          originalAdmin: verified.msgSender,
+          imageUrl: body.imageUrl || null,
+          description: body.description || null,
+          socialMediaUrls: body.socialMediaUrls || null,
+          pairedToken: verified.pairedToken,
+          poolId: verified.poolId,
+          poolHook: verified.poolHook,
+          locker: verified.locker,
+          feeType: "static",
+          contextInterface: "tokens.fun",
+          contextPlatform: body.contextPlatform || "web",
+          tokenSource: "minidev",
+          isVerified: false,
+          isActive: true,
+          deployedAt: new Date(),
+          // Socials from Privy verification, never body.
+          creatorFarcasterFid: verifiedFarcasterFid,
+          creatorFarcasterUsername: verifiedFarcasterUsername,
+          creatorTwitterHandle: verifiedTwitterHandle,
+          creatorTwitterUserId: verifiedTwitterUserId,
+        });
+      } catch (dbError) {
+        // Duplicate (already saved) → idempotent success, not a 500 that triggers
+        // client retry storms against the RPC verifier.
+        const code = (dbError as { code?: string })?.code;
+        if (code === "23505") {
+          return NextResponse.json({
+            success: true,
+            alreadyExisted: true,
+            tokenAddress: verified.tokenAddress,
+            chainId: verified.chainId,
+            protocol: verified.protocol,
+          });
+        }
+        Sentry.captureException(dbError, {
+          tags: { route: "save-deployment", phase: "clanker-insert" },
+        });
+        throw dbError;
+      }
+      return NextResponse.json({
+        success: true,
+        tokenAddress: verified.tokenAddress,
+        chainId: verified.chainId,
+        protocol: verified.protocol,
+      });
+    }
+
     const verifiedTokenAddress = body.tokenAddress.toLowerCase();
     const verifiedTokenAdmin = body.userWalletAddress.toLowerCase();
     const verifiedPoolHook = body.poolHook || null;
@@ -493,6 +582,13 @@ export async function POST(request: NextRequest) {
         decimals: 18,
         totalSupply: "100000000000000000000000000000",
         blockNumber: body.blockNumber ? BigInt(body.blockNumber) : null,
+
+        // Chain & protocol — this endpoint verifies + saves Doppler-on-Base
+        // deploys. Set explicitly (not via column default) so the row stays
+        // correct even if the default changes. When the Clanker/Arbitrum save
+        // path lands, derive these from the verified on-chain chain + factory.
+        chainId: 8453,
+        protocol: "doppler",
 
         // Deployment info — FROM ON-CHAIN + VERIFIED WALLET
         txHash: body.txHash,

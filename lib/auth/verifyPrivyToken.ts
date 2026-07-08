@@ -8,6 +8,10 @@ const privyClient = new PrivyClient(
 export interface VerifiedPrivyUser {
   privyUserId: string;
   walletAddress: string | null;
+  /** ALL Ethereum wallets linked to this Privy user (SIWE-proven), lowercased.
+   *  Used to authorize a deploy signer that may be an external wallet ≠ the
+   *  primary linked wallet. */
+  linkedWalletAddresses: string[];
   linkedTwitter?: { username: string; subject: string };
   linkedFarcaster?: { fid: number; username: string; displayName?: string };
 }
@@ -56,9 +60,11 @@ export async function verifyPrivyToken(
     const claims = await privyClient.verifyAuthToken(token);
     const user = await privyClient.getUser(claims.userId);
 
-    const wallet = user.linkedAccounts.find(
-      (a: any) => a.type === "wallet" && a.chainType === "ethereum",
-    ) as any;
+    const linkedWalletAddresses: string[] = user.linkedAccounts
+      .filter(
+        (a: any) => a.type === "wallet" && a.chainType === "ethereum" && typeof a.address === "string",
+      )
+      .map((a: any) => (a.address as string).toLowerCase());
 
     const twitter = user.linkedAccounts.find(
       (a: any) => a.type === "twitter_oauth",
@@ -70,7 +76,8 @@ export async function verifyPrivyToken(
 
     return {
       privyUserId: user.id,
-      walletAddress: wallet?.address?.toLowerCase() ?? null,
+      walletAddress: linkedWalletAddresses[0] ?? null,
+      linkedWalletAddresses,
       linkedTwitter: twitter
         ? { username: twitter.username, subject: twitter.subject }
         : undefined,

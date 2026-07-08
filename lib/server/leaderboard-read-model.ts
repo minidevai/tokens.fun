@@ -135,6 +135,7 @@ export async function getLeaderboardTokens({
           symbol: row.token.symbol || "TOKEN",
           name: row.token.name || "Unknown Token",
           image: row.token.imageUrl || undefined,
+          chainId: row.token.chainId ?? 8453,
         };
         const creator = {
           handle:

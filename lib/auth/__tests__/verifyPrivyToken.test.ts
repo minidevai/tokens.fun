@@ -48,6 +48,7 @@ describe("verifyPrivyToken", () => {
     expect(result).toEqual({
       privyUserId: "did:privy:user123",
       walletAddress: "0xabc123",
+      linkedWalletAddresses: ["0xabc123"],
       linkedTwitter: { username: "alice", subject: "12345" },
       linkedFarcaster: { fid: 999, username: "alice.fc", displayName: "Alice" },
     });

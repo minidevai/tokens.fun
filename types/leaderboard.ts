@@ -22,6 +22,8 @@ export interface Leaderboard {
     symbol: string;
     name: string;
     image?: string;
+    /** Chain the token lives on (8453 Base, 42161 Arbitrum). Drives chain-filtered lists. */
+    chainId: number;
   };
   creator: {
     handle: string;

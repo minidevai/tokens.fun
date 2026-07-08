@@ -97,6 +97,8 @@ async function getOurTokens(
           appName: row.token.name || "Unknown Token",
           symbol: row.token.symbol || "TOKEN",
           tokenAddress: row.token.tokenAddress,
+          chainId: row.token.chainId ?? 8453,
+          hookAddress: row.token.poolHook || undefined,
           poolAddress: row.token.poolId || undefined,
           authorHandle: displayHandle,
           authorAvatar: creatorAvatar,
@@ -152,6 +154,7 @@ function toLeaderboard(cards: CardData[]): Leaderboard[] {
       symbol: t.symbol || "???",
       name: t.appName,
       image: t.tokenImage,
+      chainId: t.chainId ?? 8453,
     },
     creator: {
       handle: t.authorHandle || "anon",
@@ -292,6 +295,7 @@ async function getLeaderboardTokens(
           symbol: row.token.symbol || "TOKEN",
           name: row.token.name || "Unknown Token",
           image: row.token.imageUrl || undefined,
+          chainId: row.token.chainId ?? 8453,
         };
         const creator = {
           handle:
@@ -481,6 +485,8 @@ export default async function Home() {
         position: 0,
         symbol: row.token.symbol || "TOKEN",
         tokenAddress: row.token.tokenAddress,
+        chainId: row.token.chainId ?? 8453,
+        hookAddress: row.token.poolHook || undefined,
         poolAddress: row.token.poolId || undefined,
         authorHandle: displayHandle,
         authorAvatar: creatorAvatar,

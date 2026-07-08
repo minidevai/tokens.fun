@@ -15,6 +15,7 @@ interface RawClankerToken {
   contract_address: string;
   name: string;
   symbol: string;
+  chain_id?: number;
   img_url?: string;
   description?: string;
   deployed_at?: string;
@@ -24,6 +25,7 @@ interface RawClankerToken {
   warnings?: string[];
   pool_address?: string;
   type?: string; // 'clanker_v4', 'clanker_v3', etc.
+  extensions?: { fees?: { hook_address?: string } };
   related?: {
     market?: {
       marketCap?: number;
@@ -78,6 +80,7 @@ export function mapToLeaderboard(t: RawClankerToken): Leaderboard {
       symbol: t.symbol || "???",
       name: t.name || "Unknown",
       image: t.img_url || undefined,
+      chainId: t.chain_id ?? 8453,
     },
     creator: {
       handle: user?.username || "anon",
@@ -109,6 +112,8 @@ export function mapToCardData(t: RawClankerToken, index: number = 0): CardData {
     appName: t.name || "Unknown Token",
     symbol: t.symbol || "TOKEN",
     tokenAddress: t.contract_address,
+    chainId: t.chain_id ?? 8453,
+    hookAddress: t.extensions?.fees?.hook_address,
     poolAddress: t.pool_address,
     authorHandle: u?.username || t.symbol || "unknown",
     authorAvatar: u?.pfp_url || undefined,
@@ -222,6 +227,8 @@ export async function getOurTokens(
           appName: t.name || "Unknown Token",
           symbol: t.symbol || "TOKEN",
           tokenAddress: t.tokenAddress,
+          chainId: t.chainId ?? 8453,
+          hookAddress: t.poolHook || undefined,
           poolAddress: t.poolId,
           authorHandle: displayHandle,
           authorAvatar: creatorAvatar,
@@ -344,6 +351,7 @@ export async function getLeaderboardData(
       symbol: t.symbol || "???",
       name: t.appName,
       image: t.tokenImage as string | undefined,
+      chainId: (t.chainId as number | undefined) ?? 8453,
     };
     const baseCreator = {
       handle: t.authorHandle || "anon",
@@ -416,6 +424,8 @@ export async function getTokenByAddress(
       appName: t.name || "Unknown Token",
       symbol: t.symbol || "TOKEN",
       tokenAddress: t.tokenAddress,
+      chainId: t.chainId ?? 8453,
+      hookAddress: t.poolHook || undefined,
       poolAddress: t.poolId,
       authorHandle: displayHandle,
       authorAvatar: undefined,

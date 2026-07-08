@@ -13,9 +13,15 @@ import {
 } from "react-icons/fi";
 import { IoChevronDown, IoChevronUp } from "react-icons/io5";
 import { executeBaseSwap, getBaseQuote } from "@/app/lib/uniswap/baseSwap";
+import { getClankerQuote, executeClankerSwap } from "@/lib/trade/clankerSwap";
+import {
+  getChainDisplayName,
+  getExplorerBaseUrl,
+  getExplorerName,
+} from "@/lib/chains/registry";
 import type { SwapTokenInfo } from "@/types/trade";
 import { ethers } from "ethers";
-import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
+import { useEnsureNetwork } from "@/hooks/useEnsureNetwork";
 import { ReportIssueModal } from "./ReportIssueModal";
 import ConnectWalletButton from "./ConnectWallet";
 
@@ -57,15 +63,19 @@ const ERC20_BALANCE_ABI = [
   "function decimals() view returns (uint8)",
 ];
 
-// Singleton provider to avoid recreating on every fetch
-let cachedProvider: ethers.providers.JsonRpcProvider | null = null;
-const getBaseProvider = () => {
-  if (!cachedProvider) {
-    cachedProvider = new ethers.providers.JsonRpcProvider(
-      "https://mainnet.base.org",
+// Singleton read providers per chain to avoid recreating on every fetch.
+const cachedProviders: Record<number, ethers.providers.JsonRpcProvider> = {};
+const RPC_BY_CHAIN: Record<number, string> = {
+  8453: "https://mainnet.base.org",
+  42161: process.env.NEXT_PUBLIC_ARBITRUM_RPC_URL || "https://arb1.arbitrum.io/rpc",
+};
+const getReadProvider = (chainId: number) => {
+  if (!cachedProviders[chainId]) {
+    cachedProviders[chainId] = new ethers.providers.JsonRpcProvider(
+      RPC_BY_CHAIN[chainId] || RPC_BY_CHAIN[8453],
     );
   }
-  return cachedProvider;
+  return cachedProviders[chainId];
 };
 
 // Cache decimals since they never change
@@ -94,8 +104,12 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const { authenticated } = usePrivy();
   const { wallets } = useWallets();
   const modalRef = useRef<HTMLDivElement>(null);
+  // Token's chain drives the network we require + the swap path. Detail/card
+  // pass targetToken.chainId; default Base for legacy callers.
+  const tokenChainId = targetToken?.chainId ?? 8453;
+  const isArbitrumToken = tokenChainId === 42161;
   const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } =
-    useEnsureBaseNetwork();
+    useEnsureNetwork(tokenChainId);
 
   // isBuyMode: true = buying token with ETH (Sell ETH), false = selling token for ETH (Sell Token)
   const [isBuyMode, setIsBuyMode] = useState(true);
@@ -129,7 +143,8 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
     setLoadingBalances(true);
     try {
-      const baseProvider = getBaseProvider();
+      // Read balances on the token's chain, not always Base.
+      const baseProvider = getReadProvider(tokenChainId);
       const userAddress = wallets[0].address;
 
       // Fetch ETH and token balance in parallel
@@ -194,7 +209,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     } finally {
       setLoadingBalances(false);
     }
-  }, [wallets, tokenInfo]);
+  }, [wallets, tokenInfo, tokenChainId]);
 
   // Set token info when targetToken changes
   useEffect(() => {
@@ -204,7 +219,9 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
         address: targetToken.address,
         name: targetToken.name,
         imageUrl: targetToken.imageUrl,
-        decimals: 18,
+        // Use the real on-chain decimals once cached (fetchBalances populates it);
+        // Clanker/Doppler tokens are 18, so the default is correct meanwhile.
+        decimals: decimalsCache.get(targetToken.address.toLowerCase()) ?? 18,
         poolAddress: targetToken.poolAddress,
       });
     } else {
@@ -259,20 +276,32 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
       try {
         setQuoting(true);
 
-        const eip1193Provider = await wallets[0].getEthereumProvider();
-        const provider = new Web3Provider(eip1193Provider);
-
-        // Get pool address from tokenInfo
-        const poolAddress = tokenInfo?.poolAddress;
-
-        const quote = await getBaseQuote(
-          provider,
-          sellToken.address,
-          buyToken.address,
-          inputAmount,
-          sellToken.decimals,
-          poolAddress,
-        );
+        let quote: { amountOut: string; isDynamicFeePool?: boolean } | null;
+        if (isArbitrumToken) {
+          // Arbitrum/Clanker quote via Uniswap v4 (verified). sellingClanker =
+          // the input token is the clanker token (not WETH/ETH).
+          const sellingClanker =
+            sellToken.address.toLowerCase() === (targetToken?.address ?? "").toLowerCase();
+          quote = await getClankerQuote({
+            tokenAddress: (targetToken?.address ?? "") as `0x${string}`,
+            hookAddress: (targetToken?.hookAddress ?? "") as `0x${string}`,
+            sellingClanker,
+            amountIn: inputAmount,
+            tokenInDecimals: sellToken.decimals,
+          });
+        } else {
+          const eip1193Provider = await wallets[0].getEthereumProvider();
+          const provider = new Web3Provider(eip1193Provider);
+          const poolAddress = tokenInfo?.poolAddress;
+          quote = await getBaseQuote(
+            provider,
+            sellToken.address,
+            buyToken.address,
+            inputAmount,
+            sellToken.decimals,
+            poolAddress,
+          );
+        }
 
         if (quote) {
           const formatted = parseFloat(quote.amountOut).toLocaleString(
@@ -297,7 +326,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     }, 400);
 
     return () => clearTimeout(timeout);
-  }, [inputAmount, sellToken, buyToken, wallets, tokenInfo]);
+  }, [inputAmount, sellToken, buyToken, wallets, tokenInfo, isArbitrumToken, targetToken]);
 
   // Toggle swap direction
   const toggleSwapDirection = () => {
@@ -430,7 +459,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
     // Ensure we're on the correct network
     if (!isCorrectNetwork) {
-      setError("Please switch to Base network to continue");
+      setError(`Please switch to ${isArbitrumToken ? "Arbitrum" : "Base"} network to continue`);
       return;
     }
 
@@ -449,29 +478,31 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
     try {
       const eip1193Provider = await wallets[0].getEthereumProvider();
-      const provider = new Web3Provider(eip1193Provider);
-      const signer = provider.getSigner();
 
-      // Try the swap, with one automatic retry on certain failures
-      let result = await executeBaseSwap(
-        signer,
-        sellToken.address,
-        buyToken.address,
-        inputAmount,
-        sellToken.decimals,
-      );
+      let result: { ok: boolean; reason?: string; txHash?: string };
+      if (isArbitrumToken) {
+        // Arbitrum/Clanker swap via Uniswap v4 UniversalRouter (verified path).
+        const accounts = (await eip1193Provider.request({
+          method: "eth_requestAccounts",
+        })) as string[];
+        const sellingClanker =
+          sellToken.address.toLowerCase() === (targetToken?.address ?? "").toLowerCase();
+        result = await executeClankerSwap(
+          eip1193Provider,
+          accounts[0] as `0x${string}`,
+          {
+            tokenAddress: (targetToken?.address ?? "") as `0x${string}`,
+            hookAddress: (targetToken?.hookAddress ?? "") as `0x${string}`,
+            sellingClanker,
+            amountIn: inputAmount,
+            tokenInDecimals: sellToken.decimals,
+          },
+        );
+      } else {
+        const provider = new Web3Provider(eip1193Provider);
+        const signer = provider.getSigner();
 
-      // If failed due to price movement, wait a moment and retry once
-      if (
-        !result.ok &&
-        (result.reason.includes("price movement") ||
-          result.reason.includes("Price moved") ||
-          result.reason.includes("rejected by the pool"))
-      ) {
-        console.log("First attempt failed, retrying after short delay...");
-        // Wait 1 second for new block/state
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-
+        // Try the swap, with one automatic retry on certain failures
         result = await executeBaseSwap(
           signer,
           sellToken.address,
@@ -479,14 +510,32 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
           inputAmount,
           sellToken.decimals,
         );
+
+        // If failed due to price movement, wait a moment and retry once
+        if (
+          !result.ok &&
+          (result.reason?.includes("price movement") ||
+            result.reason?.includes("Price moved") ||
+            result.reason?.includes("rejected by the pool"))
+        ) {
+          console.log("First attempt failed, retrying after short delay...");
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          result = await executeBaseSwap(
+            signer,
+            sellToken.address,
+            buyToken.address,
+            inputAmount,
+            sellToken.decimals,
+          );
+        }
       }
 
       if (!result.ok) {
-        setError(result.reason);
+        setError(result.reason ?? "Swap failed");
         return;
       }
 
-      setTxHash(result.txHash);
+      setTxHash(result.txHash ?? null);
       setInputAmount("");
       setOutputAmount("");
       // Play success sound
@@ -735,17 +784,17 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                       Transaction Successful!
                     </p>
                     <p className="text-xs text-success-600 mt-0.5">
-                      Your swap has been confirmed on Base
+                      Your swap has been confirmed on {getChainDisplayName(tokenChainId)}
                     </p>
                   </div>
                 </div>
                 <a
-                  href={`https://basescan.org/tx/${txHash}`}
+                  href={`${getExplorerBaseUrl(tokenChainId)}/tx/${txHash}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-3 flex items-center justify-center gap-2 w-full py-2 rounded-xl bg-success-100 hover:opacity-80 transition-colors text-success-700 text-sm font-medium"
                 >
-                  <span>View on BaseScan</span>
+                  <span>View on {getExplorerName(tokenChainId)}</span>
                   <FiExternalLink className="w-4 h-4" />
                 </a>
               </div>
@@ -797,10 +846,10 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                     </p>
                     <p className="text-xs text-warning-600 mt-0.5">
                       {isSwitching
-                        ? "Switching to Base network..."
+                        ? `Switching to ${isArbitrumToken ? "Arbitrum" : "Base"} network...`
                         : switchError
                           ? switchError
-                          : "Please switch to Base network to continue"}
+                          : `Please switch to ${isArbitrumToken ? "Arbitrum" : "Base"} network to continue`}
                     </p>
                   </div>
                 </div>
@@ -810,7 +859,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                     disabled={isSwitching}
                     className="mt-3 w-full py-2 rounded-xl bg-warning-100 hover:opacity-80 transition-colors text-warning-700 text-sm font-medium disabled:opacity-50"
                   >
-                    {isSwitching ? "Switching..." : "Retry Switch to Base"}
+                    {isSwitching ? "Switching..." : `Retry Switch to ${isArbitrumToken ? "Arbitrum" : "Base"}`}
                   </button>
                 )}
               </div>

@@ -72,6 +72,7 @@ export default async function AdminPage({ params }: Props) {
     symbol: token.symbol || "TOKEN",
     imageUrl: token.imageUrl || undefined,
     description: token.description || undefined,
+    chainId: token.chainId ?? 8453,
     tokenAdmin: token.tokenAdmin || undefined,
     deployerAddress: token.deployerAddress || undefined,
     poolId: token.poolId || undefined,

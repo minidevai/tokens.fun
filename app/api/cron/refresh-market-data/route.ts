@@ -23,6 +23,7 @@ export async function GET(request: NextRequest) {
         .select({
           id: deployedTokens.id,
           tokenAddress: deployedTokens.tokenAddress,
+          chainId: deployedTokens.chainId,
         })
         .from(deployedTokens)
         .where(eq(deployedTokens.isActive, true)),
@@ -64,34 +65,44 @@ export async function GET(request: NextRequest) {
           }[];
         };
 
-        // Build map: tokenAddress (lowercase) -> best Base pair (highest liquidity)
+        // Build map: "<chainId>:<tokenAddress lowercase>" -> best pair (highest
+        // liquidity) on that chain. Supports Base + Arbitrum so each token is
+        // matched to a pair on ITS OWN chain (never a different-chain pair).
         type Pair = NonNullable<typeof data.pairs>[number];
+        const DEX_CHAIN_TO_ID: Record<string, number> = { base: 8453, arbitrum: 42161 };
         const pairMap = new Map<string, Pair>();
         for (const pair of data.pairs || []) {
-          if (pair.chainId !== "base") continue;
+          const cid = DEX_CHAIN_TO_ID[pair.chainId];
+          if (!cid) continue; // chain we don't support
           const addr = pair.baseToken?.address?.toLowerCase();
           if (!addr) continue;
-          const existing = pairMap.get(addr);
+          const key = `${cid}:${addr}`;
+          const existing = pairMap.get(key);
           if (
             !existing ||
             (pair.liquidity?.usd || 0) > (existing.liquidity?.usd || 0)
           ) {
-            pairMap.set(addr, pair);
+            pairMap.set(key, pair);
           }
         }
 
         // Update each token in this batch
         for (const token of batch) {
-          const pair = pairMap.get(token.tokenAddress.toLowerCase());
+          const pair = pairMap.get(
+            `${token.chainId ?? 8453}:${token.tokenAddress.toLowerCase()}`,
+          );
+          // No pair (e.g. brand-new token, or DexScreener hasn't indexed it yet)
+          // → SKIP. Never overwrite cached stats with zeros.
+          if (!pair) continue;
           await withDbRetry(() =>
             db
               .update(deployedTokens)
               .set({
-                cachedPriceUsd: pair?.priceUsd || "0",
-                cachedMarketCap: String(pair?.marketCap || 0),
-                cachedVolume24h: String(pair?.volume?.h24 || 0),
-                cachedPriceChange24h: String(pair?.priceChange?.h24 || 0),
-                cachedLiquidityUsd: String(pair?.liquidity?.usd || 0),
+                cachedPriceUsd: pair.priceUsd || "0",
+                cachedMarketCap: String(pair.marketCap || 0),
+                cachedVolume24h: String(pair.volume?.h24 || 0),
+                cachedPriceChange24h: String(pair.priceChange?.h24 || 0),
+                cachedLiquidityUsd: String(pair.liquidity?.usd || 0),
                 marketDataUpdatedAt: new Date(),
               })
               .where(eq(deployedTokens.id, token.id)),

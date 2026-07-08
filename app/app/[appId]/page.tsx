@@ -220,7 +220,7 @@ export default async function AppFocusPage({ params }: Props) {
   const tokenDetails: TokenDetails = {
     contractAddress: token.tokenAddress,
     poolAddress: token.poolId || "",
-    chainId: 8453,
+    chainId: token.chainId ?? 8453,
     symbol: token.symbol,
     pair: "WETH",
     supply: token.totalSupply || "100000000000000000000000000000",
@@ -343,7 +343,7 @@ export default async function AppFocusPage({ params }: Props) {
         <section className="order-2 lg:order-1 h-fit lg:h-full lg:overflow-y-auto pr-2 scrollbar-hide">
           <TokenViewSection
             poolAddress={token.poolId || null}
-            chainId={8453}
+            chainId={token.chainId ?? 8453}
             contractAddress={token.tokenAddress}
             appUrl={app.url || undefined}
             // minidevIdeaId is DELIBERATELY undefined on /app/[appId]:

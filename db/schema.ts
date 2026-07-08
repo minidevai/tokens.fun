@@ -43,7 +43,24 @@ export const deployedTokens = pgTable("deployed_tokens", {
   symbol: varchar("symbol", { length: 20 }).notNull(),
   decimals: integer("decimals").default(18).notNull(),
   totalSupply: text("total_supply"), // stored as string for precision
-  
+
+  // ============================================================================
+  // Chain & Launch Protocol
+  // ============================================================================
+  // Which network the token lives on, and which launchpad protocol manages its
+  // lifecycle (deploy / fees / claims / trading):
+  //   8453  Base     → "doppler"
+  //   42161 Arbitrum → "clanker"
+  //   external imports (any chain) → "external" (not one of our launches)
+  // Defaults backfill every existing row to Base/Doppler — correct, since all
+  // pre-Arbitrum tokens are Base/Doppler. New deploys MUST set these explicitly
+  // from the server-verified on-chain deployment, never a client claim.
+  chainId: integer("chain_id").notNull().default(8453),
+  protocol: varchar("protocol", { length: 20 })
+    .$type<"doppler" | "clanker" | "external">()
+    .notNull()
+    .default("doppler"),
+
   // ============================================================================
   // Deployment Transaction Info
   // ============================================================================

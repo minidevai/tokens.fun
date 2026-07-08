@@ -41,7 +41,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "contractAddress required" }, { status: 400 });
   }
 
-  const network = chainId === "8453" ? "base" : chainId === "10143" ? "monad" : "base";
+  const network =
+    chainId === "8453" ? "base"
+    : chainId === "42161" ? "arbitrum"
+    : chainId === "10143" ? "monad"
+    : "base";
 
   try {
     const result: Record<string, unknown> = {};

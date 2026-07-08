@@ -11,6 +11,7 @@ import AboutButton from "../navbar/AboutButton";
 import FoundersButton from "../navbar/FoundersButton";
 import BotButton from "../navbar/BotButton";
 import { ReferButton } from "../navbar/ReferButton";
+import { ChainToggle } from "../ChainToggle";
 
 const SearchBar = dynamic(() => import("../navbar/SearchBar"), { ssr: false });
 const NavConnectWalletButton = dynamic(
@@ -76,6 +77,7 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
 
           <div className="hidden flex-1 items-center justify-end gap-2 lg:flex lg:gap-2.5">
             <BotButton />
+            <ChainToggle />
             <NavAuthControls authMode={authMode} />
             <BalanceChip />
             <CreateButton />
@@ -126,6 +128,7 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
           </div>
 
           <div className="flex w-full flex-col items-center gap-3">
+            <ChainToggle />
             <Link
               href="/"
               onClick={closeMenu}

@@ -246,6 +246,10 @@ export async function POST(request: NextRequest) {
         tokenAdmin: walletLower,
         originalAdmin: walletLower,
         poolId: meta.poolId,
+        // Import is Base-only (DexScreener pairs are filtered to chainId==="base"),
+        // and these are existing tokens we did not launch → protocol "external".
+        chainId: 8453,
+        protocol: "external",
         tokenSource: "external",
         isActive: true,
         isVerified: false,

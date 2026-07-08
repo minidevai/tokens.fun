@@ -11,6 +11,8 @@ export type CardData = {
   appName: string;
   symbol?: string; // Token symbol for trading
   tokenAddress?: string; // Token contract address for trading
+  chainId?: number; // Chain the token lives on (8453 Base, 42161 Arbitrum)
+  hookAddress?: string; // V4 pool hook — required to trade Arbitrum/Clanker tokens from a card
   poolAddress?: string; // V4 pool address/ID
   authorHandle: string;
   authorAvatar?: string;

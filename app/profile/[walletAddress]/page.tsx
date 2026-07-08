@@ -162,6 +162,8 @@ export default async function BuilderProfilePage({ params }: Props) {
         position: 0,
         symbol: token.symbol || "TOKEN",
         tokenAddress: token.tokenAddress,
+        chainId: token.chainId ?? 8453,
+        hookAddress: token.poolHook || undefined,
         poolAddress: token.poolId || undefined,
         authorHandle: displayHandle,
         authorAvatar: creatorAvatar,

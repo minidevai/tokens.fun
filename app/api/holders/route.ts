@@ -44,7 +44,11 @@ export async function GET(request: NextRequest) {
     }
 
     // Map chainId to Moralis chain name
-    const chainName = chainId === "8453" ? "base" : chainId === "1" ? "eth" : "base";
+    const chainName =
+      chainId === "8453" ? "base"
+      : chainId === "42161" ? "arbitrum"
+      : chainId === "1" ? "eth"
+      : "base";
 
     // Fetch holder stats (for total count) and holder list in parallel
     const [statsRes, holdersRes] = await Promise.all([

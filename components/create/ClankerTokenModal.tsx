@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { FiUpload, FiX, FiChevronDown, FiAlertCircle } from "react-icons/fi";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useTokenDeployment } from "@/hooks/useTokenDeployment";
+import { useClankerDeployment } from "@/hooks/useClankerDeployment";
+import { useActiveChain } from "@/app/providers/ChainProvider";
+import { useEnsureNetwork } from "@/hooks/useEnsureNetwork";
 import { FieldLabel, SectionHeader } from "@/components/ui/FieldBits";
 import { CustomSelect } from "../ui/CustomSelect";
-import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 
 interface Props {
   open: boolean;
@@ -82,6 +84,16 @@ const initialFormData: TokenFormData = {
 // Admin wallet address - 60% of rewards go here
 const ADMIN_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET || "";
 
+// Infer a platform label from a social URL (Clanker metadata wants {platform,url}).
+function deriveSocialPlatform(url: string): string {
+  const u = url.toLowerCase();
+  if (u.includes("x.com") || u.includes("twitter.com")) return "x";
+  if (u.includes("t.me") || u.includes("telegram")) return "telegram";
+  if (u.includes("discord")) return "discord";
+  if (u.includes("warpcast") || u.includes("farcaster")) return "farcaster";
+  return "website";
+}
+
 export function ClankerTokenModal({ open, onClose }: Props) {
   const modalRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -94,8 +106,13 @@ export function ClankerTokenModal({ open, onClose }: Props) {
     error: deployError,
     clearError,
   } = useTokenDeployment();
+  // Arbitrum/Clanker deploy path (additive — used when the toggle is Arbitrum).
+  const { deployToken: deployClanker, deploying: deployingClanker } =
+    useClankerDeployment();
+  const { chainId: activeChainId, chain: activeChain } = useActiveChain();
+  const isArbitrum = activeChainId === 42161;
   const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } =
-    useEnsureBaseNetwork();
+    useEnsureNetwork(activeChainId);
 
   // Read referral from URL ?ref= param
   const [referrerWallet, setReferrerWallet] = useState<string | null>(null);
@@ -272,7 +289,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
 
     // Check if on correct network
     if (!isCorrectNetwork) {
-      setError("Please switch to Base network to deploy your token");
+      setError(`Please switch to ${activeChain.displayName} network to deploy your token`);
       return;
     }
 
@@ -284,6 +301,39 @@ export function ClankerTokenModal({ open, onClose }: Props) {
 
     setError(null);
     clearError();
+
+    // ── Arbitrum / Clanker deploy path (additive). 40/50/10 all-WETH economics
+    // are applied inside the hook (buildArbitrumLaunchConfig). Reuses the same
+    // formData.tokenURI produced by /api/upload-image as the Base path. ──
+    if (isArbitrum) {
+      const platformWallet = (process.env.NEXT_PUBLIC_ADMIN_WALLET || ADMIN_WALLET) as `0x${string}`;
+      const buybackWallet = process.env.NEXT_PUBLIC_BUYBACK_WALLET as `0x${string}` | undefined;
+      const arbResult = await deployClanker({
+        name: formData.name,
+        symbol: formData.symbol,
+        tokenURI: formData.tokenURI || formData.imageUrl,
+        platformWallet,
+        buybackWallet,
+        description: formData.description || undefined,
+        socialMediaUrls: formData.socialMediaUrls
+          .filter((url) => url.trim())
+          .map((url) => ({ platform: deriveSocialPlatform(url), url })),
+        devBuyEth: formData.enableDevBuy ? parseFloat(formData.devBuyEthAmount) : undefined,
+        vesting: formData.enableCreatorVault
+          ? {
+              percentage: parseFloat(formData.vaultAmount),
+              lockupDays: parseInt(formData.lockupDays),
+              ...(formData.vestingDays ? { vestingDays: parseInt(formData.vestingDays) } : {}),
+            }
+          : undefined,
+      });
+      if (arbResult.success && arbResult.tokenAddress && arbResult.txHash) {
+        setDeploymentResult({ address: arbResult.tokenAddress, txHash: arbResult.txHash });
+      } else if (arbResult.error) {
+        setError(arbResult.error);
+      }
+      return;
+    }
 
     // Deploy token using user's wallet (client-side)
     const result = await deployToken({
@@ -856,10 +906,10 @@ export function ClankerTokenModal({ open, onClose }: Props) {
                     </p>
                     <p className="text-xs text-orange-600 mt-0.5">
                       {isSwitching
-                        ? "Switching to Base network..."
+                        ? `Switching to ${activeChain.displayName} network...`
                         : switchError
                           ? switchError
-                          : "Please switch to Base network to deploy"}
+                          : `Please switch to ${activeChain.displayName} network to deploy`}
                     </p>
                   </div>
                 </div>
@@ -869,7 +919,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
                     disabled={isSwitching}
                     className="mt-3 w-full py-2 rounded-xl bg-orange-100 hover:bg-orange-200 transition-colors text-orange-700 text-sm font-medium disabled:opacity-50"
                   >
-                    {isSwitching ? "Switching..." : "Retry Switch to Base"}
+                    {isSwitching ? "Switching..." : `Retry Switch to ${activeChain.displayName}`}
                   </button>
                 )}
               </div>
@@ -880,6 +930,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
               onClick={handleDeploy}
               disabled={
                 deploying ||
+                deployingClanker ||
                 (!isCorrectNetwork && authenticated && wallets.length > 0) ||
                 isSwitching
               }
@@ -888,10 +939,10 @@ export function ClankerTokenModal({ open, onClose }: Props) {
               {!authenticated || !wallets.length
                 ? "Connect Wallet to Deploy"
                 : !isCorrectNetwork
-                  ? "Switch to Base Network"
+                  ? `Switch to ${activeChain.displayName} Network`
                   : isSwitching
                     ? "Switching Network..."
-                    : deploying
+                    : deploying || deployingClanker
                       ? "Deploying Token..."
                       : "Deploy Token"}
             </button>
