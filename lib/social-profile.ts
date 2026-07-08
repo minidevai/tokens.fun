@@ -1,5 +1,3 @@
-import { PrivyClient } from "@privy-io/server-auth";
-
 interface ProfileData {
   avatarUrl?: string;
   displayName?: string;
@@ -26,16 +24,6 @@ const CACHE_TTL = 60 * 1000;
 // Failed lookups are cached briefly so a Privy outage / missing account does not
 // hammer the API on every leaderboard render.
 const NEG_TTL = 60 * 1000;
-
-// Single reusable Privy server client. Guarded so environments without Privy
-// secrets fall back to handle-based resolution instead of throwing at import.
-const privy =
-  process.env.NEXT_PUBLIC_PRIVY_APP_ID && process.env.PRIVY_APP_SECRET
-    ? new PrivyClient(
-        process.env.NEXT_PUBLIC_PRIVY_APP_ID,
-        process.env.PRIVY_APP_SECRET,
-      )
-    : null;
 
 function cacheTtlFor(data: ProfileData | null): number {
   return data ? CACHE_TTL : NEG_TTL;
@@ -133,11 +121,11 @@ async function fetchTwitterProfile(
 }
 
 /**
- * Resolve a Twitter profile from Privy using the immutable Twitter user id (the
- * OAuth `subject`). Because this keys on the stable id — not the mutable
- * @handle — it always reflects the user's *current* username and avatar, even
- * after they rename on X. Avatars come straight from X via Privy, so they load
- * reliably (unlike scraping unavatar.io/x, which X now blocks).
+ * Resolve a Twitter profile by the immutable Twitter user id (the OAuth
+ * `subject`) straight from the Twitter API v2. We deliberately do NOT use
+ * Privy here: Privy snapshots `profilePictureUrl` at link time and never
+ * refreshes it, so it serves a stale DP. The X API returns the user's *current*
+ * `profile_image_url`, upscaled from the 48px `_normal` variant to `_400x400`.
  */
 async function fetchTwitterBySubject(
   subject: string,
@@ -147,36 +135,51 @@ async function fetchTwitterBySubject(
   if (cached && Date.now() - cached.timestamp < cacheTtlFor(cached.data)) {
     return cached.data;
   }
-  if (!privy) return null;
+
+  const bearer = process.env.TWITTER_BEARER_TOKEN;
+  if (!bearer) return null;
 
   try {
-    const user = await privy.getUserByTwitterSubject(subject);
-    const acct = user?.linkedAccounts?.find(
-      (a: { type: string }) => a.type === "twitter_oauth",
-    ) as { username?: string | null; name?: string | null; profilePictureUrl?: string | null } | undefined;
+    const res = await fetch(
+      `https://api.twitter.com/2/users/${subject}?user.fields=profile_image_url,name,username`,
+      {
+        headers: { Authorization: `Bearer ${bearer}` },
+        signal: AbortSignal.timeout(8000),
+        cache: "no-store",
+      },
+    );
 
-    if (!acct?.username) {
+    if (!res.ok) {
+      profileCache.set(cacheKey, { data: null, timestamp: Date.now() });
+      return null;
+    }
+
+    const json = await res.json();
+    const u = json.data;
+    if (!u?.username) {
       profileCache.set(cacheKey, { data: null, timestamp: Date.now() });
       return null;
     }
 
     const profile: ProfileData = {
-      avatarUrl: upscaleTwitterAvatar(acct.profilePictureUrl),
-      displayName: acct.name || acct.username,
-      username: acct.username,
+      avatarUrl: upscaleTwitterAvatar(u.profile_image_url),
+      displayName: u.name || u.username,
+      username: u.username,
     };
     profileCache.set(cacheKey, { data: profile, timestamp: Date.now() });
     return profile;
   } catch (err) {
-    console.error("[social-profile] Privy twitter lookup failed:", err);
+    console.error("[social-profile] X API twitter lookup failed:", err);
     profileCache.set(cacheKey, { data: null, timestamp: Date.now() });
     return null;
   }
 }
 
 /**
- * Resolve a Farcaster profile from Privy using the immutable FID. Same rationale
- * as fetchTwitterBySubject: stable id -> always-current username + avatar.
+ * Resolve a Farcaster profile by the immutable FID straight from the Warpcast
+ * API. Same rationale as fetchTwitterBySubject: Privy's stored `pfp` is a stale
+ * link-time snapshot, whereas Warpcast returns the user's *current* pfp. Keyed
+ * on the stable FID so a rename never breaks it.
  */
 async function fetchFarcasterByFid(fid: number): Promise<ProfileData | null> {
   const cacheKey = `farcaster-fid:${fid}`;
@@ -184,28 +187,38 @@ async function fetchFarcasterByFid(fid: number): Promise<ProfileData | null> {
   if (cached && Date.now() - cached.timestamp < cacheTtlFor(cached.data)) {
     return cached.data;
   }
-  if (!privy) return null;
 
   try {
-    const user = await privy.getUserByFarcasterId(fid);
-    const acct = user?.linkedAccounts?.find(
-      (a: { type: string }) => a.type === "farcaster",
-    ) as { username?: string | null; displayName?: string | null; pfp?: string | null } | undefined;
+    const res = await fetch(
+      `https://api.warpcast.com/v2/user?fid=${fid}`,
+      {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(8000),
+        cache: "no-store",
+      },
+    );
 
-    if (!acct?.username) {
+    if (!res.ok) {
+      profileCache.set(cacheKey, { data: null, timestamp: Date.now() });
+      return null;
+    }
+
+    const json = await res.json();
+    const user = json.result?.user;
+    if (!user?.username) {
       profileCache.set(cacheKey, { data: null, timestamp: Date.now() });
       return null;
     }
 
     const profile: ProfileData = {
-      avatarUrl: acct.pfp || undefined,
-      displayName: acct.displayName || acct.username,
-      username: acct.username,
+      avatarUrl: user.pfp?.url || undefined,
+      displayName: user.displayName || user.username,
+      username: user.username,
     };
     profileCache.set(cacheKey, { data: profile, timestamp: Date.now() });
     return profile;
   } catch (err) {
-    console.error("[social-profile] Privy farcaster lookup failed:", err);
+    console.error("[social-profile] Warpcast farcaster lookup failed:", err);
     profileCache.set(cacheKey, { data: null, timestamp: Date.now() });
     return null;
   }
