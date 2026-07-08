@@ -357,8 +357,23 @@ export function useDopplerAdmin(
       for (const target of poolIdCandidates) {
         try {
           const hook = new ethers.Contract(target, COLLECT_FEES_ABI, pd.signer);
+          // callStatic proves the poolId claim is valid on this contract. This
+          // collect is permissionless and distributes to ALL beneficiaries per
+          // their on-chain shares (creator / MINI buyback / Doppler) — so one
+          // click pays everyone, not just the connected wallet.
           await hook.callStatic.collectFees(poolId);
-          const tx = await hook.collectFees(poolId);
+          // ethers' auto gas-estimation is flaky on some RPCs and would throw
+          // here (dropping us into the no-op rehype fallback, which is why the
+          // 10% buyback share never landed before). Since callStatic already
+          // passed, force a gas limit: use a padded estimate, or a safe manual
+          // ceiling if estimation itself hiccups.
+          let gasLimit: ethers.BigNumber;
+          try {
+            gasLimit = (await hook.estimateGas.collectFees(poolId)).mul(130).div(100);
+          } catch {
+            gasLimit = ethers.BigNumber.from(3_000_000);
+          }
+          const tx = await hook.collectFees(poolId, { gasLimit });
           setTxHash(tx.hash);
           await tx.wait();
           await fetchAdminData();

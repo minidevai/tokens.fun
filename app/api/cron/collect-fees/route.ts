@@ -5,7 +5,6 @@ import { base } from "viem/chains";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq, and, isNotNull } from "drizzle-orm";
-import { getAddresses, rehypeDopplerHookAbi } from "@whetstone-research/doppler-sdk/evm";
 import { sweepFeesToSplits } from "@/lib/services/feeSweepService";
 // Hook address is per-token (stored in pool_hook column)
 
@@ -24,7 +23,13 @@ export const maxDuration = 60;
  */
 
 const CRON_SECRET = process.env.CRON_SECRET;
-const GAS_WALLET_KEY = process.env.TOKENS_GAS_WALLET_PRIVATE_KEY as Hex;
+// Collect is signed by the buyback wallet (0x6DCe) — the beneficiary wallet, so
+// its LP-fee share is what gets collected (same wallet the admin page uses).
+const GAS_WALLET_KEY = process.env.BUYBACK_WALLET_PRIVATE_KEY as Hex;
+
+// MINI is the platform's own token on a different hook; collectFees(poolId)
+// reverts for it, so skip it (the sweep skips it too — we never sell MINI).
+const MINI_ADDRESS_LC = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
 
 // Generic locker path: collectFees(poolId) on the per-token hook.
 const COLLECT_FEES_ABI = [
@@ -36,13 +41,6 @@ const COLLECT_FEES_ABI = [
     outputs: [{ name: "fees0", type: "uint128" }, { name: "fees1", type: "uint128" }],
   },
 ] as const;
-
-// Rehype tokens use a dedicated initializer: getHookFees(poolId) to read
-// collectable beneficiary fees, collectFees(tokenAddress) to distribute them.
-// (Mirrors scripts/collect-token-fees.ts — the generic poolId path reverts here.)
-const REHYPE_INITIALIZER = getAddresses(8453).rehypeDopplerHookInitializer as
-  | `0x${string}`
-  | undefined;
 
 export async function GET(request: NextRequest) {
   // Auth check — require CRON_SECRET always
@@ -80,8 +78,14 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ message: "No active tokens to collect fees for", collected: 0 });
     }
 
-    // Setup clients
-    const rpcUrl = process.env.BASE_RPC_URL || "https://base.publicnode.com";
+    // Setup clients. Prefer a configured/Alchemy RPC — the public node
+    // rate-limits (429) and silently drops collect txs, which is exactly how
+    // the 10% went uncollected before.
+    const rpcUrl =
+      process.env.BASE_RPC_URL ||
+      (process.env.ALCHEMY_API_KEY
+        ? `https://base-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`
+        : "https://base.publicnode.com");
     const account = privateKeyToAccount(GAS_WALLET_KEY);
 
     const publicClient = createPublicClient({
@@ -100,11 +104,12 @@ export async function GET(request: NextRequest) {
     const MAX_COLLECTS_PER_RUN = Number(process.env.COLLECT_MAX_PER_RUN) || 40;
     const READ_CHUNK = 25;
 
-    const isRehype = (t: (typeof tokens)[number]) => t.feeType === "rehype" && !!REHYPE_INITIALIZER;
-
     // Phase 1 — gasless pre-filter (eth_call, no gas, parallel-safe): keep only
-    // tokens that actually have collectable fees. Rehype tokens are read via
-    // getHookFees(poolId); others via a collectFees(poolId) simulation. Reverts
+    // tokens that actually have collectable fees. We simulate collectFees(poolId)
+    // on the pool hook for EVERY token (rehype included): that call is
+    // permissionless and harvests the LP fees to all on-chain beneficiaries
+    // (creator / MINI buyback / Doppler). This is what pays the buyback wallet
+    // its 10% — the pool hook is where the beneficiary shares live. Reverts
     // (zero-fee pools) are expected and simply filtered out.
     const collectable: typeof tokens = [];
     for (let i = 0; i < tokens.length; i += READ_CHUNK) {
@@ -112,17 +117,8 @@ export async function GET(request: NextRequest) {
       const checks = await Promise.all(
         chunk.map(async (token) => {
           if (!token.poolId || !token.poolHook) return false;
+          if (token.tokenAddress.toLowerCase() === MINI_ADDRESS_LC) return false;
           try {
-            if (isRehype(token)) {
-              const fees = (await publicClient.readContract({
-                address: REHYPE_INITIALIZER!,
-                abi: rehypeDopplerHookAbi,
-                functionName: "getHookFees",
-                args: [token.poolId as Hex],
-              })) as readonly bigint[];
-              // [fees0, fees1, beneficiaryFees0, beneficiaryFees1, airlockOwnerFees0, airlockOwnerFees1]
-              return (fees[2] ?? BigInt(0)) > BigInt(0) || (fees[3] ?? BigInt(0)) > BigInt(0);
-            }
             const { result } = await publicClient.simulateContract({
               address: token.poolHook as `0x${string}`,
               abi: COLLECT_FEES_ABI,
@@ -157,23 +153,14 @@ export async function GET(request: NextRequest) {
         break;
       }
       try {
-        const txHash = isRehype(token)
-          ? await walletClient.writeContract({
-              address: REHYPE_INITIALIZER!,
-              abi: rehypeDopplerHookAbi,
-              functionName: "collectFees",
-              args: [token.tokenAddress as `0x${string}`],
-              account,
-              chain: base,
-            })
-          : await walletClient.writeContract({
-              address: token.poolHook as `0x${string}`,
-              abi: COLLECT_FEES_ABI,
-              functionName: "collectFees",
-              args: [token.poolId as Hex],
-              account,
-              chain: base,
-            });
+        const txHash = await walletClient.writeContract({
+          address: token.poolHook as `0x${string}`,
+          abi: COLLECT_FEES_ABI,
+          functionName: "collectFees",
+          args: [token.poolId as Hex],
+          account,
+          chain: base,
+        });
         await publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
         collected++;
         console.log(`[collect-fees] Collected for ${token.tokenAddress} (pool: ${token.poolId})`);
