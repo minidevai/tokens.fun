@@ -189,7 +189,7 @@ export default async function CoinPage({ params }: Props) {
   const stats = [
     {
       id: "revenue",
-      label: "Revenue",
+      label: "Fees",
       value: formatNumber(revenueUsd),
     },
     {

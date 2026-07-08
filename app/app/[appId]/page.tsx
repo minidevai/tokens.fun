@@ -200,7 +200,7 @@ export default async function AppFocusPage({ params }: Props) {
     },
     {
       id: "revenue",
-      label: "Revenue",
+      label: "Fees",
       value: formatNumber(revenueUsd),
     },
   ];

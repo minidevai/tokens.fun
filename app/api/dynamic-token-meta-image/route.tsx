@@ -257,7 +257,7 @@ export async function GET(request: Request) {
                     textTransform: "uppercase",
                   }}
                 >
-                  Revenue
+                  Fees
                 </span>
                 <span
                   style={{

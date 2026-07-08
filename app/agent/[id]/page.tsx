@@ -193,7 +193,7 @@ export default async function AgentPage({ params }: Props) {
   // Revenue leads — it's the headline number. "Apps built" lives in the feed
   // below, never as the top stat (keeps the agent page out of the appcoin frame).
   const stats = [
-    { id: "revenue", label: "Revenue", value: formatNumber(revenueUsd) },
+    { id: "revenue", label: "Fees", value: formatNumber(revenueUsd) },
     {
       id: "mktcap",
       label: "Market Cap",

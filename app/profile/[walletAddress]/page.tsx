@@ -169,7 +169,7 @@ export default async function BuilderProfilePage({ params }: Props) {
           },
           {
             id: "revenue",
-            label: "Revenue",
+            label: "Fees",
             value: revenue > 0 ? formatMoney(revenue) : "$0",
           },
         ],

@@ -121,7 +121,7 @@ async function getOurTokens(
             },
             {
               id: "revenue",
-              label: "Revenue",
+              label: "Fees",
               value: revenue > 0 ? formatMoney(revenue) : "$0",
             },
           ],
@@ -512,7 +512,7 @@ export default async function Home() {
         stats: [
           {
             id: "revenue",
-            label: "Revenue",
+            label: "Fees",
             value: revenue > 0 ? formatMoney(revenue) : "$0",
           },
           { id: "mktcap", label: "Market Cap", value: formatMoney(mcap) },
