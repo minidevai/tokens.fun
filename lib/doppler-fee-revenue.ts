@@ -392,18 +392,66 @@ export async function getGrossPendingPoolFees({
   }
 }
 
+// ETH/USD used to value the WETH side of LP fees. CoinGecko primary, Coinbase
+// spot fallback. Returning 0 here silently zeros the WETH side of EVERY token's
+// fee revenue (usually the larger side), so a fallback is essential and callers
+// must skip the write when this is 0.
 async function getEthPriceUsdForRefresh(): Promise<number> {
   try {
     const res = await fetch(
       "https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd",
       { next: { revalidate: 300 } },
     );
-    if (!res.ok) return 0;
-    const data = await res.json();
-    return Number(data?.ethereum?.usd) || 0;
+    if (res.ok) {
+      const p = Number((await res.json())?.ethereum?.usd);
+      if (p > 0) return p;
+    }
   } catch {
-    return 0;
+    /* fall through to Coinbase */
   }
+  try {
+    const res = await fetch("https://api.coinbase.com/v2/prices/ETH-USD/spot", {
+      next: { revalidate: 300 },
+    });
+    if (res.ok) {
+      const p = Number((await res.json())?.data?.amount);
+      if (p > 0) return p;
+    }
+  } catch {
+    /* give up */
+  }
+  return 0;
+}
+
+// Live token prices (GeckoTerminal multi, 30/call). The token-side of fee
+// revenue is valued at the token's USD price; cached_price_usd is frequently
+// 0/stale, which would silently zero out the token side. Fetch a reliable
+// price for any token missing a cached one so both fee sides are counted.
+async function fetchLiveTokenPrices(
+  addresses: string[],
+): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  for (let i = 0; i < addresses.length; i += 30) {
+    const batch = addresses.slice(i, i + 30);
+    if (batch.length === 0) continue;
+    try {
+      const res = await fetch(
+        `https://api.geckoterminal.com/api/v2/networks/base/tokens/multi/${batch.join(",")}`,
+        { next: { revalidate: 120 } },
+      );
+      if (!res.ok) continue;
+      const arr = (await res.json())?.data ?? [];
+      for (const t of arr) {
+        const a = t?.attributes;
+        const addr = a?.address?.toLowerCase();
+        const p = Number(a?.price_usd) || 0;
+        if (addr && p > 0) map.set(addr, p);
+      }
+    } catch {
+      // skip this batch — the token keeps its cached price
+    }
+  }
+  return map;
 }
 
 // Free RPCs cap eth_getLogs at ~10k blocks; keep chunks under that so the cron
@@ -503,6 +551,12 @@ export async function refreshDopplerFeeRevenue() {
     .where(isNotNull(deployedTokens.poolId));
 
   const ethPriceUsd = await getEthPriceUsdForRefresh();
+  // Without a valid ETH price we'd value the WETH side of every token's fees at
+  // $0 (usually the majority of the revenue). Skip the whole refresh rather than
+  // persist corrupted, WETH-less numbers.
+  if (!(ethPriceUsd > 0)) {
+    return { mode: "skipped", reason: "no ETH price", totalTokens: tokens.length };
+  }
   const fetchedAt = new Date();
   const client = createPublicClient({
     chain: base,
@@ -510,6 +564,21 @@ export async function refreshDopplerFeeRevenue() {
   });
   const latest = await client.getBlockNumber();
   const cursor = await getScanCursor();
+
+  // Reliable token prices for any token whose cached price is 0/stale, so the
+  // token-side of fee revenue isn't silently dropped to $0.
+  const livePrices = await fetchLiveTokenPrices(
+    tokens
+      .filter((t) => !(Number(t.cachedPriceUsd || "0") > 0))
+      .map((t) => t.tokenAddress),
+  );
+  const withLivePrice = <T extends { tokenAddress: string; cachedPriceUsd: string | null }>(
+    token: T,
+  ): T => {
+    if (Number(token.cachedPriceUsd || "0") > 0) return token;
+    const live = livePrices.get(token.tokenAddress.toLowerCase());
+    return live && live > 0 ? { ...token, cachedPriceUsd: String(live) } : token;
+  };
 
   // ── Bootstrap (first run only): targeted per-token full scan, once. ────────
   if (cursor === null) {
@@ -519,7 +588,7 @@ export async function refreshDopplerFeeRevenue() {
         poolId: token.poolId,
         fromBlock: token.blockNumber ?? null,
       });
-      const revenueUsd = revenueUsdFor(token, collected.collectedFees0Raw, collected.collectedFees1Raw, ethPriceUsd);
+      const revenueUsd = revenueUsdFor(withLivePrice(token), collected.collectedFees0Raw, collected.collectedFees1Raw, ethPriceUsd);
       await db
         .update(deployedTokens)
         .set({
@@ -552,7 +621,7 @@ export async function refreshDopplerFeeRevenue() {
     const newF0 = (BigInt(token.fees0 || "0") + (delta?.f0 ?? BigInt(0))).toString();
     const newF1 = (BigInt(token.fees1 || "0") + (delta?.f1 ?? BigInt(0))).toString();
     if (newF0 === "0" && newF1 === "0") continue; // nothing collected ever
-    const revenueUsd = revenueUsdFor(token, newF0, newF1, ethPriceUsd);
+    const revenueUsd = revenueUsdFor(withLivePrice(token), newF0, newF1, ethPriceUsd);
     await db
       .update(deployedTokens)
       .set({

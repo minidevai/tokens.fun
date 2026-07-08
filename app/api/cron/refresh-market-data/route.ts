@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { withDbRetry } from "@/lib/db-retry";
+import { getPlatformSwapFeeRevenue } from "@/lib/platform-swap-fees";
 
 // MINI is excluded from the platform aggregates (it's the platform's own token).
 const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
@@ -11,15 +12,24 @@ const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
 // so the dashboard's window filter (7d/30d/all) has gap-free daily history
 // without a separate cron. Runs off the back of the every-10-min market refresh.
 // Only the platform columns are written here; the dashboard fills mini_* itself.
-async function recordDailySnapshot(): Promise<void> {
+//
+// launched_fees_usd = LP fees (Stream A, split among beneficiaries).
+// platform_swap_fees_weth = the platform's own swap-fee revenue (Stream B, WETH
+// to the treasury) — cumulative NATIVE WETH so the dashboard values it at the
+// current ETH price on read (avoids mixing per-day prices when differencing).
+async function recordDailySnapshot(swapFeesWeth: number | null): Promise<void> {
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS dashboard_daily_snapshots (
       day date PRIMARY KEY,
       market_cap double precision, volume24h double precision, liquidity double precision,
       mini_price double precision, mini_market_cap double precision, mini_volume double precision,
       mini_fees_usd double precision, launched_fees_usd double precision,
+      platform_swap_fees_weth double precision,
       updated_at timestamptz NOT NULL DEFAULT now()
     )`);
+  // Existing installs won't have the newest column yet.
+  await db.execute(sql`
+    ALTER TABLE dashboard_daily_snapshots ADD COLUMN IF NOT EXISTS platform_swap_fees_weth double precision`);
   await db.execute(sql`
     INSERT INTO dashboard_daily_snapshots (day, market_cap, volume24h, liquidity, launched_fees_usd, updated_at)
     SELECT CURRENT_DATE,
@@ -33,6 +43,14 @@ async function recordDailySnapshot(): Promise<void> {
       market_cap = EXCLUDED.market_cap, volume24h = EXCLUDED.volume24h,
       liquidity = EXCLUDED.liquidity, launched_fees_usd = EXCLUDED.launched_fees_usd,
       updated_at = now()`);
+  // Write Stream B only when we could measure it — never clobber a good value
+  // with a zero on a transient RPC failure.
+  if (swapFeesWeth != null) {
+    await db.execute(sql`
+      INSERT INTO dashboard_daily_snapshots (day, platform_swap_fees_weth, updated_at)
+      VALUES (CURRENT_DATE, ${swapFeesWeth}, now())
+      ON CONFLICT (day) DO UPDATE SET platform_swap_fees_weth = ${swapFeesWeth}, updated_at = now()`);
+  }
 }
 
 /**
@@ -213,7 +231,8 @@ export async function GET(request: NextRequest) {
     // Snapshot the platform aggregates for today (gap-free window history).
     // Never let a snapshot failure fail the market refresh itself.
     try {
-      await withDbRetry(() => recordDailySnapshot());
+      const swap = await getPlatformSwapFeeRevenue();
+      await withDbRetry(() => recordDailySnapshot(swap?.weth ?? null));
     } catch (err) {
       console.error("[RefreshMarketData] Daily snapshot failed:", err);
     }
