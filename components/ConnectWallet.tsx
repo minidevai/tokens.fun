@@ -28,9 +28,6 @@ export default function ConnectWalletButton({
   const [showConfirm, setShowConfirm] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
 
-  // States for Terms Popup
-  const [showTermsModal, setShowTermsModal] = useState(false);
-
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Social Connection States
@@ -56,15 +53,6 @@ export default function ConnectWalletButton({
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [showDropdown]);
-
-  const handleTermsProceed = () => {
-    setShowTermsModal(false);
-    login();
-  };
-
-  const handleConnectClick = () => {
-    setShowTermsModal(true);
-  };
 
   const confirmLogout = () => {
     logout();
@@ -110,7 +98,7 @@ export default function ConnectWalletButton({
       {!user ? (
         variant === "primary" ? (
           <button
-            onClick={handleConnectClick}
+            onClick={() => login()}
             className={`w-full rounded-full bg-primary py-3 md:py-4 text-primary-foreground font-bold text-base md:text-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${className}`}
           >
             Connect Wallet
@@ -120,13 +108,13 @@ export default function ConnectWalletButton({
             className={`px-4 md:px-5 py-2 md:py-2.5 min-h-[40px] md:min-h-[44px] border border-border rounded-full flex items-center justify-center text-sm md:text-base hover:border-border-hover cursor-pointer ${className}`}
           >
             <button
-              onClick={handleConnectClick}
+              onClick={() => login()}
               className="hidden lg:block cursor-pointer"
             >
               Connect Wallet
             </button>
             <button
-              onClick={handleConnectClick}
+              onClick={() => login()}
               className="block lg:hidden cursor-pointer"
             >
               Connect
@@ -255,54 +243,6 @@ export default function ConnectWalletButton({
           >
             Disconnect
           </button>
-        </div>
-      )}
-
-      {/* TERMS POPUP */}
-      {showTermsModal && (
-        <div className="fixed inset-0 bg-background/20 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-background rounded-[3rem] p-8 shadow-2xl w-full max-w-lg text-center border border-border">
-            <h2 className="text-2xl font-bold mb-6 text-foreground">
-              Connect Wallet
-            </h2>
-
-            <div className="flex-col items-end justify-center gap-3 mb-8 text-center">
-              <div className="text-foreground">
-                By connecting your wallet, you agree to the{" "}
-                <a
-                  href="/terms"
-                  className="text-foreground underline font-medium"
-                >
-                  Terms of Service
-                </a>{" "}
-                and{" "}
-                <a
-                  href="/privacy"
-                  className="text-foreground underline font-medium"
-                >
-                  Privacy Policy
-                </a>
-                .
-              </div>
-            </div>
-
-            <div className="flex flex-row justify-center items-center gap-3">
-              <button
-                onClick={() => {
-                  setShowTermsModal(false);
-                }}
-                className="px-8 py-4 text-muted-foreground text-sm font-medium hover:text-destructive transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleTermsProceed}
-                className="px-8 py-4 rounded-full font-semibold transition-all bg-primary text-primary-foreground cursor-pointer"
-              >
-                Connect Wallet
-              </button>
-            </div>
-          </div>
         </div>
       )}
 
