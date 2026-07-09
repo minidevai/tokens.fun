@@ -43,7 +43,7 @@ export default function AdminAccessGate({
   backHref,
   children,
 }: Props) {
-  const { ready, authenticated } = usePrivy();
+  const { ready, authenticated, connectWallet, logout } = usePrivy();
   const { wallets } = useWallets();
 
   const owner = ownerAddress?.toLowerCase() ?? null;
@@ -109,18 +109,33 @@ export default function AdminAccessGate({
         creator wallet to manage this token.
       </p>
       {shownWallet && (
-        <p className="text-xs text-muted-foreground mb-6">
+        <p className="text-xs font-mono text-muted-foreground mb-6">
           Connected as {shownWallet.slice(0, 6)}…{shownWallet.slice(-4)}
         </p>
       )}
-      <div className="flex items-center gap-3">
-        <ConnectWalletButton />
-        <Link
-          href={backHref}
-          className="inline-flex items-center gap-1 px-4 py-2 rounded-full border border-border text-sm text-foreground hover:border-border-hover"
+      <div className="flex flex-col items-stretch gap-2 w-full max-w-[15rem]">
+        <button
+          type="button"
+          onClick={() => connectWallet()}
+          className="px-4 py-2.5 rounded-full bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-opacity"
         >
-          <IoArrowBack /> Back
-        </Link>
+          Switch wallet
+        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => logout()}
+            className="flex-1 px-4 py-2 rounded-full border border-border text-sm text-foreground hover:border-border-hover transition-colors"
+          >
+            Disconnect
+          </button>
+          <Link
+            href={backHref}
+            className="flex-1 inline-flex items-center justify-center gap-1 px-4 py-2 rounded-full border border-border text-sm text-foreground hover:border-border-hover transition-colors"
+          >
+            <IoArrowBack /> Back
+          </Link>
+        </div>
       </div>
     </GateShell>
   );
