@@ -4,6 +4,7 @@ import { deployedTokens } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { withDbRetry } from "@/lib/db-retry";
 import { getPlatformSwapFeeRevenue } from "@/lib/platform-swap-fees";
+import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
 
 // MINI is excluded from the platform aggregates (it's the platform's own token).
 const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
@@ -18,6 +19,15 @@ const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
 // to the treasury) — cumulative NATIVE WETH so the dashboard values it at the
 // current ETH price on read (avoids mixing per-day prices when differencing).
 async function recordDailySnapshot(swapFeesWeth: number | null): Promise<void> {
+  // launched_fees_usd from the revenue ledger (survives token deletion); fall
+  // back to the live sum over deployed_tokens when the ledger isn't seeded.
+  let launchedFeesUsd = await sumLedgerRevenueUsd();
+  if (launchedFeesUsd == null) {
+    const r = await db.execute(sql`
+      SELECT COALESCE(SUM(CASE WHEN lower(token_address) <> ${MINI_TOKEN_ADDRESS} THEN CAST(NULLIF(doppler_collected_revenue_usd, '') AS numeric) END), 0) AS t
+      FROM deployed_tokens`);
+    launchedFeesUsd = Number((r.rows?.[0] as { t: string | number } | undefined)?.t ?? 0) || 0;
+  }
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS dashboard_daily_snapshots (
       day date PRIMARY KEY,
@@ -36,7 +46,7 @@ async function recordDailySnapshot(swapFeesWeth: number | null): Promise<void> {
       COALESCE(SUM(CASE WHEN lower(token_address) <> ${MINI_TOKEN_ADDRESS} THEN CAST(NULLIF(cached_market_cap, '') AS numeric) END), 0),
       COALESCE(SUM(CASE WHEN lower(token_address) <> ${MINI_TOKEN_ADDRESS} THEN CAST(NULLIF(cached_volume_24h, '') AS numeric) END), 0),
       COALESCE(SUM(CASE WHEN lower(token_address) <> ${MINI_TOKEN_ADDRESS} THEN CAST(NULLIF(cached_liquidity_usd, '') AS numeric) END), 0),
-      COALESCE(SUM(CASE WHEN lower(token_address) <> ${MINI_TOKEN_ADDRESS} THEN CAST(NULLIF(doppler_collected_revenue_usd, '') AS numeric) END), 0),
+      ${launchedFeesUsd},
       now()
     FROM deployed_tokens
     ON CONFLICT (day) DO UPDATE SET

@@ -1,6 +1,7 @@
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
+import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
 
 export async function getTokenWithUserByAddress(contractAddress: string) {
   const rows = await db
@@ -52,6 +53,8 @@ export async function resolveDisplayRevenueUsd(
   if (token.tokenAddress.toLowerCase() !== MINI_TOKEN_ADDRESS) {
     return cached;
   }
+  const ledger = await sumLedgerRevenueUsd();
+  if (ledger != null) return ledger > 0 ? ledger : cached;
   try {
     const rows = await db
       .select({
