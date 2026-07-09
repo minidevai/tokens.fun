@@ -49,6 +49,10 @@ interface TokenViewSectionProps {
   // MINI is the platform's own token: the X announcement feed is suppressed and
   // the "App Preview" tab is relabelled "Agent Activity" (same iframe content).
   isMini?: boolean;
+  // When false, the App Preview tab + iframe are never rendered (chart only).
+  // The /coin/[id] token-overview page passes false so a stray app_url doesn't
+  // render an embedded app; /agent and /app keep their previews (default true).
+  showAppPreview?: boolean;
   // goLiveHref prop removed 2026-05-15 alongside the "Preview mode — using
   // platform keys" banner it powered. The keys-setup affordance now lives
   // in the Continue Building flow (notification dot on the button + chat
@@ -71,6 +75,7 @@ export default function TokenViewSection({
   variant = "coin",
   buybackConfigured = false,
   isMini = false,
+  showAppPreview = true,
 }: TokenViewSectionProps) {
   const isAgent = variant === "agent";
   const hasMultipleApps = (apps?.length ?? 0) >= 2;
@@ -211,15 +216,17 @@ export default function TokenViewSection({
 
   // App Preview tab is shown for minidev builds, tokens with a URL, OR external tokens
   // (external tokens always get the tab so owners/visitors see the right state)
-  const hasAppPreview = !!(
-    localAppUrl ||
-    minidevIdeaId ||
-    tokenSource === "minidev" ||
-    tokenSource === "external"
-  );
+  const hasAppPreview =
+    showAppPreview &&
+    !!(
+      localAppUrl ||
+      minidevIdeaId ||
+      tokenSource === "minidev" ||
+      tokenSource === "external"
+    );
 
   const [activeTab, setActiveTab] = useState<"gecko" | "preview" | "buybacks">(
-    "preview",
+    showAppPreview ? "preview" : "gecko",
   );
   const [isSelectOpen, setIsSelectOpen] = useState(false);
   const [isAppSelectOpen, setIsAppSelectOpen] = useState(false);
@@ -258,7 +265,7 @@ export default function TokenViewSection({
         {/* Multi-app chips — left side. Renders only when 2+ apps exist AND
             the App Preview tab is active; they're irrelevant when showing the
             GeckoTerminal chart. */}
-        {hasMultipleApps && apps && activeTab === "preview" && !isAgent ? (
+        {hasMultipleApps && apps && activeTab === "preview" && !isAgent && hasAppPreview ? (
           <div className="relative w-48">
             <button
               onClick={() => setIsAppSelectOpen(!isAppSelectOpen)}

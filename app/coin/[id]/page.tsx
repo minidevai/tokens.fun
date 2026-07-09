@@ -310,6 +310,7 @@ export default async function CoinPage({ params }: Props) {
             tokenAdmin={token.tokenAdmin}
             deployerAddress={token.deployerAddress}
             apps={apps}
+            showAppPreview={false}
           />
         </section>
       </main>
