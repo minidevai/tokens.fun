@@ -10,6 +10,7 @@ import { desc, eq, and, or, isNull, inArray, sql } from "drizzle-orm";
 import CountdownOverlay from "@/components/home/CountdownOverlay";
 import { getSocialProfileByIds, pickCreatorAvatar } from "@/lib/social-profile";
 import LeaderboardClient from "@/components/home/LeaderboardClient";
+import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
 
 // ISR: revalidate every 60 seconds — home page reads from cached DB columns so
 // data is already bounded-stale by design. Full CDN caching benefit applies.
@@ -30,6 +31,11 @@ const MINI_ADDRESS_LC = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
 // revenue (USD), excluding MINI. Replaces the removed Dune aggregate; MINI's
 // card shows this platform total instead of its own per-row value.
 async function getPlatformRevenueUsd(): Promise<number> {
+  // Prefer the append-only revenue ledger (survives token deletion). Fall back
+  // to the live sum over deployed_tokens when the ledger isn't seeded yet, so
+  // behavior is identical to before until the ledger is populated.
+  const ledger = await sumLedgerRevenueUsd();
+  if (ledger != null) return ledger;
   try {
     const rows = await db
       .select({

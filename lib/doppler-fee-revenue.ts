@@ -4,6 +4,7 @@ import { eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
+import { ensureRevenueLedger, upsertRevenueLedger, type LedgerEntry } from "@/lib/revenue-ledger";
 
 const WETH_ADDRESS = DOPPLER_CONTRACTS.WETH.toLowerCase();
 const COLLECT_EVENT_BATCH_SIZE = BigInt(500_000);
@@ -539,6 +540,7 @@ export async function refreshDopplerFeeRevenue() {
     .select({
       id: deployedTokens.id,
       tokenAddress: deployedTokens.tokenAddress,
+      name: deployedTokens.name,
       pairedToken: deployedTokens.pairedToken,
       poolId: deployedTokens.poolId,
       blockNumber: deployedTokens.blockNumber,
@@ -580,6 +582,20 @@ export async function refreshDopplerFeeRevenue() {
     return live && live > 0 ? { ...token, cachedPriceUsd: String(live) } : token;
   };
 
+  // Mirror each token's realized revenue into the append-only ledger (survives
+  // deletion). Isolated in try/catch so a ledger failure never breaks the
+  // primary revenue refresh — existing behavior is untouched if this throws.
+  const ledgerEntries: LedgerEntry[] = [];
+  const flushLedger = async () => {
+    if (ledgerEntries.length === 0) return;
+    try {
+      await ensureRevenueLedger();
+      await upsertRevenueLedger(ledgerEntries);
+    } catch (err) {
+      console.error("[doppler-fee-revenue] ledger upsert failed (non-fatal):", err);
+    }
+  };
+
   // ── Bootstrap (first run only): targeted per-token full scan, once. ────────
   if (cursor === null) {
     let updated = 0;
@@ -600,8 +616,10 @@ export async function refreshDopplerFeeRevenue() {
           dopplerFeeLastFetchedAt: fetchedAt,
         })
         .where(eq(deployedTokens.id, token.id));
+      if (revenueUsd > 0) ledgerEntries.push({ tokenAddress: token.tokenAddress, name: token.name, revenueUsd });
       if (collected.collectCount > 0) updated++;
     }
+    await flushLedger();
     await setScanCursor(latest);
     return { mode: "bootstrap", updated, totalTokens: tokens.length, source: "chain-logs" };
   }
@@ -633,9 +651,11 @@ export async function refreshDopplerFeeRevenue() {
         dopplerFeeLastFetchedAt: fetchedAt,
       })
       .where(eq(deployedTokens.id, token.id));
+    if (revenueUsd > 0) ledgerEntries.push({ tokenAddress: token.tokenAddress, name: token.name, revenueUsd });
     if (delta) updated++;
   }
 
+  await flushLedger();
   await setScanCursor(latest);
   return {
     mode: "incremental",
