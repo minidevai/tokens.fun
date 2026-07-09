@@ -7,8 +7,9 @@ import { Metadata } from "next";
 import WithdrawSplitsButton from "@/components/admin/WithdrawSplitsButton";
 import AgentApiKeyCard from "@/components/admin/AgentApiKeyCard";
 import ManageAppsSection from "@/components/admin/ManageAppsSection";
+import AdminAccessGate from "@/components/admin/AdminAccessGate";
 import { db } from "@/db";
-import { agents } from "@/db/schema";
+import { agents, deployedTokens } from "@/db/schema";
 import { sql } from "drizzle-orm";
 
 type ParamsPromise = Promise<{ id: string }>;
@@ -32,6 +33,18 @@ export default async function AgentAdminPage({ params }: Props) {
     .limit(1);
   if (!agent) notFound();
 
+  // Owner = the linked token's creator wallet (originalAdmin ?? tokenAdmin) —
+  // the same field requireTokenCreator enforces on this page's API routes.
+  const [ownerRow] = await db
+    .select({
+      originalAdmin: deployedTokens.originalAdmin,
+      tokenAdmin: deployedTokens.tokenAdmin,
+    })
+    .from(deployedTokens)
+    .where(sql`lower(${deployedTokens.tokenAddress}) = ${id.toLowerCase()}`)
+    .limit(1);
+  const ownerAddress = ownerRow?.originalAdmin ?? ownerRow?.tokenAdmin ?? null;
+
   return (
     <div className="min-h-screen w-full font-title bg-background text-foreground pb-10">
       <Navbar authMode="context" />
@@ -44,23 +57,25 @@ export default async function AgentAdminPage({ params }: Props) {
         </Link>
       </div>
 
-      <div className="w-full max-w-3xl mx-auto mt-8 px-4 space-y-4">
-        <h1 className="text-2xl font-bold">
-          {agent.name}{" "}
-          <span className="text-sm text-muted-foreground font-medium">
-            agent admin
-          </span>
-        </h1>
+      <AdminAccessGate ownerAddress={ownerAddress} backHref={`/agent/${id}`}>
+        <div className="w-full max-w-3xl mx-auto mt-8 px-4 space-y-4">
+          <h1 className="text-2xl font-bold">
+            {agent.name}{" "}
+            <span className="text-sm text-muted-foreground font-medium">
+              agent admin
+            </span>
+          </h1>
 
-        <WithdrawSplitsButton
-          tokenAddress={id}
-          splitAddress={agent.splitAddress ?? null}
-        />
+          <WithdrawSplitsButton
+            tokenAddress={id}
+            splitAddress={agent.splitAddress ?? null}
+          />
 
-        <AgentApiKeyCard tokenAddress={id} />
-      </div>
+          <AgentApiKeyCard tokenAddress={id} />
+        </div>
 
-      <ManageAppsSection tokenAddress={id} buildOnly />
+        <ManageAppsSection tokenAddress={id} buildOnly />
+      </AdminAccessGate>
 
       <div className="mt-10">
         <Footer />

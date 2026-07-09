@@ -24,7 +24,6 @@ import { useCallback, useEffect, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import Link from "next/link";
 import {
-  FiPlus,
   FiExternalLink,
   FiStar,
   FiTrash2,
@@ -151,6 +150,9 @@ export default function ManageAppsSection({
               : "Add external links or build new apps with minidev, all backed by this token."}
           </p>
         </div>
+        {/* Add/Build app is temporarily disabled. This section is gated behind
+            AdminAccessGate (creator-only) and app creation is being reworked, so
+            the entry point is commented out for now. Re-enable when ready.
         <button
           type="button"
           onClick={() => setAddOpen(true)}
@@ -158,6 +160,7 @@ export default function ManageAppsSection({
         >
           <FiPlus /> {buildOnly ? "Build app" : "Add app"}
         </button>
+        */}
       </header>
 
       {loading ? (

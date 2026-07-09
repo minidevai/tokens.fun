@@ -5,6 +5,7 @@ import Navbar from "@/components/layout/NavBar";
 import { notFound } from "next/navigation";
 import Footer from "@/components/layout/Footer";
 import AdminPageClient from "@/components/admin/AdminPageClient";
+import AdminAccessGate from "@/components/admin/AdminAccessGate";
 import BuybackStatusCard from "@/components/admin/BuybackStatusCard";
 import ManageAppsSection from "@/components/admin/ManageAppsSection";
 import { Metadata } from "next";
@@ -151,8 +152,12 @@ export default async function AdminPage({ params }: Props) {
           Render a trimmed admin for them: header + app management, with a
           note that Clanker admin features aren't available here. Native
           tokens.fun tokens get the full AdminPageClient. */}
-      {token.tokenSource === "external" ? (
-        <div className="w-full max-w-3xl mx-auto mt-10 px-4">
+      <AdminAccessGate
+        ownerAddress={token.originalAdmin ?? token.tokenAdmin}
+        backHref={`/coin/${id}`}
+      >
+        {token.tokenSource === "external" ? (
+          <div className="w-full max-w-3xl mx-auto mt-10 px-4">
           <div className="rounded-3xl border border-border bg-background p-6 mb-4">
             <div className="flex items-center gap-4">
               {token.imageUrl ? (
@@ -182,11 +187,12 @@ export default async function AdminPage({ params }: Props) {
             <BuybackStatusCard tokenAddress={id} tokenSymbol={token.symbol} />
           </div>
         </div>
-      ) : (
-        <AdminPageClient tokenAddress={id} tokenData={tokenData} />
-      )}
+        ) : (
+          <AdminPageClient tokenAddress={id} tokenData={tokenData} />
+        )}
 
-      <ManageAppsSection tokenAddress={id} />
+        <ManageAppsSection tokenAddress={id} />
+      </AdminAccessGate>
 
       <footer className="mt-5">
         <Footer />

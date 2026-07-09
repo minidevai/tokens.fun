@@ -11,7 +11,6 @@ import { ethers } from "ethers";
 import AdminCard from "@/components/admin/AdminCard";
 import BuybackStatusCard from "@/components/admin/BuybackStatusCard";
 import { useDopplerAdmin } from "@/hooks/useDopplerAdmin";
-import ConnectWalletButton from "../ConnectWallet";
 
 interface TokenData {
   name: string;
@@ -186,24 +185,10 @@ export default function AdminPageClient({
 
   return (
     <div className="relative w-full max-w-[1600px] mx-auto">
-      {/* Overlay for Unconnected State */}
-      {!isConnected && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/20 backdrop-blur-sm m-5 pb-10 pointer-events-auto">
-          <div className="bg-background p-8 rounded-[3.5rem] border border-border/90 flex flex-col items-center text-center max-w-sm">
-            <div className="w-16 h-16 bg-info-50 text-primary rounded-full flex items-center justify-center mb-4">
-              <LuWallet size={32} />
-            </div>
-            <h3 className="font-title font-bold text-xl text-foreground mb-2">
-              Connect Wallet
-            </h3>
-            <p className="text-sm text-muted-foreground mb-6">
-              Connect your wallet to access admin features, claim rewards, and
-              manage token settings.
-            </p>
-            <ConnectWalletButton variant="primary" />
-          </div>
-        </div>
-      )}
+      {/* Wallet-connect / ownership gating now lives in AdminAccessGate, which
+          wraps this component at the page level. By the time AdminPageClient
+          renders, the connected wallet is already verified as the creator, so
+          no in-page overlay is needed here. */}
 
       <div className="flex flex-col md:grid md:grid-cols-3 gap-6 p-5 w-full items-stretch">
         {/* --- COLUMN 1 --- */}
