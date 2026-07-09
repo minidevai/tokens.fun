@@ -278,6 +278,15 @@ export const tokenApps = pgTable(
     isPrimary: boolean("is_primary").default(false).notNull(),
     sortOrder: integer("sort_order").default(0).notNull(),
 
+    // Agent/owner curation (TOK-37): display status for the Agent Activity
+    // showcase. active (default) | featured (surfaced first) | deprecated
+    // (own section, dimmed) | hidden (excluded from the public showcase).
+    // Ordering within a status still uses sortOrder. Distinct from isPrimary,
+    // which controls the hero iframe on the coin page.
+    displayStatus: varchar("display_status", { length: 20 })
+      .default("active")
+      .notNull(),
+
     // Per-app Dune revenue tracking. Complements token-level tracking on
     // deployed_tokens; creators can attribute revenue per app.
     duneQueryIds: jsonb("dune_query_ids").$type<string[]>(),
@@ -338,6 +347,12 @@ export const agents = pgTable(
     symbol: varchar("symbol", { length: 20 }),
     imageUrl: text("image_url"),
     description: text("description"),
+
+    // ---- Branding (agent-curated via TOK-37) ----
+    // Short tagline + external links shown in the Agent Activity header. Avatar
+    // reuses imageUrl above. Written by the owner or the agent's mk_ key.
+    tagline: varchar("tagline", { length: 255 }),
+    links: jsonb("links").$type<{ title: string; url: string }[]>(),
 
     // ---- Creator socials (verified via Privy OAuth) ----
     creatorFarcasterFid: integer("creator_farcaster_fid"),

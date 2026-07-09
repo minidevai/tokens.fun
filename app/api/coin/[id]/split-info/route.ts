@@ -3,6 +3,10 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { agents } from "@/db/schema";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
+import {
+  fetchSplitInfo,
+  isEarnkitInternalConfigured,
+} from "@/lib/server/earnkit-internal";
 
 /**
  * GET /api/coin/[id]/split-info
@@ -16,9 +20,6 @@ import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
  * Auth: any Privy-authenticated user (throttle); the data is on-chain anyway and
  * the actual withdraw is wallet-gated (only a recipient can pull their balance).
  */
-const EARNKIT_INTERNAL_URL = process.env.EARNKIT_INTERNAL_URL;
-const EARNKIT_INTERNAL_SECRET = process.env.EARNKIT_INTERNAL_SECRET;
-
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(request: NextRequest, context: RouteContext) {
@@ -45,26 +46,16 @@ export async function GET(request: NextRequest, context: RouteContext) {
     );
   }
 
-  if (!EARNKIT_INTERNAL_URL || !EARNKIT_INTERNAL_SECRET) {
+  if (!isEarnkitInternalConfigured()) {
     return NextResponse.json(
       { error: "Split service not configured" },
       { status: 503 },
     );
   }
 
-  try {
-    const upstream = await fetch(
-      `${EARNKIT_INTERNAL_URL.replace(/\/$/, "")}/api/internal/split-info?splitAddress=${encodeURIComponent(
-        agent.splitAddress,
-      )}`,
-      { headers: { "x-internal-secret": EARNKIT_INTERNAL_SECRET } },
-    );
-    const payload = await upstream.json().catch(() => ({}));
-    return NextResponse.json(payload, { status: upstream.status });
-  } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Earnkit unreachable" },
-      { status: 502 },
-    );
+  const result = await fetchSplitInfo(agent.splitAddress);
+  if (!result) {
+    return NextResponse.json({ error: "Earnkit unreachable" }, { status: 502 });
   }
+  return NextResponse.json(result.data, { status: result.status });
 }

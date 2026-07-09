@@ -3,8 +3,19 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { tokenApps } from "@/db/schema";
 import { requireTokenCreator } from "@/lib/auth/requireTokenCreator";
+import { requireAgentOrOwner } from "@/lib/auth/requireAgentOrOwner";
 
 type Params = Promise<{ tokenAddress: string; appId: string }>;
+
+// Agent Activity showcase statuses (TOK-37). Kept in sync with the DB CHECK
+// constraint and the TokenAppSummary union.
+const APP_DISPLAY_STATUSES = [
+  "active",
+  "featured",
+  "deprecated",
+  "hidden",
+] as const;
+type AppDisplayStatus = (typeof APP_DISPLAY_STATUSES)[number];
 
 // Neon's http driver doesn't support transactions OR persistent sessions,
 // so neither `db.transaction(...)` nor pg_advisory_xact_lock work. We
@@ -46,6 +57,7 @@ type PatchBody = {
   imageUrl?: string | null;
   url?: string;
   isPrimary?: boolean;
+  displayStatus?: string;
 };
 
 /**
@@ -73,7 +85,9 @@ export async function PATCH(
   const { tokenAddress, appId } = await params;
   const lowerAddress = tokenAddress.toLowerCase();
 
-  const auth = await requireTokenCreator(request, lowerAddress);
+  // Owner (Privy JWT) or the agent (mk_ key) may curate. Ownership re-verified
+  // server-side in both paths.
+  const auth = await requireAgentOrOwner(request, lowerAddress);
   if (auth instanceof NextResponse) return auth;
 
   let body: PatchBody;
@@ -151,6 +165,20 @@ export async function PATCH(
       );
     }
     updates.url = body.url.trim();
+  }
+
+  if (body.displayStatus !== undefined) {
+    if (
+      !APP_DISPLAY_STATUSES.includes(body.displayStatus as AppDisplayStatus)
+    ) {
+      return NextResponse.json(
+        {
+          error: `displayStatus must be one of: ${APP_DISPLAY_STATUSES.join(", ")}`,
+        },
+        { status: 400 },
+      );
+    }
+    updates.displayStatus = body.displayStatus;
   }
 
   // isPrimary: only true is accepted. Setting it to false directly is not

@@ -16,6 +16,13 @@ import {
   getTokenWithUserByAddress,
 } from "@/lib/server/token-read-model";
 import { getSplitRevenueUsd } from "@/lib/server/x402-revenue";
+import { getAgentEconomics } from "@/lib/server/agent-metrics";
+import { getOperatingExpenses } from "@/lib/server/agent-expenses";
+import type {
+  AgentActivityData,
+  AgentActivityEvent,
+} from "@/components/coin/AgentActivityPanel";
+import type { AgentDashboardData } from "@/components/coin/DashboardPanel";
 import { db } from "@/db";
 import { agents, tokenApps } from "@/db/schema";
 import { sql } from "drizzle-orm";
@@ -68,6 +75,7 @@ async function fetchTokenApps(address: string): Promise<TokenAppSummary[]> {
         minidevBuildStatus: tokenApps.minidevBuildStatus,
         isPrimary: tokenApps.isPrimary,
         sortOrder: tokenApps.sortOrder,
+        displayStatus: tokenApps.displayStatus,
       })
       .from(tokenApps)
       .where(sql`lower(${tokenApps.tokenAddress}) = ${address.toLowerCase()}`)
@@ -76,7 +84,9 @@ async function fetchTokenApps(address: string): Promise<TokenAppSummary[]> {
         sql`${tokenApps.sortOrder} ASC`,
         sql`${tokenApps.createdAt} ASC`,
       );
-    return rows;
+    // displayStatus comes back as string from the varchar column; the schema
+    // CHECK constrains it to the TokenAppSummary union.
+    return rows as TokenAppSummary[];
   } catch (error) {
     console.warn("[agent page] token_apps query failed:", error);
     return [];
@@ -89,6 +99,41 @@ const formatMoney = (n: number) => {
   if (n > 0) return `$${n.toFixed(2)}`;
   return "$0";
 };
+
+/**
+ * Recent-activity feed for the Agent Activity panel, seeded from real
+ * token_apps rows (most-recently-touched first). An app that's live/shipped
+ * reads as "shipped", otherwise "built". No invented data; a richer event
+ * source can replace this later without touching the panel.
+ */
+async function fetchAgentActivity(
+  address: string,
+): Promise<AgentActivityEvent[]> {
+  try {
+    const rows = await db
+      .select({
+        id: tokenApps.id,
+        name: tokenApps.name,
+        buildStatus: tokenApps.minidevBuildStatus,
+        isLive: tokenApps.isLive,
+        createdAt: tokenApps.createdAt,
+        updatedAt: tokenApps.updatedAt,
+      })
+      .from(tokenApps)
+      .where(sql`lower(${tokenApps.tokenAddress}) = ${address.toLowerCase()}`)
+      .orderBy(sql`${tokenApps.updatedAt} DESC`)
+      .limit(8);
+    return rows.map((r) => ({
+      id: r.id,
+      kind:
+        r.isLive || r.buildStatus === "live" ? ("shipped" as const) : ("built" as const),
+      title: r.name,
+      at: (r.updatedAt ?? r.createdAt).toISOString(),
+    }));
+  } catch {
+    return [];
+  }
+}
 
 type ParamsPromise = Promise<{ id: string }>;
 type Props = { params: ParamsPromise };
@@ -138,22 +183,71 @@ export default async function AgentPage({ params }: Props) {
   const agent = await getAgentByToken(id);
   const market = getCachedMarketSnapshot(token);
 
-  const [x402RevenueUsd, social, apps] = await Promise.all([
-    getSplitRevenueUsd(agent?.splitAddress),
-    getSocialProfileByIds({
-      farcasterFid:
-        agent?.creatorFarcasterFid ?? token.creatorFarcasterFid,
-      farcasterUsername:
-        agent?.creatorFarcasterUsername || token.creatorFarcasterUsername,
-      twitterSubject:
-        agent?.creatorTwitterUserId || token.creatorTwitterUserId,
-      twitterHandle:
-        agent?.creatorTwitterHandle || token.creatorTwitterHandle,
-    }),
-    fetchTokenApps(id),
-  ]);
+  const [x402RevenueUsd, social, apps, economics, activity, expenses] =
+    await Promise.all([
+      getSplitRevenueUsd(agent?.splitAddress),
+      getSocialProfileByIds({
+        farcasterFid: agent?.creatorFarcasterFid ?? token.creatorFarcasterFid,
+        farcasterUsername:
+          agent?.creatorFarcasterUsername || token.creatorFarcasterUsername,
+        twitterSubject:
+          agent?.creatorTwitterUserId || token.creatorTwitterUserId,
+        twitterHandle:
+          agent?.creatorTwitterHandle || token.creatorTwitterHandle,
+      }),
+      fetchTokenApps(id),
+      // Cross-repo economics (runway/paid-to-human). Fail-closed → nulls.
+      agent ? getAgentEconomics(id) : Promise.resolve(null),
+      agent ? fetchAgentActivity(id) : Promise.resolve([]),
+      // Operating expenses (EarnKit metering, TOK-27). Placeholder 0 for now.
+      agent ? getOperatingExpenses(id) : Promise.resolve(null),
+    ]);
   // Combined agent revenue: token Doppler LP fees + x402 split earnings.
-  const revenueUsd = getCachedRevenueUsd(token) + x402RevenueUsd;
+  const feesUsd = getCachedRevenueUsd(token);
+  const revenueUsd = feesUsd + x402RevenueUsd;
+
+  // Agent Activity payload — apps, activity, branding (financials live on the
+  // Dashboard tab). Only for agent-coins.
+  const agentActivity: AgentActivityData | undefined = agent
+    ? {
+        appCount: apps.length,
+        apps: apps.map((a) => ({
+          id: a.id,
+          name: a.name,
+          description: a.description,
+          imageUrl: a.imageUrl,
+          url: a.url,
+          displayStatus: a.displayStatus ?? "active",
+          buildStatus: a.minidevBuildStatus,
+        })),
+        activity,
+        branding: {
+          tagline: agent.tagline ?? null,
+          links: agent.links ?? [],
+        },
+      }
+    : undefined;
+
+  // Dashboard payload — all financials. Revenue (fees + x402) is real; expenses
+  // /runway/spend-efficiency/coin-value come from sources still being wired
+  // (EarnKit metering TOK-27, TOK-16, TOK-29) and render as $0 until then.
+  const expensesUsd = expenses?.totalUsd ?? null;
+  const dashboard: AgentDashboardData | undefined = agent
+    ? {
+        revenue: { totalUsd: revenueUsd, x402Usd: x402RevenueUsd },
+        operatingExpensesUsd: expensesUsd,
+        expenseItems: expenses?.items ?? null,
+        netPnlUsd: expensesUsd != null ? revenueUsd - expensesUsd : null,
+        runwayDays: economics?.runwayDays ?? null,
+        paidToHumanUsd: economics?.paidToHumanUsd ?? null,
+        spendEfficiency: {
+          perAppUsd: apps.length > 0 ? revenueUsd / apps.length : null,
+          // Needs per-agent credit count (EarnKit, TOK-16). Pending → null.
+          perCreditUsd: null,
+        },
+        appCount: apps.length,
+      }
+    : undefined;
 
   // Agent identity wins over the raw token fields where present.
   const displayName = agent?.name || token.name;
@@ -316,6 +410,8 @@ export default async function AgentPage({ params }: Props) {
             buybackConfigured={
               !!agent?.buybackEnabled && (agent?.buybackPercent ?? 0) > 0
             }
+            agentActivity={agentActivity}
+            dashboard={dashboard}
           />
         </section>
       </main>

@@ -9,6 +9,12 @@ import type { TokenAppSummary } from "@/components/TokenAppsGallery";
 import BuybacksHistory from "@/components/coin/BuybacksHistory";
 import AgentAppsGrid from "@/components/coin/AgentAppsGrid";
 import AppPreviewLogs from "@/components/coin/AppPreviewLogs";
+import AgentActivityPanel, {
+  type AgentActivityData,
+} from "@/components/coin/AgentActivityPanel";
+import DashboardPanel, {
+  type AgentDashboardData,
+} from "@/components/coin/DashboardPanel";
 import { Ipad } from "../ui/ipad";
 
 const panelLoadingClass =
@@ -46,6 +52,13 @@ interface TokenViewSectionProps {
   variant?: "coin" | "agent";
   // Whether this agent has a buyback configured (drives the Buybacks tab).
   buybackConfigured?: boolean;
+  // Agent-only. When present (agent page), adds the "Agent Activity" tab
+  // (apps/activity/branding) that toggles with the chart. Omitted on non-agent
+  // coins → no tab.
+  agentActivity?: AgentActivityData;
+  // Agent-only. Adds the "Dashboard" tab (financials: revenue, expenses, P&L,
+  // buyback). Omitted on non-agent coins → no tab.
+  dashboard?: AgentDashboardData;
   // MINI is the platform's own token: the X announcement feed is suppressed and
   // the "App Preview" tab is relabelled "Agent Activity" (same iframe content).
   isMini?: boolean;
@@ -75,6 +88,8 @@ export default function TokenViewSection({
   variant = "coin",
   buybackConfigured = false,
   isMini = false,
+  agentActivity,
+  dashboard,
   showAppPreview = true,
 }: TokenViewSectionProps) {
   const isAgent = variant === "agent";
@@ -225,9 +240,9 @@ export default function TokenViewSection({
       tokenSource === "external"
     );
 
-  const [activeTab, setActiveTab] = useState<"gecko" | "preview" | "buybacks">(
-    showAppPreview ? "preview" : "gecko",
-  );
+  const [activeTab, setActiveTab] = useState<
+    "gecko" | "preview" | "buybacks" | "activity" | "dashboard"
+  >(showAppPreview ? "preview" : "gecko");
   const [isSelectOpen, setIsSelectOpen] = useState(false);
   const [isAppSelectOpen, setIsAppSelectOpen] = useState(false);
 
@@ -237,6 +252,14 @@ export default function TokenViewSection({
       label: isAgent ? "Agentic apps" : isMini ? "Agent Activity" : "App Preview",
     },
     { id: "gecko" as const, label: "GeckoTerminal" },
+    // Agent Activity tab — only on the agent page, toggles with the chart.
+    ...(isAgent && agentActivity
+      ? [{ id: "activity" as const, label: "Agent Activity" }]
+      : []),
+    // Dashboard tab (financials) — only on the agent page.
+    ...(isAgent && dashboard
+      ? [{ id: "dashboard" as const, label: "Dashboard" }]
+      : []),
     // Public Buybacks tab — only on the agent page when a buyback is configured.
     ...(isAgent && buybackConfigured
       ? [{ id: "buybacks" as const, label: "Buybacks" }]
@@ -361,7 +384,13 @@ export default function TokenViewSection({
               <div className="absolute top-full left-0 mt-2 w-full bg-background border border-border rounded-2xl shadow-xl overflow-hidden animate-in fade-in zoom-in duration-200 z-50">
                 <div className="max-h-60 overflow-y-auto scrollbar-hide">
                   {tabs
-                    .filter((tab) => tab.id === "gecko" || hasAppPreview)
+                    .filter(
+              (tab) =>
+                tab.id === "gecko" ||
+                tab.id === "activity" ||
+                tab.id === "dashboard" ||
+                hasAppPreview,
+            )
                     .map((tab) => (
                       <button
                         key={tab.id}
@@ -387,7 +416,13 @@ export default function TokenViewSection({
         {/* DESKTOP: Tabs (Visible 'md' and up) */}
         <div className="hidden md:flex gap-2">
           {tabs
-            .filter((tab) => tab.id === "gecko" || hasAppPreview)
+            .filter(
+              (tab) =>
+                tab.id === "gecko" ||
+                tab.id === "activity" ||
+                tab.id === "dashboard" ||
+                hasAppPreview,
+            )
             .map((tab) => (
               <button
                 key={tab.id}
@@ -406,7 +441,25 @@ export default function TokenViewSection({
 
       {/* Content Area */}
       <div className="z-10">
-        {activeTab === "buybacks" ? (
+        {activeTab === "activity" && agentActivity ? (
+          /* ── Agent Activity panel (apps / activity / branding) ── */
+          <AgentActivityPanel
+            data={agentActivity}
+            tokenAddress={contractAddress}
+            isOwner={
+              !!connectedWallet &&
+              (connectedWallet === tokenAdmin?.toLowerCase() ||
+                connectedWallet === deployerAddress?.toLowerCase())
+            }
+          />
+        ) : activeTab === "dashboard" && dashboard ? (
+          /* ── Dashboard panel (financials) ── */
+          <DashboardPanel
+            data={dashboard}
+            contractAddress={contractAddress}
+            buybackConfigured={buybackConfigured}
+          />
+        ) : activeTab === "buybacks" ? (
           /* ── Public buyback history (agent page) ── */
           <BuybacksHistory contractAddress={contractAddress} />
         ) : activeTab === "gecko" || (!hasAppPreview && !isAgent) ? (

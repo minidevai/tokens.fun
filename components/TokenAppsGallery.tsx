@@ -32,4 +32,7 @@ export interface TokenAppSummary {
   isLive?: boolean;
   isPrimary: boolean;
   sortOrder: number;
+  /** Agent Activity showcase status (TOK-37). Optional because the coin-page
+   *  query doesn't project it; the agent page does. Defaults to "active". */
+  displayStatus?: "active" | "featured" | "deprecated" | "hidden";
 }
