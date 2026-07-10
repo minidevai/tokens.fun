@@ -424,6 +424,11 @@ export function useTokenDeployment() {
             symbol: config.symbol,
             deployerAddress: config.userWalletAddress,
             userWalletAddress: config.userWalletAddress,
+            // The wallet that actually signed the on-chain tx — may differ from
+            // config.userWalletAddress if the user has multiple wallets linked to
+            // Privy and the active connector wallet isn't the primary one.
+            // Server validates this against the user's linked-wallet set.
+            deployerWallet: accountAddress,
             imageUrl: config.imageUrl || null,
             tokenURI: tokenURI,
             description: config.description || null,

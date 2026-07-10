@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, varchar, jsonb, boolean, integer, bigint, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, varchar, jsonb, boolean, integer, bigint, doublePrecision, uniqueIndex, index } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
 // Users table - stores Privy authenticated users
@@ -530,3 +530,33 @@ export type ReferralCode = typeof referralCodes.$inferSelect;
 export type NewReferralCode = typeof referralCodes.$inferInsert;
 export type TokenAnnouncement = typeof tokenAnnouncements.$inferSelect;
 export type NewTokenAnnouncement = typeof tokenAnnouncements.$inferInsert;
+
+// Agent metrics read-model (TOK-27). The tokens-agent runtime UPSERTs one row
+// per agent each metering loop; Crystals' coin page / agent-activity panel READS
+// this row (it never calls the daemon — runway is computed in-process there).
+// Financial-truth fields are NULLABLE so they are never zero-faked before real
+// on-chain / revenue tracking lands. Keyed by the agent's treasury wallet, which
+// is stable and exists before the coin launches (so day-zero metrics have a home);
+// `tokenAddress` fills in once the coin is launched and is what the coin page reads.
+export const agentMetrics = pgTable("agent_metrics", {
+  treasuryAddress: varchar("treasury_address", { length: 42 }).primaryKey(), // lowercased; stable per-agent key
+  tokenAddress: varchar("token_address", { length: 42 }),                    // the agent's coin, once launched (nullable pre-launch)
+  // Operational — sourced from agentState (available now):
+  runwayDays: doublePrecision("runway_days"),                                // null = infinite / no ledger attached
+  creditBurn7dAvg: doublePrecision("credit_burn_7d_avg"),
+  creditBalance: doublePrecision("credit_balance"),
+  // Financial truth — nullable until on-chain / revenue tracking lands (never zero-faked):
+  treasuryUsd: doublePrecision("treasury_usd"),                              // treasury holdings valued in USD
+  revenueUsd: doublePrecision("revenue_usd"),
+  netProfitUsd: doublePrecision("net_profit_usd"),
+  dividendsUsd: doublePrecision("dividends_usd"),
+  holdingsJson: jsonb("holdings_json").$type<Array<{ asset: string; amount: string; usd: number | null }>>(),
+  // Liveness:
+  status: varchar("status", { length: 32 }),                                 // 'building' | 'discovering' | 'idle' | ...
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (t) => [
+  index("agent_metrics_token_idx").on(t.tokenAddress),
+]);
+
+export type AgentMetrics = typeof agentMetrics.$inferSelect;
+export type NewAgentMetrics = typeof agentMetrics.$inferInsert;

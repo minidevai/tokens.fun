@@ -79,23 +79,46 @@ export interface OnChainDeployment {
  * 1. Finds the Airlock Create event → gets token address + hook address
  * 2. Reads name() and symbol() from the deployed DERC20 contract
  * 3. Computes poolId from the pool key (token, WETH, hook, fee, tickSpacing)
+ *
+ * `allowedDeployers` is the set of wallets the caller has proven this user controls
+ * (typically all Privy-linked Ethereum wallets, or a single explicitly-chosen one).
+ * The on-chain tx.from MUST equal one of them or verification fails.
  */
 export async function verifyDeploymentOnChain(
   txHash: Hex,
-  expectedDeployer: string,
+  allowedDeployers: string[],
   additionalAddressesToVerify?: string[],
 ): Promise<OnChainDeployment | { error: string }> {
   try {
+    // Defense-in-depth: reject any malformed input rather than silently filtering.
+    // Callers should only ever pass real EVM addresses; anything else is a bug
+    // we want to surface, not swallow.
+    const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+    const normalized: string[] = [];
+    for (const a of allowedDeployers) {
+      if (typeof a !== "string" || !ADDRESS_RE.test(a)) {
+        return { error: "Invalid deployer wallet format passed to on-chain verification" };
+      }
+      normalized.push(a.toLowerCase());
+    }
+    const allowed = new Set(normalized);
+    if (allowed.size === 0) {
+      return { error: "No verified deployer wallets provided" };
+    }
+
     const receipt = await publicClient.getTransactionReceipt({ hash: txHash });
 
     if (!receipt || receipt.status !== "success") {
       return { error: "Transaction failed or not found" };
     }
 
-    // Verify the tx was sent by the expected deployer
+    // Verify the tx was sent by one of the cryptographically-linked wallets
     const tx = await publicClient.getTransaction({ hash: txHash });
-    if (tx.from.toLowerCase() !== expectedDeployer.toLowerCase()) {
-      return { error: `Transaction sender ${tx.from} does not match verified wallet ${expectedDeployer}` };
+    const txFrom = tx.from.toLowerCase();
+    if (!allowed.has(txFrom)) {
+      return {
+        error: `Transaction sender ${tx.from} is not a wallet linked to this user's Privy account`,
+      };
     }
 
     // Find Create event from the Doppler Airlock

@@ -48,6 +48,7 @@ describe("verifyPrivyToken", () => {
     expect(result).toEqual({
       privyUserId: "did:privy:user123",
       walletAddress: "0xabc123",
+      linkedWalletAddresses: ["0xabc123"],
       linkedTwitter: { username: "alice", subject: "12345" },
       linkedFarcaster: { fid: 999, username: "alice.fc", displayName: "Alice" },
     });
@@ -64,7 +65,39 @@ describe("verifyPrivyToken", () => {
 
     const result = await verifyPrivyToken("Bearer valid-token");
     expect(result?.walletAddress).toBe("0xdef456");
+    expect(result?.linkedWalletAddresses).toEqual(["0xdef456"]);
     expect(result?.linkedTwitter).toBeUndefined();
     expect(result?.linkedFarcaster).toBeUndefined();
+  });
+
+  it("returns all linked Ethereum wallets, lowercased, in linkedAccounts order", async () => {
+    mockVerifyAuthToken.mockResolvedValue({ userId: "did:privy:multi" });
+    mockGetUser.mockResolvedValue({
+      id: "did:privy:multi",
+      linkedAccounts: [
+        { type: "wallet", chainType: "ethereum", address: "0xAaA111" },
+        { type: "wallet", chainType: "solana", address: "ignored-solana" },
+        { type: "wallet", chainType: "ethereum", address: "0xBBB222" },
+        { type: "twitter_oauth", username: "alice", subject: "1" },
+      ],
+    });
+
+    const result = await verifyPrivyToken("Bearer valid-token");
+    expect(result?.walletAddress).toBe("0xaaa111");
+    expect(result?.linkedWalletAddresses).toEqual(["0xaaa111", "0xbbb222"]);
+  });
+
+  it("returns empty linkedWalletAddresses when no Ethereum wallet is linked", async () => {
+    mockVerifyAuthToken.mockResolvedValue({ userId: "did:privy:nowallet" });
+    mockGetUser.mockResolvedValue({
+      id: "did:privy:nowallet",
+      linkedAccounts: [
+        { type: "twitter_oauth", username: "alice", subject: "1" },
+      ],
+    });
+
+    const result = await verifyPrivyToken("Bearer valid-token");
+    expect(result?.walletAddress).toBeNull();
+    expect(result?.linkedWalletAddresses).toEqual([]);
   });
 });
