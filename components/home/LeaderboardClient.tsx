@@ -7,6 +7,7 @@ import { Leaderboard } from "@/types/leaderboard";
 import { TokenSortOption } from "@/app/lib/api";
 import { IoChevronBack, IoChevronForward } from "react-icons/io5";
 import { FiLoader } from "react-icons/fi";
+import BuilderLeaderboardRow from "./BuilderLeaderboardRow";
 
 const TABS: { id: TokenSortOption; label: string }[] = [
   { id: "deployed-at", label: "Tokens by Fees" },
@@ -248,6 +249,7 @@ export default function LeaderboardClient({
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
+              <BuilderLeaderboardRow />
               {paginatedTokens.map((token, index) => {
                 const position = startIndex + index + 1;
                 const creatorFirstLetter = token.creator.handle

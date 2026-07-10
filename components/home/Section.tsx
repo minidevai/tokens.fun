@@ -9,12 +9,15 @@ interface SectionProps {
   title: React.ReactNode;
   apps: CardData[];
   showVerifiedTick?: boolean;
+  /** Optional pinned card rendered first in the carousel (e.g. a coming-soon entry). */
+  leading?: React.ReactNode;
 }
 
 export default function Section({
   title,
   apps,
   showVerifiedTick = false,
+  leading,
 }: SectionProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -48,7 +51,7 @@ export default function Section({
           </div>
         </div>
         {/* Carousel */}
-        <Carousel apps={apps} showVerifiedTick={showVerifiedTick} />
+        <Carousel apps={apps} showVerifiedTick={showVerifiedTick} leading={leading} />
       </div>
     </section>
   );

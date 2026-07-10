@@ -1,17 +1,20 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, type ReactNode } from "react";
 import Card from "./Card";
 import type { CardData } from "@/types/card";
 
 interface CarouselProps {
   apps: CardData[];
   showVerifiedTick?: boolean;
+  /** Optional pinned card rendered FIRST in the scroll row (e.g. a coming-soon entry). */
+  leading?: ReactNode;
 }
 
 export default function Carousel({
   apps,
   showVerifiedTick = false,
+  leading,
 }: CarouselProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
@@ -100,7 +103,7 @@ export default function Carousel({
     }
   };
 
-  return apps && apps.length > 0 ? (
+  return (apps && apps.length > 0) || leading ? (
     <div className="relative">
       {/* Navigation Buttons */}
       <div className="absolute -top-16 right-0 flex gap-2 z-10">
@@ -150,6 +153,15 @@ export default function Carousel({
           WebkitOverflowScrolling: "touch",
         }}
       >
+        {leading && (
+          <div
+            data-card
+            className="snap-start snap-always flex-shrink-0 w-full md:w-[calc(50%-8px)] lg:w-[calc(33.333%-10.66px)]"
+            style={{ scrollSnapStop: "always" }}
+          >
+            {leading}
+          </div>
+        )}
         {apps.map((app) => (
           <div
             key={app.id || app.appName}
