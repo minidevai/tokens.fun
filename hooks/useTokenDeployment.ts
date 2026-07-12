@@ -43,6 +43,10 @@ export interface DeploymentConfig {
   name: string;
   symbol: string;
   userWalletAddress: string;
+  /** Where the creator's LP-fee share is paid on-chain (the Doppler beneficiary). The user picks this in
+   *  the "reward recipient" field; falls back to userWalletAddress (deployer) if unset/invalid. Immutable
+   *  post-deploy except via updateBeneficiary by the current beneficiary. */
+  rewardRecipientWallet?: string;
   description?: string;
   socialMediaUrls?: string[];
   imageUrl?: string; // Cloudinary/Pinata URL for display
@@ -268,8 +272,15 @@ export function useTokenDeployment() {
           buybackConfigId = provisionData.configId as string;
         }
 
+        // The creator's LP-fee share goes to the reward recipient the user chose — NOT the deployer
+        // wallet. Only fall back to the deployer if no valid reward address was provided (backwards
+        // compatible). This is what "reward recipient" in the form is supposed to control.
+        const creatorBeneficiary = (config.rewardRecipientWallet && isAddress(config.rewardRecipientWallet))
+          ? (config.rewardRecipientWallet as Address)
+          : (config.userWalletAddress as Address);
+
         const beneficiaries: Beneficiary[] = [
-          { address: config.userWalletAddress as Address, sharePercent: creatorPct },
+          { address: creatorBeneficiary, sharePercent: creatorPct },
           ...(buybackWalletAddress && buybackPct > 0
             ? [{ address: buybackWalletAddress, sharePercent: buybackPct }]
             : []),
@@ -280,7 +291,7 @@ export function useTokenDeployment() {
             ? [{ address: config.referrerWallet as Address, sharePercent: 5 }]
             : []),
         ];
-        console.log("[deploy] beneficiaries:", { creatorPct, buybackPct, miniPct, referrerPct, dopplerPct, hasReferral: !!hasReferral, buybackWallet: buybackWalletAddress, miniBuybackWallet: miniBuybackEnabled ? MINI_BUYBACK_WALLET : null, buybackConfigId });
+        console.log("[deploy] beneficiaries:", { creatorPct, creatorBeneficiary, deployer: config.userWalletAddress, buybackPct, miniPct, referrerPct, dopplerPct, hasReferral: !!hasReferral, buybackWallet: buybackWalletAddress, miniBuybackWallet: miniBuybackEnabled ? MINI_BUYBACK_WALLET : null, buybackConfigId });
 
         // Build IPFS token URI with correct name/symbol
         // If imageCID is available, regenerate metadata JSON with proper fields

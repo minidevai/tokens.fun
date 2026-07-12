@@ -86,7 +86,7 @@ export function useDopplerAdmin(
 ) {
   // Fall back to dopplerHookInitializer if hookAddress not in DB (older tokens)
   const hookAddress = hookAddressParam || DOPPLER_CONTRACTS.DopplerHookInitializer;
-  const { authenticated } = usePrivy();
+  const { authenticated, getAccessToken } = usePrivy();
   const { wallets } = useWallets();
 
   const [walletAddress, setWalletAddress] = useState<string | null>(null);
@@ -199,13 +199,17 @@ export function useDopplerAdmin(
               try {
                 const shares = await hook.getShares(poolId, r.recipient);
                 const sharesBI = BigInt(shares.toString());
+                // Reflect on-chain truth: if this DB recipient no longer holds shares, its slot was
+                // reassigned on-chain (updateBeneficiary) and the DB is stale — show 0% rather than the
+                // stale DB share, so the panel never misrepresents a reassigned recipient as active.
                 return {
                   index: i,
                   admin: r.recipient, // In Doppler, each beneficiary controls their own slot
                   recipient: r.recipient,
-                  bps: sharesBI > BigInt(0) ? Number((sharesBI * BigInt(10000)) / WAD) : r.bps,
+                  bps: sharesBI > BigInt(0) ? Number((sharesBI * BigInt(10000)) / WAD) : 0,
                 };
               } catch {
+                // RPC failure (not a definitive 0) — fall back to the DB values rather than showing 0%.
                 return { index: i, admin: r.admin, recipient: r.recipient, bps: r.bps };
               }
             })
@@ -428,11 +432,29 @@ export function useDopplerAdmin(
       const tx = await hook.updateBeneficiary(poolId, newAddr);
       setTxHash(tx.hash);
       await tx.wait();
+      // Sync the DB so the admin panel (which reads recipients from the DB) reflects the new recipient.
+      // The server re-verifies the change on-chain before trusting it. Best-effort — the on-chain update
+      // is the source of truth; a failed sync only leaves the DB display stale, not the fee routing.
+      if (walletAddress) {
+        try {
+          const authToken = await getAccessToken();
+          await fetch("/api/token/update-beneficiary", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+            },
+            body: JSON.stringify({ tokenAddress, oldRecipient: walletAddress, newRecipient: newAddr }),
+          });
+        } catch (syncErr) {
+          console.warn("[useDopplerAdmin] beneficiary DB sync failed (on-chain update still applied):", syncErr);
+        }
+      }
       await fetchAdminData();
     } catch (err: any) {
       setTxError(err.reason || err.message || "Failed to update beneficiary");
     } finally { setTxPending(false); }
-  }, [poolId, getProviderAndSigner, fetchAdminData]);
+  }, [poolId, getProviderAndSigner, fetchAdminData, walletAddress, tokenAddress, getAccessToken]);
 
   // Release vested tokens
   const releaseVested = useCallback(async () => {

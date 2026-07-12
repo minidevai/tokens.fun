@@ -1004,6 +1004,10 @@ export default function CreateSection({
         name: appName,
         symbol: tokenSymbol,
         userWalletAddress: creatorWallet,
+        // The creator's LP-fee share is paid here on-chain (the "reward recipient" field). Falls back to
+        // the creator/deployer wallet if left blank. Previously this input was ignored and fees always
+        // went to the deployer — this wires it to the actual Doppler beneficiary.
+        rewardRecipientWallet: rewardAddress || creatorWallet,
         description: appIdea || undefined,
         socialMediaUrls: socialUrls.length > 0 ? socialUrls : undefined,
         imageUrl: imageUrl || undefined,
