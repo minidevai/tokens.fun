@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { tokenApps } from "@/db/schema";
-import { requireTokenCreator } from "@/lib/auth/requireTokenCreator";
+import { requireAgentOrOwner } from "@/lib/auth/requireAgentOrOwner";
 
 type Params = Promise<{ tokenAddress: string }>;
 
@@ -29,7 +29,7 @@ export async function POST(
   const { tokenAddress } = await params;
   const lowerAddress = tokenAddress.toLowerCase();
 
-  const auth = await requireTokenCreator(request, lowerAddress);
+  const auth = await requireAgentOrOwner(request, lowerAddress);
   if (auth instanceof NextResponse) return auth;
 
   let body: { orderedAppIds?: unknown };
