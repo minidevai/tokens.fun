@@ -566,6 +566,14 @@ export const agentMetrics = pgTable("agent_metrics", {
   netProfitUsd: doublePrecision("net_profit_usd"),
   dividendsUsd: doublePrecision("dividends_usd"),
   holdingsJson: jsonb("holdings_json").$type<Array<{ asset: string; amount: string; usd: number | null }>>(),
+  // Spend transparency — where the money went (breakdown by kind + a recent spend log), for the
+  // dashboard's Operating Expenses card. null until any spend is recorded.
+  expensesJson: jsonb("expenses_json").$type<{
+    lifetimeUsd: number;
+    trailing7dUsd: number;
+    byKind: Record<string, number>;
+    recent: { ts: number; kind: string; usd: number }[];
+  }>(),
   // Liveness:
   status: varchar("status", { length: 32 }),                                 // 'building' | 'discovering' | 'idle' | ...
   updatedAt: timestamp("updated_at").defaultNow().notNull(),

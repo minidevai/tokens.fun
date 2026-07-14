@@ -30,6 +30,12 @@ type Body = {
   netProfitUsd?: number | null;
   dividendsUsd?: number | null;
   holdingsJson?: Array<{ asset: string; amount: string; usd: number | null }> | null;
+  expensesJson?: {
+    lifetimeUsd: number;
+    trailing7dUsd: number;
+    byKind: Record<string, number>;
+    recent: { ts: number; kind: string; usd: number }[];
+  } | null;
   status?: string | null;
 };
 
@@ -71,6 +77,9 @@ export async function POST(request: NextRequest) {
     netProfitUsd: num(body.netProfitUsd),
     dividendsUsd: num(body.dividendsUsd),
     holdingsJson: Array.isArray(body.holdingsJson) ? body.holdingsJson : null,
+    expensesJson: body.expensesJson && typeof body.expensesJson === "object" && Array.isArray(body.expensesJson.recent)
+      ? body.expensesJson
+      : null,
     status: typeof body.status === "string" ? body.status.slice(0, 32) : null,
     updatedAt: new Date(),
   };

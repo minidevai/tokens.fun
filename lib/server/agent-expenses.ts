@@ -1,34 +1,65 @@
 // Operating expenses for the agent Dashboard tab.
 //
-// SOURCE (per TOK-27/TOK-28): EarnKit is the ledger. An agent's operating
-// expenses = its metered credit spend — model/inference (Venice), per-build
-// cost, and hosting/compute — captured into EarnKit via plugin hooks and read
-// back per-agent through the same internal API family we already use for
-// split-info (EARNKIT_INTERNAL_URL + x-internal-secret). Runway = balance ÷
-// trailing-7-day burn comes from the same place (TOK-27).
-//
-// This is the wiring seam — typed + fail-closed. The EarnKit metering endpoint
-// is still in progress (TOK-27), so for now this returns a structural
-// placeholder (0) and the Dashboard renders $0. When the endpoint is live,
-// implement the fetch here and nothing else in the Dashboard changes.
+// SOURCE: the agent's own USD expense ledger (inference/build/gas/x402/service), pushed into
+// agent_metrics.expenses_json by the agent's metrics snapshot loop (POST /api/v1/agent/metrics). We read
+// the latest snapshot for the coin and surface the breakdown + a recent spend log. Fail-closed: any
+// missing/malformed data → placeholder (Dashboard renders blank, never a misleading number).
+
+import { db } from "@/db";
+import { agentMetrics } from "@/db/schema";
+import { eq } from "drizzle-orm";
 
 export interface OperatingExpenses {
-  /** Total operating expenses in USD (credit spend: model/build/host). */
+  /** Total operating expenses in USD (lifetime spend: inference/build/gas/x402/service). */
   totalUsd: number | null;
-  /** Optional line-item breakdown for the expenses card. */
+  /** Trailing-7-day spend, USD. */
+  trailing7dUsd: number | null;
+  /** Line-item breakdown for the expenses card (by spend category). */
   items: { label: string; amountUsd: number }[] | null;
+  /** Recent spend log — where the money went, newest first. */
+  recent: { ts: number; kind: string; usd: number }[] | null;
 }
 
-// Structural placeholder until the EarnKit metering read is wired (TOK-27).
-const PLACEHOLDER: OperatingExpenses = { totalUsd: 0, items: null };
+const PLACEHOLDER: OperatingExpenses = { totalUsd: null, trailing7dUsd: null, items: null, recent: null };
+
+// Human labels for the ledger kinds.
+const KIND_LABEL: Record<string, string> = {
+  inference: "Inference (Venice)",
+  build: "App builds",
+  gas: "On-chain gas",
+  x402: "x402 payments",
+  service: "Paid services",
+  other: "Other",
+};
 
 /**
- * Fetch an agent's operating expenses, keyed by its coin (token address).
- * TODO(TOK-27): call EarnKit's per-agent metering endpoint here; keep it
- * fail-closed (return the placeholder on missing config / non-2xx / malformed).
+ * Fetch an agent's operating expenses, keyed by its coin (token address). Reads the latest metrics
+ * snapshot's expenses_json. Fail-closed: returns the placeholder on missing config / no row / malformed.
  */
 export async function getOperatingExpenses(
-  _tokenAddress: string | null | undefined,
+  tokenAddress: string | null | undefined,
 ): Promise<OperatingExpenses> {
-  return PLACEHOLDER;
+  if (!tokenAddress) return PLACEHOLDER;
+  try {
+    const rows = await db
+      .select({ expensesJson: agentMetrics.expensesJson })
+      .from(agentMetrics)
+      .where(eq(agentMetrics.tokenAddress, tokenAddress.toLowerCase()))
+      .limit(1);
+    const e = rows[0]?.expensesJson;
+    if (!e || typeof e.lifetimeUsd !== "number") return PLACEHOLDER;
+    const items = Object.entries(e.byKind ?? {})
+      .filter(([, usd]) => typeof usd === "number" && usd > 0)
+      .sort((a, b) => b[1] - a[1])
+      .map(([kind, usd]) => ({ label: KIND_LABEL[kind] ?? kind, amountUsd: usd }));
+    return {
+      totalUsd: e.lifetimeUsd,
+      trailing7dUsd: typeof e.trailing7dUsd === "number" ? e.trailing7dUsd : null,
+      items: items.length ? items : null,
+      recent: Array.isArray(e.recent) ? e.recent.slice(0, 20) : null,
+    };
+  } catch (err) {
+    console.error("[agent-expenses] read failed:", err instanceof Error ? err.message : err);
+    return PLACEHOLDER;
+  }
 }
