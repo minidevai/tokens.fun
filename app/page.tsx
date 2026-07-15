@@ -431,6 +431,20 @@ export default async function Home() {
   const featuredAddressesLower = featuredRows.map((r) =>
     r.token.tokenAddress.toLowerCase(),
   );
+  // Agent coins never fan out into per-app cards — the featured card is the
+  // AGENT (name, image, click → /agent/<addr>); its apps live on that page.
+  let agentAddressesLower = new Set<string>();
+  try {
+    const agentRows = await db
+      .select({ tokenAddress: agents.tokenAddress })
+      .from(agents);
+    agentAddressesLower = new Set(
+      agentRows.map((r) => r.tokenAddress.toLowerCase()),
+    );
+  } catch {
+    /* agents table missing → no agent cards, fan-out behaves as before */
+  }
+
   const featuredAppsByTokenLower = new Map<
     string,
     Array<{
@@ -547,9 +561,13 @@ export default async function Home() {
         featuredAppsByTokenLower.get(row.token.tokenAddress.toLowerCase()) ??
         [];
 
-      // No apps yet → render a single legacy-synthetic card keyed to the
-      // token. Click goes to /coin/[tokenAddress] (the token overview).
-      if (apps.length === 0) {
+      // Agent coins OR tokens with no apps yet → a single token-level card.
+      // Agents keep their own identity (the apps belong on the agent page);
+      // clicking an agent card goes to /agent/<addr>.
+      const isAgentToken = agentAddressesLower.has(
+        row.token.tokenAddress.toLowerCase(),
+      );
+      if (isAgentToken || apps.length === 0) {
         return [
           {
             ...sharedFields,
@@ -557,6 +575,9 @@ export default async function Home() {
             appName: row.token.name || "Unknown Token",
             tokenImage: row.token.imageUrl || undefined,
             description: row.token.description || "Deployed with Minidev",
+            ...(isAgentToken
+              ? { href: `/agent/${row.token.tokenAddress}` }
+              : {}),
           } as CardData,
         ];
       }
