@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { BUILDER_LAUNCH, useCountdown, useViewerLaunchTime } from "./builderLaunch";
 
 const GLOW = "radial-gradient(circle, var(--color-primary), transparent 70%)";
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Featured card for the Builder agent — NOT clickable, coming-soon countdown to launch. */
+/** Featured card for the Builder agent — clicks through to /builder (password-gated
+ *  early access before launch; redirects to the live agent page after genesis). */
 export default function BuilderComingSoonCard() {
   const rem = useCountdown(BUILDER_LAUNCH);
   const localTime = useViewerLaunchTime(BUILDER_LAUNCH);
@@ -18,9 +20,9 @@ export default function BuilderComingSoonCard() {
   ];
 
   return (
+    <Link href="/builder" aria-label="Builder — open (early access is password-protected until launch)" className="block w-full">
     <article
-      aria-label="Builder — launching soon"
-      className="group relative w-full bg-card border border-border p-6 rounded-[3rem] flex flex-col justify-between min-h-[280px] cursor-default overflow-hidden select-none"
+      className="group relative w-full bg-card border border-border p-6 rounded-[3rem] flex flex-col justify-between min-h-[280px] cursor-pointer overflow-hidden select-none transition-transform hover:scale-[1.01]"
     >
       {/* soft gold glow */}
       <div
@@ -74,5 +76,6 @@ export default function BuilderComingSoonCard() {
         )}
       </div>
     </article>
+    </Link>
   );
 }

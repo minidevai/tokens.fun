@@ -1,5 +1,12 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { IoArrowBack } from "react-icons/io5";
+import BuilderPreviewGate from "@/components/home/BuilderPreviewGate";
+import {
+  isBuilderLaunched,
+  BUILDER_PREVIEW_COOKIE,
+  BUILDER_PREVIEW_COOKIE_VALUE,
+} from "@/lib/builder-launch";
 import Navbar from "@/components/layout/NavBar";
 import Footer from "@/components/layout/Footer";
 import { notFound } from "next/navigation";
@@ -21,6 +28,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AgentAdminPage({ params }: Props) {
   const { id } = await params;
+
+  // Same pre-launch preview gate as the public agent page (see app/agent/[id]/page.tsx).
+  if (!isBuilderLaunched()) {
+    const jar = await cookies();
+    const unlocked = jar.get(BUILDER_PREVIEW_COOKIE)?.value === BUILDER_PREVIEW_COOKIE_VALUE;
+    if (!unlocked) return <BuilderPreviewGate />;
+  }
 
   const [agent] = await db
     .select({

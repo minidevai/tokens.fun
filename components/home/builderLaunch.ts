@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "react";
 
-// Builder genesis launch: Wed, Jul 15 2026, 7:45 PM IST (UTC+05:30) — a fixed instant.
-// Stored with the explicit offset so it resolves to the same moment for every viewer.
-export const BUILDER_LAUNCH = new Date("2026-07-15T19:45:00+05:30");
+import { BUILDER_LAUNCH_ISO } from "@/lib/builder-launch";
+
+// Builder genesis launch — the instant lives in lib/builder-launch.ts (shared
+// with the server-side preview gate) so the countdown and the gate can never
+// disagree about when the door opens.
+export const BUILDER_LAUNCH = new Date(BUILDER_LAUNCH_ISO);
 
 export type Remaining = { days: number; hours: number; minutes: number; seconds: number; done: boolean };
 

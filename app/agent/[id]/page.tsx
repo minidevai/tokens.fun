@@ -1,5 +1,12 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { IoArrowBack } from "react-icons/io5";
+import BuilderPreviewGate from "@/components/home/BuilderPreviewGate";
+import {
+  isBuilderLaunched,
+  BUILDER_PREVIEW_COOKIE,
+  BUILDER_PREVIEW_COOKIE_VALUE,
+} from "@/lib/builder-launch";
 import CoinDetailsPage from "@/components/coin/CoinDetailsPage";
 import Navbar from "@/components/layout/NavBar";
 import { notFound } from "next/navigation";
@@ -176,6 +183,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function AgentPage({ params }: Props) {
   const { id } = await params;
+
+  // Pre-launch preview gate (server-side — the httpOnly unlock cookie is set
+  // only by /api/builder-preview after a correct password). Before the Builder
+  // launch instant, agent pages require the password; the moment the timer
+  // ends, this branch is dead code for every viewer.
+  if (!isBuilderLaunched()) {
+    const jar = await cookies();
+    const unlocked = jar.get(BUILDER_PREVIEW_COOKIE)?.value === BUILDER_PREVIEW_COOKIE_VALUE;
+    if (!unlocked) return <BuilderPreviewGate />;
+  }
+
   const row = await getTokenWithUserByAddress(id);
   if (!row) notFound();
 
