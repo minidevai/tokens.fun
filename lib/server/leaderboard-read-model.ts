@@ -177,7 +177,11 @@ export async function getLeaderboardTokens({
           row.token.tokenAddress.toLowerCase(),
         ) ?? [];
 
-        if (apps.length === 0) {
+        // Agent coins never fan out into per-app rows — the leaderboard row
+        // is the AGENT (name/image, click → /agent/<addr>); its apps live on
+        // the agent page.
+        const isAgent = !!row.token.isAgentToken;
+        if (isAgent || apps.length === 0) {
           return [
             {
               id: row.token.tokenAddress,
@@ -186,6 +190,7 @@ export async function getLeaderboardTokens({
               image: tokenInfo.image,
               token: tokenInfo,
               creator,
+              isAgent,
               ...metrics,
             } satisfies Leaderboard,
           ];
