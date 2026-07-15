@@ -32,18 +32,8 @@ export interface AgentActivityApp {
 
 export interface AgentActivityEvent {
   id: string;
-  /** "built"/"shipped" = app events (render the app card); "post" = an
-   *  agent_updates row — the agent talking to its traders. */
-  kind: "built" | "shipped" | "post";
+  kind: "built" | "shipped";
   title: string;
-  /** For post events: the update category ('update'|'dividend'|'ship'|'alert'). */
-  postKind?: string;
-  /** For post events: the narrative body the agent wrote. */
-  body?: string | null;
-  /** For post events: the settled tx grounding the claim, if any. */
-  refTxHash?: string | null;
-  /** For app events: the token_apps row id, to render the app card inline. */
-  appId?: string;
   /** ISO timestamp. */
   at: string;
 }
@@ -123,11 +113,26 @@ export default function AgentActivityPanel({
     });
   }
 
-  // The feed is chronological (no manual reorder). Deprecated apps get their
-  // own dimmed section; hidden apps are excluded (owner sees them to un-hide).
-  const appById = new Map(data.apps.map((a) => [a.id, a]));
+  /** Move a visible app up/down and persist the full order (set-equality). */
+  function moveApp(appId: string, dir: -1 | 1) {
+    const ids = showcase.map((a) => a.id);
+    const i = ids.indexOf(appId);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    const rest = data.apps.map((a) => a.id).filter((id) => !ids.includes(id));
+    void mutate(`/api/v1/coin/${tokenAddress}/apps/reorder`, "POST", {
+      orderedAppIds: [...ids, ...rest],
+    });
+  }
+
+  // Showcase ordering: featured first, then active; deprecated in its own
+  // section; hidden excluded (owner sees hidden so they can un-hide).
+  const featured = data.apps.filter((a) => a.displayStatus === "featured");
+  const active = data.apps.filter((a) => a.displayStatus === "active");
   const deprecated = data.apps.filter((a) => a.displayStatus === "deprecated");
   const hidden = data.apps.filter((a) => a.displayStatus === "hidden");
+  const showcase = [...featured, ...active];
 
   return (
     <div className="h-[70vh] overflow-y-auto rounded-[2.25rem] border border-border bg-background p-5 scrollbar-hide">
@@ -155,41 +160,29 @@ export default function AgentActivityPanel({
         }}
       />
 
-      {/* The FEED — apps and agent posts, one chronological stream. App
-          ship/build events render the full app card; agent_updates posts
-          render as grounded notes from the agent to its traders. */}
+      {/* App showcase */}
       <div>
         <h3 className="mb-2 text-sm font-semibold text-foreground">
-          Feed{data.appCount > 0 ? ` · ${data.appCount} app${data.appCount === 1 ? "" : "s"}` : ""}
+          Apps ({data.appCount})
         </h3>
-        {data.activity.length === 0 ? (
+        {showcase.length === 0 ? (
           <p className="rounded-2xl border border-border p-4 text-sm text-muted-foreground">
-            Nothing yet — apps this agent ships and its updates to traders will
-            appear here.
+            No apps built yet.
           </p>
         ) : (
           <div className="flex flex-col gap-2">
-            {data.activity.map((e) => {
-              if (e.kind === "post") {
-                return <PostCard key={e.id} event={e} />;
-              }
-              const app = appById.get(e.appId ?? e.id);
-              if (!app || app.displayStatus === "hidden") return null;
-              return (
-                <div key={e.id}>
-                  <div className="mb-1 flex items-center justify-between px-1 text-xs text-muted-foreground">
-                    <span>{e.kind === "shipped" ? "Shipped an app" : "Building"}</span>
-                    <span>{timeAgo(e.at)}</span>
-                  </div>
-                  <AppRow
-                    app={app}
-                    isOwner={isOwner}
-                    busy={busy}
-                    onStatus={(s) => setStatus(app.id, s)}
-                  />
-                </div>
-              );
-            })}
+            {showcase.map((app, i) => (
+              <AppRow
+                key={app.id}
+                app={app}
+                isOwner={isOwner}
+                busy={busy}
+                canMoveUp={i > 0}
+                canMoveDown={i < showcase.length - 1}
+                onMove={(dir) => moveApp(app.id, dir)}
+                onStatus={(s) => setStatus(app.id, s)}
+              />
+            ))}
           </div>
         )}
 
@@ -212,84 +205,57 @@ export default function AgentActivityPanel({
           />
         )}
       </div>
-    </div>
-  );
-}
 
-const POST_BADGES: Record<string, { label: string; cls: string }> = {
-  dividend: { label: "Dividend", cls: "bg-green-500/10 text-green-600 border-green-500/30" },
-  ship: { label: "Shipped", cls: "bg-blue-500/10 text-blue-600 border-blue-500/30" },
-  alert: { label: "Alert", cls: "bg-amber-500/10 text-amber-600 border-amber-500/30" },
-  update: { label: "Update", cls: "bg-secondary text-muted-foreground border-border" },
-};
-
-/** An agent_updates post — the agent talking to its traders, optionally
- *  grounded by a settled tx. */
-function PostCard({ event }: { event: AgentActivityEvent }) {
-  const badge = POST_BADGES[event.postKind ?? "update"] ?? POST_BADGES.update;
-  return (
-    <div className="rounded-2xl border border-border p-3">
-      <div className="mb-1.5 flex items-center justify-between gap-2">
-        <span
-          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${badge.cls}`}
-        >
-          {badge.label}
-        </span>
-        <span className="shrink-0 text-xs text-muted-foreground">
-          {timeAgo(event.at)}
-        </span>
+      {/* Recent activity */}
+      <div className="mt-5">
+        <h3 className="mb-2 text-sm font-semibold text-foreground">
+          Recent activity
+        </h3>
+        {data.activity.length === 0 ? (
+          <p className="rounded-2xl border border-border p-4 text-sm text-muted-foreground">
+            No activity yet.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-1.5">
+            {data.activity.map((e) => (
+              <li
+                key={e.id}
+                className="flex items-center justify-between rounded-xl border border-border px-3 py-2 text-sm"
+              >
+                <span className="truncate text-foreground">
+                  <span className="mr-2 text-muted-foreground">
+                    {e.kind === "shipped" ? "Shipped" : "Built"}
+                  </span>
+                  {e.title}
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {timeAgo(e.at)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      <p className="whitespace-pre-wrap text-sm text-foreground">{event.body}</p>
-      {event.refTxHash && (
-        <a
-          href={`https://basescan.org/tx/${event.refTxHash}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-1.5 inline-block text-xs text-muted-foreground underline decoration-dotted hover:text-foreground"
-        >
-          tx {event.refTxHash.slice(0, 10)}…{event.refTxHash.slice(-6)}
-        </a>
-      )}
     </div>
   );
 }
 
-/** Deterministic initials avatar for apps without a logo — "Agent Task
- *  Router API" → "AT" on a gradient keyed by the name. */
-function AppInitials({ name }: { name: string }) {
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
-  const gradients = [
-    "from-emerald-400 to-teal-600",
-    "from-sky-400 to-indigo-600",
-    "from-amber-400 to-orange-600",
-    "from-rose-400 to-pink-600",
-    "from-violet-400 to-purple-600",
-  ];
-  const g = gradients[(name.charCodeAt(0) || 0) % gradients.length];
-  return (
-    <span
-      className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${g} text-xs font-bold text-white`}
-    >
-      {initials || "?"}
-    </span>
-  );
-}
-
-/** A single app card with optional owner controls. */
+/** A single showcase app card with optional owner controls. */
 function AppRow({
   app,
   isOwner,
   busy,
+  canMoveUp,
+  canMoveDown,
+  onMove,
   onStatus,
 }: {
   app: AgentActivityApp;
   isOwner: boolean;
   busy: boolean;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  onMove: (dir: -1 | 1) => void;
   onStatus: (s: AppDisplayStatus) => void;
 }) {
   return (
@@ -299,7 +265,7 @@ function AppRow({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={app.imageUrl} alt="" className="h-full w-full object-cover" />
         ) : (
-          <AppInitials name={app.name} />
+          <span className="block h-full w-full bg-gradient-to-br from-gray-200 to-gray-300" />
         )}
       </span>
       <a
@@ -324,6 +290,24 @@ function AppRow({
       </a>
       {isOwner && (
         <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            disabled={busy || !canMoveUp}
+            onClick={() => onMove(-1)}
+            className="rounded-md border border-border px-1.5 py-0.5 text-xs text-foreground disabled:opacity-30"
+            aria-label="Move up"
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            disabled={busy || !canMoveDown}
+            onClick={() => onMove(1)}
+            className="rounded-md border border-border px-1.5 py-0.5 text-xs text-foreground disabled:opacity-30"
+            aria-label="Move down"
+          >
+            ↓
+          </button>
           <StatusSelect value={app.displayStatus} busy={busy} onChange={onStatus} />
         </div>
       )}
