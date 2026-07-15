@@ -8,7 +8,6 @@ import { db } from "@/db";
 import { deployedTokens, tokenApps, users, agents } from "@/db/schema";
 import { desc, eq, and, or, isNull, inArray, sql } from "drizzle-orm";
 import CountdownOverlay from "@/components/home/CountdownOverlay";
-import BuilderComingSoonCard from "@/components/home/BuilderComingSoonCard";
 import { getSocialProfileByIds, pickCreatorAvatar } from "@/lib/social-profile";
 import LeaderboardClient from "@/components/home/LeaderboardClient";
 import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
@@ -600,7 +599,6 @@ export default async function Home() {
           title={"Featured"}
           apps={featuredTokens.slice(0, 8)}
           showVerifiedTick={true}
-          leading={<BuilderComingSoonCard />}
         />
 
         {/* <Section
