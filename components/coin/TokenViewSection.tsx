@@ -242,7 +242,7 @@ export default function TokenViewSection({
 
   const [activeTab, setActiveTab] = useState<
     "gecko" | "preview" | "buybacks" | "activity" | "dashboard"
-  >(showAppPreview ? "preview" : "gecko");
+  >(isAgent && dashboard ? "dashboard" : showAppPreview ? "preview" : "gecko");
   const [isSelectOpen, setIsSelectOpen] = useState(false);
   const [isAppSelectOpen, setIsAppSelectOpen] = useState(false);
 
