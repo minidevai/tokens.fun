@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { agentMetrics } from "@/db/schema";
 
@@ -97,4 +98,39 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({ ok: true, treasuryAddress: treasury });
+}
+
+/**
+ * GET /api/v1/agent/metrics?treasury=0x… — liveness read for the off-host dead-man's monitor (§9c).
+ *
+ * Internal-key auth (same key as POST). Returns just enough for a second-service watchdog to page on
+ * silence or a treasury drain: the row's updatedAt (freshness), status, and the last treasury/runway.
+ * Deliberately minimal — the full read-model is rendered by the coin page, not here.
+ */
+export async function GET(request: NextRequest) {
+  if (!INTERNAL_KEY || request.headers.get("x-internal-api-key") !== INTERNAL_KEY) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const treasury = (request.nextUrl.searchParams.get("treasury") || "").toLowerCase();
+  if (!ADDR_RE.test(treasury)) {
+    return NextResponse.json({ error: "valid ?treasury= required" }, { status: 400 });
+  }
+  try {
+    const [row] = await db
+      .select({
+        treasuryAddress: agentMetrics.treasuryAddress,
+        updatedAt: agentMetrics.updatedAt,
+        status: agentMetrics.status,
+        treasuryUsd: agentMetrics.treasuryUsd,
+        runwayDays: agentMetrics.runwayDays,
+      })
+      .from(agentMetrics)
+      .where(eq(agentMetrics.treasuryAddress, treasury))
+      .limit(1);
+    if (!row) return NextResponse.json({ found: false });
+    return NextResponse.json({ found: true, ...row });
+  } catch (err) {
+    console.error("[agent/metrics] liveness read failed:", err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: "read failed" }, { status: 500 });
+  }
 }

@@ -583,3 +583,21 @@ export const agentMetrics = pgTable("agent_metrics", {
 
 export type AgentMetrics = typeof agentMetrics.$inferSelect;
 export type NewAgentMetrics = typeof agentMetrics.$inferInsert;
+
+// The agent's own grounded investor updates (design §4) — free-form NARRATIVE only. Numbers come from
+// agent_metrics (never fabricated here); an update may reference a real on-chain tx via refTxHash. Rendered
+// in the coin page's agent feed. Tiered by audience ('traders' = public curated; 'human' = full detail).
+export const agentUpdates = pgTable("agent_updates", {
+  id: text("id").primaryKey(), // uuid, generated server-side (matches the rest of this schema)
+  tokenAddress: varchar("token_address", { length: 42 }).notNull(), // the agent's coin
+  audience: varchar("audience", { length: 16 }).default("traders").notNull(), // 'traders' | 'human' | 'x'
+  kind: varchar("kind", { length: 24 }).default("update").notNull(),          // 'update'|'dividend'|'ship'|'alert'
+  body: text("body").notNull(),                                                // the narrative (prose only)
+  refTxHash: varchar("ref_tx_hash", { length: 66 }),                           // grounding: a real settled tx, if any
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (t) => [
+  index("agent_updates_token_idx").on(t.tokenAddress, t.createdAt),
+]);
+
+export type AgentUpdate = typeof agentUpdates.$inferSelect;
+export type NewAgentUpdate = typeof agentUpdates.$inferInsert;
