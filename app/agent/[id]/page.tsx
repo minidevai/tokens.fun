@@ -31,7 +31,7 @@ import type {
 } from "@/components/coin/AgentActivityPanel";
 import type { AgentDashboardData } from "@/components/coin/DashboardPanel";
 import { db } from "@/db";
-import { agents, tokenApps } from "@/db/schema";
+import { agents, tokenApps, agentUpdates } from "@/db/schema";
 import { sql } from "drizzle-orm";
 import { ipfsToHttp } from "@/lib/ipfs/upload";
 
@@ -108,38 +108,79 @@ const formatMoney = (n: number) => {
 };
 
 /**
- * Recent-activity feed for the Agent Activity panel, seeded from real
- * token_apps rows (most-recently-touched first). An app that's live/shipped
- * reads as "shipped", otherwise "built". No invented data; a richer event
- * source can replace this later without touching the panel.
+ * The agent's FEED — one chronological stream merging:
+ *   1. app ship/build events (token_apps rows; render as rich app cards), and
+ *   2. the agent's own grounded posts to traders (agent_updates: the narrative
+ *      updates it writes via post_update — dividends, ships, alerts).
+ * Newest first. No invented data: apps are real rows, posts are real posts
+ * (each optionally grounded by a settled tx hash).
  */
 async function fetchAgentActivity(
   address: string,
 ): Promise<AgentActivityEvent[]> {
-  try {
-    const rows = await db
-      .select({
-        id: tokenApps.id,
-        name: tokenApps.name,
-        buildStatus: tokenApps.minidevBuildStatus,
-        isLive: tokenApps.isLive,
-        createdAt: tokenApps.createdAt,
-        updatedAt: tokenApps.updatedAt,
-      })
-      .from(tokenApps)
-      .where(sql`lower(${tokenApps.tokenAddress}) = ${address.toLowerCase()}`)
-      .orderBy(sql`${tokenApps.updatedAt} DESC`)
-      .limit(8);
-    return rows.map((r) => ({
-      id: r.id,
-      kind:
-        r.isLive || r.buildStatus === "live" ? ("shipped" as const) : ("built" as const),
-      title: r.name,
-      at: (r.updatedAt ?? r.createdAt).toISOString(),
-    }));
-  } catch {
-    return [];
-  }
+  const addr = address.toLowerCase();
+  const [appEvents, posts] = await Promise.all([
+    (async (): Promise<AgentActivityEvent[]> => {
+      try {
+        const rows = await db
+          .select({
+            id: tokenApps.id,
+            name: tokenApps.name,
+            buildStatus: tokenApps.minidevBuildStatus,
+            isLive: tokenApps.isLive,
+            createdAt: tokenApps.createdAt,
+            updatedAt: tokenApps.updatedAt,
+          })
+          .from(tokenApps)
+          .where(sql`lower(${tokenApps.tokenAddress}) = ${addr}`)
+          .orderBy(sql`${tokenApps.updatedAt} DESC`)
+          .limit(20);
+        return rows.map((r) => ({
+          id: r.id,
+          kind:
+            r.isLive || r.buildStatus === "live"
+              ? ("shipped" as const)
+              : ("built" as const),
+          title: r.name,
+          appId: r.id,
+          at: (r.updatedAt ?? r.createdAt).toISOString(),
+        }));
+      } catch {
+        return [];
+      }
+    })(),
+    (async (): Promise<AgentActivityEvent[]> => {
+      try {
+        const rows = await db
+          .select({
+            id: agentUpdates.id,
+            kind: agentUpdates.kind,
+            body: agentUpdates.body,
+            refTxHash: agentUpdates.refTxHash,
+            createdAt: agentUpdates.createdAt,
+          })
+          .from(agentUpdates)
+          .where(sql`lower(${agentUpdates.tokenAddress}) = ${addr}`)
+          .orderBy(sql`${agentUpdates.createdAt} DESC`)
+          .limit(30);
+        return rows.map((r) => ({
+          id: r.id,
+          kind: "post" as const,
+          postKind: r.kind,
+          title: "",
+          body: r.body,
+          refTxHash: r.refTxHash,
+          at: r.createdAt.toISOString(),
+        }));
+      } catch (err) {
+        console.warn("[agent page] agent_updates query failed:", err);
+        return [];
+      }
+    })(),
+  ]);
+  return [...appEvents, ...posts]
+    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+    .slice(0, 40);
 }
 
 type ParamsPromise = Promise<{ id: string }>;

@@ -242,17 +242,31 @@ export default function TokenViewSection({
 
   const [activeTab, setActiveTab] = useState<
     "gecko" | "preview" | "buybacks" | "activity" | "dashboard"
-  >(isAgent && dashboard ? "dashboard" : showAppPreview ? "preview" : "gecko");
+  >(
+    isAgent
+      ? dashboard
+        ? "dashboard"
+        : "gecko"
+      : showAppPreview
+        ? "preview"
+        : "gecko",
+  );
   const [isSelectOpen, setIsSelectOpen] = useState(false);
   const [isAppSelectOpen, setIsAppSelectOpen] = useState(false);
 
   const tabs = [
-    {
-      id: "preview" as const,
-      label: isAgent ? "Agentic apps" : isMini ? "Agent Activity" : "App Preview",
-    },
+    // Agents get ONE feed tab (Agent Activity) — the old separate "Agentic
+    // apps" tab merged into it (2026-07-15).
+    ...(!isAgent
+      ? [
+          {
+            id: "preview" as const,
+            label: isMini ? "Agent Activity" : "App Preview",
+          },
+        ]
+      : []),
     { id: "gecko" as const, label: "GeckoTerminal" },
-    // Agent Activity tab — only on the agent page, toggles with the chart.
+    // Agent Activity feed — apps + the agent's posts to traders, one stream.
     ...(isAgent && agentActivity
       ? [{ id: "activity" as const, label: "Agent Activity" }]
       : []),
