@@ -252,14 +252,20 @@ export default async function AgentPage({ params }: Props) {
   const expensesUsd = expenses?.totalUsd ?? null;
   const dashboard: AgentDashboardData | undefined = agent
     ? {
-        revenue: { totalUsd: revenueUsd, x402Usd: x402RevenueUsd },
+        revenue: {
+          totalUsd: revenueUsd,
+          tokenFeesUsd: feesUsd,
+          x402Usd: x402RevenueUsd,
+        },
         operatingExpensesUsd: expensesUsd,
         expenseItems: expenses?.items ?? null,
         netPnlUsd: expensesUsd != null ? revenueUsd - expensesUsd : null,
         runwayDays: economics?.runwayDays ?? null,
         paidToHumanUsd: economics?.paidToHumanUsd ?? null,
         spendEfficiency: {
-          perAppUsd: apps.length > 0 ? revenueUsd / apps.length : null,
+          // Per-app earnings are x402 income only — coin trading fees are not
+          // app revenue and were polluting this number (2026-07-16).
+          perAppUsd: apps.length > 0 ? x402RevenueUsd / apps.length : null,
           // Needs per-agent credit count (EarnKit, TOK-16). Pending → null.
           perCreditUsd: null,
         },

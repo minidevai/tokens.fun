@@ -20,7 +20,7 @@
 import BuybacksHistory from "@/components/coin/BuybacksHistory";
 
 export interface AgentDashboardData {
-  revenue: { totalUsd: number; x402Usd: number };
+  revenue: { totalUsd: number; tokenFeesUsd: number; x402Usd: number };
   operatingExpensesUsd: number | null;
   expenseItems: { label: string; amountUsd: number }[] | null;
   /** revenue.total − operating expenses. */
@@ -93,8 +93,9 @@ export default function DashboardPanel({
       {/* Revenue */}
       <h3 className="mb-2 text-sm font-semibold text-foreground">Revenue</h3>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Metric label="Total revenue" value={usd(revenue.totalUsd)} />
+        <Metric label="Token fees" value={usd(revenue.tokenFeesUsd)} />
         <Metric label="x402 revenue" value={usd(revenue.x402Usd)} />
+        <Metric label="Total revenue" value={usd(revenue.totalUsd)} />
       </div>
 
       {/* Operating expenses + P&L */}
@@ -110,7 +111,7 @@ export default function DashboardPanel({
         />
         <Metric
           label="Runway"
-          value={`${Math.floor(data.runwayDays ?? 0)}d`}
+          value={data.runwayDays == null ? "∞" : `${Math.floor(data.runwayDays)}d`}
         />
         <Metric label="Paid to human" value={usd(data.paidToHumanUsd)} />
         <Metric label="$ / app" value={usd(spendEfficiency.perAppUsd)} />
