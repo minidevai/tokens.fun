@@ -14,9 +14,9 @@ restartPolicyMaxRetries = 10
 # Env vars required: DATABASE_URL plus BASE_RPC_URL or ALCHEMY_API_KEY
 #
 # ─── MINI Fee Pipeline Cron ───────────────────────────────────────────────────
-# One more Cron service drives the whole fee -> buyback-wallet flow (see
-# railway.fee-pipeline-cron.toml). It triggers the deployed app's cron routes
-# (collect-fees then sweep-fees) with CRON_SECRET, so it needs APP_URL +
-# CRON_SECRET (not the chain keys).
-#   fee-pipeline : npm run cron:fee-pipeline  | 0 */4 * * *  (every 4h)
-# The buyback + burn itself stays on Vercel Cron (/api/buyback @ 0 14 * * *).
+# ONE more Cron service drives the fee -> buyback-wallet flow (see
+# railway.fee-pipeline-cron.toml). It runs collect + sweep directly against Base,
+# so it needs the chain keys (DATABASE_URL, ALCHEMY_API_KEY|BASE_RPC_URL,
+# BUYBACK_WALLET_PRIVATE_KEY, MINI_BUYBACK_DESTINATION) — not APP_URL/CRON_SECRET.
+#   fee-pipeline : npm run cron:fee-pipeline  | 0 14 * * 5  (weekly, Friday)
+# The WETH -> MINI -> burn is earnkit's job, configured there, not scheduled here.

@@ -19,8 +19,13 @@ const DYNAMIC_FEE_SLIPPAGE_BPS = 1000; // 10% — dynamic-fee pools
 // ---- Tunables (env-overridable) ----
 // Destination for swept WETH — the earnkit Turnkey buyback wallet.
 const BUYBACK_DESTINATION = process.env.MINI_BUYBACK_DESTINATION;
-const MIN_GAS_USD = Number(process.env.FEE_SWEEP_MIN_GAS_USD) || 0.5; // never spend below this
-const GAS_TOPUP_TARGET_USD = Number(process.env.FEE_SWEEP_GAS_TOPUP_USD) || 1;
+const MIN_GAS_USD = Number(process.env.FEE_SWEEP_MIN_GAS_USD) || 2; // never spend below this
+// What the wallet carries BETWEEN runs: the forward at the end sends 100% of WETH
+// to the destination, so this top-up is the whole buffer funding the next run's
+// first collect + first swap (only after that does a swap produce WETH to top up
+// from again). Too low and a gas spike strands the run; at exactly 0 ETH the
+// wallet cannot even unwrap WETH to recover and needs manual funding.
+const GAS_TOPUP_TARGET_USD = Number(process.env.FEE_SWEEP_GAS_TOPUP_USD) || 5;
 const MIN_TOKEN_USD = Number(process.env.FEE_SWEEP_MIN_TOKEN_USD) || 1; // per-token dust floor
 const MAX_SWAPS_PER_RUN = Number(process.env.FEE_SWEEP_MAX_SWAPS) || 25;
 const DEFAULT_TIME_BUDGET_MS = Number(process.env.FEE_SWEEP_TIME_BUDGET_MS) || 45_000;

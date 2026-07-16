@@ -1,11 +1,14 @@
 /**
- * ONE script: collect LP fees for every active token, then sweep.
+ * Manual: collect LP fees for every active token, then sweep.
  *
  *   1. COLLECT — collectFees(poolId) on each token's pool hook, signed by the
  *      buyback wallet (0x6DCe) — the same wallet the admin page uses to claim.
- *      Uses viem, which (unlike ethers v5) estimates gas reliably here.
  *   2. SWEEP — swap the buyback wallet's collected tokens to WETH and forward
- *      all WETH to MINI_BUYBACK_DESTINATION (reuses feeSweepService).
+ *      all WETH to MINI_BUYBACK_DESTINATION.
+ *
+ * Talks to Base directly — no server or APP_URL needed, unlike the HTTP trigger
+ * scripts. This is the hands-on counterpart to `npm run cron:fee-pipeline`, which
+ * runs these same two steps and then the buyback.
  *
  * Run: npx tsx scripts/collect-and-sweep.ts
  * Env: DATABASE_URL, ALCHEMY_API_KEY|BASE_RPC_URL, BUYBACK_WALLET_PRIVATE_KEY,
@@ -15,82 +18,14 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 config({ path: ".env" });
 
-import { createPublicClient, createWalletClient, http, type Hex } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { base } from "viem/chains";
-import { and, eq, isNotNull } from "drizzle-orm";
-
-const COLLECT_FEES_ABI = [
-  {
-    name: "collectFees",
-    type: "function",
-    stateMutability: "nonpayable",
-    inputs: [{ name: "poolId", type: "bytes32" }],
-    outputs: [{ name: "fees0", type: "uint128" }, { name: "fees1", type: "uint128" }],
-  },
-] as const;
-
-function rpcUrl() {
-  if (process.env.BASE_RPC_URL) return process.env.BASE_RPC_URL;
-  if (process.env.ALCHEMY_API_KEY) return `https://base-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`;
-  return "https://mainnet.base.org";
-}
-
-async function collectAll() {
-  const { db } = await import("../db");
-  const { deployedTokens } = await import("../db/schema");
-
-  // Collect is signed by the buyback wallet (0x6DCe) — the same wallet the admin
-  // page uses to claim, so our beneficiary share is collected.
-  const key = process.env.BUYBACK_WALLET_PRIVATE_KEY;
-  if (!key) throw new Error("BUYBACK_WALLET_PRIVATE_KEY not set");
-  const account = privateKeyToAccount((key.startsWith("0x") ? key : `0x${key}`) as Hex);
-
-  const publicClient = createPublicClient({ chain: base, transport: http(rpcUrl(), { timeout: 30_000 }) });
-  const walletClient = createWalletClient({ account, chain: base, transport: http(rpcUrl(), { timeout: 30_000 }) });
-
-  // MINI lives on a different hook (collectFees reverts) and is never sold; skip.
-  const MINI_ADDRESS_LC = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
-  const tokens = (
-    await db
-      .select({ tokenAddress: deployedTokens.tokenAddress, symbol: deployedTokens.symbol, poolId: deployedTokens.poolId, poolHook: deployedTokens.poolHook })
-      .from(deployedTokens)
-      .where(and(eq(deployedTokens.isActive, true), isNotNull(deployedTokens.poolId), isNotNull(deployedTokens.poolHook)))
-  ).filter((t) => t.tokenAddress.toLowerCase() !== MINI_ADDRESS_LC);
-
-  console.log(`[collect] signer ${account.address} — ${tokens.length} active tokens`);
-  let collected = 0;
-  for (const t of tokens) {
-    if (!t.poolId || !t.poolHook) continue;
-    try {
-      // Pre-check: simulate collectFees(poolId) on the pool hook. Skip if 0/0.
-      const { result, request } = await publicClient.simulateContract({
-        address: t.poolHook as `0x${string}`,
-        abi: COLLECT_FEES_ABI,
-        functionName: "collectFees",
-        args: [t.poolId as Hex],
-        account,
-      });
-      const [fees0, fees1] = result as readonly [bigint, bigint];
-      if (fees0 === BigInt(0) && fees1 === BigInt(0)) {
-        console.log(`  ${t.symbol}: nothing to collect`);
-        continue;
-      }
-      const hash = await walletClient.writeContract(request);
-      await publicClient.waitForTransactionReceipt({ hash, timeout: 60_000 });
-      collected++;
-      console.log(`  ${t.symbol}: collected (fees0=${fees0} fees1=${fees1}) ${hash}`);
-    } catch (e) {
-      console.log(`  ${t.symbol}: skip — ${(e as Error).message.split("\n")[0].slice(0, 90)}`);
-    }
-  }
-  console.log(`[collect] done — ${collected} token(s) collected`);
-}
-
 async function main() {
-  await collectAll();
-  console.log("\n[sweep] token -> WETH -> MINI_BUYBACK_DESTINATION ...");
+  // Imported after env is loaded so the services read the right config.
+  const { collectAllFees } = await import("../lib/services/feeCollectService");
   const { sweepFeesToSplits } = await import("../lib/services/feeSweepService");
+
+  await collectAllFees();
+
+  console.log("\n[sweep] token -> WETH -> MINI_BUYBACK_DESTINATION ...");
   const result = await sweepFeesToSplits({ timeBudgetMs: 120_000 });
   console.log("[sweep]", JSON.stringify(result, null, 2));
   if (!result.success) process.exit(1);
