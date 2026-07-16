@@ -56,43 +56,53 @@ FEE_SWEEP_MIN_GAS_USD=2  FEE_SWEEP_GAS_TOPUP_USD=5  FEE_SWEEP_MIN_TOKEN_USD=1
 COLLECT_TIME_BUDGET_MS=25000  COLLECT_MAX_PER_RUN=40
 ```
 
-One-time: seed `0x6DCe` with ~\$1–2 of ETH for gas. After that it self-tops-up from WETH. Keep `TOKENS_GAS_WALLET` funded too.
+Seed `0x6DCe` with ~\$5–10 of ETH for gas and **keep it topped up** — this is ongoing, not one-time. While it stays above the \$2 floor, no fees are ever converted to gas. If it dips below, the sweep unwraps a little WETH to self-heal; at exactly \$0 it cannot recover and needs manual funding. Keep `TOKENS_GAS_WALLET` funded too.
 
 ## Railway cron setup (single cron)
 
-The cron endpoints are HTTP routes on the tokens.fun deployment, guarded by
-`Authorization: Bearer $CRON_SECRET`. One Railway Cron service drives the whole
-fee flow by running `npm run cron:fee-pipeline`, which triggers the two routes in
-order via `scripts/run-fee-pipeline.ts` — no on-chain logic is duplicated, it
-just reuses the deployed, tested routes.
+**One** Railway Cron service drives the fee flow by running
+`npm run cron:fee-pipeline` → `scripts/collect-and-sweep.ts`. It talks to Base
+**directly** — it does not call the app's HTTP routes, so it needs no running
+server, no `APP_URL`, no `CRON_SECRET`, and it isn't bound by the routes' 60s
+serverless `maxDuration`. It does need the chain keys.
 
 | Piece | Value |
 |---|---|
 | Railway config | `railway.fee-pipeline-cron.toml` |
 | Command | `npm run cron:fee-pipeline` |
-| Schedule | `0 */4 * * *` (every 4h) |
-| Env vars | `APP_URL` (deployed base URL), `CRON_SECRET` |
+| Schedule | `0 14 * * 5` (weekly, Friday 14:00 UTC / 09:00 EST) |
+| Env vars | `DATABASE_URL`, `ALCHEMY_API_KEY`\|`BASE_RPC_URL`, `BUYBACK_WALLET_PRIVATE_KEY`, `MINI_BUYBACK_DESTINATION` |
 
 ### How the pipeline works
 
-`run-fee-pipeline.ts` makes two authenticated GETs, in sequence, awaiting each:
+`collect-and-sweep.ts` runs two steps in-process, awaiting each:
 
-1. **`/api/cron/collect-fees`** — `collectFees()` distributes each active token's
-   LP-fee share (TOKEN + WETH) to the buyback wallet `0x6DCe`, then sweeps the
-   tokens it just collected to WETH. Internally pre-filtered + time/count-bounded,
-   so it never blows the serverless budget; leftovers roll to the next run.
-2. **`/api/cron/sweep-fees`** — full reconcile: swaps **every** token held by the
-   buyback wallet to WETH (keeping native ETH ≥ the gas floor) and forwards all
-   WETH to `MINI_BUYBACK_DESTINATION`.
+1. **collect** (`lib/services/feeCollectService.ts`) — `collectFees(poolId)` on each
+   active token's hook, signed by the buyback wallet `0x6DCe`, so its LP-fee share
+   (TOKEN + WETH) is distributed to it. Each token is simulated first, so tokens
+   with no accrued fees cost only a gasless read. A token that reverts is logged and
+   skipped — its fees stay put for the next run rather than failing the whole pass.
+2. **sweep** (`lib/services/feeSweepService.ts`) — swaps **every** token held by the
+   buyback wallet to WETH (keeping native ETH ≥ the gas floor) and forwards all WETH
+   to `MINI_BUYBACK_DESTINATION`.
 
-Step 2 runs even if step 1 fails — the reconcile is independent and still useful.
-The script exits non-zero if **either** step returned a non-2xx, so a bad run
-shows up red in Railway logs (and its alerts).
+The script exits non-zero if the sweep fails, so a bad run shows up red in Railway
+logs (and its alerts).
 
-Step 1 already sweeps what it just collected; step 2 is the safety net that also
-catches dust and anything a prior time-budgeted run deferred. Both on the same 4h
-cadence costs only a few extra no-op swaps — cheap, and keeps everything in one
-service.
+**The burn is not ours.** earnkit swaps the WETH sitting in
+`MINI_BUYBACK_DESTINATION` → MINI and burns it, on its own schedule and config.
+Nothing in this repo drives that step.
+
+> `/api/buyback` and its `checkAndExecuteBuyback()` service still exist, but nothing
+> schedules them — the sweep forwards WETH *out of* `0x6DCe` to earnkit, while that
+> route reads WETH *from* `0x6DCe`, so it would find an empty wallet and skip. Don't
+> re-add it to a scheduler expecting it to do anything.
+
+**Weekly-cadence note:** the direct script has no per-run token cap (unlike the
+`/api/cron/collect-fees` route, which is bounded by `COLLECT_MAX_PER_RUN` /
+`COLLECT_TIME_BUDGET_MS` to fit the serverless budget). The sweep still has a
+120s time budget; anything deferred keeps its fees and is picked up next run —
+which at a weekly cadence is a week out.
 
 ### Steps
 
@@ -100,27 +110,35 @@ service.
    GitHub Repo* pointing at this repo).
 2. **Settings → Config-as-code path**: `railway.fee-pipeline-cron.toml`. This
    pulls in the build + `startCommand`.
-3. **Settings → Cron Schedule**: `0 */4 * * *`. Railway reads the schedule from
+3. **Settings → Cron Schedule**: `0 14 * * 5`. Railway reads the schedule from
    this field, not the toml (the toml comment only documents intent).
-4. **Variables**: add
-   - `APP_URL` = deployed app base URL, e.g. `https://tokens.fun`
-   - `CRON_SECRET` = same value as the tokens.fun deployment
+4. **Variables**: add the same values the app deployment uses —
+   - `DATABASE_URL`
+   - `ALCHEMY_API_KEY` (or `BASE_RPC_URL`)
+   - `BUYBACK_WALLET_PRIVATE_KEY`
+   - `MINI_BUYBACK_DESTINATION`
 5. **Deploy.** The cron service starts on schedule, runs the pipeline to
    completion (exit 0 = success), then sleeps until the next tick.
 
-Test locally before deploying:
+Unlike the HTTP-trigger approach, this service signs transactions itself, so it
+holds `BUYBACK_WALLET_PRIVATE_KEY`. That's the trade for not needing a reachable
+server.
+
+Test locally before deploying — this is the exact command Railway runs:
 ```bash
-APP_URL=https://tokens.fun CRON_SECRET=… npm run cron:fee-pipeline
+npm run cron:fee-pipeline
 ```
+It reads `.env.local` / `.env`, so no env prefix is needed if those are set. It
+moves real funds; there is no dry-run flag.
 
-> Splitting back into two crons: if you ever want the full sweep on a lighter
-> cadence than collection, the building-block scripts still exist —
-> `npm run cron:collect-fees` (`0 */4 * * *`) and `npm run cron:sweep-fees`
-> (e.g. `45 13 * * *`) — each as its own Railway Cron service. The single
-> pipeline is the default because it's one service to operate.
+> Building blocks: `npm run cron:collect-fees` / `npm run cron:sweep-fees` still
+> exist, but they are **HTTP triggers** — they fetch `$APP_URL` and need a running
+> server plus `CRON_SECRET`. They are not what the cron uses. If `APP_URL` points at
+> `http://localhost:3000` with no dev server up, they fail with `fetch failed`
+> before doing any on-chain work.
 
-> The final WETH→MINI→burn is a separate concern: it runs on Vercel Cron
-> (`/api/buyback` @ `0 14 * * *`) / earnkit, not this Railway cron.
+> `vercel.json` no longer schedules `/api/buyback` — that moved here. Vercel Cron
+> still owns `/api/cron/refresh-market-data` (`*/10 * * * *`), which is unrelated.
 
 ## Run manually (npx)
 
@@ -138,7 +156,9 @@ Drop `--execute` on the collect command for a gasless dry-run.
 ## Safety properties
 
 - **Never crashes on scale:** collect pre-filters to tokens with fees (gasless reads), then is bounded by a time budget + per-run cap. Leftovers still have fees and are picked up next run.
-- **Gas floor:** sweep keeps native ETH ≥ `$FEE_SWEEP_MIN_GAS_USD` (default \$0.50), auto-unwrapping WETH to top up, and stops rather than draining below it.
+- **Gas floor:** sweep keeps native ETH ≥ `$FEE_SWEEP_MIN_GAS_USD` (default \$2), auto-unwrapping WETH to top up, and stops rather than draining below it.
+- **Fees are not a gas source in normal operation:** `ensureGasReserve` returns immediately while native ETH ≥ the floor, so it never touches WETH. Keep `0x6DCe` funded externally and **100% of swept WETH reaches the destination**. The WETH→ETH unwrap (to `$FEE_SWEEP_GAS_TOPUP_USD`, default \$5) is an emergency backstop that only fires once the wallet has already fallen below the floor — it converts a few dollars of fees to self-heal rather than stalling the pipeline until someone notices.
+- **The one unrecoverable state:** the final forward sends **100%** of WETH out, so between runs the wallet holds only native ETH. If that reaches exactly \$0 there is no WETH left to unwrap and the sweep cannot recover on its own — it fails loudly and needs manual funding. That's the case the floor exists to stay away from.
 - **Fund-safe swaps:** each token's pool key is recomputed and verified against the stored `poolId`; unverifiable pools are skipped. Per-swap slippage protection.
 - **Graceful when unconfigured:** no `MINI_BUYBACK_DESTINATION` → sweep no-ops; no `NEXT_PUBLIC_BUYBACK_WALLET` → launch falls back to the old split.
 

@@ -18,7 +18,7 @@
     "cron:refresh-revenue": "npx tsx scripts/refresh-revenue.ts",
     "cron:collect-fees": "npx tsx scripts/trigger-cron.ts /api/cron/collect-fees",
     "cron:sweep-fees": "npx tsx scripts/trigger-cron.ts /api/cron/sweep-fees",
-    "cron:fee-pipeline": "npx tsx scripts/run-fee-pipeline.ts"
+    "cron:fee-pipeline": "npx tsx scripts/collect-and-sweep.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
