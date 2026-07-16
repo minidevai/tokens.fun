@@ -21,8 +21,11 @@ dotenv.config({ path: resolve(process.cwd(), ".env.local") });
 
 const sql = neon(process.env.DATABASE_URL!);
 
-// The platform's own token — the only one we keep.
+// Tokens we keep: the platform's own MINI token and the DEMO agent used for demos.
 const MINI_ADDRESS = DOPPLER_CONTRACTS.MINI.toLowerCase();
+const DEMO_ADDRESS = "0xf343c32627a49227f1aae11325de8144d2e09225".toLowerCase();
+const DEMO_ADDRESS1 = "0x0bde53e080e413b904bc6f6875b3d840b48a5f6c".toLowerCase();
+const KEEP_ADDRESSES = [MINI_ADDRESS, DEMO_ADDRESS, DEMO_ADDRESS1];
 
 async function main() {
   const execute = process.argv.slice(2).includes("--execute");
@@ -31,11 +34,11 @@ async function main() {
     SELECT token_address, name, symbol,
            creator_twitter_handle, creator_farcaster_username, created_at
     FROM deployed_tokens
-    WHERE LOWER(token_address) <> ${MINI_ADDRESS}
+    WHERE LOWER(token_address) <> ALL(${KEEP_ADDRESSES})
     ORDER BY created_at DESC
   `) as any[];
 
-  console.log(`\nKeeping only MINI: ${MINI_ADDRESS}`);
+  console.log(`\nKeeping MINI (${MINI_ADDRESS}) and DEMO (${DEMO_ADDRESS})`);
   console.log(`Matched ${rows.length} token(s) to delete:\n`);
   console.table(
     rows.map((r) => ({
@@ -62,12 +65,12 @@ async function main() {
 
   const result = (await sql`
     DELETE FROM deployed_tokens
-    WHERE LOWER(token_address) <> ${MINI_ADDRESS}
+    WHERE LOWER(token_address) <> ALL(${KEEP_ADDRESSES})
     RETURNING token_address
   `) as any[];
 
   console.log(
-    `\nDeleted ${result.length} token(s) (child app/agent/announcement rows cascaded). MINI kept.\n`
+    `\nDeleted ${result.length} token(s) (child app/agent/announcement rows cascaded). MINI + DEMO kept.\n`
   );
 }
 
