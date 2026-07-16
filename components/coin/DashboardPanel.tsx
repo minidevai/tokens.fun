@@ -114,8 +114,8 @@ export default function DashboardPanel({
           value={data.runwayDays == null ? "∞" : `${Math.floor(data.runwayDays)}d`}
         />
         <Metric label="Paid to human" value={usd(data.paidToHumanUsd)} />
-        <Metric label="$ / app" value={usd(spendEfficiency.perAppUsd)} />
-        <Metric label="$ / credit" value={usd(spendEfficiency.perCreditUsd)} />
+        <Metric label="Revenue / app" value={usd(spendEfficiency.perAppUsd)} />
+        <Metric label="Revenue / credit" value={usd(spendEfficiency.perCreditUsd)} />
       </div>
 
       {data.expenseItems && data.expenseItems.length > 0 && (
