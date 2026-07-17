@@ -329,7 +329,11 @@ async function getLeaderboardTokens(
         const apps =
           appsByTokenLower.get(row.token.tokenAddress.toLowerCase()) ?? [];
 
-        if (apps.length === 0) {
+        // Agent coins are ONE leaderboard entry — the agent itself (Builder),
+        // not a row per app it built. Its apps live on the agent page. Fanning
+        // out would make the agent wear its app's name (2026-07-17).
+        const isAgent = !!row.token.isAgentToken;
+        if (isAgent || apps.length === 0) {
           return [
             {
               id: row.token.tokenAddress,
@@ -338,6 +342,7 @@ async function getLeaderboardTokens(
               image: tokenInfo.image,
               token: tokenInfo,
               creator,
+              isAgent,
               ...metrics,
             } satisfies Leaderboard,
           ];

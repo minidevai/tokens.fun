@@ -239,7 +239,7 @@ export default function LeaderboardClient({
             <thead>
               <tr className="text-xs uppercase border-b border-border text-subtle-foreground font-semibold tracking-wider">
                 <th className="py-4 w-[6%] text-center">#</th>
-                <th className="py-4 w-[24%]">Startup</th>
+                <th className="py-4 w-[24%]">Agents</th>
                 <th className="py-4 w-[18%]">Builder</th>
                 <th className="py-4 w-[12%] text-right">Fees</th>
                 <th className="py-4 w-[10%] text-right">24h</th>
