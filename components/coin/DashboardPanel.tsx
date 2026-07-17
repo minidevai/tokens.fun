@@ -120,58 +120,6 @@ export default function DashboardPanel({
         <Metric label="Total revenue" value={usd(revenue.totalUsd)} />
       </div>
 
-      {/* Treasury — the agent's wallet address + what it actually holds
-          (USDC / WETH / its own coin) and its fuel rails (float / Venice / gas). */}
-      {data.balances && data.balances.length > 0 && (
-        <div className="mt-5">
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-foreground">Treasury</h3>
-            {data.treasuryAddress && (
-              <a
-                href={`https://basescan.org/address/${data.treasuryAddress}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-mono text-xs text-muted-foreground underline decoration-dotted hover:text-foreground"
-              >
-                {shortAddr(data.treasuryAddress)}
-              </a>
-            )}
-          </div>
-          <div className="flex flex-col divide-y divide-border rounded-2xl border border-border">
-            {data.balances.map((b) => {
-              const logo = assetLogo(b.asset, data.coinImageUrl);
-              const label = b.asset === "COIN" ? data.coinSymbol || "COIN" : b.asset;
-              return (
-                <div
-                  key={b.asset}
-                  className="flex items-center gap-3 px-4 py-2.5 text-sm"
-                >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-white">
-                    {logo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={logo.src} alt={logo.alt} className="h-full w-full object-cover" />
-                    ) : (
-                      <span className="text-[10px] font-bold text-muted-foreground">
-                        {label.slice(0, 3)}
-                      </span>
-                    )}
-                  </span>
-                  <span className="flex-1 font-medium text-foreground">{label}</span>
-                  <span className="text-right text-foreground">
-                    <span className="tabular-nums">{b.amount}</span>
-                    {b.usd != null && (
-                      <span className="ml-2 text-xs text-muted-foreground tabular-nums">
-                        {usd(b.usd)}
-                      </span>
-                    )}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {/* Operating expenses + P&L */}
       <h3 className="mb-2 mt-5 text-sm font-semibold text-foreground">
         Operating expenses & P&amp;L
@@ -219,6 +167,65 @@ export default function DashboardPanel({
           })}
         </div>
       )}
+
+      {/* Treasury holdings — what the agent's treasury actually holds (USDC /
+          WETH / its own coin), as compact pills. Fuel rails (float/Venice/gas)
+          are intentionally omitted here — they live in the expenses/inference view. */}
+      {(() => {
+        const holdings = (data.balances ?? []).filter((b) =>
+          ["usdc", "weth", "coin"].includes(b.asset.toLowerCase()),
+        );
+        if (holdings.length === 0) return null;
+        return (
+          <>
+            <div className="mb-2 mt-5 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-foreground">Treasury</h3>
+              {data.treasuryAddress && (
+                <a
+                  href={`https://basescan.org/address/${data.treasuryAddress}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-xs text-muted-foreground underline decoration-dotted hover:text-foreground"
+                >
+                  {shortAddr(data.treasuryAddress)}
+                </a>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {holdings.map((b) => {
+                const logo = assetLogo(b.asset, data.coinImageUrl);
+                const label = b.asset === "COIN" ? data.coinSymbol || "COIN" : b.asset;
+                return (
+                  <div
+                    key={b.asset}
+                    className="flex flex-col rounded-2xl border border-border bg-background p-4"
+                  >
+                    <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-muted-foreground">
+                      {logo && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={logo.src}
+                          alt={logo.alt}
+                          className="h-4 w-4 shrink-0 rounded-full object-cover"
+                        />
+                      )}
+                      {label}
+                    </span>
+                    <span className="mt-1 text-xl font-semibold tabular-nums text-foreground">
+                      {b.usd != null ? usd(b.usd) : b.amount}
+                    </span>
+                    {b.usd != null && (
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {b.amount} {label}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        );
+      })()}
 
       {/* Buyback — only when the agent has a buyback configured. */}
       {buybackConfigured && (
