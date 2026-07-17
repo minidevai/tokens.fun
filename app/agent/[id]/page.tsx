@@ -23,15 +23,14 @@ import {
   getTokenWithUserByAddress,
 } from "@/lib/server/token-read-model";
 import { getSplitRevenueUsd } from "@/lib/server/x402-revenue";
-import { getAgentEconomics } from "@/lib/server/agent-metrics";
-import { getOperatingExpenses } from "@/lib/server/agent-expenses";
+import { getOperatingExpenses, getAgentEconomicsFromMetrics } from "@/lib/server/agent-expenses";
 import type {
   AgentActivityData,
   AgentActivityEvent,
 } from "@/components/coin/AgentActivityPanel";
 import type { AgentDashboardData } from "@/components/coin/DashboardPanel";
 import { db } from "@/db";
-import { agents, tokenApps } from "@/db/schema";
+import { agents, tokenApps, agentUpdates } from "@/db/schema";
 import { sql } from "drizzle-orm";
 import { ipfsToHttp } from "@/lib/ipfs/upload";
 
@@ -142,6 +141,43 @@ async function fetchAgentActivity(
   }
 }
 
+/** The agent's PUBLIC log — one/two-liner updates it posts to traders/press via
+ *  post_update (agent_updates). Env-gated on the client (NEXT_PUBLIC_AGENT_PUBLIC_LOG);
+ *  this just supplies the data. Newest first. */
+export interface AgentPublicPost {
+  id: string;
+  kind: string;
+  body: string;
+  refTxHash: string | null;
+  at: string;
+}
+async function fetchAgentPublicLog(address: string): Promise<AgentPublicPost[]> {
+  try {
+    const rows = await db
+      .select({
+        id: agentUpdates.id,
+        kind: agentUpdates.kind,
+        body: agentUpdates.body,
+        refTxHash: agentUpdates.refTxHash,
+        createdAt: agentUpdates.createdAt,
+      })
+      .from(agentUpdates)
+      .where(sql`lower(${agentUpdates.tokenAddress}) = ${address.toLowerCase()}`)
+      .orderBy(sql`${agentUpdates.createdAt} DESC`)
+      .limit(30);
+    return rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      body: r.body,
+      refTxHash: r.refTxHash,
+      at: r.createdAt.toISOString(),
+    }));
+  } catch (err) {
+    console.warn("[agent page] agent_updates query failed:", err);
+    return [];
+  }
+}
+
 type ParamsPromise = Promise<{ id: string }>;
 type Props = { params: ParamsPromise };
 
@@ -201,7 +237,7 @@ export default async function AgentPage({ params }: Props) {
   const agent = await getAgentByToken(id);
   const market = getCachedMarketSnapshot(token);
 
-  const [x402RevenueUsd, social, apps, economics, activity, expenses] =
+  const [x402RevenueUsd, social, apps, economics, activity, expenses, publicLog] =
     await Promise.all([
       getSplitRevenueUsd(agent?.splitAddress),
       getSocialProfileByIds({
@@ -214,11 +250,14 @@ export default async function AgentPage({ params }: Props) {
           agent?.creatorTwitterHandle || token.creatorTwitterHandle,
       }),
       fetchTokenApps(id),
-      // Cross-repo economics (runway/paid-to-human). Fail-closed → nulls.
-      agent ? getAgentEconomics(id) : Promise.resolve(null),
+      // Runway + paid-to-human from the agent_metrics row the sidecar writes
+      // (the old internal-endpoint source was unconfigured in prod → ∞/$0).
+      agent ? getAgentEconomicsFromMetrics(id) : Promise.resolve(null),
       agent ? fetchAgentActivity(id) : Promise.resolve([]),
       // Operating expenses (EarnKit metering, TOK-27). Placeholder 0 for now.
       agent ? getOperatingExpenses(id) : Promise.resolve(null),
+      // Public log — the agent's posts to traders/press (env-gated in the panel).
+      agent ? fetchAgentPublicLog(id) : Promise.resolve([]),
     ]);
   // Combined agent revenue: token Doppler LP fees + x402 split earnings.
   const feesUsd = getCachedRevenueUsd(token);
@@ -239,6 +278,7 @@ export default async function AgentPage({ params }: Props) {
           buildStatus: a.minidevBuildStatus,
         })),
         activity,
+        publicLog,
         branding: {
           tagline: agent.tagline ?? null,
           links: agent.links ?? [],
@@ -270,6 +310,16 @@ export default async function AgentPage({ params }: Props) {
           perCreditUsd: null,
         },
         appCount: apps.length,
+        // Treasury section — address + per-rail balances from the metrics row,
+        // COIN valued with the coin's own ticker/logo (agent can't price its coin).
+        treasuryAddress: economics?.treasuryAddress ?? null,
+        balances: economics?.balances ?? null,
+        coinSymbol: token.symbol ?? null,
+        coinImageUrl: agent?.imageUrl
+          ? ipfsToHttp(agent.imageUrl)
+          : token.imageUrl
+            ? ipfsToHttp(token.imageUrl)
+            : null,
       }
     : undefined;
 

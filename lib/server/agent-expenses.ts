@@ -9,6 +9,51 @@ import { db } from "@/db";
 import { agentMetrics } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
+/** Runway (days) + cumulative dividends paid to the human — from the SAME agent_metrics row the
+ *  sidecar writes (the internal-endpoint source was unconfigured in prod → ∞ runway / $0 paid). */
+export interface AgentEconomicsFromMetrics {
+  runwayDays: number | null;
+  paidToHumanUsd: number | null;
+  /** The agent's treasury wallet address (for the dashboard Treasury header). */
+  treasuryAddress: string | null;
+  /** Per-rail treasury balances (USDC/WETH/COIN + float/Venice/gas) for the Treasury section. */
+  balances: Array<{ asset: string; amount: string; usd: number | null }> | null;
+}
+
+export async function getAgentEconomicsFromMetrics(
+  tokenAddress: string | null | undefined,
+): Promise<AgentEconomicsFromMetrics> {
+  const EMPTY: AgentEconomicsFromMetrics = {
+    runwayDays: null,
+    paidToHumanUsd: null,
+    treasuryAddress: null,
+    balances: null,
+  };
+  if (!tokenAddress) return EMPTY;
+  try {
+    const rows = await db
+      .select({
+        runwayDays: agentMetrics.runwayDays,
+        dividendsUsd: agentMetrics.dividendsUsd,
+        treasuryAddress: agentMetrics.treasuryAddress,
+        holdingsJson: agentMetrics.holdingsJson,
+      })
+      .from(agentMetrics)
+      .where(eq(agentMetrics.tokenAddress, tokenAddress.toLowerCase()))
+      .limit(1);
+    const r = rows[0];
+    return {
+      runwayDays: typeof r?.runwayDays === "number" ? r.runwayDays : null,
+      paidToHumanUsd: typeof r?.dividendsUsd === "number" ? r.dividendsUsd : null,
+      treasuryAddress: r?.treasuryAddress ?? null,
+      balances: Array.isArray(r?.holdingsJson) ? r.holdingsJson : null,
+    };
+  } catch (err) {
+    console.error("[agent-economics] read failed:", err instanceof Error ? err.message : err);
+    return EMPTY;
+  }
+}
+
 export interface OperatingExpenses {
   /** Total operating expenses in USD (lifetime spend: inference/build/gas/x402/service). */
   totalUsd: number | null;

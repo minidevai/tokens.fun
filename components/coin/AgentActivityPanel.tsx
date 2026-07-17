@@ -38,10 +38,21 @@ export interface AgentActivityEvent {
   at: string;
 }
 
+export interface AgentPublicPost {
+  id: string;
+  kind: string;
+  body: string;
+  refTxHash: string | null;
+  at: string;
+}
+
 export interface AgentActivityData {
   appCount: number;
   apps: AgentActivityApp[];
   activity: AgentActivityEvent[];
+  /** The agent's public one/two-liner updates (post_update). Rendered only when
+   *  NEXT_PUBLIC_AGENT_PUBLIC_LOG !== "off" — the kill switch for bad posts. */
+  publicLog?: AgentPublicPost[];
   branding: { tagline: string | null; links: { title: string; url: string }[] };
 }
 
@@ -206,6 +217,44 @@ export default function AgentActivityPanel({
         )}
       </div>
 
+      {/* Live from the agent — its public posts to traders/press. Kill switch:
+          set NEXT_PUBLIC_AGENT_PUBLIC_LOG="off" to hide instantly. */}
+      {process.env.NEXT_PUBLIC_AGENT_PUBLIC_LOG !== "off" &&
+        (data.publicLog?.length ?? 0) > 0 && (
+          <div className="mt-5">
+            <h3 className="mb-2 text-sm font-semibold text-foreground">
+              Live from the agent
+            </h3>
+            <div className="flex flex-col gap-2">
+              {data.publicLog!.map((p) => (
+                <div key={p.id} className="rounded-2xl border border-border p-3">
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="rounded-full border border-border bg-secondary px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+                      {p.kind}
+                    </span>
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      {timeAgo(p.at)}
+                    </span>
+                  </div>
+                  <p className="whitespace-pre-wrap text-sm text-foreground">
+                    {p.body}
+                  </p>
+                  {p.refTxHash && (
+                    <a
+                      href={`https://basescan.org/tx/${p.refTxHash}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1.5 inline-block text-xs text-muted-foreground underline decoration-dotted hover:text-foreground"
+                    >
+                      tx {p.refTxHash.slice(0, 10)}…{p.refTxHash.slice(-6)}
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
       {/* Recent activity */}
       <div className="mt-5">
         <h3 className="mb-2 text-sm font-semibold text-foreground">
@@ -240,6 +289,33 @@ export default function AgentActivityPanel({
   );
 }
 
+/** Deterministic initials avatar for apps with no logo — "Agent Task Router
+ *  API" → "AT" on a gradient keyed by the name, so every app looks intentional. */
+function AppInitials({ name }: { name: string }) {
+  const initials =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]!.toUpperCase())
+      .join("") || "?";
+  const gradients = [
+    "from-emerald-400 to-teal-600",
+    "from-sky-400 to-indigo-600",
+    "from-amber-400 to-orange-600",
+    "from-rose-400 to-pink-600",
+    "from-violet-400 to-purple-600",
+  ];
+  const g = gradients[(name.charCodeAt(0) || 0) % gradients.length];
+  return (
+    <span
+      className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${g} text-xs font-bold text-white`}
+    >
+      {initials}
+    </span>
+  );
+}
+
 /** A single showcase app card with optional owner controls. */
 function AppRow({
   app,
@@ -265,7 +341,7 @@ function AppRow({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={app.imageUrl} alt="" className="h-full w-full object-cover" />
         ) : (
-          <span className="block h-full w-full bg-gradient-to-br from-gray-200 to-gray-300" />
+          <AppInitials name={app.name} />
         )}
       </span>
       <a

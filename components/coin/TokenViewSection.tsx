@@ -247,10 +247,16 @@ export default function TokenViewSection({
   const [isAppSelectOpen, setIsAppSelectOpen] = useState(false);
 
   const tabs = [
-    {
-      id: "preview" as const,
-      label: isAgent ? "Agentic apps" : isMini ? "Agent Activity" : "App Preview",
-    },
+    // Agents don't get the app-iframe "preview" tab — their apps live in the
+    // Agent Activity feed. Non-agents keep it (App Preview / MINI's activity).
+    ...(!isAgent
+      ? [
+          {
+            id: "preview" as const,
+            label: isMini ? "Agent Activity" : "App Preview",
+          },
+        ]
+      : []),
     { id: "gecko" as const, label: "GeckoTerminal" },
     // Agent Activity tab — only on the agent page, toggles with the chart.
     ...(isAgent && agentActivity

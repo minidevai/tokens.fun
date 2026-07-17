@@ -29,7 +29,29 @@ export interface AgentDashboardData {
   paidToHumanUsd: number | null;
   spendEfficiency: { perAppUsd: number | null; perCreditUsd: number | null };
   appCount: number;
+  /** The agent's treasury wallet address (Treasury section header). */
+  treasuryAddress: string | null;
+  /** Per-rail treasury balances (USDC/WETH/COIN + float/Venice/gas). */
+  balances: Array<{ asset: string; amount: string; usd: number | null }> | null;
+  /** The agent coin's ticker + logo, for the COIN balance row. */
+  coinSymbol: string | null;
+  coinImageUrl: string | null;
 }
+
+/** Asset → logo. USDC/WETH/Venice are bundled; COIN uses the agent's own image. */
+function assetLogo(
+  asset: string,
+  coinImageUrl: string | null,
+): { src: string; alt: string } | null {
+  const a = asset.toLowerCase();
+  if (a.startsWith("usdc") || a.startsWith("float")) return { src: "/logos/usdc.svg", alt: "USDC" };
+  if (a.startsWith("weth")) return { src: "/logos/weth.jpeg", alt: "WETH" };
+  if (a.startsWith("venice")) return { src: "/logos/venice.svg", alt: "Venice" };
+  if (a.startsWith("coin") && coinImageUrl) return { src: coinImageUrl, alt: "Coin" };
+  return null;
+}
+
+const shortAddr = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** null → "$0" (structural placeholder for not-yet-wired sources). */
 function usd(n: number | null): string {
@@ -98,6 +120,58 @@ export default function DashboardPanel({
         <Metric label="Total revenue" value={usd(revenue.totalUsd)} />
       </div>
 
+      {/* Treasury — the agent's wallet address + what it actually holds
+          (USDC / WETH / its own coin) and its fuel rails (float / Venice / gas). */}
+      {data.balances && data.balances.length > 0 && (
+        <div className="mt-5">
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-foreground">Treasury</h3>
+            {data.treasuryAddress && (
+              <a
+                href={`https://basescan.org/address/${data.treasuryAddress}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono text-xs text-muted-foreground underline decoration-dotted hover:text-foreground"
+              >
+                {shortAddr(data.treasuryAddress)}
+              </a>
+            )}
+          </div>
+          <div className="flex flex-col divide-y divide-border rounded-2xl border border-border">
+            {data.balances.map((b) => {
+              const logo = assetLogo(b.asset, data.coinImageUrl);
+              const label = b.asset === "COIN" ? data.coinSymbol || "COIN" : b.asset;
+              return (
+                <div
+                  key={b.asset}
+                  className="flex items-center gap-3 px-4 py-2.5 text-sm"
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-white">
+                    {logo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={logo.src} alt={logo.alt} className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="text-[10px] font-bold text-muted-foreground">
+                        {label.slice(0, 3)}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex-1 font-medium text-foreground">{label}</span>
+                  <span className="text-right text-foreground">
+                    <span className="tabular-nums">{b.amount}</span>
+                    {b.usd != null && (
+                      <span className="ml-2 text-xs text-muted-foreground tabular-nums">
+                        {usd(b.usd)}
+                      </span>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Operating expenses + P&L */}
       <h3 className="mb-2 mt-5 text-sm font-semibold text-foreground">
         Operating expenses & P&amp;L
@@ -115,22 +189,34 @@ export default function DashboardPanel({
         />
         <Metric label="Paid to human" value={usd(data.paidToHumanUsd)} />
         <Metric label="Revenue / app" value={usd(spendEfficiency.perAppUsd)} />
-        <Metric label="Revenue / credit" value={usd(spendEfficiency.perCreditUsd)} />
       </div>
 
       {data.expenseItems && data.expenseItems.length > 0 && (
         <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-border p-4">
-          {data.expenseItems.map((it) => (
-            <div
-              key={it.label}
-              className="flex items-center justify-between text-sm"
-            >
-              <span className="text-muted-foreground">{it.label}</span>
-              <span className="font-medium text-foreground">
-                {usd(it.amountUsd)}
-              </span>
-            </div>
-          ))}
+          {data.expenseItems.map((it) => {
+            const isVenice = it.label.toLowerCase().includes("venice");
+            return (
+              <div
+                key={it.label}
+                className="flex items-center justify-between text-sm"
+              >
+                <span className="flex items-center gap-2 text-muted-foreground">
+                  {isVenice && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src="/logos/venice.svg"
+                      alt="Venice"
+                      className="h-6 w-6 shrink-0 rounded-full object-contain"
+                    />
+                  )}
+                  {it.label}
+                </span>
+                <span className="font-medium text-foreground">
+                  {usd(it.amountUsd)}
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
 
