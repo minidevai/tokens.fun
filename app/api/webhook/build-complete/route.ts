@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { db } from "@/db";
-import { deployedTokens, tokenApps } from "@/db/schema";
+import { deployedTokens, tokenApps, agentUpdates } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
 // Forward-only state rank used to reject webhook writes that would regress a
@@ -49,6 +49,12 @@ export async function POST(request: NextRequest) {
     // us CREATE a token_apps row for skill-built apps that were never
     // pre-registered via save-idea/link-idea.
     tokenAddress?: string;
+    // The app's own name (e.g. "WalletScope"). Used to label the token_apps row
+    // on CREATE so agent apps don't all show as the coin name ("Builder").
+    appName?: string;
+    // The app's one-line tagline. Gives the card a description subtitle so agent
+    // apps render as a uniform two-line card (name + description).
+    appDescription?: string;
   };
 
   try {
@@ -57,7 +63,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const { ideaId, status, previewUrl, appUrl, setupUrl, tokenAddress } = body;
+  const { ideaId, status, previewUrl, appUrl, setupUrl, tokenAddress, appName, appDescription } = body;
 
   if (!ideaId || !status) {
     return NextResponse.json({ error: "ideaId and status are required" }, { status: 400 });
@@ -184,7 +190,6 @@ export async function POST(request: NextRequest) {
         .select({
           userId: deployedTokens.userId,
           name: deployedTokens.name,
-          imageUrl: deployedTokens.imageUrl,
         })
         .from(deployedTokens)
         .where(eq(deployedTokens.tokenAddress, tokenAddress.toLowerCase()))
@@ -200,8 +205,12 @@ export async function POST(request: NextRequest) {
             tokenAddress: tokenAddress.toLowerCase(),
             addedByUserId: tok.userId,
             source: "minidev",
-            name: tok.name || "App",
-            imageUrl: tok.imageUrl ?? null,
+            name: appName || tok.name || "App",
+            description: appDescription ?? null,
+            // Agent apps have no per-app logo. Leave imageUrl null so the card
+            // renders gradient initials (e.g. "WS") — distinct per app. Using
+            // the coin image here made every app under one coin look identical.
+            imageUrl: null,
             url: displayUrl,
             minidevProjectId: ideaId,
             minidevPreviewUrl: previewUrl ?? null,
@@ -215,6 +224,29 @@ export async function POST(request: NextRequest) {
           .onConflictDoNothing({ target: tokenApps.minidevProjectId });
         createdApp = true;
       }
+    }
+
+    // Auto-log the ship to the "Live from the agent" feed — deterministically,
+    // server-side, so it never depends on the agent's brain remembering to
+    // post_update (which it can't do while starved). Fires once per app when it
+    // goes live; the deterministic id (`ship:<ideaId>`) makes retries a no-op.
+    if (
+      status === "live" &&
+      appName &&
+      tokenAddress &&
+      /^0x[0-9a-fA-F]{40}$/.test(tokenAddress)
+    ) {
+      const body = `Shipped ${appName}${appDescription ? ` — ${appDescription}` : ""}. Now live.`;
+      await db
+        .insert(agentUpdates)
+        .values({
+          id: `ship:${ideaId}`,
+          tokenAddress: tokenAddress.toLowerCase(),
+          audience: "traders",
+          kind: "ship",
+          body,
+        })
+        .onConflictDoNothing({ target: agentUpdates.id });
     }
 
     if (

@@ -133,7 +133,13 @@ export default function DashboardPanel({
         />
         <Metric
           label="Runway"
-          value={data.runwayDays == null ? "∞" : `${Math.floor(data.runwayDays)}d`}
+          value={
+            data.runwayDays == null
+              ? "∞"
+              : data.runwayDays > 0 && data.runwayDays < 1
+                ? "<1d" // never floor a live-but-low runway to a scary "0d"
+                : `${Math.floor(data.runwayDays)}d`
+          }
         />
         <Metric label="Paid to human" value={usd(data.paidToHumanUsd)} />
         <Metric label="Revenue / app" value={usd(spendEfficiency.perAppUsd)} />
