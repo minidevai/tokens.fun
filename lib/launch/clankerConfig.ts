@@ -1,0 +1,111 @@
+/**
+ * Pure mapping: a tokens.fun launch request → a Clanker v4 deploy config.
+ *
+ * Encodes the verified economics (see the migration spec):
+ *   - Base (8453), WETH-paired, standard single-position liquidity
+ *   - fees = FEE_CONFIGS.Dynamic3 — the SDK preset that is field-for-field MINI's
+ *     on-chain config (base 1% / max 3%), and auto-selects the V2 dynamic hook
+ *     0xd60D…068Cc via the SDK's encodeFeeConfig.
+ *   - reward recipients delivered in WETH (token:"Paired") — see clankerRewards.ts
+ *   - optional dev buy (creator buys their own token in the deploy tx)
+ *   - optional vault/vesting (Clanker caps at 30% supply, min 7-day lockup)
+ *
+ * This function does no I/O. It is heavily unit-tested; the deploy executor
+ * (clankerDeploy.ts) feeds its output straight to `Clanker.deploy`.
+ */
+import { FEE_CONFIGS, POOL_POSITIONS, type ClankerTokenV4 } from "clanker-sdk";
+import type { Address } from "viem";
+import type { ClankerRewardRecipient } from "./clankerRewards";
+
+export const BASE_CHAIN_ID = 8453;
+/** Clanker caps the vault (vesting) at 30% of supply, with a 7-day minimum lockup. */
+export const CLANKER_VAULT_MAX_PCT = 30;
+export const CLANKER_VAULT_MIN_LOCKUP_DAYS = 7;
+
+export interface ClankerVaultInput {
+  /** % of total supply to lock (1–30). */
+  percentage: number;
+  /** Cliff in days (>= 7). Fully locked during this window. */
+  lockupDays: number;
+  /** Optional linear vesting in days after the cliff. */
+  vestingDays?: number;
+  /** Defaults to the token admin/creator if omitted. */
+  recipient?: Address;
+}
+
+export interface ClankerLaunchInput {
+  name: string;
+  symbol: string;
+  /** IPFS image/metadata URI (ipfs://…). */
+  tokenURI: string;
+  /** Token admin + fee-config owner (creator; agent treasury for agent tokens). */
+  creator: Address;
+  /** Pre-built reward split (see buildClankerRewardRecipients). */
+  recipients: ClankerRewardRecipient[];
+  /** Optional initial buy executed in the deploy tx, in ETH. Omit/0 = no dev buy. */
+  devBuyEth?: number;
+  vault?: ClankerVaultInput;
+  metadata?: {
+    description?: string;
+    socialMediaUrls?: { platform: string; url: string }[];
+  };
+}
+
+const DAY_SECONDS = 86_400;
+
+export function buildClankerConfig(input: ClankerLaunchInput): ClankerTokenV4 {
+  if (input.recipients.reduce((s, r) => s + r.bps, 0) !== 10000) {
+    throw new Error("Clanker reward recipients must sum to 10000 bps");
+  }
+
+  const config: ClankerTokenV4 = {
+    name: input.name,
+    symbol: input.symbol,
+    image: input.tokenURI,
+    chainId: BASE_CHAIN_ID,
+    tokenAdmin: input.creator,
+    metadata: {
+      description: input.metadata?.description ?? "",
+      socialMediaUrls: input.metadata?.socialMediaUrls ?? [],
+      auditUrls: [],
+    },
+    context: { interface: "tokens.fun", platform: "Crystals", messageId: "", id: "" },
+    pool: { pairedToken: "WETH", positions: POOL_POSITIONS.Standard },
+    // Dynamic3 == MINI's on-chain config; the SDK routes it to the V2 hook.
+    fees: FEE_CONFIGS.Dynamic3 as NonNullable<ClankerTokenV4["fees"]>,
+    rewards: {
+      recipients: input.recipients.map((r) => ({
+        admin: r.admin,
+        recipient: r.recipient,
+        bps: r.bps,
+        token: r.token,
+      })),
+    },
+    vanity: false,
+  };
+
+  if (input.devBuyEth && input.devBuyEth > 0) {
+    config.devBuy = { ethAmount: input.devBuyEth };
+  }
+
+  if (input.vault) {
+    if (input.vault.percentage <= 0 || input.vault.percentage > CLANKER_VAULT_MAX_PCT) {
+      throw new Error(
+        `Clanker vault percentage must be 1–${CLANKER_VAULT_MAX_PCT}, got ${input.vault.percentage}`,
+      );
+    }
+    if (input.vault.lockupDays < CLANKER_VAULT_MIN_LOCKUP_DAYS) {
+      throw new Error(
+        `Clanker vault lockup must be >= ${CLANKER_VAULT_MIN_LOCKUP_DAYS} days, got ${input.vault.lockupDays}`,
+      );
+    }
+    config.vault = {
+      percentage: input.vault.percentage,
+      lockupDuration: input.vault.lockupDays * DAY_SECONDS,
+      vestingDuration: (input.vault.vestingDays ?? 0) * DAY_SECONDS,
+      ...(input.vault.recipient ? { recipient: input.vault.recipient } : {}),
+    };
+  }
+
+  return config;
+}
