@@ -48,7 +48,15 @@ export const deployedTokens = pgTable("deployed_tokens", {
   symbol: varchar("symbol", { length: 20 }).notNull(),
   decimals: integer("decimals").default(18).notNull(),
   totalSupply: text("total_supply"), // stored as string for precision
-  
+
+  // ============================================================================
+  // Launch protocol & chain (migration discriminator)
+  // ============================================================================
+  // Every existing row backfills to Base/Doppler. New launches write chain 8453 + "clanker".
+  // Read/fee/admin paths branch on `protocol`; there will be no new Doppler tokens.
+  chainId: integer("chain_id").notNull().default(8453),
+  protocol: varchar("protocol", { length: 20 }).notNull().default("doppler"), // "doppler" | "clanker"
+
   // ============================================================================
   // Deployment Transaction Info
   // ============================================================================
