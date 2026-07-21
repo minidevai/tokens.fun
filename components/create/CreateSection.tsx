@@ -9,7 +9,7 @@ import { X402_SPLIT } from "@/lib/config/x402SplitConfig";
 import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "../ui/FieldBits";
 import { IoCheckmarkOutline, IoInformationCircle } from "react-icons/io5";
-import { useTokenDeployment } from "@/hooks/useTokenDeployment";
+import { useClankerDeployment } from "@/hooks/useClankerDeployment";
 import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 import { useEarnKit } from "@/hooks/useEarnKit";
 
@@ -119,7 +119,7 @@ export default function CreateSection({
     txHash: deployTxHash,
     error: deployError,
     clearError,
-  } = useTokenDeployment();
+  } = useClankerDeployment();
   const { isCorrectNetwork, isSwitching, retrySwitchNetwork } =
     useEnsureBaseNetwork();
 
@@ -1003,80 +1003,50 @@ export default function CreateSection({
       const deployResult = await deployToken({
         name: appName,
         symbol: tokenSymbol,
-        userWalletAddress: creatorWallet,
-        // The creator's LP-fee share is paid here on-chain (the "reward recipient" field). Falls back to
-        // the creator/deployer wallet if left blank. Previously this input was ignored and fees always
-        // went to the deployer — this wires it to the actual Doppler beneficiary.
-        rewardRecipientWallet: rewardAddress || creatorWallet,
+        tokenURI: tokenURI || "",
         description: appIdea || undefined,
         socialMediaUrls: socialUrls.length > 0 ? socialUrls : undefined,
         imageUrl: imageUrl || undefined,
-        tokenURI: tokenURI || undefined,
-        imageCID: imageCID || undefined,
-        context: {
-          interface: "Crystals",
-          platform: "web",
-        },
-        devBuy:
+        // The creator's 40% LP-fee share is paid here (falls back to the signer).
+        creatorRewardWallet: rewardAddress || creatorWallet || undefined,
+        referrerWallet: effectiveReferrer || undefined,
+        referralCode: effectiveReferrer ? referralCode : undefined,
+        devBuyEth:
           showInitialBuy && parseFloat(devBuyAmount) > 0
-            ? { ethAmount: parseFloat(devBuyAmount) }
+            ? parseFloat(devBuyAmount)
             : undefined,
-        creatorVault: enableVault
+        // Clanker's vault is single-recipient (no multi-recipient vesting split).
+        vault: enableVault
           ? {
-              vaultAmount: vaultPercentage,
+              percentage: vaultPercentage,
               lockupDays: vaultLockupDays,
-              vestingDays: vaultVestingDays || undefined,
-              ...(vestingRecipients.length > 1
-                ? {
-                    // Convert supply-relative %s to shares of vested portion (must sum to 100%)
-                    recipients: vestingRecipients.map((r) => ({
-                      address: r.address,
-                      percentage:
-                        vaultPercentage > 0
-                          ? (r.percentage / vaultPercentage) * 100
-                          : 0,
-                    })),
-                  }
-                : {
-                    recipient:
-                      vestingRecipients[0]?.address ||
-                      rewardAddress ||
-                      creatorWallet,
-                  }),
+              ...(vaultVestingDays ? { vestingDays: vaultVestingDays } : {}),
+              recipient: (vestingRecipients[0]?.address ||
+                rewardAddress ||
+                creatorWallet) as `0x${string}`,
             }
           : undefined,
-        referrerWallet: effectiveReferrer,
-        referralCode: effectiveReferrer ? referralCode : undefined,
-        creatorFarcasterFid: farcasterAccount?.fid || undefined,
-        creatorFarcasterUsername:
-          farcasterAccount?.username ||
-          farcasterAccount?.displayName ||
-          undefined,
-        creatorTwitterHandle: twitterAccount?.username || undefined,
-        creatorTwitterUserId: twitterAccount?.subject || undefined,
-        category: category || template || undefined,
-        // Coin-only: every web launch is a plain agent coin (chart-only page).
-        tokenSource: "agent",
-        appUrl:
-          appType === "Import my app" && appUrl.trim()
-            ? appUrl.trim()
-            : undefined,
-        duneQueryIds: parsedDuneQueryIds,
-        duneRevenueColumn:
-          appType === "Import my app" && duneRevenueColumn.trim()
-            ? duneRevenueColumn.trim()
-            : undefined,
-        customSlug:
-          appType === "Build it for me" && customSlug.trim()
-            ? customSlug.trim()
-            : undefined,
-        // LP-fee (token trading) buyback is decoupled from the agent buyback.
-        // The configured buyback drives the x402 revenue split only (see the
-        // /api/agents call below), so the on-chain LP deploy takes NO buyback
-        // beneficiary — LP fees go to creator + Doppler protocol only. This
-        // also avoids the Turnkey LP-buyback provisioning during deploy.
-        buybackPercent: 0,
-        creatorEmail: creatorEmail.trim() || undefined,
+        // Non-deploy metadata forwarded to save-deployment. Social identity
+        // (twitter/farcaster) is intentionally omitted — the server derives it
+        // from the verified Privy session, never from this body.
+        saveExtras: {
+          imageCID: imageCID || undefined,
+          category: category || template || undefined,
+          // Coin-only: every web launch is a plain agent coin (chart-only page).
+          tokenSource: "agent",
+          appUrl:
+            appType === "Import my app" && appUrl.trim() ? appUrl.trim() : undefined,
+          duneQueryIds: parsedDuneQueryIds,
+          duneRevenueColumn:
+            appType === "Import my app" && duneRevenueColumn.trim()
+              ? duneRevenueColumn.trim()
+              : undefined,
+          customSlug:
+            appType === "Build it for me" && customSlug.trim()
+              ? customSlug.trim()
+              : undefined,
+          creatorEmail: creatorEmail.trim() || undefined,
+        },
       });
 
       if (!deployResult.success || !deployResult.tokenAddress) {

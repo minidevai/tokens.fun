@@ -185,6 +185,11 @@ const PROTOCOL_BENEFICIARY_SHARE_PCT = 5;
 // DopplerV4 SDK Class
 // ============================================================================
 
+/**
+ * @deprecated LEGACY — Doppler launch SDK wrapper. New tokens launch via Clanker
+ * (lib/launch/*). Kept only to manage/collect fees for existing Doppler tokens
+ * and as an unreachable deploy safety net. Do not use for new launches.
+ */
 export class DopplerV4 {
   private sdk: DopplerSDK;
   private publicClient: PublicClient;

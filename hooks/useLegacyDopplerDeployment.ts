@@ -114,7 +114,12 @@ if (typeof window !== "undefined" && !PLATFORM_WALLET) {
   console.error("Missing NEXT_PUBLIC_ADMIN_WALLET env var. Token deployment will fail.");
 }
 
-export function useTokenDeployment() {
+/**
+ * @deprecated LEGACY — Doppler client deploy. There are no new Doppler tokens;
+ * new launches use useClankerDeployment. Kept unreachable as a safety net only.
+ * Do not wire this into any create flow.
+ */
+export function useLegacyDopplerDeployment() {
   const { authenticated, user, getAccessToken } = usePrivy();
   const { wallets } = useWallets();
 

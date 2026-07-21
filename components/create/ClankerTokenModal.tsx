@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FiUpload, FiX, FiChevronDown, FiAlertCircle } from "react-icons/fi";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
-import { useTokenDeployment } from "@/hooks/useTokenDeployment";
+import { useClankerDeployment } from "@/hooks/useClankerDeployment";
 import { FieldLabel, SectionHeader } from "@/components/ui/FieldBits";
 import { CustomSelect } from "../ui/CustomSelect";
 import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
@@ -93,7 +93,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
     txHash: deployTxHash,
     error: deployError,
     clearError,
-  } = useTokenDeployment();
+  } = useClankerDeployment();
   const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } =
     useEnsureBaseNetwork();
 
@@ -285,33 +285,21 @@ export function ClankerTokenModal({ open, onClose }: Props) {
     setError(null);
     clearError();
 
-    // Deploy token using user's wallet (client-side)
+    // Deploy token on Base via Clanker using the user's wallet (client-side).
     const result = await deployToken({
       name: formData.name,
       symbol: formData.symbol,
-      userWalletAddress: formData.userWalletAddress,
+      tokenURI: formData.tokenURI || "",
       description: formData.description || undefined,
       socialMediaUrls: formData.socialMediaUrls.filter((url) => url.trim()),
-      imageUrl: formData.imageUrl || undefined,
-      tokenURI: formData.tokenURI || undefined,
       referrerWallet: referrerWallet || undefined,
       referralCode: referralCode || undefined,
-      context: {
-        interface: formData.contextInterface,
-        platform: formData.contextPlatform || undefined,
-        messageId: formData.contextMessageId || undefined,
-        id: formData.contextUserId || undefined,
-      },
-      devBuy: formData.enableDevBuy
-        ? { ethAmount: parseFloat(formData.devBuyEthAmount) }
-        : undefined,
-      creatorVault: formData.enableCreatorVault
+      devBuyEth: formData.enableDevBuy ? parseFloat(formData.devBuyEthAmount) : undefined,
+      vault: formData.enableCreatorVault
         ? {
-            vaultAmount: parseFloat(formData.vaultAmount),
+            percentage: parseFloat(formData.vaultAmount),
             lockupDays: parseInt(formData.lockupDays),
-            ...(formData.vestingDays && {
-              vestingDays: parseInt(formData.vestingDays),
-            }),
+            ...(formData.vestingDays ? { vestingDays: parseInt(formData.vestingDays) } : {}),
           }
         : undefined,
     });

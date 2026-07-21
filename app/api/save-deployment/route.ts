@@ -30,6 +30,10 @@ interface SaveDeploymentRequest {
   description?: string | null;
   socialMediaUrls?: { platform: string; url: string }[] | null;
   
+  // Launch protocol & chain. Defaults to Base/Doppler for legacy callers.
+  protocol?: "doppler" | "clanker";
+  chainId?: number;
+
   // Pool & contract info
   pairedToken?: string;
   poolId?: string;
@@ -440,16 +444,29 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Build reward recipients from the client-supplied beneficiaries array
-    // (sent by useTokenDeployment.ts with the full creator/buyback/referrer
-    // /Doppler split). Defaults to an empty list if the client didn't send
-    // any — the admin/coin pages handle that gracefully.
+    // Launch protocol + chain. There are no new Doppler tokens; new launches
+    // send protocol:'clanker'. Everything else defaults to Base/Doppler. The
+    // trust model matches pool/hook above: recorded from the body, anchored by
+    // txHash + tokenAddress (PK) for any later on-chain audit.
+    const verifiedProtocol: "doppler" | "clanker" =
+      body.protocol === "clanker" ? "clanker" : "doppler";
+    const verifiedChainId = Number.isInteger(body.chainId) ? Number(body.chainId) : 8453;
+
+    // Reward recipients. Clanker sends `rewardRecipients` directly ({recipient,
+    // admin, bps}); Doppler's legacy client sent `beneficiaries` ({address,
+    // sharePercent}). Prefer the explicit list, fall back to beneficiaries.
     const verifiedRewardRecipients: { recipient: string; admin: string; bps: number }[] =
-      (body.beneficiaries ?? []).map((b) => ({
-        recipient: b.address.toLowerCase(),
-        admin: b.address.toLowerCase(),
-        bps: Math.round(b.sharePercent * 100),
-      }));
+      body.rewardRecipients && body.rewardRecipients.length > 0
+        ? body.rewardRecipients.map((r) => ({
+            recipient: r.recipient.toLowerCase(),
+            admin: r.admin.toLowerCase(),
+            bps: Math.round(r.bps),
+          }))
+        : (body.beneficiaries ?? []).map((b) => ({
+            recipient: b.address.toLowerCase(),
+            admin: b.address.toLowerCase(),
+            bps: Math.round(b.sharePercent * 100),
+          }));
 
     console.log(
       `[save-deployment] (verification skipped) token=${verifiedTokenAddress}, admin=${verifiedTokenAdmin}, beneficiaries=${verifiedRewardRecipients.length}`,
@@ -493,6 +510,10 @@ export async function POST(request: NextRequest) {
         decimals: 18,
         totalSupply: "100000000000000000000000000000",
         blockNumber: body.blockNumber ? BigInt(body.blockNumber) : null,
+
+        // Launch protocol & chain discriminator (read/fee/admin paths branch on this)
+        protocol: verifiedProtocol,
+        chainId: verifiedChainId,
 
         // Deployment info — FROM ON-CHAIN + VERIFIED WALLET
         txHash: body.txHash,
