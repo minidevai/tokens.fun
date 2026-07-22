@@ -37,6 +37,34 @@ function clankerFor(clients: ClankerFeeClients): Clanker {
   return new Clanker({ wallet: clients.walletClient, publicClient: clients.publicClient });
 }
 
+const lpLockerAbi = [
+  {
+    type: "function",
+    name: "collectRewards",
+    stateMutability: "nonpayable",
+    inputs: [{ name: "token", type: "address" }],
+    outputs: [],
+  },
+] as const;
+
+/**
+ * Harvest a token's accrued LP fees from the pool into the FeeLocker
+ * (permissionless). The fee-conversion locker also collects on each swap, but
+ * calling this before claiming guarantees the latest fees are swept first.
+ * Returns the tx hash.
+ */
+export async function collectClankerRewards(
+  clients: ClankerFeeClients,
+  token: Address,
+): Promise<Hex> {
+  return clients.walletClient.writeContract({
+    address: CLANKER_BASE.lpLockerFeeConversion,
+    abi: lpLockerAbi,
+    functionName: "collectRewards",
+    args: [token],
+  });
+}
+
 /** Claimable WETH (raw wei) for a reward recipient on a given Clanker token. */
 export async function availableClankerRewards(
   clients: ClankerFeeClients,

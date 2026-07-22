@@ -5,7 +5,11 @@ import { base } from "viem/chains";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
-import { availableClankerRewards, claimClankerRewards } from "@/lib/launch/clankerFees";
+import {
+  availableClankerRewards,
+  claimClankerRewards,
+  collectClankerRewards,
+} from "@/lib/launch/clankerFees";
 
 // Claims are time-bounded internally; allow up to 60s wall-clock.
 export const maxDuration = 60;
@@ -70,54 +74,68 @@ export async function GET(request: NextRequest) {
     const TIME_BUDGET_MS = Number(process.env.COLLECT_TIME_BUDGET_MS) || 45_000;
     const MAX_CLAIMS_PER_RUN = Number(process.env.CLANKER_MAX_CLAIMS_PER_RUN) || 40;
 
-    // Build the (token, recipient) work-list, skipping MINI and deduping recipients.
-    const work: { token: Address; recipient: Address }[] = [];
-    for (const t of tokens) {
-      if (t.tokenAddress.toLowerCase() === MINI_ADDRESS_LC) continue;
-      const recipients = (t.rewardRecipients ?? []) as { recipient: string }[];
-      const seen = new Set<string>();
-      for (const r of recipients) {
-        const rl = r.recipient?.toLowerCase();
-        if (!rl || seen.has(rl)) continue;
-        seen.add(rl);
-        work.push({ token: t.tokenAddress as Address, recipient: r.recipient as Address });
-      }
-    }
-
+    let harvested = 0;
     let claimed = 0;
     let skippedDust = 0;
     let failed = 0;
     let deferred = 0;
     const errors: string[] = [];
 
-    for (let i = 0; i < work.length; i++) {
+    // Per token: harvest pool fees → fee locker, then claim each recipient's WETH.
+    outer: for (let ti = 0; ti < tokens.length; ti++) {
+      const t = tokens[ti];
+      if (t.tokenAddress.toLowerCase() === MINI_ADDRESS_LC) continue;
       if (Date.now() - startTime > TIME_BUDGET_MS || claimed >= MAX_CLAIMS_PER_RUN) {
-        deferred = work.length - i;
+        deferred = tokens.length - ti;
         break;
       }
-      const { token, recipient } = work[i];
+      const token = t.tokenAddress as Address;
+
+      // Harvest (permissionless). The fee-conversion locker also auto-collects on
+      // swaps, so a failure here is non-fatal — we still try the claims below.
       try {
-        const available = await availableClankerRewards(clients, token, recipient);
-        if (available < MIN_CLAIM_WEI) {
-          skippedDust++;
-          continue;
-        }
-        const txHash = await claimClankerRewards(clients, token, recipient);
-        await publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
-        claimed++;
-        console.log(`[collect-clanker-fees] Claimed ${available} wei WETH for ${recipient} on ${token}`);
+        const collectTx = await collectClankerRewards(clients, token);
+        await publicClient.waitForTransactionReceipt({ hash: collectTx, timeout: 30_000 });
+        harvested++;
       } catch (err) {
-        failed++;
         const msg = err instanceof Error ? err.message : String(err);
-        // "NoFeesToClaim" and similar are expected races — record briefly, don't alarm.
-        errors.push(`${token}/${recipient}: ${msg.slice(0, 100)}`);
+        errors.push(`collect ${token}: ${msg.slice(0, 80)}`);
+      }
+
+      const recipients = (t.rewardRecipients ?? []) as { recipient: string }[];
+      const seen = new Set<string>();
+      for (const r of recipients) {
+        const rl = r.recipient?.toLowerCase();
+        if (!rl || seen.has(rl)) continue;
+        seen.add(rl);
+        if (Date.now() - startTime > TIME_BUDGET_MS || claimed >= MAX_CLAIMS_PER_RUN) {
+          deferred = tokens.length - ti;
+          break outer;
+        }
+        const recipient = r.recipient as Address;
+        try {
+          const available = await availableClankerRewards(clients, token, recipient);
+          if (available < MIN_CLAIM_WEI) {
+            skippedDust++;
+            continue;
+          }
+          const txHash = await claimClankerRewards(clients, token, recipient);
+          await publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
+          claimed++;
+          console.log(`[collect-clanker-fees] Claimed ${available} wei WETH for ${recipient} on ${token}`);
+        } catch (err) {
+          failed++;
+          const msg = err instanceof Error ? err.message : String(err);
+          // "NoFeesToClaim" and similar are expected races — record briefly.
+          errors.push(`${token}/${recipient}: ${msg.slice(0, 100)}`);
+        }
       }
     }
 
     return NextResponse.json({
       message: "Clanker fee claim complete",
       tokens: tokens.length,
-      workItems: work.length,
+      harvested,
       claimed,
       skippedDust,
       failed,
