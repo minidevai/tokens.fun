@@ -115,6 +115,7 @@ export default async function AdminPage({ params }: Props) {
     feeType: token.feeType || undefined,
     txHash: token.txHash || undefined,
     rewardRecipients: token.rewardRecipients || undefined,
+    protocol: token.protocol || undefined,
     creatorHandle,
     farcasterUsername: token.creatorFarcasterUsername,
     twitterHandle: token.creatorTwitterHandle,

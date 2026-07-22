@@ -11,6 +11,7 @@ import { ethers } from "ethers";
 import AdminCard from "@/components/admin/AdminCard";
 import BuybackStatusCard from "@/components/admin/BuybackStatusCard";
 import { useDopplerAdmin } from "@/hooks/useDopplerAdmin";
+import ClankerAdminPanel from "@/components/admin/ClankerAdminPanel";
 
 interface TokenData {
   name: string;
@@ -32,6 +33,7 @@ interface TokenData {
   txHash?: string;
   description?: string;
   rewardRecipients?: { recipient: string; admin: string; bps: number }[];
+  protocol?: string;
 }
 
 interface AdminPageClientProps {
@@ -105,6 +107,10 @@ export default function AdminPageClient({
     tokenData.locker,
     tokenData.feeType,
   );
+
+  // Clanker tokens use the Clanker fee panel; the Doppler management cards below
+  // (collect/update-recipient/vault) don't apply to them.
+  const isClanker = tokenData.protocol === "clanker";
 
   // Local state for form inputs
   const [selectedRecipientIndices, setSelectedRecipientIndices] = useState<
@@ -342,7 +348,15 @@ export default function AdminPageClient({
             </div>
           </AdminCard>
 
-          {/* Card 3: Claim Rewards */}
+          {/* Card 3: Claim Rewards (Clanker tokens use the Clanker fee panel) */}
+          {isClanker ? (
+            <AdminCard fillSpace={true} className="!mb-0 relative">
+              <ClankerAdminPanel
+                tokenAddress={tokenAddress}
+                rewardRecipients={tokenData.rewardRecipients}
+              />
+            </AdminCard>
+          ) : (
           <AdminCard fillSpace={true} className="!mb-0 relative">
             <div className="flex-1 flex flex-col justify-center items-center gap-4">
               <h2 className="font-title font-bold text-2xl text-foreground">
@@ -577,11 +591,13 @@ export default function AdminPageClient({
               )}
             </div>
           </AdminCard>
+          )}
         </div>
 
         {/* --- COLUMN 2 --- */}
         <div className="flex flex-col w-full h-full">
-          {/* Card: Update Reward Recipient */}
+          {/* Doppler-only management card; Clanker uses the panel in column 1. */}
+          {!isClanker && (
           <AdminCard title="Update reward recipient">
             <p className="text-sm text-muted-foreground mb-4">
               {isConnected
@@ -665,11 +681,14 @@ export default function AdminPageClient({
               </div>
             )}
           </AdminCard>
+          )}
         </div>
 
         {/* --- COLUMN 3 --- */}
         <div className="flex flex-col w-full h-full">
-          {/* Card: Claim Vaulted Tokens */}
+          {/* Cards: Claim Vaulted Tokens + per-token Buyback (Doppler only) */}
+          {!isClanker && (
+          <>
           <AdminCard title="Claim Vaulted Tokens">
             {!isConnected ? (
               <div className="text-center py-4">
@@ -768,6 +787,8 @@ export default function AdminPageClient({
             tokenAddress={tokenAddress}
             tokenSymbol={tokenSymbol || symbol}
           />
+          </>
+          )}
 
           {/* Card: Bulk Distribute */}
           <AdminCard title="Bulk Distribute" fillSpace={true} className="!mb-0">
