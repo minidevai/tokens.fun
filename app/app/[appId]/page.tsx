@@ -254,6 +254,9 @@ export default async function AppFocusPage({ params }: Props) {
     locker: token.locker,
     feeType: token.feeType,
     protocol: token.protocol,
+    startingMarketCap: token.startingMarketCapEth
+      ? parseFloat(token.startingMarketCapEth)
+      : undefined,
     socialLinks: isMini
       ? [
           { name: "website", link: "https://tokens.fun" },

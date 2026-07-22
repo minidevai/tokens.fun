@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
-import { verifyClankerRecipients } from "@/lib/server/verifyClankerRecipients";
+import { verifyClankerRecipients, readStartingMarketCapEth } from "@/lib/server/verifyClankerRecipients";
 import { db } from "@/db";
 import { deployedTokens, users, referralCodes } from "@/db/schema";
 import { nanoid } from "nanoid";
@@ -494,6 +494,13 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Launch-time market cap in ETH (display-only), read from the pool's initial
+    // price. Best-effort — null just renders "—" on the Tokenomics tab.
+    const startingMarketCapEth =
+      verifiedProtocol === "clanker" && verifiedPoolId
+        ? await readStartingMarketCapEth(body.tokenAddress, verifiedPoolId)
+        : null;
+
     // Reward recipients. Clanker sends `rewardRecipients` directly ({recipient,
     // admin, bps}); Doppler's legacy client sent `beneficiaries` ({address,
     // sharePercent}). Prefer the explicit list, fall back to beneficiaries.
@@ -612,6 +619,7 @@ export async function POST(request: NextRequest) {
           if (bodyTotal === verifiedVesting.vestingDurationSeconds) return bodyVestingSec || null;
           return null;
         })(),
+        startingMarketCapEth,
 
         // Dev buy
         devBuyEthAmount: body.devBuyEthAmount || null,

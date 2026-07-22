@@ -125,7 +125,11 @@ export const deployedTokens = pgTable("deployed_tokens", {
   vaultPercentage: integer("vault_percentage"), // 1-100
   vaultLockupSeconds: integer("vault_lockup_seconds"),
   vaultVestingSeconds: integer("vault_vesting_seconds"),
-  
+
+  // Launch-time market cap in ETH (WETH), computed from the pool's initial price
+  // at deploy. Stored as text for precision; display-only. Null for older rows.
+  startingMarketCapEth: text("starting_market_cap"),
+
   // Dev buy extension
   devBuyEthAmount: text("dev_buy_eth_amount"),
   devBuyRecipient: varchar("dev_buy_recipient", { length: 42 }),
