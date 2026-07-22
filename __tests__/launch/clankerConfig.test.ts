@@ -27,6 +27,16 @@ describe("buildClankerConfig", () => {
     expect((c.fees as { maxFee: number }).maxFee).toBe(300);
   });
 
+  it("applies the aggressive anti-sniper fee by default (80% → 3% over 45s)", () => {
+    const c = buildClankerConfig(baseInput());
+    expect(c.sniperFees).toEqual({ startingFee: 800000, endingFee: 30000, secondsToDecay: 45 });
+  });
+
+  it("allows overriding the sniper fee", () => {
+    const c = buildClankerConfig({ ...baseInput(), sniperFees: { startingFee: 300000, endingFee: 30000, secondsToDecay: 20 } });
+    expect(c.sniperFees).toEqual({ startingFee: 300000, endingFee: 30000, secondsToDecay: 20 });
+  });
+
   it("passes reward recipients through with token:Paired", () => {
     const c = buildClankerConfig(baseInput());
     expect(c.rewards?.recipients).toHaveLength(3);

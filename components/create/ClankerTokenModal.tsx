@@ -74,9 +74,11 @@ const initialFormData: TokenFormData = {
   vaultAmount: "10",
   lockupDays: "7",
   vestingDays: "",
-  enableSniperTax: false,
-  sniperTaxRate: "5",
-  sniperTaxDuration: "60",
+  // Anti-sniper descending fee is ON by default for every Clanker launch
+  // (enforced in buildClankerConfig: 80% → 3% over 45s). Shown on by default.
+  enableSniperTax: true,
+  sniperTaxRate: "80",
+  sniperTaxDuration: "45",
 };
 
 // Admin wallet address - 60% of rewards go here

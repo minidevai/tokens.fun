@@ -22,6 +22,24 @@ export const BASE_CHAIN_ID = 8453;
 export const CLANKER_VAULT_MAX_PCT = 30;
 export const CLANKER_VAULT_MIN_LOCKUP_DAYS = 7;
 
+/**
+ * Aggressive anti-sniper descending fee, applied to EVERY launch by default.
+ * Units are raw Unibps (10000 = 1%); the SDK enforces startingFee/endingFee in
+ * [30000, 800000] (3%–80%) and secondsToDecay in [1, 120], with ending<starting.
+ * 80% → 3% over 45s: snipers in the first blocks pay up to 80%, decaying to the
+ * 3% floor; the normal 1–3% dynamic LP fee governs thereafter.
+ */
+export interface SniperFees {
+  startingFee: number;
+  endingFee: number;
+  secondsToDecay: number;
+}
+export const DEFAULT_SNIPER_FEES: SniperFees = {
+  startingFee: 800000, // 80%
+  endingFee: 30000, // 3% (SDK minimum)
+  secondsToDecay: 45,
+};
+
 export interface ClankerVaultInput {
   /** % of total supply to lock (1–30). */
   percentage: number;
@@ -45,6 +63,8 @@ export interface ClankerLaunchInput {
   /** Optional initial buy executed in the deploy tx, in ETH. Omit/0 = no dev buy. */
   devBuyEth?: number;
   vault?: ClankerVaultInput;
+  /** Anti-sniper descending fee. Defaults to DEFAULT_SNIPER_FEES (on for every launch). */
+  sniperFees?: SniperFees;
   metadata?: {
     description?: string;
     socialMediaUrls?: { platform: string; url: string }[];
@@ -73,6 +93,8 @@ export function buildClankerConfig(input: ClankerLaunchInput): ClankerTokenV4 {
     pool: { pairedToken: "WETH", positions: POOL_POSITIONS.Standard },
     // Dynamic3 == MINI's on-chain config; the SDK routes it to the V2 hook.
     fees: FEE_CONFIGS.Dynamic3 as NonNullable<ClankerTokenV4["fees"]>,
+    // Anti-sniper descending fee — applied to every launch (see DEFAULT_SNIPER_FEES).
+    sniperFees: input.sniperFees ?? DEFAULT_SNIPER_FEES,
     rewards: {
       recipients: input.recipients.map((r) => ({
         admin: r.admin,
