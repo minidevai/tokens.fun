@@ -100,6 +100,40 @@ const THEME_DETAILS: Record<string, { colors: any; font: string }> = {
   },
 };
 
+/**
+ * Map a raw deploy/launch error (wallet rejections, config errors, RPC hiccups,
+ * or a raw stack) to a clear, human-readable message. Keeps already-friendly
+ * messages as-is; never surfaces a bare "something went wrong" or a JS error dump.
+ */
+function friendlyLaunchError(raw?: string | null): string {
+  const msg = (raw || "").toLowerCase();
+  if (!msg) return "We couldn't launch your token. Please try again.";
+  if (msg.includes("user rejected") || msg.includes("denied") || msg.includes("user cancel") || msg.includes("rejected the request"))
+    return "You cancelled the transaction in your wallet.";
+  if (msg.includes("insufficient funds"))
+    return "Your wallet doesn't have enough ETH to cover gas. Add a little ETH on Base and try again.";
+  if (msg.includes("switch your wallet") || msg.includes("base network"))
+    return "Please switch your wallet to the Base network and try again.";
+  if (msg.includes("vault percentage") || msg.includes("of supply"))
+    return "Vault must lock between 1% and 30% of supply.";
+  if (msg.includes("lockup") || msg.includes("cliff"))
+    return "Vault cliff must be at least 7 days.";
+  if (msg.includes("timeout") || msg.includes("network") || msg.includes("failed to fetch"))
+    return "Network hiccup — please try again in a moment.";
+  // Already-specific, user-facing messages pass through unchanged.
+  if (
+    msg.includes("failed to save") ||
+    msg.includes("connect your wallet") ||
+    msg.includes("wallet is not configured") ||
+    msg.includes("contact support") ||
+    msg.includes("at least 7 days") ||
+    msg.includes("30% of supply") ||
+    msg.includes("recipients aren't supported")
+  )
+    return raw as string;
+  return "We couldn't launch your token. Please check your inputs and try again.";
+}
+
 export default function CreateSection({
   referralCode,
   mode,
@@ -305,7 +339,12 @@ export default function CreateSection({
 
   // Vault/Config State
   const [enableVault, setEnableVault] = useState(false);
-  const [vaultPercentage, setVaultPercentage] = useState(20);
+  // Vault is optional and off by default. `vaultPctStr` backs the % input as a
+  // raw string so the user can type (and see) "0" — a plain number binding with
+  // `value={n || ""}` renders 0 as empty. `vaultPercentage` is the parsed number
+  // used for logic; 0 (or empty) means no vault.
+  const [vaultPctStr, setVaultPctStr] = useState("");
+  const [vaultPercentage, setVaultPercentage] = useState(0);
   const [vaultLockupDays, setVaultLockupDays] = useState(30);
   const [vaultVestingDays, setVaultVestingDays] = useState(0);
   // Anti-sniper descending fee — on for every launch. Fixed 80% → 5% decay
@@ -1043,16 +1082,19 @@ export default function CreateSection({
         // sniperFeesFromInput clamps the seconds to the SDK's valid range.
         sniperFees: sniperFeesFromInput(SNIPER_FLOOR_PCT, sniperSeconds),
         // Clanker's vault is single-recipient (no multi-recipient vesting split).
-        vault: enableVault
-          ? {
-              percentage: vaultPercentage,
-              lockupDays: vaultLockupDays,
-              ...(vaultVestingDays ? { vestingDays: vaultVestingDays } : {}),
-              recipient: (vestingRecipients[0]?.address ||
-                rewardAddress ||
-                creatorWallet) as `0x${string}`,
-            }
-          : undefined,
+        // Only include a vault when a real percentage is set — 0%/empty = no vault
+        // (a 0% vault would revert in buildClankerConfig).
+        vault:
+          enableVault && vaultPercentage > 0
+            ? {
+                percentage: vaultPercentage,
+                lockupDays: vaultLockupDays,
+                ...(vaultVestingDays ? { vestingDays: vaultVestingDays } : {}),
+                recipient: (vestingRecipients[0]?.address ||
+                  rewardAddress ||
+                  creatorWallet) as `0x${string}`,
+              }
+            : undefined,
         // Non-deploy metadata forwarded to save-deployment. Social identity
         // (twitter/farcaster) is intentionally omitted — the server derives it
         // from the verified Privy session, never from this body.
@@ -1077,9 +1119,7 @@ export default function CreateSection({
       });
 
       if (!deployResult.success || !deployResult.tokenAddress) {
-        setLaunchError(
-          deployResult.error || "Token deployment failed. Please try again.",
-        );
+        setLaunchError(friendlyLaunchError(deployResult.error));
         setLaunching(false);
         setLaunchStatus("");
         return;
@@ -1221,9 +1261,7 @@ export default function CreateSection({
     } catch (error) {
       console.error("Launch failed:", error);
       setLaunchError(
-        error instanceof Error
-          ? error.message
-          : "Launch failed. Please try again.",
+        friendlyLaunchError(error instanceof Error ? error.message : String(error)),
       );
       setLaunchStatus("");
       setLaunching(false);
@@ -2847,19 +2885,22 @@ export default function CreateSection({
                               </label>
                               <input
                                 type="number"
-                                min={1}
+                                min={0}
                                 max={30}
                                 placeholder="e.g., 20"
-                                value={vaultPercentage || ""}
+                                value={vaultPctStr}
                                 onChange={(e) => {
-                                  setVaultPercentage(
-                                    parseInt(e.target.value) || 0,
-                                  );
-                                  setEnableVault(true);
+                                  const raw = e.target.value;
+                                  if (!/^\d*$/.test(raw)) return; // digits or empty only
+                                  setVaultPctStr(raw);
+                                  const n = raw === "" ? 0 : parseInt(raw, 10);
+                                  setVaultPercentage(n);
+                                  // 0 / empty = no vault; any positive % engages it.
+                                  setEnableVault(n > 0);
                                 }}
                                 className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground"
                               />
-                              {enableVault && vaultPercentage > 30 && (
+                              {vaultPercentage > 30 && (
                                 <p className="text-[11px] text-red-500">
                                   Max 30% of supply can be vaulted.
                                 </p>
