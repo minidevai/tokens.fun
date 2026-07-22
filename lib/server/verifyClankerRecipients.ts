@@ -21,9 +21,14 @@ import {
   encodeAbiParameters,
   keccak256,
   type Address,
+  type Hex,
 } from "viem";
 import { base } from "viem/chains";
 import { CLANKER_BASE } from "@/lib/launch/clankerFees";
+
+// Uniswap V4 StateView (Base) — reads pool slot0 (current sqrtPrice) by poolId.
+const STATEVIEW_BASE = "0xA3c0c9b65baD0b08107Aa264b0f3dB444b867A71" as Address;
+const WETH_BASE = "0x4200000000000000000000000000000000000006";
 
 /** A Uniswap V4 PoolKey (as returned by the Clanker locker's tokenRewards). */
 export interface V4PoolKey {
@@ -214,6 +219,71 @@ export async function readClankerPoolId(
     const hook = info.poolKey?.hooks?.toLowerCase();
     if (!hook || hook === "0x0000000000000000000000000000000000000000") return null;
     return computeV4PoolId(info.poolKey);
+  } catch {
+    return null;
+  }
+}
+
+const slot0Abi = [
+  {
+    type: "function",
+    name: "getSlot0",
+    stateMutability: "view",
+    inputs: [{ name: "poolId", type: "bytes32" }],
+    outputs: [
+      { name: "sqrtPriceX96", type: "uint160" },
+      { name: "tick", type: "int24" },
+      { name: "protocolFee", type: "uint24" },
+      { name: "lpFee", type: "uint24" },
+    ],
+  },
+] as const;
+const totalSupplyAbi = [
+  {
+    type: "function",
+    name: "totalSupply",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [{ type: "uint256" }],
+  },
+] as const;
+
+/**
+ * Launch-time market cap in ETH (WETH), read right after deploy from the pool's
+ * initial price. mcap = (WETH per token) * total supply. The pool orders currencies
+ * by address, so the token may be currency0 or currency1 relative to WETH — we
+ * invert accordingly. Float math is fine here (display-only). Returns a string for
+ * DB storage, or null on any read failure (chart/mcap just stays "—").
+ */
+export async function readStartingMarketCapEth(
+  tokenAddress: string,
+  poolId: string,
+): Promise<string | null> {
+  try {
+    const pc = client();
+    const [slot0, supply] = await Promise.all([
+      pc.readContract({
+        address: STATEVIEW_BASE,
+        abi: slot0Abi,
+        functionName: "getSlot0",
+        args: [poolId as Hex],
+      }) as Promise<readonly [bigint, number, number, number]>,
+      pc.readContract({
+        address: getAddress(tokenAddress),
+        abi: totalSupplyAbi,
+        functionName: "totalSupply",
+      }) as Promise<bigint>,
+    ]);
+    const sqrtPriceX96 = slot0[0];
+    if (sqrtPriceX96 === BigInt(0)) return null;
+    const sqrtP = Number(sqrtPriceX96) / 2 ** 96;
+    const rawPrice = sqrtP * sqrtP; // currency1 per currency0 (both 18 decimals)
+    const tokenIsCurrency0 = tokenAddress.toLowerCase() < WETH_BASE.toLowerCase();
+    const wethPerToken = tokenIsCurrency0 ? rawPrice : 1 / rawPrice;
+    const supplyTokens = Number(supply) / 1e18;
+    const mcapEth = wethPerToken * supplyTokens;
+    if (!Number.isFinite(mcapEth) || mcapEth <= 0) return null;
+    return mcapEth.toString();
   } catch {
     return null;
   }

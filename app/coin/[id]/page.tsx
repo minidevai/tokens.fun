@@ -251,6 +251,9 @@ export default async function CoinPage({ params }: Props) {
     locker: token.locker,
     feeType: token.feeType,
     protocol: token.protocol,
+    startingMarketCap: token.startingMarketCapEth
+      ? parseFloat(token.startingMarketCapEth)
+      : undefined,
     socialLinks: token.socialMediaUrls?.map((item) => ({
       name: item.platform,
       link: item.url,
