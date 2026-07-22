@@ -20,11 +20,43 @@
 import {
   parseAbiItem,
   decodeEventLog,
+  encodeFunctionData,
   getAddress,
   type Address,
   type Hex,
   type TransactionReceipt,
 } from "viem";
+
+/** Multicall3 — same canonical address on every chain, incl. Base. */
+export const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as Address;
+const multicall3Abi = [
+  {
+    type: "function",
+    name: "aggregate3",
+    stateMutability: "payable",
+    inputs: [
+      {
+        name: "calls",
+        type: "tuple[]",
+        components: [
+          { name: "target", type: "address" },
+          { name: "allowFailure", type: "bool" },
+          { name: "callData", type: "bytes" },
+        ],
+      },
+    ],
+    outputs: [
+      {
+        name: "returnData",
+        type: "tuple[]",
+        components: [
+          { name: "success", type: "bool" },
+          { name: "returnData", type: "bytes" },
+        ],
+      },
+    ],
+  },
+] as const;
 
 /** Verified Clanker v4 Base (8453) addresses (== SDK ClankerDeployments[8453].clanker_v4.related). */
 export const CLANKER_BASE = {
@@ -99,6 +131,36 @@ export async function claimClankerWeth(
     abi: feeLockerAbi,
     functionName: "claim",
     args: [getAddress(recipient), CLANKER_BASE.weth],
+  });
+}
+
+/**
+ * Claim WETH for MANY recipients in one tx via Multicall3. Each `claim(recipient,
+ * WETH)` is permissionless and pays the recipient (never msg.sender), so batching
+ * them lets a single caller push every beneficiary's fees to their own wallet in
+ * one signature. `allowFailure: true` so a recipient with a zero balance (whose
+ * claim reverts NoFeesToClaim) doesn't fail the whole batch. Returns the tx hash.
+ */
+export async function claimAllClankerRecipients(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  walletClient: any,
+  recipients: Address[],
+): Promise<Hex> {
+  const unique = [...new Set(recipients.map((r) => getAddress(r)))];
+  const calls = unique.map((r) => ({
+    target: CLANKER_BASE.feeLocker,
+    allowFailure: true,
+    callData: encodeFunctionData({
+      abi: feeLockerAbi,
+      functionName: "claim",
+      args: [r, CLANKER_BASE.weth],
+    }),
+  }));
+  return walletClient.writeContract({
+    address: MULTICALL3,
+    abi: multicall3Abi,
+    functionName: "aggregate3",
+    args: [calls],
   });
 }
 
