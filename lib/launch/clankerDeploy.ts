@@ -34,7 +34,20 @@ export async function deployClankerToken(
 
   const res = await clanker.deploy(config);
   if (res.error) {
-    throw new Error(`Clanker deploy failed: ${res.error.message ?? String(res.error)}`);
+    // The SDK often collapses the real cause to a generic "Something went wrong".
+    // Dig out the underlying viem/wallet error (revert reason, rejected request,
+    // gas estimation failure, etc.) and log the full object for the browser console.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const e = res.error as any;
+    const detail =
+      e?.cause?.shortMessage ||
+      e?.cause?.message ||
+      e?.shortMessage ||
+      e?.details ||
+      e?.message ||
+      String(res.error);
+    console.error("[clankerDeploy] SDK deploy error (full):", res.error);
+    throw new Error(`Clanker deploy failed: ${detail}`);
   }
   const txHash = res.txHash as Hex;
 
