@@ -1,6 +1,6 @@
 import { createPublicClient, http, parseAbiItem, type Hex } from "viem";
 import { base } from "viem/chains";
-import { eq, isNotNull, sql } from "drizzle-orm";
+import { eq, and, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
@@ -397,7 +397,7 @@ export async function getGrossPendingPoolFees({
 // spot fallback. Returning 0 here silently zeros the WETH side of EVERY token's
 // fee revenue (usually the larger side), so a fallback is essential and callers
 // must skip the write when this is 0.
-async function getEthPriceUsdForRefresh(): Promise<number> {
+export async function getEthPriceUsdForRefresh(): Promise<number> {
   try {
     const res = await fetch(
       "https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd",
@@ -550,7 +550,9 @@ export async function refreshDopplerFeeRevenue() {
       count: deployedTokens.dopplerCollectCount,
     })
     .from(deployedTokens)
-    .where(isNotNull(deployedTokens.poolId));
+    // protocol filter is defense-in-depth: Clanker rows have null poolId today, but
+    // don't rely on that invariant — never let a Clanker token into the Doppler scan.
+    .where(and(eq(deployedTokens.protocol, "doppler"), isNotNull(deployedTokens.poolId)));
 
   const ethPriceUsd = await getEthPriceUsdForRefresh();
   // Without a valid ETH price we'd value the WETH side of every token's fees at

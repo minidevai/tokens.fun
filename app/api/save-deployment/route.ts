@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
+import { verifyClankerRecipients } from "@/lib/server/verifyClankerRecipients";
 import { db } from "@/db";
 import { deployedTokens, users, referralCodes } from "@/db/schema";
 import { nanoid } from "nanoid";
@@ -11,7 +12,7 @@ import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 // testing. See the long comment in the handler for the security tradeoff.
 import { validateTokenContent } from "@/lib/validation/tokenContent";
 import { checkCreatorEligibility } from "@/lib/validation/creatorEligibility";
-import { isBlockedAppUrl } from "@/lib/validation/appUrl";
+import { isBlockedAppUrl, isSafeHttpUrl, sanitizeSocialUrls } from "@/lib/validation/appUrl";
 
 interface SaveDeploymentRequest {
   // Core token info
@@ -30,6 +31,10 @@ interface SaveDeploymentRequest {
   description?: string | null;
   socialMediaUrls?: { platform: string; url: string }[] | null;
   
+  // Launch protocol & chain. Defaults to Base/Doppler for legacy callers.
+  protocol?: "doppler" | "clanker";
+  chainId?: number;
+
   // Pool & contract info
   pairedToken?: string;
   poolId?: string;
@@ -243,6 +248,13 @@ export async function POST(request: NextRequest) {
     }
 
     // ── App URL validation ────────────────────────────────────────────────
+    // Scheme allow-list first: reject javascript:/data:/file:/etc. (stored-XSS).
+    if (body.appUrl && !isSafeHttpUrl(body.appUrl)) {
+      return NextResponse.json(
+        { error: "App URL must be a valid http(s) URL." },
+        { status: 400 }
+      );
+    }
     if (body.appUrl && isBlockedAppUrl(body.appUrl)) {
       return NextResponse.json(
         { error: "App URL must be a real app or website — social media and messaging links are not allowed." },
@@ -416,7 +428,9 @@ export async function POST(request: NextRequest) {
     const verifiedName = body.name;
     const verifiedSymbol = body.symbol;
     const verifiedImageUrl = body.imageUrl ?? null;
-    const verifiedPoolId = body.poolId || null;
+    // Prefer the on-chain-derived V4 pool id (set from `check` below) so the chart
+    // embed always resolves; fall back to any client-supplied value.
+    let verifiedPoolId = body.poolId || null;
     const verifiedLocker = body.locker || null;
     const verifiedMevModule = body.mevModule || null;
     const verifiedVesting: {
@@ -440,16 +454,61 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Build reward recipients from the client-supplied beneficiaries array
-    // (sent by useTokenDeployment.ts with the full creator/buyback/referrer
-    // /Doppler split). Defaults to an empty list if the client didn't send
-    // any — the admin/coin pages handle that gracefully.
+    // Launch protocol + chain. Protocol is DERIVED FROM CHAIN, never trusted from
+    // the body: we always read the token's on-chain reward config. A real Clanker
+    // token is forced to protocol='clanker' (even if the body claims 'doppler' to
+    // dodge fee collection), and a stripped platform slot is rejected. Only a
+    // genuine non-Clanker token (read reverts / no Clanker hook) is Doppler.
+    // RPC failure fails OPEN (alert, keep the body's protocol) — matching why the
+    // old multi-read verifier was removed for blocking launches during outages.
+    const verifiedChainId = Number.isInteger(body.chainId) ? Number(body.chainId) : 8453;
+    let verifiedProtocol: "doppler" | "clanker" = body.protocol === "clanker" ? "clanker" : "doppler";
+    let verifiedPoolHookFromChain: string | null = null;
+
+    {
+      const check = await verifyClankerRecipients(
+        body.tokenAddress,
+        process.env.NEXT_PUBLIC_ADMIN_WALLET,
+        process.env.NEXT_PUBLIC_BUYBACK_WALLET,
+      );
+      if (check.verified) {
+        verifiedProtocol = "clanker";
+        verifiedPoolHookFromChain = check.poolHook;
+        verifiedPoolId = check.poolId; // on-chain V4 pool id → chart embed resolves
+      } else if ("notClanker" in check) {
+        verifiedProtocol = "doppler"; // genuinely not a Clanker token
+      } else if ("rpcError" in check) {
+        console.warn(`[save-deployment] Clanker verify unavailable (fail-open): ${check.reason}`);
+        Sentry.captureMessage(`Clanker recipient verify unavailable: ${check.reason}`, {
+          level: "warning",
+          tags: { route: "save-deployment", token: body.tokenAddress },
+        } as never);
+        // keep body-derived verifiedProtocol
+      } else {
+        // A real Clanker token whose platform/MINI slot was stripped — reject.
+        console.error(`[save-deployment] Clanker recipient verification FAILED: ${check.reason}`);
+        return NextResponse.json(
+          { error: "On-chain reward split does not include the platform fee. Token not listed." },
+          { status: 403 },
+        );
+      }
+    }
+
+    // Reward recipients. Clanker sends `rewardRecipients` directly ({recipient,
+    // admin, bps}); Doppler's legacy client sent `beneficiaries` ({address,
+    // sharePercent}). Prefer the explicit list, fall back to beneficiaries.
     const verifiedRewardRecipients: { recipient: string; admin: string; bps: number }[] =
-      (body.beneficiaries ?? []).map((b) => ({
-        recipient: b.address.toLowerCase(),
-        admin: b.address.toLowerCase(),
-        bps: Math.round(b.sharePercent * 100),
-      }));
+      body.rewardRecipients && body.rewardRecipients.length > 0
+        ? body.rewardRecipients.map((r) => ({
+            recipient: r.recipient.toLowerCase(),
+            admin: r.admin.toLowerCase(),
+            bps: Math.round(r.bps),
+          }))
+        : (body.beneficiaries ?? []).map((b) => ({
+            recipient: b.address.toLowerCase(),
+            admin: b.address.toLowerCase(),
+            bps: Math.round(b.sharePercent * 100),
+          }));
 
     console.log(
       `[save-deployment] (verification skipped) token=${verifiedTokenAddress}, admin=${verifiedTokenAdmin}, beneficiaries=${verifiedRewardRecipients.length}`,
@@ -494,6 +553,10 @@ export async function POST(request: NextRequest) {
         totalSupply: "100000000000000000000000000000",
         blockNumber: body.blockNumber ? BigInt(body.blockNumber) : null,
 
+        // Launch protocol & chain discriminator (read/fee/admin paths branch on this)
+        protocol: verifiedProtocol,
+        chainId: verifiedChainId,
+
         // Deployment info — FROM ON-CHAIN + VERIFIED WALLET
         txHash: body.txHash,
         deployerAddress: verifiedUser.walletAddress,
@@ -503,12 +566,12 @@ export async function POST(request: NextRequest) {
         // Metadata — image from on-chain, description from body (non-critical display data)
         imageUrl: verifiedImageUrl || body.imageUrl || null,
         description: body.description || null,
-        socialMediaUrls: body.socialMediaUrls || null,
+        socialMediaUrls: sanitizeSocialUrls(body.socialMediaUrls), // http(s) only — stored-XSS guard
 
         // Pool & contract info — ALL FROM ON-CHAIN
         pairedToken: verifiedPairedToken,
         poolId: verifiedPoolId,
-        poolHook: verifiedPoolHook,
+        poolHook: verifiedPoolHookFromChain || verifiedPoolHook,
         locker: verifiedLocker,
 
         // Fee configuration — type inferred from on-chain hook, config from body (informational)
@@ -524,10 +587,11 @@ export async function POST(request: NextRequest) {
         extensions: body.extensions || null,
         extensionsSupply: body.extensionsSupply || null,
 
-        // Vault — percentage & recipient from on-chain, durations cross-checked
-        // On-chain vestingDuration = cliff + linear vesting (total).
-        // We store cliff (lockup) and linear vesting separately for display.
-        // Verify: body lockup + vesting must equal on-chain total. If mismatch, use on-chain total as lockup.
+        // Vault (DISPLAY ONLY — the on-chain vault is the source of truth for
+        // claims; these columns just drive the Tokenomics tab). Values are
+        // client-supplied. We store the cliff (lockup) and linear vesting split
+        // as sent; the on-chain total is only used as a sanity fallback for the
+        // split, not a verification of the amounts.
         vaultAddress: verifiedVesting?.recipient || null,
         vaultPercentage: verifiedVesting ? Math.round(verifiedVesting.vestingPercentage) : null,
         vaultLockupSeconds: (() => {

@@ -121,18 +121,20 @@ export function HowItWorksButton() {
 
               <p className="text-sm text-foreground leading-relaxed">
                 <span className="font-bold">Liquidity Fees:</span> Trading fees
-                are distributed to LP position holders. As the creator, you earn
-                75% of liquidity fees. 10% goes to the MINI buyback, 10% is the
-                platform fee, and 5% to the Doppler Protocol. These fee splits
-                are set on-chain at deployment and cannot be changed.
+                are collected in WETH and distributed on-chain. Of the
+                distributable fees, the platform receives 50%, you (the creator)
+                receive 40%, and 10% goes to the MINI buyback. New tokens also
+                launch with anti-sniper protection — a high fee that taxes snipers
+                in the first ~45 seconds and decays to the normal rate. These
+                splits are set on-chain at deployment and cannot be changed.
               </p>
 
               <p className="text-sm text-foreground leading-relaxed">
-                <span className="font-bold">App Revenue:</span> Revenue
-                generated from your launchpad is distributed across all
-                participants. Token creators receive 50%, you as the launchpad
-                owner receive 45%, and 5% goes to the Doppler Protocol. These
-                splits apply to all tokens launched within your launchpad.
+                <span className="font-bold">App Revenue:</span> Revenue generated
+                from your launchpad is distributed across all participants. Token
+                creators receive 50%, you as the launchpad owner receive 45%, and
+                5% is the platform fee. These splits apply to all tokens launched
+                within your launchpad.
               </p>
             </div>
           )}

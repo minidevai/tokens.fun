@@ -44,14 +44,15 @@ describe("Security: IDOR prevention in save-idea", () => {
     expect(route).toContain("verifiedUser.walletAddress");
   });
 
-  it("save-idea must NOT update by tokenAddress alone (bare eq without and)", () => {
+  it("save-idea must scope the deployedTokens UPDATE to the verified owner", () => {
     const route = readRoute("save-idea/route.ts");
     expect(route).not.toBeNull();
-
-    // The dangerous pattern: single-condition update on tokenAddress
-    // The regex matches: .where(eq(deployedTokens.tokenAddress, ...)) without `and(`
-    const dangerousPattern = /\.where\(\s*eq\(deployedTokens\.tokenAddress/;
-    expect(route).not.toMatch(dangerousPattern);
+    // The mutation must be owner-gated: the UPDATE is keyed on the caller's own
+    // deployerAddress (via and(...)), not tokenAddress alone. A read of public
+    // token fields by address (to copy creator handles) is fine and not flagged.
+    expect(route).toContain("db.update(deployedTokens)");
+    expect(route).toContain("and(");
+    expect(route).toContain("eq(deployedTokens.deployerAddress, verifiedUser.walletAddress)");
   });
 });
 
@@ -211,9 +212,11 @@ describe("Security: Server-side identity override", () => {
   it("save-deployment creatorTwitterHandle must come from verifiedUser, not raw body", () => {
     const route = readRoute("save-deployment/route.ts");
     expect(route).not.toBeNull();
-    // Override must use verifiedUser.linkedTwitter
+    // The handle is derived from the verified Privy session and used for the
+    // insert; the raw body value is never persisted.
     expect(route).toContain("verifiedUser.linkedTwitter");
-    expect(route).toContain("body.creatorTwitterHandle = verifiedUser.linkedTwitter.username");
+    expect(route).toContain("verifiedTwitterHandle");
+    expect(route).toContain("creatorTwitterHandle: verifiedTwitterHandle");
   });
 });
 
@@ -265,8 +268,16 @@ describe("Security: On-chain verification in save-deployment", () => {
   it("save-deployment must verify platform wallet is in on-chain reward recipients", () => {
     const route = readRoute("save-deployment/route.ts");
     expect(route).not.toBeNull();
-    expect(route).toContain("PLATFORM_WALLET");
-    expect(route).toContain("rewardRecipients.includes(PLATFORM_WALLET)");
+    // Platform-wallet verification is delegated to verifyClankerRecipients, which
+    // reads the token's on-chain reward config and rejects a stripped platform slot.
+    expect(route).toContain("verifyClankerRecipients");
+    expect(route).toContain("NEXT_PUBLIC_ADMIN_WALLET");
+    expect(route).toContain("403");
+    // The helper must actually enforce a platform bps floor against on-chain data.
+    const helper = readLib("server/verifyClankerRecipients.ts");
+    expect(helper).not.toBeNull();
+    expect(helper).toContain("tokenRewards");
+    expect(helper).toContain("MIN_PLATFORM_BPS");
   });
 });
 
@@ -281,13 +292,14 @@ describe("Security: upload-image protections", () => {
     expect(route).toContain("401");
   });
 
-  it("upload-image must restrict to allowed MIME types", () => {
+  it("upload-image must validate the file is a real image (magic bytes, not client MIME)", () => {
     const route = readRoute("upload-image/route.ts");
     expect(route).not.toBeNull();
-    expect(route).toContain("allowedTypes");
-    // Must explicitly list safe image types
-    expect(route).toContain("image/jpeg");
-    expect(route).toContain("image/png");
+    // Stronger than a client-declared MIME allow-list: validate the actual file
+    // header (magic bytes) for JPEG/PNG/GIF/WebP and reject anything else.
+    expect(route).toContain("magicBytes");
+    expect(route).toMatch(/isJPEG|isPNG|isGIF|isWebP/);
+    expect(route).toContain("File must be a valid image");
   });
 
   it("upload-image must enforce a file size limit", () => {

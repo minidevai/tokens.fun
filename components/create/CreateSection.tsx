@@ -9,7 +9,11 @@ import { X402_SPLIT } from "@/lib/config/x402SplitConfig";
 import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "../ui/FieldBits";
 import { IoCheckmarkOutline, IoInformationCircle } from "react-icons/io5";
-import { useTokenDeployment } from "@/hooks/useTokenDeployment";
+import { useClankerDeployment } from "@/hooks/useClankerDeployment";
+import {
+  sniperFeesFromInput,
+  SNIPER_SECONDS_MAX,
+} from "@/lib/launch/clankerConfig";
 import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
 import { useEarnKit } from "@/hooks/useEarnKit";
 
@@ -119,7 +123,7 @@ export default function CreateSection({
     txHash: deployTxHash,
     error: deployError,
     clearError,
-  } = useTokenDeployment();
+  } = useClankerDeployment();
   const { isCorrectNetwork, isSwitching, retrySwitchNetwork } =
     useEnsureBaseNetwork();
 
@@ -139,7 +143,7 @@ export default function CreateSection({
   // Every visit to /create (the plain "Launch" entry and the legacy
   // "?mode=import" link alike) lands directly on the agent form.
   const [activeSection, setActiveSection] = useState<
-    "none" | "app" | "socials" | "revenue" | "capabilities" | "token"
+    "none" | "app" | "socials" | "token"
   >("app");
   const [agreedToTerms, setAgreedToTerms] = useState(false);
 
@@ -184,15 +188,7 @@ export default function CreateSection({
     const section = localStorage.getItem("privy_oauth_return_section");
     if (section) {
       localStorage.removeItem("privy_oauth_return_section");
-      setActiveSection(
-        section as
-          | "none"
-          | "app"
-          | "socials"
-          | "revenue"
-          | "capabilities"
-          | "token",
-      );
+      setActiveSection(section as "none" | "app" | "socials" | "token");
     }
   }, [isImportMode]);
 
@@ -312,6 +308,10 @@ export default function CreateSection({
   const [vaultPercentage, setVaultPercentage] = useState(20);
   const [vaultLockupDays, setVaultLockupDays] = useState(30);
   const [vaultVestingDays, setVaultVestingDays] = useState(0);
+  // Anti-sniper descending fee — on for every launch. Fixed 80% → 5% decay
+  // (matches Clanker); only the decay window (seconds) is creator-editable.
+  const SNIPER_FLOOR_PCT = 5;
+  const [sniperSeconds, setSniperSeconds] = useState(120);
   const [vestingRecipients, setVestingRecipients] = useState<
     { address: string; percentage: number }[]
   >([]);
@@ -896,6 +896,30 @@ export default function CreateSection({
       return;
     }
 
+    // Clanker's vault is single-recipient. Multiple vesting recipients would be
+    // silently collapsed to the first (misallocating the rest's supply), so block
+    // it until the multi-recipient airdrop path exists.
+    if (enableVault && vestingRecipients.length > 1) {
+      setLaunchError(
+        "Multiple vesting recipients aren't supported yet. Please use a single vault recipient.",
+      );
+      return;
+    }
+
+    // Clanker vault limits enforced on-chain (min 7-day cliff, max 30% of supply);
+    // catch them here so the user gets a clear message instead of an opaque deploy
+    // revert / thrown config error.
+    if (enableVault && vaultPercentage > 0) {
+      if (vaultLockupDays < 7) {
+        setLaunchError("Vault cliff must be at least 7 days (Clanker minimum).");
+        return;
+      }
+      if (vaultPercentage > 30) {
+        setLaunchError("Vault can lock at most 30% of supply (Clanker maximum).");
+        return;
+      }
+    }
+
     setLaunching(true);
     setLaunchError(null);
     clearError();
@@ -1003,80 +1027,53 @@ export default function CreateSection({
       const deployResult = await deployToken({
         name: appName,
         symbol: tokenSymbol,
-        userWalletAddress: creatorWallet,
-        // The creator's LP-fee share is paid here on-chain (the "reward recipient" field). Falls back to
-        // the creator/deployer wallet if left blank. Previously this input was ignored and fees always
-        // went to the deployer — this wires it to the actual Doppler beneficiary.
-        rewardRecipientWallet: rewardAddress || creatorWallet,
+        tokenURI: tokenURI || "",
         description: appIdea || undefined,
         socialMediaUrls: socialUrls.length > 0 ? socialUrls : undefined,
         imageUrl: imageUrl || undefined,
-        tokenURI: tokenURI || undefined,
-        imageCID: imageCID || undefined,
-        context: {
-          interface: "Crystals",
-          platform: "web",
-        },
-        devBuy:
+        // The creator's 40% LP-fee share is paid here (falls back to the signer).
+        creatorRewardWallet: rewardAddress || creatorWallet || undefined,
+        referrerWallet: effectiveReferrer || undefined,
+        referralCode: effectiveReferrer ? referralCode : undefined,
+        devBuyEth:
           showInitialBuy && parseFloat(devBuyAmount) > 0
-            ? { ethAmount: parseFloat(devBuyAmount) }
+            ? parseFloat(devBuyAmount)
             : undefined,
-        creatorVault: enableVault
+        // Anti-sniper descending fee: fixed 80% → 5%, creator-set decay window.
+        // sniperFeesFromInput clamps the seconds to the SDK's valid range.
+        sniperFees: sniperFeesFromInput(SNIPER_FLOOR_PCT, sniperSeconds),
+        // Clanker's vault is single-recipient (no multi-recipient vesting split).
+        vault: enableVault
           ? {
-              vaultAmount: vaultPercentage,
+              percentage: vaultPercentage,
               lockupDays: vaultLockupDays,
-              vestingDays: vaultVestingDays || undefined,
-              ...(vestingRecipients.length > 1
-                ? {
-                    // Convert supply-relative %s to shares of vested portion (must sum to 100%)
-                    recipients: vestingRecipients.map((r) => ({
-                      address: r.address,
-                      percentage:
-                        vaultPercentage > 0
-                          ? (r.percentage / vaultPercentage) * 100
-                          : 0,
-                    })),
-                  }
-                : {
-                    recipient:
-                      vestingRecipients[0]?.address ||
-                      rewardAddress ||
-                      creatorWallet,
-                  }),
+              ...(vaultVestingDays ? { vestingDays: vaultVestingDays } : {}),
+              recipient: (vestingRecipients[0]?.address ||
+                rewardAddress ||
+                creatorWallet) as `0x${string}`,
             }
           : undefined,
-        referrerWallet: effectiveReferrer,
-        referralCode: effectiveReferrer ? referralCode : undefined,
-        creatorFarcasterFid: farcasterAccount?.fid || undefined,
-        creatorFarcasterUsername:
-          farcasterAccount?.username ||
-          farcasterAccount?.displayName ||
-          undefined,
-        creatorTwitterHandle: twitterAccount?.username || undefined,
-        creatorTwitterUserId: twitterAccount?.subject || undefined,
-        category: category || template || undefined,
-        // Coin-only: every web launch is a plain agent coin (chart-only page).
-        tokenSource: "agent",
-        appUrl:
-          appType === "Import my app" && appUrl.trim()
-            ? appUrl.trim()
-            : undefined,
-        duneQueryIds: parsedDuneQueryIds,
-        duneRevenueColumn:
-          appType === "Import my app" && duneRevenueColumn.trim()
-            ? duneRevenueColumn.trim()
-            : undefined,
-        customSlug:
-          appType === "Build it for me" && customSlug.trim()
-            ? customSlug.trim()
-            : undefined,
-        // LP-fee (token trading) buyback is decoupled from the agent buyback.
-        // The configured buyback drives the x402 revenue split only (see the
-        // /api/agents call below), so the on-chain LP deploy takes NO buyback
-        // beneficiary — LP fees go to creator + Doppler protocol only. This
-        // also avoids the Turnkey LP-buyback provisioning during deploy.
-        buybackPercent: 0,
-        creatorEmail: creatorEmail.trim() || undefined,
+        // Non-deploy metadata forwarded to save-deployment. Social identity
+        // (twitter/farcaster) is intentionally omitted — the server derives it
+        // from the verified Privy session, never from this body.
+        saveExtras: {
+          imageCID: imageCID || undefined,
+          category: category || template || undefined,
+          // Coin-only: every web launch is a plain agent coin (chart-only page).
+          tokenSource: "agent",
+          appUrl:
+            appType === "Import my app" && appUrl.trim() ? appUrl.trim() : undefined,
+          duneQueryIds: parsedDuneQueryIds,
+          duneRevenueColumn:
+            appType === "Import my app" && duneRevenueColumn.trim()
+              ? duneRevenueColumn.trim()
+              : undefined,
+          customSlug:
+            appType === "Build it for me" && customSlug.trim()
+              ? customSlug.trim()
+              : undefined,
+          creatorEmail: creatorEmail.trim() || undefined,
+        },
       });
 
       if (!deployResult.success || !deployResult.tokenAddress) {
@@ -2418,461 +2415,6 @@ export default function CreateSection({
                 </div>
               )}
 
-              {activeSection === "revenue" && (
-                <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                  <div className="mb-8">
-                    <h2 className="text-3xl font-bold mb-2 text-foreground">
-                      Revenue and buybacks
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Connect a wallet for your agent&apos;s x402 earnings, and
-                      choose how much flows back into your token. A share of your
-                      agent&apos;s revenue automatically buys back your token,
-                      onchain and verifiable.
-                    </p>
-                  </div>
-
-                  {appType === "Build it for me" ? (
-                    <>
-                      <div className="space-y-1.5">
-                        <FieldLabel label="Fee Recipient" />
-                        <input
-                          type="text"
-                          readOnly
-                          value={creatorWallet}
-                          className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <FieldLabel label="Token Buyback & Burn" optional />
-                        <p className="text-xs text-muted-foreground mb-2">
-                          % of your LP fee revenue auto-routed to a buyback
-                          wallet that swaps fees into{" "}
-                          <strong>your token</strong> and burns them. Leave
-                          empty (0) to disable.
-                        </p>
-                        <div className="relative">
-                          <input
-                            type="number"
-                            inputMode="numeric"
-                            min={0}
-                            max={X402_SPLIT.userPercent}
-                            placeholder="0"
-                            value={buybackPercent === 0 ? "" : String(buybackPercent)}
-                            onChange={(e) => {
-                              const raw = e.target.value.trim();
-                              if (raw === "") {
-                                setBuybackPercent(0);
-                                return;
-                              }
-                              const v = parseInt(raw, 10);
-                              if (Number.isNaN(v)) return;
-                              setBuybackPercent(
-                                Math.max(0, Math.min(X402_SPLIT.userPercent, v)),
-                              );
-                            }}
-                            className="w-full px-4 py-3 pr-10 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
-                          />
-                          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground pointer-events-none">
-                            %
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <FieldLabel label="Liquidity Fee Distribution" />
-                        <p className="text-xs text-muted-foreground mb-2">
-                          Trading fees are distributed to LP position holders
-                          based on the shares below.
-                        </p>
-                        {/* x402 revenue split — dynamic, display only. The
-                            on-chain split (0xSplits, deployed by earnkit) is the
-                            source of truth. */}
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-muted-foreground">
-                              Creator (you)
-                            </span>
-                            <span className="text-sm font-bold text-foreground">
-                              {X402_SPLIT.userPercent - buybackPercent}%
-                            </span>
-                          </div>
-                          {buybackPercent > 0 && (
-                            <div className="flex items-center justify-between p-3 bg-primary/10 border border-primary/40 rounded-2xl">
-                              <span className="text-xs text-foreground font-medium">
-                                {tokenSymbol
-                                  ? `${tokenSymbol.toUpperCase()} Buyback & Burn`
-                                  : "Token Buyback & Burn"}
-                              </span>
-                              <span className="text-sm font-bold text-primary">
-                                {buybackPercent}%
-                              </span>
-                            </div>
-                          )}
-                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-foreground font-medium">
-                              MINI Buyback
-                            </span>
-                            <span className="text-sm font-bold text-primary">
-                              {X402_SPLIT.miniBuybackPercent}%
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-muted-foreground">
-                              Platform Fee
-                            </span>
-                            <span className="text-sm font-bold text-foreground">
-                              {X402_SPLIT.platformFeePercent}%
-                            </span>
-                          </div>
-                        </div>
-                        <p className="text-xs text-amber-500/90 font-medium mt-2">
-                          ⚠ Fee splits are baked into the on-chain fee locker
-                          at deployment and{" "}
-                          <strong>cannot be changed once your token is live</strong>.
-                        </p>
-                      </div>
-
-                      {/* <div className="space-y-1.5">
-                        <FieldLabel label="App Revenue" />
-                        <p className="text-xs text-muted-foreground mb-2">
-                          Revenue splits for tokens launched within your
-                          launchpad.
-                        </p>
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-muted-foreground">
-                              Token Creator
-                            </span>
-                            <span className="text-sm font-bold text-foreground">
-                              50%
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-muted-foreground">
-                              Launchpad Owner (you)
-                            </span>
-                            <span className="text-sm font-bold text-foreground">
-                              45%
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-muted-foreground">
-                              Doppler Protocol
-                            </span>
-                            <span className="text-sm font-bold text-foreground">
-                              5%
-                            </span>
-                          </div>
-                        </div>
-                        <p className="text-xs text-muted-foreground/50 mt-1">
-                          These splits apply to all tokens launched within your
-                          launchpad.
-                        </p>
-                      </div> */}
-                    </>
-                  ) : (
-                    <div className="space-y-4">
-                      {/* Revenue wallet — the connected wallet that receives the
-                          agent's earnings. Read-only (it's the signed-in wallet). */}
-                      <div className="space-y-1.5">
-                        <FieldLabel label="Revenue wallet" />
-                        <input
-                          type="text"
-                          readOnly
-                          value={creatorWallet}
-                          className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed"
-                        />
-                        <p className="text-xs text-muted-foreground/50 mt-1">
-                          This connected wallet will receive your agent&apos;s
-                          revenue.
-                        </p>
-                      </div>
-
-                      {/* Buyback — opt-in via a toggle. Only applies when
-                          launching a fresh coin. When on, a share of revenue
-                          buys back & burns the token. */}
-                      {importTarget === "new" && (
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between gap-4 p-4 bg-secondary/40 border border-border rounded-2xl">
-                            <div>
-                              <p className="text-sm font-semibold text-foreground">
-                                Token buyback &amp; burn
-                              </p>
-                              <p className="text-xs text-muted-foreground mt-0.5">
-                                Use a share of revenue to buy back and burn your
-                                token automatically.
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={buybackEnabled}
-                              onClick={() => {
-                                const next = !buybackEnabled;
-                                setBuybackEnabled(next);
-                                // Default 0 — turning on just reveals the input;
-                                // turning off resets the buyback to 0.
-                                if (!next) setBuybackPercent(0);
-                              }}
-                              className={`relative shrink-0 inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                                buybackEnabled ? "bg-primary" : "bg-border"
-                              }`}
-                            >
-                              <span
-                                className={`inline-block h-5 w-5 transform rounded-full bg-background transition-transform ${
-                                  buybackEnabled
-                                    ? "translate-x-5"
-                                    : "translate-x-0.5"
-                                }`}
-                              />
-                            </button>
-                          </div>
-
-                          {buybackEnabled && (
-                            <div className="space-y-1.5">
-                              <FieldLabel label="Buyback %" optional />
-                              <p className="text-xs text-muted-foreground mb-2">
-                                % of revenue routed to a buyback wallet that
-                                swaps fees into <strong>your token</strong> and
-                                burns them. Comes out of your{" "}
-                                {X402_SPLIT.userPercent}% share.
-                              </p>
-                              <div className="relative">
-                                <input
-                                  type="number"
-                                  inputMode="numeric"
-                                  min={0}
-                                  max={X402_SPLIT.userPercent}
-                                  placeholder="0"
-                                  value={
-                                    buybackPercent === 0
-                                      ? ""
-                                      : String(buybackPercent)
-                                  }
-                                  onChange={(e) => {
-                                    const raw = e.target.value.trim();
-                                    if (raw === "") {
-                                      setBuybackPercent(0);
-                                      return;
-                                    }
-                                    const v = parseInt(raw, 10);
-                                    if (Number.isNaN(v)) return;
-                                    setBuybackPercent(
-                                      Math.max(
-                                        0,
-                                        Math.min(X402_SPLIT.userPercent, v),
-                                      ),
-                                    );
-                                  }}
-                                  className="w-full px-4 py-3 pr-10 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
-                                />
-                                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground pointer-events-none">
-                                  %
-                                </span>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* x402 revenue split — always shown, regardless of
-                              the toggle. Dynamic: the buyback is carved out of
-                              the user's cut so the rows always sum to 100.
-                              Display only; the on-chain split (0xSplits, deployed
-                              by earnkit) is the source of truth. */}
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
-                              <span className="text-xs text-muted-foreground">
-                                Creator (you)
-                              </span>
-                              <span className="text-sm font-bold text-foreground">
-                                {X402_SPLIT.userPercent - buybackPercent}%
-                              </span>
-                            </div>
-                            {buybackPercent > 0 && (
-                              <div className="flex items-center justify-between p-2.5 bg-primary/10 border border-primary/40 rounded-xl">
-                                <span className="text-xs text-foreground font-medium">
-                                  {tokenSymbol
-                                    ? `${tokenSymbol.toUpperCase()} Buyback & Burn`
-                                    : "Token Buyback & Burn"}
-                                </span>
-                                <span className="text-sm font-bold text-primary">
-                                  {buybackPercent}%
-                                </span>
-                              </div>
-                            )}
-                            <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
-                              <span className="text-xs text-muted-foreground">
-                                MINI Buyback
-                              </span>
-                              <span className="text-sm font-bold text-foreground">
-                                {X402_SPLIT.miniBuybackPercent}%
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between p-2.5 bg-secondary/40 border border-border rounded-xl">
-                              <span className="text-xs text-muted-foreground">
-                                Platform Fee
-                              </span>
-                              <span className="text-sm font-bold text-foreground">
-                                {X402_SPLIT.platformFeePercent}%
-                              </span>
-                            </div>
-                          </div>
-                          <p className="text-xs text-amber-500/90 font-medium mt-2">
-                            ⚠ Fee splits are baked into the on-chain fee locker at
-                            deployment and{" "}
-                            <strong>
-                              cannot be changed once your token is live
-                            </strong>
-                            .
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {activeSection === "capabilities" && (
-                <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                  <div className="mb-8">
-                    <h2 className="text-3xl font-bold mb-2 text-foreground">
-                      What your agent can do
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Choose your agent&apos;s skills. More are coming soon.
-                    </p>
-                  </div>
-
-                  {/* Build apps — the default skill */}
-                  <div className="p-5 rounded-2xl border border-primary/40 bg-primary/5">
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <h3 className="font-bold text-foreground">Build apps</h3>
-                        <p className="text-sm text-muted-foreground mt-1">
-                          Your agent designs and ships apps with x402 payments
-                          built in, so it can earn onchain.
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-[10px] font-bold uppercase tracking-widest text-primary bg-background border border-primary/30 rounded-full px-2.5 py-1">
-                        Default
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Skill hand-off — create an API key (same endpoint as the
-                      navbar Skill dialog) and copy a ready-to-paste prompt the
-                      agent can run to install the skill and start building. */}
-                  <div className="p-5 rounded-2xl border border-border bg-secondary/40 space-y-5">
-                    <div>
-                      <h3 className="font-bold text-foreground text-sm">
-                        Add the tokens.fun Skill
-                      </h3>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        Create a key, then send the prompt to your agent — it
-                        installs the skill and starts building.
-                      </p>
-                    </div>
-
-                    {/* Step 1 — Skill repo */}
-                    <div className="space-y-2">
-                      <span className="text-[11px] font-bold uppercase tracking-widest text-subtle-foreground">
-                        Step 1 — Skill
-                      </span>
-                      <div className="flex items-center gap-2 p-3 bg-background border border-border rounded-xl">
-                        <code className="text-xs text-subtle-foreground truncate flex-1">
-                          github.com/minidevai/minidev-skills
-                        </code>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            copyToClipboard(
-                              "https://github.com/minidevai/minidev-skills",
-                              "skill",
-                            )
-                          }
-                          className="shrink-0 text-xs font-semibold text-primary hover:underline"
-                        >
-                          {copiedField === "skill" ? "Copied ✓" : "Copy"}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Step 2 — API key */}
-                    <div className="space-y-2">
-                      <span className="text-[11px] font-bold uppercase tracking-widest text-subtle-foreground">
-                        Step 2 — API key
-                      </span>
-                      {agentApiKey ? (
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-2 p-3 bg-background border border-primary/40 rounded-xl">
-                            <code className="text-xs font-mono text-foreground truncate flex-1">
-                              {agentApiKey}
-                            </code>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                copyToClipboard(agentApiKey, "key")
-                              }
-                              className="shrink-0 text-xs font-semibold text-primary hover:underline"
-                            >
-                              {copiedField === "key" ? "Copied ✓" : "Copy"}
-                            </button>
-                          </div>
-                          <p className="text-[11px] text-amber-500/90 font-medium">
-                            Copy it now — it won&apos;t be shown again.
-                          </p>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={createAgentApiKey}
-                          disabled={agentApiKeyCreating}
-                          className="w-full py-3 bg-primary text-primary-foreground rounded-full font-medium hover:bg-primary-hover transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-                        >
-                          {agentApiKeyCreating
-                            ? "Creating…"
-                            : "Create API key"}
-                        </button>
-                      )}
-                      {agentApiKeyError && (
-                        <p className="text-xs text-red-500">{agentApiKeyError}</p>
-                      )}
-                    </div>
-
-                    {/* Step 3 — Prompt for the agent */}
-                    <div className="space-y-2">
-                      <span className="text-[11px] font-bold uppercase tracking-widest text-subtle-foreground">
-                        Step 3 — Send this to your agent
-                      </span>
-                      <div className="p-3 bg-background border border-border rounded-xl">
-                        <p className="text-xs text-muted-foreground whitespace-pre-wrap break-words">
-                          {agentSkillPrompt}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          copyToClipboard(agentSkillPrompt, "prompt")
-                        }
-                        disabled={!agentApiKey}
-                        className="text-xs font-semibold text-primary hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed"
-                      >
-                        {copiedField === "prompt"
-                          ? "Copied ✓"
-                          : agentApiKey
-                            ? "Copy prompt"
-                            : "Create a key first"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-muted-foreground/60">
-                    More skills are coming soon.
-                  </p>
-                </div>
-              )}
-
               {activeSection === "token" &&
                 appType === "Import my app" &&
                 (importTarget === "existing" ||
@@ -3258,7 +2800,38 @@ export default function CreateSection({
                         </div>
                       )}
 
-                      {/* Initial Buy hidden — Doppler has no atomic DevBuy, creators buy via swap modal */}
+                      {/* Initial (dev) buy — Clanker supports an atomic buy in the
+                          deploy tx. Off by default; the creator opts in. */}
+                      <SectionHeader
+                        title="Initial Buy (optional)"
+                        isOpen={showInitialBuy}
+                        onToggle={() => setShowInitialBuy(!showInitialBuy)}
+                      />
+                      {showInitialBuy && (
+                        <div className="space-y-2 pt-1 animate-in fade-in slide-in-from-top-2">
+                          <label className="text-xs text-muted-foreground">
+                            Amount of ETH to buy at launch
+                          </label>
+                          <div className="relative">
+                            <input
+                              type="number"
+                              min={0}
+                              step="0.001"
+                              value={devBuyAmount}
+                              onChange={(e) => setDevBuyAmount(e.target.value)}
+                              className="w-full px-4 py-3 pr-14 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
+                            />
+                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground pointer-events-none">
+                              ETH
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground/50">
+                            You buy your own token in the same transaction it
+                            deploys, before anyone else can trade. Leave off (or 0)
+                            to skip.
+                          </p>
+                        </div>
+                      )}
 
                       <SectionHeader
                         title="Token Vesting (optional)"
@@ -3270,12 +2843,12 @@ export default function CreateSection({
                           <div className="grid grid-cols-3 gap-3">
                             <div className="space-y-1">
                               <label className="text-xs text-muted-foreground">
-                                % of Supply
+                                % of Supply (max 30)
                               </label>
                               <input
                                 type="number"
                                 min={1}
-                                max={100}
+                                max={30}
                                 placeholder="e.g., 20"
                                 value={vaultPercentage || ""}
                                 onChange={(e) => {
@@ -3286,14 +2859,19 @@ export default function CreateSection({
                                 }}
                                 className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground"
                               />
+                              {enableVault && vaultPercentage > 30 && (
+                                <p className="text-[11px] text-red-500">
+                                  Max 30% of supply can be vaulted.
+                                </p>
+                              )}
                             </div>
                             <div className="space-y-1">
                               <label className="text-xs text-muted-foreground">
-                                Cliff (days)
+                                Cliff (days, min 7)
                               </label>
                               <input
                                 type="number"
-                                min={1}
+                                min={7}
                                 max={3650}
                                 placeholder="e.g., 30"
                                 value={vaultLockupDays || ""}
@@ -3305,6 +2883,11 @@ export default function CreateSection({
                                 }}
                                 className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground"
                               />
+                              {enableVault && vaultLockupDays > 0 && vaultLockupDays < 7 && (
+                                <p className="text-[11px] text-red-500">
+                                  Clanker requires a cliff of at least 7 days.
+                                </p>
+                              )}
                             </div>
                             <div className="space-y-1">
                               <label className="text-xs text-muted-foreground">
@@ -3345,29 +2928,26 @@ export default function CreateSection({
                           <div className="space-y-2">
                             <div className="flex items-center justify-between">
                               <label className="text-xs font-medium text-foreground">
-                                Recipients
+                                Recipient
                               </label>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (vestingRecipients.length === 0) {
+                              {/* Clanker's vault is single-recipient, so we cap at
+                                  one. Defaults to the creator wallet. */}
+                              {vestingRecipients.length === 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
                                     setVestingRecipients([
                                       {
                                         address: creatorWallet,
                                         percentage: vaultPercentage || 0,
                                       },
-                                    ]);
-                                  } else {
-                                    setVestingRecipients([
-                                      ...vestingRecipients,
-                                      { address: "", percentage: 0 },
-                                    ]);
+                                    ])
                                   }
-                                }}
-                                className="text-xs text-primary hover:underline"
-                              >
-                                + Add recipient
-                              </button>
+                                  className="text-xs text-primary hover:underline"
+                                >
+                                  Set recipient
+                                </button>
+                              )}
                             </div>
 
                             {vestingRecipients.length === 0 && (
@@ -3485,6 +3065,75 @@ export default function CreateSection({
                             Wallet that receives your share of trading fees
                             (paid in WETH).
                           </p>
+
+                          {/* Clanker trading-fee split (WETH). Dynamic 1–3% LP
+                              fee; Clanker keeps a fixed 20% off the top, the rest
+                              splits as below. Referral draws 5% from platform. */}
+                          <div className="pt-3 space-y-2">
+                            <p className="text-xs text-muted-foreground">
+                              Trading fees (WETH) split — Clanker keeps a fixed 20%
+                              off the top; these shares are of the rest:
+                            </p>
+                            <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
+                              <span className="text-xs text-muted-foreground">Platform</span>
+                              <span className="text-sm font-bold text-foreground">
+                                {referrerWallet ? "45%" : "50%"}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
+                              <span className="text-xs text-muted-foreground">Creator (you)</span>
+                              <span className="text-sm font-bold text-foreground">40%</span>
+                            </div>
+                            <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
+                              <span className="text-xs text-foreground font-medium">MINI Buyback</span>
+                              <span className="text-sm font-bold text-primary">10%</span>
+                            </div>
+                            {referrerWallet && (
+                              <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
+                                <span className="text-xs text-muted-foreground">Referrer</span>
+                                <span className="text-sm font-bold text-foreground">5%</span>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Anti-sniper descending fee — fixed 80% → 5%, only the
+                              decay window (seconds) is editable (clamped [1,120]). */}
+                          <div className="pt-3 space-y-1.5">
+                            <FieldLabel label="Sniper tax" />
+                            <p className="text-xs text-muted-foreground -mt-1">
+                              Trades in the first seconds pay a steep fee that decays
+                              from 80% down to 5%, so bots can&apos;t snipe the launch.
+                            </p>
+                            <div className="space-y-2 pt-1">
+                              <div className="flex items-center justify-between">
+                                <span className="text-sm font-semibold text-foreground">
+                                  {sniperSeconds}s
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                  80% → 5% decay
+                                </span>
+                              </div>
+                              <input
+                                type="range"
+                                min={1}
+                                max={SNIPER_SECONDS_MAX}
+                                step={1}
+                                value={sniperSeconds}
+                                onChange={(e) => {
+                                  const v = parseInt(e.target.value, 10);
+                                  if (Number.isNaN(v)) return;
+                                  setSniperSeconds(
+                                    Math.max(1, Math.min(SNIPER_SECONDS_MAX, v)),
+                                  );
+                                }}
+                                className="w-full accent-primary cursor-pointer"
+                              />
+                              <div className="flex justify-between text-[10px] text-muted-foreground/60">
+                                <span>1s</span>
+                                <span>{SNIPER_SECONDS_MAX}s max</span>
+                              </div>
+                            </div>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -3514,14 +3163,8 @@ export default function CreateSection({
                         className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed mt-1.5"
                       />
                       <p className="text-xs text-muted-foreground/50 mt-1">
-                        You will receive{" "}
-                        {100 - buybackPercent - 5 - (referrerWallet ? 5 : 0)}%
-                        of LP fees from this token
-                        {buybackPercent > 0
-                          ? `, with ${buybackPercent}% auto-buying back & burning ${
-                              tokenSymbol ? tokenSymbol.toUpperCase() : "your token"
-                            }.`
-                          : "."}
+                        You will receive 40% of this token&apos;s LP trading fees
+                        (paid in WETH), per the split above.
                       </p>
                     </div>
 

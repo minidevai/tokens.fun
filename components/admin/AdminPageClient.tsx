@@ -11,6 +11,10 @@ import { ethers } from "ethers";
 import AdminCard from "@/components/admin/AdminCard";
 import BuybackStatusCard from "@/components/admin/BuybackStatusCard";
 import { useDopplerAdmin } from "@/hooks/useDopplerAdmin";
+import { useClankerAdmin } from "@/hooks/useClankerAdmin";
+import ClankerAdminPanel from "@/components/admin/ClankerAdminPanel";
+import ClankerRewardManager from "@/components/admin/ClankerRewardManager";
+import ClankerVaultCard from "@/components/admin/ClankerVaultCard";
 
 interface TokenData {
   name: string;
@@ -32,6 +36,7 @@ interface TokenData {
   txHash?: string;
   description?: string;
   rewardRecipients?: { recipient: string; admin: string; bps: number }[];
+  protocol?: string;
 }
 
 interface AdminPageClientProps {
@@ -104,7 +109,14 @@ export default function AdminPageClient({
     tokenData.poolHook,
     tokenData.locker,
     tokenData.feeType,
+    tokenData.protocol !== "clanker", // enabled=false for Clanker (uses ClankerAdminPanel)
   );
+
+  // Clanker tokens use the Clanker admin cards (claim fees, reward management,
+  // vault); the Doppler management cards don't apply. One shared hook feeds all
+  // Clanker cards so they read a single source of truth.
+  const isClanker = tokenData.protocol === "clanker";
+  const clanker = useClankerAdmin(tokenAddress, isClanker);
 
   // Local state for form inputs
   const [selectedRecipientIndices, setSelectedRecipientIndices] = useState<
@@ -342,7 +354,12 @@ export default function AdminPageClient({
             </div>
           </AdminCard>
 
-          {/* Card 3: Claim Rewards */}
+          {/* Card 3: Claim Rewards (Clanker tokens use the Clanker fee panel) */}
+          {isClanker ? (
+            <AdminCard fillSpace={true} className="!mb-0 relative">
+              <ClankerAdminPanel clanker={clanker} />
+            </AdminCard>
+          ) : (
           <AdminCard fillSpace={true} className="!mb-0 relative">
             <div className="flex-1 flex flex-col justify-center items-center gap-4">
               <h2 className="font-title font-bold text-2xl text-foreground">
@@ -577,11 +594,19 @@ export default function AdminPageClient({
               )}
             </div>
           </AdminCard>
+          )}
         </div>
 
         {/* --- COLUMN 2 --- */}
         <div className="flex flex-col w-full h-full">
-          {/* Card: Update Reward Recipient */}
+          {/* Clanker: reward-position management (update recipient/admin). */}
+          {isClanker && (
+            <AdminCard fillSpace={true} className="!mb-0">
+              <ClankerRewardManager clanker={clanker} />
+            </AdminCard>
+          )}
+          {/* Doppler-only management card; Clanker uses the panel in column 1. */}
+          {!isClanker && (
           <AdminCard title="Update reward recipient">
             <p className="text-sm text-muted-foreground mb-4">
               {isConnected
@@ -665,11 +690,20 @@ export default function AdminPageClient({
               </div>
             )}
           </AdminCard>
+          )}
         </div>
 
         {/* --- COLUMN 3 --- */}
         <div className="flex flex-col w-full h-full">
-          {/* Card: Claim Vaulted Tokens */}
+          {/* Clanker: vault (claim vaulted tokens). */}
+          {isClanker && (
+            <AdminCard className="!mb-6">
+              <ClankerVaultCard clanker={clanker} symbol={tokenSymbol || symbol} />
+            </AdminCard>
+          )}
+          {/* Cards: Claim Vaulted Tokens + per-token Buyback (Doppler only) */}
+          {!isClanker && (
+          <>
           <AdminCard title="Claim Vaulted Tokens">
             {!isConnected ? (
               <div className="text-center py-4">
@@ -768,49 +802,9 @@ export default function AdminPageClient({
             tokenAddress={tokenAddress}
             tokenSymbol={tokenSymbol || symbol}
           />
+          </>
+          )}
 
-          {/* Card: Bulk Distribute */}
-          <AdminCard title="Bulk Distribute" fillSpace={true} className="!mb-0">
-            <p className="text-sm text-muted-foreground mb-4">
-              Send {tokenSymbol || symbol} to multiple recipients at once via{" "}
-              <a
-                href="https://disperse.app"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary hover:underline"
-              >
-                Disperse.app
-              </a>
-            </p>
-
-            {isConnected ? (
-              <>
-                <div className="flex items-center bg-gray-100 p-4 rounded-xl text-sm font-body">
-                  <LuWallet className="mr-2" />
-                  Your Balance:{" "}
-                  <span className="ml-1 font-bold">
-                    {formatTokenAmount(tokenBalance, tokenDecimals)}{" "}
-                    {tokenSymbol || symbol}
-                  </span>
-                </div>
-
-                <a
-                  href={`https://disperse.app/?token=${tokenAddress}&network=base`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full bg-primary text-white font-medium py-3 rounded-full hover:bg-green-700 flex items-center justify-center gap-2 mt-2 transition-colors"
-                >
-                  <LuSend className="text-sm" /> Distribute Tokens
-                </a>
-              </>
-            ) : (
-              <div className="text-center py-4">
-                <p className="text-sm text-muted-foreground">
-                  Connect your wallet to see your balance and distribute tokens.
-                </p>
-              </div>
-            )}
-          </AdminCard>
         </div>
       </div>
     </div>

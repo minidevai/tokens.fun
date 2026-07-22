@@ -1,8 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ethers } from "ethers";
 import { ERC20_ABI } from "@/lib/contracts/dopplerContracts";
+import { db } from "@/db";
+import { deployedTokens } from "@/db/schema";
+import { sql } from "drizzle-orm";
 
 const BASE_RPC_URL = process.env.BASE_RPC_URL || "https://mainnet.base.org";
+
+// ClankerVault (Base v4.0.0) — holds per-token creator allocations for Clanker tokens.
+const CLANKER_VAULT_ADDRESS = "0x8E845EAd15737bF71904A30BdDD3aEE76d6ADF6C";
+const CLANKER_VAULT_ABI = [
+  {
+    name: "allocation",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "token", type: "address" }],
+    outputs: [
+      { name: "tokenAddress", type: "address" },
+      { name: "amountTotal", type: "uint256" },
+      { name: "amountClaimed", type: "uint256" },
+      { name: "lockupEndTime", type: "uint256" },
+      { name: "vestingEndTime", type: "uint256" },
+      { name: "admin", type: "address" },
+    ],
+  },
+  {
+    name: "amountAvailableToClaim",
+    type: "function",
+    stateMutability: "view",
+    inputs: [{ name: "token", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
+] as const;
 
 // DERC20 vesting ABI (Doppler's token-level vesting, replaces Clanker Vault)
 const DERC20_VESTING_ABI = [
@@ -49,6 +78,19 @@ export async function GET(request: NextRequest) {
         { error: "Valid tokenAddress is required" },
         { status: 400 }
       );
+    }
+
+    // Resolve the launch protocol. Clanker tokens use the ClankerVault contract,
+    // NOT Doppler's DERC20 token-level vesting — never read Doppler data for them.
+    const row = await db
+      .select({ protocol: deployedTokens.protocol })
+      .from(deployedTokens)
+      .where(sql`LOWER(${deployedTokens.tokenAddress}) = LOWER(${tokenAddress})`)
+      .limit(1);
+    const protocol = row[0]?.protocol ?? "doppler";
+
+    if (protocol === "clanker") {
+      return await getClankerVaultInfo(tokenAddress);
     }
 
     const provider = new ethers.providers.JsonRpcProvider(BASE_RPC_URL);
@@ -140,4 +182,62 @@ export async function GET(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+/**
+ * Clanker vault/vesting from the ClankerVault contract (never the Doppler DERC20
+ * path). Returns the same response shape as the Doppler branch so consumers are
+ * protocol-agnostic. hasVault=false when no allocation exists (the common,
+ * opt-in-off case).
+ */
+async function getClankerVaultInfo(tokenAddress: string) {
+  const provider = new ethers.providers.JsonRpcProvider(BASE_RPC_URL);
+  const vault = new ethers.Contract(CLANKER_VAULT_ADDRESS, CLANKER_VAULT_ABI, provider);
+  const token = new ethers.Contract(tokenAddress, ERC20_ABI, provider);
+
+  const [alloc, available, totalSupply, decimals] = await Promise.all([
+    vault.allocation(tokenAddress).catch(() => null),
+    vault.amountAvailableToClaim(tokenAddress).catch(() => ethers.BigNumber.from(0)),
+    token.totalSupply().catch(() => ethers.BigNumber.from(0)),
+    token.decimals().catch(() => 18),
+  ]);
+
+  const amountTotal = alloc ? BigInt(alloc.amountTotal.toString()) : BigInt(0);
+  if (!alloc || amountTotal === BigInt(0)) {
+    return NextResponse.json({ success: true, hasVault: false, protocol: "clanker", data: null });
+  }
+
+  const amountClaimed = BigInt(alloc.amountClaimed.toString());
+  const lockupEnd = Number(alloc.lockupEndTime.toString());
+  const vestingEnd = Number(alloc.vestingEndTime.toString());
+  const supply = BigInt(totalSupply.toString());
+  const availableToClaim = BigInt(available.toString());
+
+  const vaultedPercentage =
+    supply > BigInt(0) ? Number((amountTotal * BigInt(10000)) / supply) / 100 : 0;
+
+  const now = Math.floor(Date.now() / 1000);
+
+  return NextResponse.json({
+    success: true,
+    hasVault: true,
+    protocol: "clanker",
+    data: {
+      admin: alloc.admin as string,
+      totalAmount: amountTotal.toString(),
+      claimedAmount: amountClaimed.toString(),
+      remainingLocked: (amountTotal - amountClaimed).toString(),
+      availableToClaim: availableToClaim.toString(),
+      lockupEnd,
+      vestingEnd,
+      isLocked: now < lockupEnd,
+      isVesting: now >= lockupEnd && now < vestingEnd,
+      isFullyVested: now >= vestingEnd,
+      vaultedPercentage: vaultedPercentage.toFixed(2),
+      totalSupply: supply.toString(),
+      decimals,
+      deployerBalance: null,
+      deployerHoldingPercentage: null,
+    },
+  });
 }

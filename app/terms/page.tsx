@@ -315,7 +315,7 @@ export default function TermsPage() {
             <li className="flex items-start text-muted-foreground">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span className="font-semibold underline text-blue-700">
-                Doppler SDK
+                Clanker SDK
               </span>
             </li>
             <li className="flex items-start text-muted-foreground">
@@ -382,7 +382,7 @@ export default function TermsPage() {
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
               <span>
                 fees may be split between{" "}
-                <span className="text-foreground font-semibold">Doppler</span>,{" "}
+                <span className="text-foreground font-semibold">Clanker</span>,{" "}
                 <span className="text-foreground font-semibold">Minidev</span>,
                 and{" "}
                 <span className="text-foreground font-semibold">

@@ -1,7 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import { keccak256, encodeAbiParameters, getAddress } from "viem";
+
+/** Uniswap V4 PoolId = keccak256(abi.encode(currency0, currency1, fee, tickSpacing, hooks)). */
+function computePoolId(
+  currency0: string,
+  currency1: string,
+  fee: number,
+  tickSpacing: number,
+  hooks: string,
+): string {
+  return keccak256(
+    encodeAbiParameters(
+      [{ type: "address" }, { type: "address" }, { type: "uint24" }, { type: "int24" }, { type: "address" }],
+      [getAddress(currency0), getAddress(currency1), fee, tickSpacing, getAddress(hooks)],
+    ),
+  );
+}
 
 // CORS headers — allow external DEX aggregators and integrations to read pool info
 const CORS_HEADERS = {
@@ -52,23 +69,36 @@ export async function GET(request: NextRequest) {
       const pairedAddr = pairedToken.toLowerCase();
       const currency0 = tokenAddr < pairedAddr ? tokenAddr : pairedAddr;
       const currency1 = tokenAddr < pairedAddr ? pairedAddr : tokenAddr;
+      const tickSpacing = feeConfig?.tickSpacing ?? DEFAULT_TICK_SPACING;
+
+      // Clanker pools don't persist a poolId (fee claiming is token-keyed), so
+      // derive it deterministically from the pool key when it's missing.
+      let poolId = token.poolId || null;
+      if (!poolId && token.poolHook) {
+        try {
+          poolId = computePoolId(currency0, currency1, fee, tickSpacing, token.poolHook);
+        } catch {
+          poolId = null;
+        }
+      }
 
       return NextResponse.json({
-        poolAddress: token.poolId || null,
+        poolAddress: poolId,
         contractAddress: token.tokenAddress,
         name: token.name,
         symbol: token.symbol,
         pair: "WETH",
-        chainId: 8453,
+        chainId: token.chainId ?? 8453,
+        protocol: token.protocol ?? "doppler",
         // Full Uniswap V4 pool key — all fields needed to reconstruct the pool ID
         poolKey: {
           currency0,
           currency1,
           fee,
-          tickSpacing: feeConfig?.tickSpacing ?? DEFAULT_TICK_SPACING,
+          tickSpacing,
           hooks: token.poolHook || null,
         },
-        poolId: token.poolId || null,
+        poolId,
         // Legacy fields preserved for backward compatibility
         tokenAdmin: token.tokenAdmin,
         poolHook: token.poolHook,

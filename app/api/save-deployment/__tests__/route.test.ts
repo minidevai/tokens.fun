@@ -7,6 +7,11 @@ vi.mock("@/lib/auth/verifyPrivyToken", () => ({
 }));
 
 // Mock on-chain verification
+const mockVerifyClankerRecipients = vi.fn();
+vi.mock("@/lib/server/verifyClankerRecipients", () => ({
+  verifyClankerRecipients: (...args: any[]) => mockVerifyClankerRecipients(...args),
+}));
+
 const mockVerifyOnChain = vi.fn();
 vi.mock("@/lib/auth/verifyOnChain", () => ({
   verifyDeploymentOnChain: (...args: any[]) => mockVerifyOnChain(...args),
@@ -100,6 +105,12 @@ describe("POST /api/save-deployment", () => {
     vi.clearAllMocks();
     mockDbSelect.mockResolvedValue([]);
     mockVerifyOnChain.mockResolvedValue(validOnChainData);
+    // Default: Clanker on-chain recipient check passes.
+    mockVerifyClankerRecipients.mockResolvedValue({
+      verified: true,
+      protocol: "clanker",
+      poolHook: "0xd60D6B218116cFd801E28F78d011a203D2b068Cc",
+    });
   });
 
   it("rejects requests without auth header — 401", async () => {
@@ -210,41 +221,46 @@ describe("POST /api/save-deployment", () => {
     expect(res.status).not.toBe(403);
   });
 
-  it("rejects when on-chain verification fails — 403", async () => {
+  // Clanker path: the on-chain reward-split re-derivation (verifyClankerRecipients)
+  // rejects a client-signed launch that stripped the platform fee cut.
+  it("rejects a Clanker launch whose on-chain platform slot was stripped — 403", async () => {
     mockVerifyPrivyToken.mockResolvedValue({
       privyUserId: "did:privy:user9",
       walletAddress: "0x" + "c".repeat(40),
       linkedTwitter: { username: "legit", subject: "111" },
     });
-    mockVerifyOnChain.mockResolvedValue({ error: "Transaction sender does not match" });
+    // A successful read that shows the platform slot missing (a real bypass).
+    mockVerifyClankerRecipients.mockResolvedValue({
+      verified: false,
+      reason: "platform wallet has 0bps on-chain (expected >= 4500)",
+    });
     mockDbSelect.mockResolvedValue([{ id: "did:privy:user9" }]);
 
     const { POST } = await import("../route");
-    const res = await POST(makeRequest(validBody, "Bearer valid") as any);
+    const res = await POST(makeRequest({ ...validBody, protocol: "clanker" }, "Bearer valid") as any);
     expect(res.status).toBe(403);
     const data = await res.json();
-    expect(data.error).toContain("On-chain verification failed");
+    expect(data.error).toContain("platform fee");
   });
 
-  it("rejects when on-chain reward recipients missing platform wallet — 403", async () => {
+  it("fails OPEN on a Clanker verify RPC error — does NOT block the launch", async () => {
     mockVerifyPrivyToken.mockResolvedValue({
       privyUserId: "did:privy:user10",
       walletAddress: "0x" + "c".repeat(40),
       linkedTwitter: { username: "legit", subject: "111" },
     });
-    mockVerifyOnChain.mockResolvedValue({
-      ...validOnChainData,
-      rewardRecipients: [("0x" + "c".repeat(40)).toLowerCase()],
-      rewardBps: [10000],
+    mockVerifyClankerRecipients.mockResolvedValue({
+      verified: false,
+      reason: "on-chain read failed: timeout",
+      rpcError: true,
     });
     mockDbSelect.mockResolvedValue([{ id: "did:privy:user10" }]);
 
     const { POST } = await import("../route");
-    const res = await POST(makeRequest(validBody, "Bearer valid") as any);
-    expect(res.status).toBe(403);
-    const data = await res.json();
-    expect(data.error).toContain("platform wallet");
+    const res = await POST(makeRequest({ ...validBody, protocol: "clanker" }, "Bearer valid") as any);
+    expect(res.status).not.toBe(403); // fail-open: RPC error must not block
   });
 
-  // Old body-based reward validation tests removed — now verified on-chain
+  // Old body-based reward validation tests removed — Clanker path is verified
+  // on-chain via verifyClankerRecipients; Doppler is legacy (no new deploys).
 });

@@ -115,6 +115,7 @@ export default async function AdminPage({ params }: Props) {
     feeType: token.feeType || undefined,
     txHash: token.txHash || undefined,
     rewardRecipients: token.rewardRecipients || undefined,
+    protocol: token.protocol || undefined,
     creatorHandle,
     farcasterUsername: token.creatorFarcasterUsername,
     twitterHandle: token.creatorTwitterHandle,
@@ -191,7 +192,8 @@ export default async function AdminPage({ params }: Props) {
           <AdminPageClient tokenAddress={id} tokenData={tokenData} />
         )}
 
-        <ManageAppsSection tokenAddress={id} />
+        {/* "Apps on this coin" section hidden per product decision. */}
+        {/* <ManageAppsSection tokenAddress={id} /> */}
       </AdminAccessGate>
 
       <footer className="mt-5">

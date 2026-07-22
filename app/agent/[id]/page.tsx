@@ -424,6 +424,7 @@ export default async function AgentPage({ params }: Props) {
     poolHook: token.poolHook,
     locker: token.locker,
     feeType: token.feeType,
+    protocol: token.protocol,
     socialLinks: token.socialMediaUrls?.map((item) => ({
       name: item.platform,
       link: item.url,
