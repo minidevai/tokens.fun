@@ -2866,7 +2866,7 @@ export default function CreateSection({
                               )}
                             </div>
                             <div className="space-y-1">
-                              <label className="text-xs text-muted-foreground">
+                              <label className={`text-xs text-muted-foreground ${!vaultPercentage ? "opacity-50" : ""}`}>
                                 Cliff (days, min 7)
                               </label>
                               <input
@@ -2875,22 +2875,30 @@ export default function CreateSection({
                                 max={3650}
                                 placeholder="e.g., 30"
                                 value={vaultLockupDays || ""}
+                                disabled={!vaultPercentage}
                                 onChange={(e) => {
                                   setVaultLockupDays(
                                     parseInt(e.target.value) || 0,
                                   );
                                   setEnableVault(true);
                                 }}
-                                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground"
+                                onBlur={() => {
+                                  // Clanker minimum cliff is 7 days — snap a
+                                  // too-low value up when the field is left.
+                                  if (vaultPercentage > 0 && vaultLockupDays > 0 && vaultLockupDays < 7) {
+                                    setVaultLockupDays(7);
+                                  }
+                                }}
+                                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground disabled:opacity-50 disabled:cursor-not-allowed"
                               />
-                              {enableVault && vaultLockupDays > 0 && vaultLockupDays < 7 && (
+                              {enableVault && vaultPercentage > 0 && vaultLockupDays > 0 && vaultLockupDays < 7 && (
                                 <p className="text-[11px] text-red-500">
                                   Clanker requires a cliff of at least 7 days.
                                 </p>
                               )}
                             </div>
                             <div className="space-y-1">
-                              <label className="text-xs text-muted-foreground">
+                              <label className={`text-xs text-muted-foreground ${!vaultPercentage ? "opacity-50" : ""}`}>
                                 Vesting (days)
                               </label>
                               <input
@@ -2899,13 +2907,14 @@ export default function CreateSection({
                                 max={3650}
                                 placeholder="0"
                                 value={vaultVestingDays || ""}
+                                disabled={!vaultPercentage}
                                 onChange={(e) => {
                                   setVaultVestingDays(
                                     parseInt(e.target.value) || 0,
                                   );
                                   setEnableVault(true);
                                 }}
-                                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground"
+                                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground disabled:opacity-50 disabled:cursor-not-allowed"
                               />
                             </div>
                           </div>
