@@ -1,47 +1,24 @@
 /**
- * Clanker LP-fee revenue → the shared revenue ledger + per-token USD column,
- * so the dashboard's platform revenue includes Clanker tokens alongside Doppler.
+ * Clanker LP-fee revenue → the shared revenue ledger + per-token USD column, so
+ * the dashboard's platform revenue includes Clanker tokens alongside Doppler.
  *
- * Clanker fees are all WETH (token:"Paired"). Lifetime revenue per token =
- *   already-claimed WETH (accumulated in `lifetimeFeesWeth` by the fee-claim cron)
- *   + currently-claimable WETH (FeeLocker.availableFees across the recipients)
- * valued at the live ETH price. The FeeLocker exposes no cumulative getter, hence
- * the claimed-side accumulator.
+ * Revenue is REALIZED per token by the harvest cron (`collect-clanker-fees`),
+ * which reads each `collectRewards` tx's actual WETH and accumulates it into
+ * `lifetimeFeesWeth`. This reader just values that per-token WETH in USD — it does
+ * NOT read the FeeLocker balance, because that balance is aggregated per recipient
+ * across all pools (summing it per token would double-count the shared platform +
+ * MINI wallets, the P1 the review caught). Per-token realized WETH is unique to
+ * each token, so per-token rows sum to the correct platform total with no overlap.
  *
- * Mirrors lib/doppler-fee-revenue.ts's write shape: it sets
- * `dopplerCollectedRevenueUsd` (the generic per-token realized-revenue column)
- * and upserts the append-only token_revenue_ledger.
+ * Mirrors lib/doppler-fee-revenue.ts's write shape: `dopplerCollectedRevenueUsd`
+ * (the generic per-token realized-revenue column) + the append-only ledger.
  */
-import { createPublicClient, http, formatEther, getAddress, type Address } from "viem";
-import { base } from "viem/chains";
+import { formatEther } from "viem";
 import { eq, and } from "drizzle-orm";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { getEthPriceUsdForRefresh } from "@/lib/doppler-fee-revenue";
 import { ensureRevenueLedger, upsertRevenueLedger, type LedgerEntry } from "@/lib/revenue-ledger";
-import { CLANKER_BASE } from "@/lib/launch/clankerFees";
-
-const availableFeesAbi = [
-  {
-    type: "function",
-    name: "availableFees",
-    stateMutability: "view",
-    inputs: [
-      { name: "feeOwner", type: "address" },
-      { name: "token", type: "address" },
-    ],
-    outputs: [{ type: "uint256" }],
-  },
-] as const;
-
-function rpcUrl(): string {
-  return (
-    process.env.BASE_RPC_URL ||
-    (process.env.ALCHEMY_API_KEY
-      ? `https://base-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`
-      : "https://base.publicnode.com")
-  );
-}
 
 export async function refreshClankerFeeRevenue() {
   const tokens = await db
@@ -49,7 +26,6 @@ export async function refreshClankerFeeRevenue() {
       id: deployedTokens.id,
       tokenAddress: deployedTokens.tokenAddress,
       name: deployedTokens.name,
-      rewardRecipients: deployedTokens.rewardRecipients,
       lifetimeFeesWeth: deployedTokens.lifetimeFeesWeth,
     })
     .from(deployedTokens)
@@ -64,32 +40,15 @@ export async function refreshClankerFeeRevenue() {
     return { mode: "clanker-skipped", reason: "no ETH price", totalTokens: tokens.length };
   }
 
-  const client = createPublicClient({ chain: base, transport: http(rpcUrl(), { timeout: 20_000 }) });
   const fetchedAt = new Date();
   const ledgerEntries: LedgerEntry[] = [];
   let updated = 0;
 
   for (const token of tokens) {
     try {
-      const recipients = (token.rewardRecipients ?? []) as { recipient: string }[];
-      const distinct = Array.from(
-        new Set(recipients.map((r) => r.recipient?.toLowerCase()).filter(Boolean) as string[]),
-      );
-
-      let claimableWei = BigInt(0);
-      for (const recipient of distinct) {
-        const amt = (await client.readContract({
-          address: CLANKER_BASE.feeLocker,
-          abi: availableFeesAbi,
-          functionName: "availableFees",
-          args: [getAddress(recipient), CLANKER_BASE.weth],
-        })) as bigint;
-        claimableWei += amt;
-      }
-
-      const claimedWei = BigInt(token.lifetimeFeesWeth || "0");
-      const totalWei = claimedWei + claimableWei;
-      const revenueUsd = Number(formatEther(totalWei)) * ethPriceUsd;
+      // Realized WETH accumulated by the harvest cron. Integer wei string.
+      const realizedWethWei = BigInt(token.lifetimeFeesWeth || "0");
+      const revenueUsd = Number(formatEther(realizedWethWei)) * ethPriceUsd;
 
       await db
         .update(deployedTokens)

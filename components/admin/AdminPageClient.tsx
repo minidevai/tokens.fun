@@ -351,10 +351,7 @@ export default function AdminPageClient({
           {/* Card 3: Claim Rewards (Clanker tokens use the Clanker fee panel) */}
           {isClanker ? (
             <AdminCard fillSpace={true} className="!mb-0 relative">
-              <ClankerAdminPanel
-                tokenAddress={tokenAddress}
-                rewardRecipients={tokenData.rewardRecipients}
-              />
+              <ClankerAdminPanel />
             </AdminCard>
           ) : (
           <AdminCard fillSpace={true} className="!mb-0 relative">
