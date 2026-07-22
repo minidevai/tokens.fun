@@ -397,7 +397,7 @@ export async function getGrossPendingPoolFees({
 // spot fallback. Returning 0 here silently zeros the WETH side of EVERY token's
 // fee revenue (usually the larger side), so a fallback is essential and callers
 // must skip the write when this is 0.
-async function getEthPriceUsdForRefresh(): Promise<number> {
+export async function getEthPriceUsdForRefresh(): Promise<number> {
   try {
     const res = await fetch(
       "https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd",

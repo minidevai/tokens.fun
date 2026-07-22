@@ -4,7 +4,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import {
   availableClankerRewards,
   claimClankerRewards,
@@ -104,6 +104,7 @@ export async function GET(request: NextRequest) {
 
       const recipients = (t.rewardRecipients ?? []) as { recipient: string }[];
       const seen = new Set<string>();
+      let claimedWeiThisToken = BigInt(0);
       for (const r of recipients) {
         const rl = r.recipient?.toLowerCase();
         if (!rl || seen.has(rl)) continue;
@@ -122,12 +123,28 @@ export async function GET(request: NextRequest) {
           const txHash = await claimClankerRewards(clients, token, recipient);
           await publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
           claimed++;
+          claimedWeiThisToken += available;
           console.log(`[collect-clanker-fees] Claimed ${available} wei WETH for ${recipient} on ${token}`);
         } catch (err) {
           failed++;
           const msg = err instanceof Error ? err.message : String(err);
           // "NoFeesToClaim" and similar are expected races — record briefly.
           errors.push(`${token}/${recipient}: ${msg.slice(0, 100)}`);
+        }
+      }
+
+      // Accumulate realized WETH revenue (cumulative claimed) for the dashboard.
+      // The reader adds current-claimable on top; upsert semantics need the total.
+      if (claimedWeiThisToken > BigInt(0)) {
+        try {
+          await db
+            .update(deployedTokens)
+            .set({
+              lifetimeFeesWeth: sql`(COALESCE(${deployedTokens.lifetimeFeesWeth}, '0')::numeric + ${claimedWeiThisToken.toString()})::text`,
+            })
+            .where(eq(deployedTokens.tokenAddress, t.tokenAddress));
+        } catch (err) {
+          errors.push(`accumulate ${token}: ${(err instanceof Error ? err.message : String(err)).slice(0, 60)}`);
         }
       }
     }
