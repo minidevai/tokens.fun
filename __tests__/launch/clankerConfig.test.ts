@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { FEE_CONFIGS } from "clanker-sdk";
+import { FEE_CONFIGS, POOL_POSITIONS } from "clanker-sdk";
 import { buildClankerConfig } from "@/lib/launch/clankerConfig";
 import { buildClankerRewardRecipients } from "@/lib/launch/clankerRewards";
 
@@ -25,6 +25,14 @@ describe("buildClankerConfig", () => {
     // Dynamic3 == MINI on-chain: base 1% (100*100=10000), max 3% (300*100=30000)
     expect((c.fees as { baseFee: number }).baseFee).toBe(100);
     expect((c.fees as { maxFee: number }).maxFee).toBe(300);
+  });
+
+  it("uses MINI's concentrated liquidity distribution (Project), not thin uniform (Standard)", () => {
+    const c = buildClankerConfig(baseInput());
+    // Project = 5 concentrated positions (matches MINI on-chain); Standard = 1 uniform position.
+    expect(c.pool?.positions).toEqual(POOL_POSITIONS.Project);
+    expect(c.pool?.positions).toHaveLength(5);
+    expect(c.pool?.positions).not.toEqual(POOL_POSITIONS.Standard);
   });
 
   it("applies the aggressive anti-sniper fee by default (80% → 3% over 45s)", () => {

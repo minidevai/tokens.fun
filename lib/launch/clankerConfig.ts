@@ -14,6 +14,16 @@
  * (clankerDeploy.ts) feeds its output straight to `Clanker.deploy`.
  */
 import { FEE_CONFIGS, POOL_POSITIONS, type ClankerTokenV4 } from "clanker-sdk";
+
+/**
+ * Liquidity distribution. MINI's verified on-chain positions are a field-for-field
+ * match to POOL_POSITIONS.Project — five positions with the bulk of liquidity
+ * concentrated near the launch price, thinning out further away. This is what
+ * gives a launch real depth. POOL_POSITIONS.Standard (a single uniform position
+ * spread thin across the whole range) leaves shallow depth near launch and lets a
+ * small buy punch through and spike the price — the failure mode we must avoid.
+ */
+const LAUNCH_POSITIONS = POOL_POSITIONS.Project;
 import type { Address } from "viem";
 import type { ClankerRewardRecipient } from "./clankerRewards";
 
@@ -90,7 +100,7 @@ export function buildClankerConfig(input: ClankerLaunchInput): ClankerTokenV4 {
       auditUrls: [],
     },
     context: { interface: "tokens.fun", platform: "Crystals", messageId: "", id: "" },
-    pool: { pairedToken: "WETH", positions: POOL_POSITIONS.Standard },
+    pool: { pairedToken: "WETH", positions: LAUNCH_POSITIONS },
     // Dynamic3 == MINI's on-chain config; the SDK routes it to the V2 hook.
     fees: FEE_CONFIGS.Dynamic3 as NonNullable<ClankerTokenV4["fees"]>,
     // Anti-sniper descending fee — applied to every launch (see DEFAULT_SNIPER_FEES).
