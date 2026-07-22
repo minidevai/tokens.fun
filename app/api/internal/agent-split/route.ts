@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { agents } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
 
 /**
  * GET /api/internal/agent-split?tokenAddress=0x...
@@ -15,7 +16,7 @@ function authorized(req: NextRequest): boolean {
   const provided = req.headers.get("x-internal-api-key");
   const expected =
     process.env.MINIDEV_INTERNAL_API_KEY || process.env.INTERNAL_API_KEY;
-  return !!expected && !!provided && provided === expected;
+  return !!expected && !!provided && timingSafeCompare(provided, expected);
 }
 
 export async function GET(req: NextRequest) {

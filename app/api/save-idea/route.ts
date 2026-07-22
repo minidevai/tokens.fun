@@ -41,15 +41,21 @@ export async function POST(request: NextRequest) {
         })
         .from(deployedTokens)
         .where(eq(deployedTokens.tokenAddress, body.tokenAddress.toLowerCase()));
-      if (tokenRow?.creatorFarcasterUsername && !body.creatorFarcaster) {
-        body.creatorFarcaster = tokenRow.creatorFarcasterUsername;
-      }
-      if (tokenRow?.creatorTwitterHandle && !body.creatorTwitter) {
-        body.creatorTwitter = tokenRow.creatorTwitterHandle;
-      }
+      // ALWAYS overwrite from the token's verified record — never trust the body,
+      // which a caller could set to someone else's handle (impersonation on the
+      // generated app's attribution). Cleared to null if the token has none.
+      body.creatorFarcaster = tokenRow?.creatorFarcasterUsername ?? null;
+      body.creatorTwitter = tokenRow?.creatorTwitterHandle ?? null;
     } catch (lookupErr) {
       console.error("[save-idea] failed to look up creator socials:", lookupErr);
+      // On lookup failure, do NOT leave a body-supplied handle in place.
+      body.creatorFarcaster = null;
+      body.creatorTwitter = null;
     }
+  } else {
+    // No token to inherit verified socials from — never trust body-supplied handles.
+    body.creatorFarcaster = null;
+    body.creatorTwitter = null;
   }
 
   Sentry.setContext("idea", {
