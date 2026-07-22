@@ -5,6 +5,7 @@ import { buildClankerRewardRecipients } from "@/lib/launch/clankerRewards";
 import { buildClankerConfig } from "@/lib/launch/clankerConfig";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
 import { CLANKER_BASE } from "@/lib/launch/clankerFees";
+import { sanitizeSocialUrls } from "@/lib/validation/appUrl";
 import { getVerifiedSocialsByWallet } from "@/lib/auth/verifyPrivyToken";
 import {
   createWalletClient,
@@ -548,14 +549,13 @@ export async function POST(request: NextRequest) {
         originalAdmin: body.creatorWallet,
         imageUrl: body.imageUrl || null,
         description: body.description || null,
-        socialMediaUrls: body.website || body.twitter || body.telegram || body.farcaster
-          ? [
-              ...(body.website ? [{ platform: "website", url: body.website }] : []),
-              ...(body.twitter ? [{ platform: "twitter", url: body.twitter }] : []),
-              ...(body.telegram ? [{ platform: "telegram", url: body.telegram }] : []),
-              ...(body.farcaster ? [{ platform: "farcaster", url: body.farcaster }] : []),
-            ]
-          : null,
+        // http(s) only — these render as links on the coin page (stored-XSS guard).
+        socialMediaUrls: sanitizeSocialUrls([
+          ...(body.website ? [{ platform: "website", url: body.website }] : []),
+          ...(body.twitter ? [{ platform: "twitter", url: body.twitter }] : []),
+          ...(body.telegram ? [{ platform: "telegram", url: body.telegram }] : []),
+          ...(body.farcaster ? [{ platform: "farcaster", url: body.farcaster }] : []),
+        ]),
         protocol: "clanker",
         chainId: 8453,
         poolId: poolId,

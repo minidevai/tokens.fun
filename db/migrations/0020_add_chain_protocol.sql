@@ -1,3 +1,9 @@
+-- ⚠️ DEPLOY ORDER — APPLY THIS BEFORE SHIPPING THE clanker-migration CODE ⚠️
+-- Hot Doppler paths (collect-fees cron, public /api/pool-info) reference the new
+-- `protocol`/`chain_id` columns. If the code deploys before these columns exist,
+-- those endpoints 500 for EXISTING tokens until the migration runs. Apply via
+-- `npm run db:push` (schema.ts is the source of truth) or run this SQL, THEN deploy.
+--
 -- Clanker migration: per-token launch-protocol discriminator.
 --
 -- There will be no new Doppler tokens. New launches deploy via Clanker v4 on
