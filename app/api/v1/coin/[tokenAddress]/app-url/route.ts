@@ -3,6 +3,8 @@ import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { sql, eq } from "drizzle-orm";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
+import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
+import { isSafeHttpUrl } from "@/lib/validation/appUrl";
 
 const DEPLOY_API_KEY = process.env.DEPLOY_API_KEY;
 
@@ -18,7 +20,7 @@ export async function PATCH(
   const token = authHeader?.replace("Bearer ", "") ?? "";
 
   // Determine auth mode: DEPLOY_API_KEY (server-to-server) or Privy JWT (frontend)
-  const isApiKeyAuth = DEPLOY_API_KEY && token === DEPLOY_API_KEY;
+  const isApiKeyAuth = !!DEPLOY_API_KEY && timingSafeCompare(token, DEPLOY_API_KEY);
   let verifiedWallet: string | null = null;
 
   if (!isApiKeyAuth) {
@@ -51,12 +53,12 @@ export async function PATCH(
     );
   }
 
-  // Basic URL validation
-  try {
-    new URL(appUrl.trim());
-  } catch {
+  // Scheme allow-list: http(s) only. `new URL()` alone accepts javascript:/data:/
+  // vbscript:, and this value is later rendered as an <iframe src> on the coin page
+  // — so a bad scheme would be stored content-injection against every viewer.
+  if (!isSafeHttpUrl(appUrl.trim())) {
     return NextResponse.json(
-      { error: "Invalid request", message: "appUrl must be a valid URL." },
+      { error: "Invalid request", message: "appUrl must be an http(s) URL." },
       { status: 400 },
     );
   }

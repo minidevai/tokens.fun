@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { agentMetrics } from "@/db/schema";
+import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
 
 /**
  * Internal write endpoint for the agent-metrics read-model (TOK-27).
@@ -47,7 +48,7 @@ function num(v: unknown): number | null {
 }
 
 export async function POST(request: NextRequest) {
-  if (!INTERNAL_KEY || request.headers.get("x-internal-api-key") !== INTERNAL_KEY) {
+  if (!INTERNAL_KEY || !timingSafeCompare(request.headers.get("x-internal-api-key") ?? "", INTERNAL_KEY)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -108,7 +109,7 @@ export async function POST(request: NextRequest) {
  * Deliberately minimal — the full read-model is rendered by the coin page, not here.
  */
 export async function GET(request: NextRequest) {
-  if (!INTERNAL_KEY || request.headers.get("x-internal-api-key") !== INTERNAL_KEY) {
+  if (!INTERNAL_KEY || !timingSafeCompare(request.headers.get("x-internal-api-key") ?? "", INTERNAL_KEY)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const treasury = (request.nextUrl.searchParams.get("treasury") || "").toLowerCase();

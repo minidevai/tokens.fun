@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
+import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
 import { withDbRetry } from "@/lib/db-retry";
 import { getPlatformSwapFeeRevenue } from "@/lib/platform-swap-fees";
 import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
@@ -117,7 +118,7 @@ async function fetchGeckoTerminal(
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   const auth = request.headers.get("authorization");
-  if (!cronSecret || auth !== `Bearer ${cronSecret}`) {
+  if (!cronSecret || !timingSafeCompare(auth ?? "", `Bearer ${cronSecret}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

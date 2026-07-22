@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { refreshRevenue } from "@/lib/revenue-refresh";
+import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
 
 /**
  * GET /api/cron/refresh-revenue
@@ -9,7 +10,7 @@ import { refreshRevenue } from "@/lib/revenue-refresh";
 export async function GET(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   const auth = request.headers.get("authorization");
-  if (!cronSecret || auth !== `Bearer ${cronSecret}`) {
+  if (!cronSecret || !timingSafeCompare(auth ?? "", `Bearer ${cronSecret}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
