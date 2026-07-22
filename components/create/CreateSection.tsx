@@ -2453,47 +2453,35 @@ export default function CreateSection({
                       <div className="space-y-1.5">
                         <FieldLabel label="Liquidity Fee Distribution" />
                         <p className="text-xs text-muted-foreground mb-2">
-                          Trading fees are distributed to LP position holders
-                          based on the shares below.
+                          Trading fees are collected in WETH and split on-chain as
+                          below. Clanker takes a fixed 20% protocol fee off the top;
+                          these shares are of the remaining fees.
                         </p>
-                        {/* x402 revenue split — dynamic, display only. The
-                            on-chain split (0xSplits, deployed by earnkit) is the
-                            source of truth. */}
+                        {/* Clanker reward split — platform 50 / creator 40 / MINI
+                            10, all delivered in WETH (see lib/launch/clankerRewards). */}
                         <div className="space-y-2">
+                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
+                            <span className="text-xs text-muted-foreground">
+                              Platform
+                            </span>
+                            <span className="text-sm font-bold text-foreground">
+                              50%
+                            </span>
+                          </div>
                           <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
                             <span className="text-xs text-muted-foreground">
                               Creator (you)
                             </span>
                             <span className="text-sm font-bold text-foreground">
-                              {X402_SPLIT.userPercent - buybackPercent}%
+                              40%
                             </span>
                           </div>
-                          {buybackPercent > 0 && (
-                            <div className="flex items-center justify-between p-3 bg-primary/10 border border-primary/40 rounded-2xl">
-                              <span className="text-xs text-foreground font-medium">
-                                {tokenSymbol
-                                  ? `${tokenSymbol.toUpperCase()} Buyback & Burn`
-                                  : "Token Buyback & Burn"}
-                              </span>
-                              <span className="text-sm font-bold text-primary">
-                                {buybackPercent}%
-                              </span>
-                            </div>
-                          )}
                           <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
                             <span className="text-xs text-foreground font-medium">
                               MINI Buyback
                             </span>
                             <span className="text-sm font-bold text-primary">
-                              {X402_SPLIT.miniBuybackPercent}%
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                            <span className="text-xs text-muted-foreground">
-                              Platform Fee
-                            </span>
-                            <span className="text-sm font-bold text-foreground">
-                              {X402_SPLIT.platformFeePercent}%
+                              10%
                             </span>
                           </div>
                         </div>
