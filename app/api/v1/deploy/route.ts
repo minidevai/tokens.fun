@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
-import { DopplerV4, type Beneficiary, type DeployConfig } from "@/sdk";
+import { FEE_CONFIGS } from "clanker-sdk";
+import { buildClankerRewardRecipients } from "@/lib/launch/clankerRewards";
+import { buildClankerConfig } from "@/lib/launch/clankerConfig";
+import { deployClankerToken } from "@/lib/launch/clankerDeploy";
+import { CLANKER_BASE } from "@/lib/launch/clankerFees";
 import { getVerifiedSocialsByWallet } from "@/lib/auth/verifyPrivyToken";
 import {
   createWalletClient,
@@ -357,157 +361,83 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Initialize Doppler SDK
-    const doppler = new DopplerV4({
-      publicClient: publicClient as any,
-      walletClient: walletClient as any,
-    });
-
-    // Swap fees: 100% to treasury as WETH. LP fees: dynamic creator/buyback
-    // split (default 85/10 to match legacy behavior) + Doppler 5% protocol cut.
+    // Clanker reward split: platform 50 / creator 40 / MINI-buyback 10 (of the
+    // post-20%-protocol-cut pool), all delivered in WETH via the fee-conversion
+    // locker. No per-token buyback slot and no referrer on the server path.
     if (!ADMIN_WALLET) {
       return NextResponse.json({ error: "Server wallet configuration incomplete (ADMIN_WALLET)" }, { status: 503 });
     }
-    const platformWallet = ADMIN_WALLET;
-
-    // Shared MINI buyback: a fixed cut of every token's LP fees to the platform
-    // buyback wallet, later swapped → WETH → MINI → burned.
-    const miniPctRaw = Number(process.env.MINI_BUYBACK_PERCENT);
-    const miniPct = Number.isFinite(miniPctRaw) ? Math.max(0, Math.min(95, Math.round(miniPctRaw))) : 10;
-    const miniBuybackEnabled = miniPct > 0 && !!BUYBACK_WALLET && isAddress(BUYBACK_WALLET);
-    const effectiveMiniPct = miniBuybackEnabled ? miniPct : 0;
-
-    const buybackPctRaw = typeof body.buybackPercent === "number" ? body.buybackPercent : 0;
-    const buybackPct = Math.max(0, Math.min(95, Math.round(buybackPctRaw)));
-    const creatorPct = 100 - buybackPct - effectiveMiniPct - 5; // -5 Doppler, -effectiveMiniPct shared MINI buyback; no referrer in v1 API
-    if (creatorPct < 0) {
+    if (!BUYBACK_WALLET || !isAddress(BUYBACK_WALLET)) {
+      return NextResponse.json({ error: "Server wallet configuration incomplete (BUYBACK_WALLET)" }, { status: 503 });
+    }
+    // Per-token buyback is dropped on Clanker (the 3-way split has no slot; admins
+    // are editable post-deploy if it's ever wanted). Reject an explicit request.
+    if (typeof body.buybackPercent === "number" && body.buybackPercent > 0) {
       return NextResponse.json(
-        { error: `Invalid buybackPercent ${buybackPct} — creator share would be ${creatorPct}% after MINI buyback (${effectiveMiniPct}%) and Doppler (5%)` },
+        { error: "Per-token buyback (buybackPercent) is not supported on Clanker launches. Omit it or pass 0." },
         { status: 400 },
       );
     }
+    const platformWallet = ADMIN_WALLET as Address;
+    const rewardRecipients = buildClankerRewardRecipients({
+      platform: platformWallet,
+      creator: body.creatorWallet as Address,
+      miniBuyback: BUYBACK_WALLET as Address,
+    });
+    // Split percentages of the distributable (post-20%-cut) pool, for the response.
+    const platformPct = 50;
+    const creatorPct = 40;
+    const effectiveMiniPct = 10;
 
-    // Phase 1: provision a Turnkey wallet (skipped if buybackPct === 0).
-    // Hard failure if the caller requested a buyback but earnkit can't
-    // provision — no silent fallback to a shared static wallet. The API user
-    // can either retry or re-call with buybackPercent=0 to opt out.
-    const earnkitUrl = process.env.EARNKIT_INTERNAL_URL;
-    const earnkitSecret = process.env.EARNKIT_INTERNAL_SECRET;
-    const buybackTokenId = nanoid();
-    let buybackWalletAddress: Address | null = null;
-    let buybackConfigId: string | null = null;
-    if (buybackPct > 0) {
-      if (!earnkitUrl || !earnkitSecret) {
-        return NextResponse.json(
-          {
-            error: "Buyback provisioning is not configured on this server. Pass buybackPercent: 0 to skip.",
-          },
-          { status: 503 },
-        );
-      }
-      if (!body.creatorEmail) {
-        return NextResponse.json(
-          {
-            error: "creatorEmail is required when buybackPercent > 0 (used as the Turnkey sub-org root authenticator). Pass buybackPercent: 0 to skip.",
-          },
-          { status: 400 },
-        );
-      }
-      try {
-        const provisionRes = await fetch(
-          `${earnkitUrl.replace(/\/$/, "")}/api/internal/provision-token-buyback-wallet`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-internal-secret": earnkitSecret },
-            body: JSON.stringify({
-              tokenId: buybackTokenId,
-              creatorAddress: body.creatorWallet,
-              userEmail: body.creatorEmail,
-            }),
-          },
-        );
-        if (!provisionRes.ok) {
-          const errText = await provisionRes.text().catch(() => "");
-          return NextResponse.json(
-            {
-              error: `Buyback wallet provisioning failed (${provisionRes.status}): ${errText.slice(0, 200) || "unknown"}. Retry, or pass buybackPercent: 0 to skip.`,
-            },
-            { status: 502 },
-          );
-        }
-        const provisionData = await provisionRes.json();
-        if (!provisionData.walletAddress || !provisionData.configId) {
-          return NextResponse.json(
-            { error: "Buyback provisioning response incomplete (missing walletAddress or configId)" },
-            { status: 502 },
-          );
-        }
-        buybackWalletAddress = provisionData.walletAddress as Address;
-        buybackConfigId = provisionData.configId as string;
-      } catch (provisionErr) {
-        return NextResponse.json(
-          {
-            error: `Buyback provisioning unreachable: ${
-              provisionErr instanceof Error ? provisionErr.message : String(provisionErr)
-            }. Retry, or pass buybackPercent: 0 to skip.`,
-          },
-          { status: 502 },
-        );
-      }
-    }
+    // Per-token buyback (Turnkey provisioning) is dropped on Clanker — no slot,
+    // admins editable post-deploy. Kept as nulls for the DB insert below.
+    const buybackWalletAddress: Address | null = null;
+    const buybackConfigId: string | null = null;
 
-    const beneficiaries: Beneficiary[] = [
-      { address: body.creatorWallet as Address, sharePercent: creatorPct },
-      ...(buybackWalletAddress && buybackPct > 0
-        ? [{ address: buybackWalletAddress, sharePercent: buybackPct }]
-        : []),
-      ...(miniBuybackEnabled
-        ? [{ address: BUYBACK_WALLET, sharePercent: effectiveMiniPct }]
-        : []),
-    ];
-
-    // Build vesting config for SDK (convert percentages from total-supply-relative to vault-relative)
-    let vestingConfig: DeployConfig["vesting"] | undefined;
+    // Single-recipient vault (Clanker vault). Multi-recipient vesting via the
+    // airdrop/merkle extension is a fast-follow; if a caller sends vault.recipients
+    // we vest to the first (or the creator).
+    let clankerVault:
+      | { percentage: number; lockupDays: number; vestingDays?: number; recipient: Address }
+      | undefined;
     if (body.vault) {
-      vestingConfig = {
+      const vaultRecipient = (body.vault.recipient ||
+        body.vault.recipients?.[0]?.address ||
+        body.creatorWallet) as Address;
+      clankerVault = {
         percentage: body.vault.percentage,
         lockupDays: body.vault.lockupDays,
-        vestingDays: body.vault.vestingDays,
+        ...(body.vault.vestingDays ? { vestingDays: body.vault.vestingDays } : {}),
+        recipient: vaultRecipient,
       };
-      if (body.vault.recipients && body.vault.recipients.length > 0) {
-        // Convert from total-supply-relative to vault-relative (SDK expects sum to 100%)
-        vestingConfig.recipients = body.vault.recipients.map(r => ({
-          address: r.address as Address,
-          percentage: (r.percentage / body.vault!.percentage) * 100,
-        }));
-      } else if (body.vault.recipient) {
-        vestingConfig.recipient = body.vault.recipient as Address;
-      } else {
-        // Default: vesting goes to creator wallet
-        vestingConfig.recipient = body.creatorWallet as Address;
-      }
     }
+
+    const clankerConfig = buildClankerConfig({
+      name: body.name.trim(),
+      symbol: body.symbol.trim().toUpperCase(),
+      tokenURI: body.tokenURI,
+      creator: body.creatorWallet as Address, // token admin + 40% reward recipient
+      recipients: rewardRecipients,
+      ...(clankerVault ? { vault: clankerVault } : {}),
+      metadata: { description: body.description },
+    });
 
     console.log(`[API v1] Deploying: ${body.name} (${body.symbol}) for ${body.creatorWallet} from IP ${clientIp}`);
-    if (vestingConfig) {
-      console.log(`[API v1] Vesting: ${vestingConfig.percentage}% supply, ${vestingConfig.lockupDays}d cliff, ${vestingConfig.vestingDays || 0}d vesting`);
+    if (clankerVault) {
+      console.log(`[API v1] Vesting: ${clankerVault.percentage}% supply, ${clankerVault.lockupDays}d cliff, ${clankerVault.vestingDays || 0}d vesting`);
     }
 
-    // Deploy with retry logic
+    // Deploy via Clanker with retry (the server gas wallet signs + pays).
     const MAX_RETRIES = 3;
     let lastError: unknown = null;
-    let deployResult: { tokenAddress: Address; poolId: Hex; transactionHash: string; hookAddress: Address; protocolBeneficiary: Address; treasuryAddress: Address } | null = null;
+    let deployResult: { tokenAddress: Address; txHash: Hex } | null = null;
 
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
       try {
         console.log(`[API v1] Attempt ${attempt}/${MAX_RETRIES}`);
-        deployResult = await doppler.deploy({
-          name: body.name.trim(),
-          symbol: body.symbol.trim().toUpperCase(),
-          tokenURI: body.tokenURI,
-          treasuryAddress: platformWallet,
-          beneficiaries,
-          vesting: vestingConfig,
+        deployResult = await deployClankerToken(clankerConfig, {
+          walletClient,
+          publicClient,
         });
         break;
       } catch (err) {
@@ -533,48 +463,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Deployment failed after retries", message: String(lastError) }, { status: 500 });
     }
 
-    const { tokenAddress, poolId, transactionHash, hookAddress, protocolBeneficiary } = deployResult;
-    console.log("[API v1] Token deployed at:", tokenAddress, "poolId:", poolId);
+    const { tokenAddress, txHash: transactionHash } = deployResult;
+    const poolId: string | null = null; // Clanker fee claims are keyed by token, not poolId
+    const hookAddress = CLANKER_BASE.dynamicHookV2;
+    console.log("[API v1] Token deployed at:", tokenAddress, "tx:", transactionHash);
 
-    // Phase 2: attach the buyback policy now that the token address exists.
-    // Failures here are captured server-side on the SharedSplitBuybackConfig
-    // row (lastActivationError, activationAttempts) and the earnkit worker
-    // retries on a backoff. The token is already on-chain so we don't block
-    // the response, but the response includes activation status so the API
-    // user knows the buyback is queued for retry rather than working.
-    let buybackActivated = false;
-    let buybackActivationError: string | null = null;
-    if (buybackConfigId && buybackWalletAddress && earnkitUrl && earnkitSecret) {
-      try {
-        const activateRes = await fetch(
-          `${earnkitUrl.replace(/\/$/, "")}/api/internal/activate-token-buyback`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-internal-secret": earnkitSecret },
-            body: JSON.stringify({
-              configId: buybackConfigId,
-              tokenAddress,
-              swapVenue: "UNISWAP_V4",
-              v4PoolHook: hookAddress,
-              v4PairedToken: "0x4200000000000000000000000000000000000006",
-              v4TickSpacing: 200,
-              v4FeeFlag: 0x800000,
-            }),
-          },
-        );
-        if (activateRes.ok) {
-          buybackActivated = true;
-        } else {
-          const errText = await activateRes.text().catch(() => "");
-          buybackActivationError = `${activateRes.status}: ${errText.slice(0, 300)}`;
-          console.warn(`[API v1] Buyback activation failed:`, buybackActivationError);
-        }
-      } catch (activateErr) {
-        buybackActivationError =
-          activateErr instanceof Error ? activateErr.message : String(activateErr);
-        console.warn("[API v1] Buyback activation threw:", activateErr);
-      }
-    }
+    // Per-token buyback activation (Turnkey Phase 2) removed on Clanker.
 
     // Verify name/symbol on-chain (don't trust body)
     const publicClientForVerify = createPublicClient({ chain: base, transport });
@@ -662,15 +556,19 @@ export async function POST(request: NextRequest) {
               ...(body.farcaster ? [{ platform: "farcaster", url: body.farcaster }] : []),
             ]
           : null,
-        poolId: poolId as string,
+        protocol: "clanker",
+        chainId: 8453,
+        poolId: poolId,
         poolHook: hookAddress,
-        pairedToken: "0x4200000000000000000000000000000000000006",
-        feeType: "rehype",
-        feeConfig: null,
-        rewardRecipients: [
-          ...beneficiaries.map((b) => ({ recipient: b.address, admin: b.address, bps: Math.round(b.sharePercent * 100) })),
-          { recipient: protocolBeneficiary, admin: protocolBeneficiary, bps: 500 },
-        ],
+        locker: CLANKER_BASE.lpLockerFeeConversion,
+        pairedToken: CLANKER_BASE.weth,
+        feeType: "dynamic",
+        feeConfig: FEE_CONFIGS.Dynamic3,
+        rewardRecipients: rewardRecipients.map((r) => ({
+          recipient: r.recipient,
+          admin: r.admin,
+          bps: r.bps,
+        })),
         contextInterface: "tokens.fun",
         contextPlatform: "api",
         source: body.source || "api",
@@ -687,12 +585,10 @@ export async function POST(request: NextRequest) {
         tokenSource: body.tokenSource || "minidev",
         appUrl: body.appUrl || null,
         duneQueryIds: body.duneQueryId ? [body.duneQueryId] : null,
-        // Per-token buyback (null when buybackPct === 0 — opted out)
-        buybackWalletAddress: buybackWalletAddress
-          ? buybackWalletAddress.toLowerCase()
-          : null,
-        buybackConfigId: buybackConfigId,
-        buybackPercent: buybackPct,
+        // Per-token buyback dropped on Clanker.
+        buybackWalletAddress: null,
+        buybackConfigId: null,
+        buybackPercent: 0,
         deployedAt: new Date(),
       });
 
@@ -710,31 +606,14 @@ export async function POST(request: NextRequest) {
         tokensfun: `https://tokens.fun/coin/${tokenAddress}`,
         basescan: `https://basescan.org/address/${tokenAddress}`,
       },
-      miniBuyback: miniBuybackEnabled
-        ? { configured: true, wallet: BUYBACK_WALLET, percent: effectiveMiniPct }
-        : { configured: false, reason: "MINI_BUYBACK_PERCENT is 0 or NEXT_PUBLIC_BUYBACK_WALLET unset" },
+      miniBuyback: { configured: true, wallet: BUYBACK_WALLET, percent: effectiveMiniPct },
       feeSplit: {
+        platform: platformPct,
         creator: creatorPct,
-        creatorBuyback: buybackPct,
         miniBuyback: effectiveMiniPct,
-        doppler: 5,
+        clankerProtocol: 20, // taken off the top of gross LP fees
+        note: "Reward percentages are of the post-protocol-cut pool; Clanker takes 20% of gross LP fees. All fees delivered in WETH.",
       },
-      buyback:
-        buybackPct === 0
-          ? { configured: false, reason: "buybackPercent: 0 — buyback disabled by caller" }
-          : {
-              configured: true,
-              configId: buybackConfigId,
-              walletAddress: buybackWalletAddress,
-              percent: buybackPct,
-              activated: buybackActivated,
-              ...(buybackActivationError
-                ? {
-                    activationError: buybackActivationError,
-                    note: "Worker will auto-retry; you can also POST to /api/internal/retry-token-buyback-activation { configId } on the earnkit backend.",
-                  }
-                : {}),
-            },
     });
   } catch (error) {
     Sentry.captureException(error, { tags: { route: "v1-deploy" } });
