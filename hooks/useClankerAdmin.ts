@@ -15,7 +15,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useWallets } from "@privy-io/react-auth";
 import { createPublicClient, createWalletClient, http, custom, getAddress, isAddress, type Address } from "viem";
 import { base } from "viem/chains";
-import { availableClankerWeth, claimClankerWeth } from "@/lib/launch/clankerFees";
+import {
+  availableClankerWeth,
+  claimClankerWeth,
+  claimAllClankerRecipients,
+} from "@/lib/launch/clankerFees";
 import {
   readClankerRewardPositions,
   readClankerVault,
@@ -36,7 +40,8 @@ export type ClankerAdmin = ReturnType<typeof useClankerAdmin>;
 export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) {
   const { wallets } = useWallets();
   const [address, setAddress] = useState<Address | null>(null);
-  const [claimableWei, setClaimableWei] = useState<bigint>(BigInt(0));
+  const [claimableWei, setClaimableWei] = useState<bigint>(BigInt(0)); // connected wallet's share
+  const [totalClaimableWei, setTotalClaimableWei] = useState<bigint>(BigInt(0)); // all beneficiaries
   const [positions, setPositions] = useState<ClankerRewardPosition[]>([]);
   const [vault, setVault] = useState<ClankerVaultInfo | null>(null);
   const [loading, setLoading] = useState(false);
@@ -74,6 +79,13 @@ export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) 
       setClaimableWei(claimable);
       setPositions(pos);
       setVault(v);
+      // Total claimable across ALL distinct beneficiaries — powers the "claim for
+      // everyone" button (each recipient's aggregate WETH in the fee locker).
+      const distinct = [...new Set(pos.map((p) => p.recipient.toLowerCase()))];
+      const perRecipient = await Promise.all(
+        distinct.map((r) => availableClankerWeth(pc, getAddress(r)).catch(() => BigInt(0))),
+      );
+      setTotalClaimableWei(perRecipient.reduce((s, x) => s + x, BigInt(0)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -119,9 +131,19 @@ export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) 
     [wallets, refresh],
   );
 
+  // Claim fees for EVERY beneficiary of this token in one tx (Multicall3). Each
+  // claim is permissionless and pays the recipient, so one click pushes platform,
+  // creator, MINI (and referrer) their WETH — not just the connected wallet.
+  // Falls back to the connected wallet if positions haven't loaded.
   const claim = useCallback(
-    () => runWrite("claim-fees", (wc, acct) => claimClankerWeth(wc, acct)),
-    [runWrite],
+    () =>
+      runWrite("claim-fees", (wc, acct) => {
+        const recipients = positions.map((p) => p.recipient as Address);
+        return recipients.length > 0
+          ? claimAllClankerRecipients(wc, recipients)
+          : claimClankerWeth(wc, acct);
+      }),
+    [runWrite, positions],
   );
 
   const claimVault = useCallback(
@@ -168,6 +190,7 @@ export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) 
   return {
     address,
     claimableWei,
+    totalClaimableWei,
     positions,
     vault,
     isVaultAdmin,

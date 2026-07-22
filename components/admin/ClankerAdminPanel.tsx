@@ -13,8 +13,10 @@ import { formatEther } from "viem";
 import type { ClankerAdmin } from "@/hooks/useClankerAdmin";
 
 export default function ClankerAdminPanel({ clanker }: { clanker: ClankerAdmin }) {
-  const { address, claimableWei, loading, busy, error, txHash, resultFor, refresh, claim } = clanker;
-  const claimable = Number(formatEther(claimableWei));
+  const { address, claimableWei, totalClaimableWei, loading, busy, error, txHash, resultFor, refresh, claim } =
+    clanker;
+  const yourShare = Number(formatEther(claimableWei));
+  const total = Number(formatEther(totalClaimableWei));
   const mine = resultFor === "claim-fees"; // only surface feedback from this card's action
 
   return (
@@ -23,7 +25,8 @@ export default function ClankerAdminPanel({ clanker }: { clanker: ClankerAdmin }
         <div>
           <h2 className="font-title font-bold text-2xl text-foreground">Claim Rewards</h2>
           <p className="text-xs text-muted-foreground mt-1">
-            Your total claimable trading fees, in WETH, across all your tokens.
+            One click pays out every beneficiary of this token — platform, creator,
+            and MINI buyback each get their WETH share. Anyone can trigger it.
           </p>
         </div>
         <button
@@ -57,19 +60,22 @@ export default function ClankerAdminPanel({ clanker }: { clanker: ClankerAdmin }
         <div className="bg-gray-50 border border-border rounded-xl p-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-2xl font-bold tabular-nums text-foreground">
-              {claimable.toFixed(6)}{" "}
+              {total.toFixed(6)}{" "}
               <span className="text-base font-medium text-muted-foreground">WETH</span>
             </div>
-            <div className="truncate font-mono text-[11px] text-muted-foreground mt-0.5">
-              claimable to {address}
+            <div className="text-[11px] text-muted-foreground mt-0.5">
+              claimable across all beneficiaries
+              {claimableWei > BigInt(0) && (
+                <> · your share {yourShare.toFixed(6)} WETH</>
+              )}
             </div>
           </div>
           <button
             onClick={() => void claim()}
-            disabled={claimableWei === BigInt(0) || busy === "claim-fees"}
+            disabled={totalClaimableWei === BigInt(0) || busy === "claim-fees"}
             className="shrink-0 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-muted-foreground disabled:cursor-not-allowed"
           >
-            {busy === "claim-fees" ? "Claiming…" : "Claim WETH"}
+            {busy === "claim-fees" ? "Claiming…" : "Claim for all"}
           </button>
         </div>
       )}
