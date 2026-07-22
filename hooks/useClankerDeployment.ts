@@ -22,7 +22,11 @@ import { createWalletClient, createPublicClient, http, custom, isAddress, type A
 import { base } from "viem/chains";
 import { FEE_CONFIGS } from "clanker-sdk";
 import { buildClankerRewardRecipients } from "@/lib/launch/clankerRewards";
-import { buildClankerConfig, type ClankerVaultInput } from "@/lib/launch/clankerConfig";
+import {
+  buildClankerConfig,
+  type ClankerVaultInput,
+  type SniperFees,
+} from "@/lib/launch/clankerConfig";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
 import { CLANKER_BASE } from "@/lib/launch/clankerFees";
 
@@ -74,6 +78,12 @@ export interface ClankerDeployInput {
   /** Optional dev buy (ETH) executed inside the deploy tx. */
   devBuyEth?: number;
   vault?: ClankerVaultInput;
+  /**
+   * Anti-sniper descending fee. Omit to use DEFAULT_SNIPER_FEES (80% → 5% over
+   * 120s). The wizard lets creators tune the decay window + floor within the
+   * SDK's valid ranges; buildClankerConfig applies the default when absent.
+   */
+  sniperFees?: SniperFees;
   /** Display image URL (falls back to tokenURI). */
   imageUrl?: string;
   /**
@@ -179,6 +189,7 @@ export function useClankerDeployment() {
           recipients,
           devBuyEth: input.devBuyEth,
           vault: input.vault,
+          ...(input.sniperFees ? { sniperFees: input.sniperFees } : {}),
           metadata: {
             description: input.description,
             socialMediaUrls: normalizeSocials(input.socialMediaUrls),
@@ -221,6 +232,16 @@ export function useClankerDeployment() {
                 bps: r.bps,
               })),
               referralCode: input.referralCode ?? null,
+              // Vault/vesting + dev buy — needed so the coin page's Tokenomics tab
+              // reflects the on-chain vault (previously dropped → showed no vesting).
+              vaultPercentage: input.vault?.percentage ?? null,
+              vaultRecipient: input.vault?.recipient ?? null,
+              vaultLockupDays: input.vault?.lockupDays ?? null,
+              vaultVestingDays: input.vault?.vestingDays ?? null,
+              devBuyEthAmount:
+                input.devBuyEth && input.devBuyEth > 0
+                  ? String(input.devBuyEth)
+                  : null,
             }),
           });
         let saveResponse = await save();

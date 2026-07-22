@@ -192,7 +192,8 @@ export default async function AdminPage({ params }: Props) {
           <AdminPageClient tokenAddress={id} tokenData={tokenData} />
         )}
 
-        <ManageAppsSection tokenAddress={id} />
+        {/* "Apps on this coin" section hidden per product decision. */}
+        {/* <ManageAppsSection tokenAddress={id} /> */}
       </AdminAccessGate>
 
       <footer className="mt-5">

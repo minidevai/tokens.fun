@@ -75,7 +75,7 @@ export default function TokenCreatorAgreementPage() {
           <ul className="space-y-3 mb-6">
             {[
               "tokens.fun",
-              "the Doppler SDK",
+              "the Clanker SDK",
               "Minidev",
               "any integrated smart contracts, interfaces, or tooling",
             ].map((item, index) => (
@@ -190,7 +190,7 @@ export default function TokenCreatorAgreementPage() {
             {[
               "represent the Token as an investment, security, or profit-generating instrument",
               "promise profits, returns, or price appreciation",
-              "imply endorsement or approval by TokenFi, Minidev, or Doppler",
+              "imply endorsement or approval by TokenFi, Minidev, or Clanker",
               "make false or misleading statements about the Token",
               "engage in pump-and-dump or market manipulation schemes",
             ].map((item, index) => (
@@ -396,7 +396,7 @@ export default function TokenCreatorAgreementPage() {
           <ul className="space-y-3 mb-6">
             {[
               "fee logic is implemented at the protocol level",
-              "fees may be automatically split between Doppler, Minidev, and you (as Creator)",
+              "fees may be automatically split between Clanker, Minidev, and you (as Creator)",
               "fee percentages are set at token creation",
               "TokenFi does not guarantee fee amounts, frequency, or continuity",
               "protocol upgrades or governance decisions may alter fee mechanics without notice",
@@ -541,7 +541,7 @@ export default function TokenCreatorAgreementPage() {
               "TokenFi Inc.",
               "tokens.fun",
               "Minidev",
-              "Doppler",
+              "Clanker",
               "all affiliates, officers, directors, employees, contractors, and agents",
             ].map((item, index) => (
               <li

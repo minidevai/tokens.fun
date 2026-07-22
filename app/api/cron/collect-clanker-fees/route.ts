@@ -60,6 +60,8 @@ export async function GET(request: NextRequest) {
       .select({
         tokenAddress: deployedTokens.tokenAddress,
         rewardRecipients: deployedTokens.rewardRecipients,
+        cachedVolume24h: deployedTokens.cachedVolume24h,
+        marketDataUpdatedAt: deployedTokens.marketDataUpdatedAt,
       })
       .from(deployedTokens)
       .where(and(eq(deployedTokens.isActive, true), eq(deployedTokens.protocol, "clanker")));
@@ -67,6 +69,24 @@ export async function GET(request: NextRequest) {
     if (tokens.length === 0) {
       return NextResponse.json({ message: "No active Clanker tokens", harvested: 0, claimed: 0 });
     }
+
+    // Harvest gate: a token with fresh, ~zero 24h volume has no new fees to collect
+    // (its fees were harvested when it last traded), so skip the collectRewards tx
+    // and its gas. Harvest tokens with volume, or with unknown/stale market data
+    // (be safe — e.g. a just-launched token with a dev-buy fee). The fee-conversion
+    // locker also auto-collects on swaps, so this is a backstop, not the only path.
+    const MIN_VOLUME_USD = Number(process.env.CLANKER_HARVEST_MIN_VOLUME_USD) || 1;
+    const MARKET_STALE_MS = 48 * 60 * 60 * 1000;
+    const shouldHarvest = (t: (typeof tokens)[number]): boolean => {
+      if (t.tokenAddress.toLowerCase() === MINI_ADDRESS_LC) return false;
+      // null/empty volume is UNKNOWN, not zero — must not read as negligible
+      // (Number("") === 0), or we'd skip harvesting a token we have no data for.
+      const vol = t.cachedVolume24h == null ? NaN : Number(t.cachedVolume24h);
+      const updatedMs = t.marketDataUpdatedAt ? new Date(t.marketDataUpdatedAt).getTime() : 0;
+      const fresh = updatedMs > 0 && Date.now() - updatedMs < MARKET_STALE_MS;
+      // Skip only when we KNOW volume is fresh and negligible.
+      return !(fresh && Number.isFinite(vol) && vol < MIN_VOLUME_USD);
+    };
 
     const rpcUrl =
       process.env.BASE_RPC_URL ||
@@ -83,22 +103,29 @@ export async function GET(request: NextRequest) {
 
     let harvested = 0;
     let harvestFailed = 0;
+    let harvestSkippedIdle = 0;
     const errors: string[] = [];
-    const distinctRecipients = new Set<string>();
 
-    // ── Phase 1: harvest per token + accumulate per-token realized WETH ──────────
+    // Distinct recipients across ALL tokens (cheap DB read) — claiming is
+    // per-recipient (aggregate WETH), so we claim everyone with a balance even if
+    // their token was skipped for harvest.
+    const distinctRecipients = new Set<string>();
+    for (const t of tokens) {
+      if (t.tokenAddress.toLowerCase() === MINI_ADDRESS_LC) continue;
+      for (const r of (t.rewardRecipients ?? []) as { recipient: string }[]) {
+        if (r.recipient) distinctRecipients.add(r.recipient.toLowerCase());
+      }
+    }
+
+    // ── Phase 1: harvest ACTIVE tokens + accumulate per-token realized WETH ──────
     for (let i = 0; i < tokens.length; i++) {
       const t = tokens[i];
       if (Date.now() - startTime > TIME_BUDGET_MS || harvested >= MAX_HARVESTS) break;
-      const token = t.tokenAddress as Address;
-
-      // Collect distinct recipients for phase 2 (skip MINI token itself).
-      if (t.tokenAddress.toLowerCase() !== MINI_ADDRESS_LC) {
-        for (const r of (t.rewardRecipients ?? []) as { recipient: string }[]) {
-          if (r.recipient) distinctRecipients.add(r.recipient.toLowerCase());
-        }
+      if (!shouldHarvest(t)) {
+        harvestSkippedIdle++;
+        continue;
       }
-      if (t.tokenAddress.toLowerCase() === MINI_ADDRESS_LC) continue;
+      const token = t.tokenAddress as Address;
 
       try {
         const txHash = await collectClankerRewards(walletClient, token);
@@ -147,6 +174,7 @@ export async function GET(request: NextRequest) {
       message: "Clanker fee harvest + claim complete",
       tokens: tokens.length,
       harvested,
+      harvestSkippedIdle,
       harvestFailed,
       distinctRecipients: distinctRecipients.size,
       claimed,

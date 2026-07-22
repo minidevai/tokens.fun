@@ -5,6 +5,7 @@ import { buildClankerRewardRecipients } from "@/lib/launch/clankerRewards";
 import { buildClankerConfig } from "@/lib/launch/clankerConfig";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
 import { CLANKER_BASE } from "@/lib/launch/clankerFees";
+import { readClankerPoolId } from "@/lib/server/verifyClankerRecipients";
 import { sanitizeSocialUrls } from "@/lib/validation/appUrl";
 import { getVerifiedSocialsByWallet } from "@/lib/auth/verifyPrivyToken";
 import {
@@ -464,9 +465,12 @@ export async function POST(request: NextRequest) {
     }
 
     const { tokenAddress, txHash: transactionHash } = deployResult;
-    const poolId: string | null = null; // Clanker fee claims are keyed by token, not poolId
+    // Fee claims are keyed by token, not poolId — but the coin page's chart embed
+    // needs the V4 pool id, so derive it on-chain from the deployed pool. Best-effort:
+    // a null (RPC hiccup) just leaves the chart unavailable, never blocks the deploy.
+    const poolId: string | null = await readClankerPoolId(tokenAddress);
     const hookAddress = CLANKER_BASE.dynamicHookV2;
-    console.log("[API v1] Token deployed at:", tokenAddress, "tx:", transactionHash);
+    console.log("[API v1] Token deployed at:", tokenAddress, "tx:", transactionHash, "poolId:", poolId);
 
     // Per-token buyback activation (Turnkey Phase 2) removed on Clanker.
 
@@ -564,6 +568,11 @@ export async function POST(request: NextRequest) {
         pairedToken: CLANKER_BASE.weth,
         feeType: "dynamic",
         feeConfig: FEE_CONFIGS.Dynamic3,
+        // Vault/vesting — so the coin page's Tokenomics reflects the on-chain vault.
+        vaultAddress: clankerVault?.recipient || null,
+        vaultPercentage: clankerVault?.percentage ?? null,
+        vaultLockupSeconds: clankerVault ? clankerVault.lockupDays * 86400 : null,
+        vaultVestingSeconds: clankerVault?.vestingDays ? clankerVault.vestingDays * 86400 : null,
         rewardRecipients: rewardRecipients.map((r) => ({
           recipient: r.recipient,
           admin: r.admin,

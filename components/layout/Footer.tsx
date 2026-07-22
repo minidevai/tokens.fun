@@ -75,7 +75,7 @@ export default function Footer() {
       </div>
       <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row items-center justify-center gap-6">
         <div className="flex items-center gap-6 text-sm text-subtle-foreground">
-          Powered by Doppler
+          Powered by Clanker
         </div>
         <div className="flex items-center text-center text-sm text-subtle-foreground">
           &copy; {new Date().getFullYear()} TokenFi Inc. All rights reserved.

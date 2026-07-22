@@ -168,8 +168,9 @@ describe("Security: Social account impersonation prevention", () => {
   it("save-deployment must reject tokens missing platform wallet in reward recipients", () => {
     const route = readRoute("save-deployment/route.ts");
     expect(route).not.toBeNull();
-    expect(route).toContain("PLATFORM_WALLET");
-    // Returns 403 when platform wallet is absent
+    // On-chain reward verification is delegated to verifyClankerRecipients; a
+    // stripped platform slot returns 403 ("Token not listed").
+    expect(route).toContain("verifyClankerRecipients");
     expect(route).toContain("403");
   });
 });

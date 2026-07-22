@@ -1,0 +1,228 @@
+/**
+ * Clanker admin operations (reward-recipient / reward-admin updates + vault claim)
+ * for the coin admin page. Read helpers hydrate the UI; write helpers return a tx
+ * hash. All are keyed by the launched token address.
+ *
+ * Contracts (Base):
+ *   - LP fee-conversion locker (0x63D2…3496): tokenRewards / updateRewardRecipient /
+ *     updateRewardAdmin. Each reward position has an admin; only that admin can move
+ *     the position's recipient or admin.
+ *   - Vault (0x8E845…ADF6C): allocation / amountAvailableToClaim / claim(token,recipient).
+ *
+ * Signatures verified against clanker-sdk write-clanker-contracts ABIs.
+ */
+import { getAddress, type Address, type Hex } from "viem";
+import { CLANKER_BASE } from "@/lib/launch/clankerFees";
+
+// ── LP fee-conversion locker: reward positions + admin updates ──────────────
+const lpLockerAdminAbi = [
+  {
+    type: "function",
+    name: "tokenRewards",
+    stateMutability: "view",
+    inputs: [{ name: "token", type: "address" }],
+    outputs: [
+      {
+        type: "tuple",
+        components: [
+          { name: "token", type: "address" },
+          {
+            name: "poolKey",
+            type: "tuple",
+            components: [
+              { name: "currency0", type: "address" },
+              { name: "currency1", type: "address" },
+              { name: "fee", type: "uint24" },
+              { name: "tickSpacing", type: "int24" },
+              { name: "hooks", type: "address" },
+            ],
+          },
+          { name: "positionId", type: "uint256" },
+          { name: "numPositions", type: "uint256" },
+          { name: "rewardBps", type: "uint16[]" },
+          { name: "rewardAdmins", type: "address[]" },
+          { name: "rewardRecipients", type: "address[]" },
+        ],
+      },
+    ],
+  },
+  {
+    type: "function",
+    name: "updateRewardRecipient",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "token", type: "address" },
+      { name: "rewardIndex", type: "uint256" },
+      { name: "newRecipient", type: "address" },
+    ],
+    outputs: [],
+  },
+  {
+    type: "function",
+    name: "updateRewardAdmin",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "token", type: "address" },
+      { name: "rewardIndex", type: "uint256" },
+      { name: "newAdmin", type: "address" },
+    ],
+    outputs: [],
+  },
+] as const;
+
+// ── Vault: allocation + claim ────────────────────────────────────────────────
+const vaultAbi = [
+  {
+    type: "function",
+    name: "allocation",
+    stateMutability: "view",
+    inputs: [{ name: "token", type: "address" }],
+    outputs: [
+      { name: "tokenAddress", type: "address" },
+      { name: "amountTotal", type: "uint256" },
+      { name: "amountClaimed", type: "uint256" },
+      { name: "lockupEndTime", type: "uint256" },
+      { name: "vestingEndTime", type: "uint256" },
+      { name: "admin", type: "address" },
+    ],
+  },
+  {
+    type: "function",
+    name: "amountAvailableToClaim",
+    stateMutability: "view",
+    inputs: [{ name: "token", type: "address" }],
+    outputs: [{ type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "claim",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "token", type: "address" },
+      { name: "recipient", type: "address" },
+    ],
+    outputs: [],
+  },
+] as const;
+
+export interface ClankerRewardPosition {
+  index: number;
+  recipient: string;
+  admin: string;
+  bps: number;
+}
+
+/** Read the token's reward positions (recipient + admin + bps per position). */
+export async function readClankerRewardPositions(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  publicClient: any,
+  token: Address,
+): Promise<ClankerRewardPosition[]> {
+  const info = (await publicClient.readContract({
+    address: CLANKER_BASE.lpLockerFeeConversion,
+    abi: lpLockerAdminAbi,
+    functionName: "tokenRewards",
+    args: [getAddress(token)],
+  })) as {
+    rewardBps: readonly number[];
+    rewardAdmins: readonly string[];
+    rewardRecipients: readonly string[];
+  };
+  return info.rewardRecipients.map((recipient, index) => ({
+    index,
+    recipient,
+    admin: info.rewardAdmins[index] ?? "",
+    bps: Number(info.rewardBps[index] ?? 0),
+  }));
+}
+
+export interface ClankerVaultInfo {
+  amountTotal: bigint;
+  amountClaimed: bigint;
+  available: bigint;
+  lockupEnd: number;
+  vestingEnd: number;
+  admin: string;
+}
+
+/** Read the token's vault allocation + currently-claimable amount. Null if no vault. */
+export async function readClankerVault(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  publicClient: any,
+  token: Address,
+): Promise<ClankerVaultInfo | null> {
+  try {
+    const [alloc, available] = await Promise.all([
+      publicClient.readContract({
+        address: CLANKER_BASE.vault,
+        abi: vaultAbi,
+        functionName: "allocation",
+        args: [getAddress(token)],
+      }) as Promise<readonly [string, bigint, bigint, bigint, bigint, string]>,
+      publicClient.readContract({
+        address: CLANKER_BASE.vault,
+        abi: vaultAbi,
+        functionName: "amountAvailableToClaim",
+        args: [getAddress(token)],
+      }) as Promise<bigint>,
+    ]);
+    if (alloc[1] === BigInt(0)) return null; // amountTotal 0 → no vault
+    return {
+      amountTotal: alloc[1],
+      amountClaimed: alloc[2],
+      available,
+      lockupEnd: Number(alloc[3]),
+      vestingEnd: Number(alloc[4]),
+      admin: alloc[5],
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Move a reward position's recipient. Caller must be that position's on-chain admin. */
+export async function updateClankerRewardRecipient(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  walletClient: any,
+  token: Address,
+  rewardIndex: number,
+  newRecipient: Address,
+): Promise<Hex> {
+  return walletClient.writeContract({
+    address: CLANKER_BASE.lpLockerFeeConversion,
+    abi: lpLockerAdminAbi,
+    functionName: "updateRewardRecipient",
+    args: [getAddress(token), BigInt(rewardIndex), getAddress(newRecipient)],
+  });
+}
+
+/** Move a reward position's admin. Caller must be that position's current admin. */
+export async function updateClankerRewardAdmin(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  walletClient: any,
+  token: Address,
+  rewardIndex: number,
+  newAdmin: Address,
+): Promise<Hex> {
+  return walletClient.writeContract({
+    address: CLANKER_BASE.lpLockerFeeConversion,
+    abi: lpLockerAdminAbi,
+    functionName: "updateRewardAdmin",
+    args: [getAddress(token), BigInt(rewardIndex), getAddress(newAdmin)],
+  });
+}
+
+/** Claim vested tokens to `recipient`. Permissioned to the vault admin on-chain. */
+export async function claimClankerVault(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  walletClient: any,
+  token: Address,
+  recipient: Address,
+): Promise<Hex> {
+  return walletClient.writeContract({
+    address: CLANKER_BASE.vault,
+    abi: vaultAbi,
+    functionName: "claim",
+    args: [getAddress(token), getAddress(recipient)],
+  });
+}

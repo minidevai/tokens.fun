@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { FEE_CONFIGS, POOL_POSITIONS } from "clanker-sdk";
-import { buildClankerConfig } from "@/lib/launch/clankerConfig";
+import { buildClankerConfig, sniperFeesFromInput } from "@/lib/launch/clankerConfig";
 import { buildClankerRewardRecipients } from "@/lib/launch/clankerRewards";
 
 const PLATFORM = "0x1111111111111111111111111111111111111111" as const;
@@ -35,14 +35,35 @@ describe("buildClankerConfig", () => {
     expect(c.pool?.positions).not.toEqual(POOL_POSITIONS.Standard);
   });
 
-  it("applies the aggressive anti-sniper fee by default (80% → 3% over 45s)", () => {
+  it("applies the anti-sniper fee by default (80% → 5% over 120s, matching Clanker)", () => {
     const c = buildClankerConfig(baseInput());
-    expect(c.sniperFees).toEqual({ startingFee: 800000, endingFee: 30000, secondsToDecay: 45 });
+    expect(c.sniperFees).toEqual({ startingFee: 800000, endingFee: 50000, secondsToDecay: 120 });
   });
 
   it("allows overriding the sniper fee", () => {
     const c = buildClankerConfig({ ...baseInput(), sniperFees: { startingFee: 300000, endingFee: 30000, secondsToDecay: 20 } });
     expect(c.sniperFees).toEqual({ startingFee: 300000, endingFee: 30000, secondsToDecay: 20 });
+  });
+
+  describe("sniperFeesFromInput (create-form input → SDK-valid fee)", () => {
+    it("converts floor % + seconds to Unibps with 80% start", () => {
+      expect(sniperFeesFromInput(5, 120)).toEqual({ startingFee: 800000, endingFee: 50000, secondsToDecay: 120 });
+      expect(sniperFeesFromInput(3, 45)).toEqual({ startingFee: 800000, endingFee: 30000, secondsToDecay: 45 });
+    });
+
+    it("clamps the floor below 3% up to the SDK minimum, above 79% down", () => {
+      expect(sniperFeesFromInput(0, 60).endingFee).toBe(30000); // 3%
+      expect(sniperFeesFromInput(95, 60).endingFee).toBe(790000); // 79%
+    });
+
+    it("clamps the decay window to [1, 120] seconds", () => {
+      expect(sniperFeesFromInput(5, 0).secondsToDecay).toBe(1);
+      expect(sniperFeesFromInput(5, 999).secondsToDecay).toBe(120);
+    });
+
+    it("falls back to sane values on NaN input", () => {
+      expect(sniperFeesFromInput(NaN, NaN)).toEqual({ startingFee: 800000, endingFee: 50000, secondsToDecay: 120 });
+    });
   });
 
   it("passes reward recipients through with token:Paired", () => {

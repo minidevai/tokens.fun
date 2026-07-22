@@ -253,6 +253,7 @@ export default async function AppFocusPage({ params }: Props) {
     poolHook: token.poolHook,
     locker: token.locker,
     feeType: token.feeType,
+    protocol: token.protocol,
     socialLinks: isMini
       ? [
           { name: "website", link: "https://tokens.fun" },

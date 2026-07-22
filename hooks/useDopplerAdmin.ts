@@ -82,7 +82,10 @@ export function useDopplerAdmin(
   dbRecipients?: { recipient: string; admin: string; bps: number }[],
   hookAddressParam?: string,
   lockerAddressParam?: string,
-  feeType?: string
+  feeType?: string,
+  // When false (e.g. Clanker tokens, which use the Clanker admin panel), skip all
+  // on-chain Doppler reads — they'd hit Doppler ABIs against a non-Doppler token.
+  enabled: boolean = true
 ) {
   // Fall back to dopplerHookInitializer if hookAddress not in DB (older tokens)
   const hookAddress = hookAddressParam || DOPPLER_CONTRACTS.DopplerHookInitializer;
@@ -320,9 +323,10 @@ export function useDopplerAdmin(
   }, [tokenAddress, poolId, dbRecipients, hookAddress, getProviderAndSigner]);
 
   useEffect(() => {
+    if (!enabled) { setLoading(false); return; } // Clanker token — skip Doppler reads
     if (authenticated && wallets.length > 0) fetchAdminData();
     else { setIsConnected(false); setWalletAddress(null); setLoading(false); }
-  }, [authenticated, wallets, fetchAdminData]);
+  }, [enabled, authenticated, wallets, fetchAdminData]);
 
   // Collect fees — permissionless on-chain collectFees(poolId). This harvests
   // fees for ALL beneficiaries and pays each their on-chain share directly to

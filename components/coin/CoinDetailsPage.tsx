@@ -61,6 +61,9 @@ export interface TokenDetails {
   poolHook?: string | null;
   locker?: string | null;
   feeType?: string | null;
+  // Launch protocol ("clanker" | "doppler") — drives the Interface label so a
+  // Doppler token never shows "Clanker" and vice versa.
+  protocol?: string | null;
 }
 
 interface CoinDetailsPageProps {
@@ -88,8 +91,13 @@ function buildDetailsFromToken(token: TokenDetails): Details {
     token.user?.username ??
     `${deployerAddr.slice(0, 6)}...${deployerAddr.slice(-4)}`;
 
+  // Label the interface by the token's actual launch protocol. Doppler tokens
+  // read "Doppler"; Clanker and external/unknown imports read "Clanker" (the
+  // historical default for address-imported Base tokens).
+  const interfaceLabel = token.protocol === "doppler" ? "Doppler" : "Clanker";
+
   return {
-    interface: "Clanker",
+    interface: interfaceLabel,
     platform: chainName,
     contractAddress: token.contractAddress,
     deployerAddress: token.deployerAddress || null,

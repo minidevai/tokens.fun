@@ -33,11 +33,13 @@ export const CLANKER_VAULT_MAX_PCT = 30;
 export const CLANKER_VAULT_MIN_LOCKUP_DAYS = 7;
 
 /**
- * Aggressive anti-sniper descending fee, applied to EVERY launch by default.
+ * Anti-sniper descending fee, applied to EVERY launch by default.
  * Units are raw Unibps (10000 = 1%); the SDK enforces startingFee/endingFee in
  * [30000, 800000] (3%–80%) and secondsToDecay in [1, 120], with ending<starting.
- * 80% → 3% over 45s: snipers in the first blocks pay up to 80%, decaying to the
- * 3% floor; the normal 1–3% dynamic LP fee governs thereafter.
+ * Default 80% → 5% over 120s (matches Clanker's own default): snipers in the
+ * first blocks pay up to 80%, decaying to the 5% floor over two minutes; the
+ * normal 1–3% dynamic LP fee governs thereafter. Creators can adjust the decay
+ * window and floor in the create form (bounded to the SDK's valid ranges).
  */
 export interface SniperFees {
   startingFee: number;
@@ -46,9 +48,33 @@ export interface SniperFees {
 }
 export const DEFAULT_SNIPER_FEES: SniperFees = {
   startingFee: 800000, // 80%
-  endingFee: 30000, // 3% (SDK minimum)
-  secondsToDecay: 45,
+  endingFee: 50000, // 5%
+  secondsToDecay: 120, // 2 min (SDK max)
 };
+
+/** Fixed sniper starting fee (80%). The decay window + floor are creator-tunable. */
+export const SNIPER_START_FEE = 800000;
+/** Creator-editable bounds (of the descending fee), clamped to the SDK's ranges. */
+export const SNIPER_FLOOR_MIN_PCT = 3; // SDK minimum endingFee
+export const SNIPER_FLOOR_MAX_PCT = 79; // must stay below the 80% start
+export const SNIPER_SECONDS_MAX = 120; // SDK maximum secondsToDecay
+
+const clampNum = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/**
+ * Build a SniperFees from the create form's inputs: a floor percentage and a
+ * decay window in seconds. Start is fixed at 80%. Both inputs are clamped to the
+ * SDK's valid ranges so a deploy can never revert on an out-of-range fee.
+ */
+export function sniperFeesFromInput(floorPct: number, seconds: number): SniperFees {
+  const floor = Number.isFinite(floorPct) ? floorPct : 5;
+  const secs = Number.isFinite(seconds) ? seconds : SNIPER_SECONDS_MAX;
+  return {
+    startingFee: SNIPER_START_FEE,
+    endingFee: Math.round(clampNum(floor, SNIPER_FLOOR_MIN_PCT, SNIPER_FLOOR_MAX_PCT) * 10000),
+    secondsToDecay: Math.round(clampNum(secs, 1, SNIPER_SECONDS_MAX)),
+  };
+}
 
 export interface ClankerVaultInput {
   /** % of total supply to lock (1–30). */
