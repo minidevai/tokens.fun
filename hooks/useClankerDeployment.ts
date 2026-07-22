@@ -11,8 +11,10 @@
  * then persists via /api/save-deployment (server re-verifies on-chain).
  *
  * Reward wallets are PUBLIC constants (NEXT_PUBLIC_ADMIN_WALLET,
- * NEXT_PUBLIC_BUYBACK_WALLET) baked into the client-signed deploy tx; the server
- * re-verifies the on-chain recipients + bps before trusting the row.
+ * NEXT_PUBLIC_BUYBACK_WALLET) baked into the client-signed deploy tx. The server
+ * (save-deployment → verifyClankerRecipients) re-reads the on-chain reward split
+ * and rejects the listing if the platform/MINI slots were stripped, so a modified
+ * client cannot bypass the platform fee cut.
  */
 import { useCallback, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
@@ -172,6 +174,7 @@ export function useClankerDeployment() {
           name: input.name,
           symbol: input.symbol,
           tokenURI: input.tokenURI,
+          image: input.imageUrl || input.tokenURI, // Clanker wants the image, not metadata JSON
           creator: account, // token admin = the signing wallet
           recipients,
           devBuyEth: input.devBuyEth,
@@ -222,6 +225,15 @@ export function useClankerDeployment() {
           });
         let saveResponse = await save();
         if (!saveResponse.ok) saveResponse = await save(); // one retry — deploy already landed
+        if (!saveResponse.ok) {
+          // The token IS minted on-chain but we couldn't record it. Do NOT report a
+          // clean success — the coin/admin pages and fee cron would never see it.
+          // Surface the address so it can be recovered/reconciled.
+          const detail = await saveResponse.text().catch(() => "");
+          const msg = `Token deployed on-chain (${result.tokenAddress}) but failed to save (${saveResponse.status}). Please contact support with tx ${result.txHash}. ${detail.slice(0, 160)}`;
+          setError(msg);
+          return { success: false, tokenAddress: result.tokenAddress, txHash: result.txHash, error: msg };
+        }
 
         return { success: true, tokenAddress: result.tokenAddress, txHash: result.txHash };
       } catch (e: unknown) {

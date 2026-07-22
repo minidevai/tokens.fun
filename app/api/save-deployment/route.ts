@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
+import { verifyClankerRecipients } from "@/lib/server/verifyClankerRecipients";
 import { db } from "@/db";
 import { deployedTokens, users, referralCodes } from "@/db/schema";
 import { nanoid } from "nanoid";
@@ -11,7 +12,7 @@ import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 // testing. See the long comment in the handler for the security tradeoff.
 import { validateTokenContent } from "@/lib/validation/tokenContent";
 import { checkCreatorEligibility } from "@/lib/validation/creatorEligibility";
-import { isBlockedAppUrl } from "@/lib/validation/appUrl";
+import { isBlockedAppUrl, isSafeHttpUrl, sanitizeSocialUrls } from "@/lib/validation/appUrl";
 
 interface SaveDeploymentRequest {
   // Core token info
@@ -247,6 +248,13 @@ export async function POST(request: NextRequest) {
     }
 
     // ── App URL validation ────────────────────────────────────────────────
+    // Scheme allow-list first: reject javascript:/data:/file:/etc. (stored-XSS).
+    if (body.appUrl && !isSafeHttpUrl(body.appUrl)) {
+      return NextResponse.json(
+        { error: "App URL must be a valid http(s) URL." },
+        { status: 400 }
+      );
+    }
     if (body.appUrl && isBlockedAppUrl(body.appUrl)) {
       return NextResponse.json(
         { error: "App URL must be a real app or website — social media and messaging links are not allowed." },
@@ -444,13 +452,43 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Launch protocol + chain. There are no new Doppler tokens; new launches
-    // send protocol:'clanker'. Everything else defaults to Base/Doppler. The
-    // trust model matches pool/hook above: recorded from the body, anchored by
-    // txHash + tokenAddress (PK) for any later on-chain audit.
-    const verifiedProtocol: "doppler" | "clanker" =
+    // Launch protocol + chain. New launches send protocol:'clanker'.
+    let verifiedProtocol: "doppler" | "clanker" =
       body.protocol === "clanker" ? "clanker" : "doppler";
     const verifiedChainId = Number.isInteger(body.chainId) ? Number(body.chainId) : 8453;
+    let verifiedPoolHookFromChain: string | null = null;
+
+    // For client-signed Clanker launches, re-derive the reward split from chain:
+    // confirm the platform + MINI slots exist at the expected bps so a modified
+    // client can't strip the platform's fee cut and still get listed. One bounded
+    // read; RPC failure fails OPEN (alert, don't block) — matching why the old
+    // multi-read verifier was removed.
+    if (verifiedProtocol === "clanker") {
+      const check = await verifyClankerRecipients(
+        body.tokenAddress,
+        process.env.NEXT_PUBLIC_ADMIN_WALLET,
+        process.env.NEXT_PUBLIC_BUYBACK_WALLET,
+      );
+      if (!check.verified) {
+        if (check.rpcError) {
+          console.warn(`[save-deployment] Clanker verify unavailable (fail-open): ${check.reason}`);
+          Sentry.captureMessage(`Clanker recipient verify unavailable: ${check.reason}`, {
+            level: "warning",
+            tags: { route: "save-deployment", token: body.tokenAddress },
+          } as never);
+        } else {
+          // A successful read that shows the platform cut was stripped — reject.
+          console.error(`[save-deployment] Clanker recipient verification FAILED: ${check.reason}`);
+          return NextResponse.json(
+            { error: "On-chain reward split does not include the platform fee. Token not listed." },
+            { status: 403 },
+          );
+        }
+      } else {
+        verifiedProtocol = check.protocol;
+        verifiedPoolHookFromChain = check.poolHook;
+      }
+    }
 
     // Reward recipients. Clanker sends `rewardRecipients` directly ({recipient,
     // admin, bps}); Doppler's legacy client sent `beneficiaries` ({address,
@@ -524,12 +562,12 @@ export async function POST(request: NextRequest) {
         // Metadata — image from on-chain, description from body (non-critical display data)
         imageUrl: verifiedImageUrl || body.imageUrl || null,
         description: body.description || null,
-        socialMediaUrls: body.socialMediaUrls || null,
+        socialMediaUrls: sanitizeSocialUrls(body.socialMediaUrls), // http(s) only — stored-XSS guard
 
         // Pool & contract info — ALL FROM ON-CHAIN
         pairedToken: verifiedPairedToken,
         poolId: verifiedPoolId,
-        poolHook: verifiedPoolHook,
+        poolHook: verifiedPoolHookFromChain || verifiedPoolHook,
         locker: verifiedLocker,
 
         // Fee configuration — type inferred from on-chain hook, config from body (informational)

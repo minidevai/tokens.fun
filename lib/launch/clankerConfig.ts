@@ -64,8 +64,14 @@ export interface ClankerVaultInput {
 export interface ClankerLaunchInput {
   name: string;
   symbol: string;
-  /** IPFS image/metadata URI (ipfs://…). */
+  /** Legacy field (Doppler tokenURI / IPFS metadata JSON). Kept for callers. */
   tokenURI: string;
+  /**
+   * The token IMAGE url (https or ipfs://…). Clanker's `image` field is the image,
+   * NOT a metadata-JSON URI — Clanker builds its own metadata from image + fields.
+   * Falls back to tokenURI only if no image is supplied.
+   */
+  image?: string;
   /** Token admin + fee-config owner (creator; agent treasury for agent tokens). */
   creator: Address;
   /** Pre-built reward split (see buildClankerRewardRecipients). */
@@ -91,7 +97,7 @@ export function buildClankerConfig(input: ClankerLaunchInput): ClankerTokenV4 {
   const config: ClankerTokenV4 = {
     name: input.name,
     symbol: input.symbol,
-    image: input.tokenURI,
+    image: input.image || input.tokenURI,
     chainId: BASE_CHAIN_ID,
     tokenAdmin: input.creator,
     metadata: {

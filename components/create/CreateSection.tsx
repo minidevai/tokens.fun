@@ -896,6 +896,16 @@ export default function CreateSection({
       return;
     }
 
+    // Clanker's vault is single-recipient. Multiple vesting recipients would be
+    // silently collapsed to the first (misallocating the rest's supply), so block
+    // it until the multi-recipient airdrop path exists.
+    if (enableVault && vestingRecipients.length > 1) {
+      setLaunchError(
+        "Multiple vesting recipients aren't supported yet. Please use a single vault recipient.",
+      );
+      return;
+    }
+
     setLaunching(true);
     setLaunchError(null);
     clearError();

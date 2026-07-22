@@ -329,32 +329,24 @@ export async function POST(request: NextRequest) {
 
     // Validate vault configuration if provided
     if (body.vault) {
-      if (!Number.isInteger(body.vault.percentage) || body.vault.percentage < 1 || body.vault.percentage > 100) {
-        return NextResponse.json({ error: "Vault percentage must be a whole number between 1 and 100" }, { status: 400 });
+      // Clanker vault limits (enforced here as 400s so buildClankerConfig never
+      // throws them as an opaque 500): 1–30% of supply, lockup >= 7 days.
+      if (!Number.isInteger(body.vault.percentage) || body.vault.percentage < 1 || body.vault.percentage > 30) {
+        return NextResponse.json({ error: "Vault percentage must be a whole number between 1 and 30" }, { status: 400 });
       }
-      if (!Number.isInteger(body.vault.lockupDays) || body.vault.lockupDays < 1) {
-        return NextResponse.json({ error: "Vault lockupDays must be a whole number >= 1" }, { status: 400 });
+      if (!Number.isInteger(body.vault.lockupDays) || body.vault.lockupDays < 7) {
+        return NextResponse.json({ error: "Vault lockupDays must be a whole number >= 7" }, { status: 400 });
       }
       if (body.vault.vestingDays != null && (!Number.isInteger(body.vault.vestingDays) || body.vault.vestingDays < 0)) {
         return NextResponse.json({ error: "Vault vestingDays must be a whole number >= 0" }, { status: 400 });
       }
-      if (body.vault.recipients && body.vault.recipients.length > 0) {
-        // Recipient percentages are relative to total supply — must sum exactly to vault.percentage
-        const recipientSum = body.vault.recipients.reduce((s, r) => s + r.percentage, 0);
-        if (recipientSum !== body.vault.percentage) {
-          return NextResponse.json(
-            { error: `Vault recipient percentages must sum exactly to the vault percentage (${body.vault.percentage}%). Got ${recipientSum}%.` },
-            { status: 400 }
-          );
-        }
-        for (const r of body.vault.recipients) {
-          if (!isAddress(r.address, { strict: false })) {
-            return NextResponse.json({ error: `Invalid recipient address: ${r.address}` }, { status: 400 });
-          }
-          if (!Number.isInteger(r.percentage) || r.percentage <= 0) {
-            return NextResponse.json({ error: `Recipient percentage must be a whole number > 0 for ${r.address}` }, { status: 400 });
-          }
-        }
+      // Clanker's vault is single-recipient; a multi-recipient request would be
+      // silently collapsed to the first (misallocating the rest). Reject it.
+      if (body.vault.recipients && body.vault.recipients.length > 1) {
+        return NextResponse.json(
+          { error: "Multiple vault recipients are not supported on Clanker. Use a single vault recipient." },
+          { status: 400 },
+        );
       }
       if (body.vault.recipient && !isAddress(body.vault.recipient, { strict: false })) {
         return NextResponse.json({ error: "Invalid vault recipient address" }, { status: 400 });
@@ -416,6 +408,7 @@ export async function POST(request: NextRequest) {
       name: body.name.trim(),
       symbol: body.symbol.trim().toUpperCase(),
       tokenURI: body.tokenURI,
+      image: body.imageUrl || body.tokenURI, // Clanker wants the image, not metadata JSON
       creator: body.creatorWallet as Address, // token admin + 40% reward recipient
       recipients: rewardRecipients,
       ...(clankerVault ? { vault: clankerVault } : {}),
@@ -447,12 +440,18 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ error: "Deployment failed", message: "Contract execution reverted. Please try again or contact support." }, { status: 500 });
         }
         if (errorStr.includes("timeout") || errorStr.includes("ETIMEDOUT")) {
-          console.warn(`[API v1] Attempt ${attempt} timed out`);
-          lastError = err;
-          if (attempt < MAX_RETRIES) {
-            await new Promise((r) => setTimeout(r, 2000 * attempt));
-            continue;
-          }
+          // The deploy tx may already be broadcast+mined; retrying would double-mint
+          // (double gas + an orphaned token). Do NOT retry — report unknown status so
+          // the caller verifies on-chain rather than re-deploying.
+          console.warn(`[API v1] Deploy timed out — not retrying (double-mint guard):`, errorStr);
+          return NextResponse.json(
+            {
+              error: "Deployment status unknown",
+              message:
+                "The deploy transaction timed out awaiting confirmation. It may still have succeeded — check on-chain before retrying. Do NOT resubmit blindly.",
+            },
+            { status: 502 },
+          );
         }
         throw err;
       }
@@ -491,6 +490,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Save to database
+    let dbPersisted = true;
     try {
       let userId: string;
 
@@ -595,10 +595,22 @@ export async function POST(request: NextRequest) {
       console.log("[API v1] Token saved to database");
     } catch (dbError) {
       console.error("[API v1] Failed to save to database:", dbError);
+      // The token minted on-chain but has no DB row — the fee cron won't ever
+      // claim its fees. Alert loudly for manual reconciliation instead of hiding it.
+      dbPersisted = false;
+      Sentry.captureException(dbError, {
+        level: "error",
+        tags: { route: "v1-deploy", stage: "db-insert" },
+        extra: { tokenAddress, txHash: transactionHash },
+      });
     }
 
     return NextResponse.json({
       success: true,
+      dbPersisted,
+      ...(dbPersisted
+        ? {}
+        : { warning: "Token minted on-chain but not recorded in our DB; queued for reconciliation." }),
       tokenAddress,
       txHash: transactionHash,
       poolId,

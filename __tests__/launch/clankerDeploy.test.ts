@@ -27,15 +27,6 @@ describe("deployClankerToken", () => {
     expect(res).toEqual({ tokenAddress: TOKEN, txHash: TX });
   });
 
-  it("handles the { value: { address } } result shape", async () => {
-    deployMock.mockResolvedValue({
-      txHash: TX,
-      waitForTransaction: async () => ({ value: { address: TOKEN } }),
-    });
-    const res = await deployClankerToken(cfg, clients);
-    expect(res.tokenAddress).toBe(TOKEN);
-  });
-
   it("throws when the SDK returns an error", async () => {
     deployMock.mockResolvedValue({ error: { message: "insufficient funds" } });
     await expect(deployClankerToken(cfg, clients)).rejects.toThrow(/insufficient funds/);

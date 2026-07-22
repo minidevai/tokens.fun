@@ -1,6 +1,6 @@
 import { createPublicClient, http, parseAbiItem, type Hex } from "viem";
 import { base } from "viem/chains";
-import { eq, isNotNull, sql } from "drizzle-orm";
+import { eq, and, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
@@ -550,7 +550,9 @@ export async function refreshDopplerFeeRevenue() {
       count: deployedTokens.dopplerCollectCount,
     })
     .from(deployedTokens)
-    .where(isNotNull(deployedTokens.poolId));
+    // protocol filter is defense-in-depth: Clanker rows have null poolId today, but
+    // don't rely on that invariant — never let a Clanker token into the Doppler scan.
+    .where(and(eq(deployedTokens.protocol, "doppler"), isNotNull(deployedTokens.poolId)));
 
   const ethPriceUsd = await getEthPriceUsdForRefresh();
   // Without a valid ETH price we'd value the WETH side of every token's fees at
