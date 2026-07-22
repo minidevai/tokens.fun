@@ -197,10 +197,11 @@ export default function AdminPageClient({
 
   return (
     <div className="relative w-full max-w-[1600px] mx-auto">
-      {/* Wallet-connect / ownership gating now lives in AdminAccessGate, which
-          wraps this component at the page level. By the time AdminPageClient
-          renders, the connected wallet is already verified as the creator, so
-          no in-page overlay is needed here. */}
+      {/* This page is open to anyone — it shows only public on-chain data.
+          There is no ownership wall. Claiming fees is permissionless, and every
+          write is gated on-chain by the position/vault admin, so the connected
+          wallet may or may not be the creator. Each card adapts to the wallet's
+          role (isRewardAdmin / isVaultAdmin); the header badge reflects it. */}
 
       <div className="flex flex-col md:grid md:grid-cols-3 gap-6 p-5 w-full items-stretch">
         {/* --- COLUMN 1 --- */}
