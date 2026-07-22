@@ -49,12 +49,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "name is required" }, { status: 400 });
   }
 
-  // The token must exist and belong to this creator.
+  // The token must exist and belong to this creator. We also pull the token's
+  // VERIFIED social identity (set from the deployer's Privy session in
+  // save-deployment) so the agent inherits it — never the request body, which a
+  // caller could set to someone else's handle (impersonation).
   const [token] = await db
     .select({
       deployer: deployedTokens.deployerAddress,
       admin: deployedTokens.tokenAdmin,
       userId: deployedTokens.userId,
+      creatorTwitterHandle: deployedTokens.creatorTwitterHandle,
+      creatorTwitterUserId: deployedTokens.creatorTwitterUserId,
+      creatorFarcasterUsername: deployedTokens.creatorFarcasterUsername,
+      creatorFarcasterFid: deployedTokens.creatorFarcasterFid,
     })
     .from(deployedTokens)
     .where(eq(deployedTokens.tokenAddress, tokenAddress))
@@ -141,13 +148,13 @@ export async function POST(request: NextRequest) {
       symbol: body.symbol ? String(body.symbol).slice(0, 20) : null,
       imageUrl: body.imageUrl || null,
       description: body.description || null,
-      creatorFarcasterFid:
-        typeof body.creatorFarcasterFid === "number"
-          ? body.creatorFarcasterFid
-          : null,
-      creatorFarcasterUsername: body.creatorFarcasterUsername || null,
-      creatorTwitterHandle: body.creatorTwitterHandle || null,
-      creatorTwitterUserId: body.creatorTwitterUserId || null,
+      // Social identity is inherited from the token's VERIFIED record (set from
+      // the deployer's Privy session), NOT the request body — otherwise a caller
+      // could display someone else's Twitter/Farcaster on their agent.
+      creatorFarcasterFid: token.creatorFarcasterFid ?? null,
+      creatorFarcasterUsername: token.creatorFarcasterUsername || null,
+      creatorTwitterHandle: token.creatorTwitterHandle || null,
+      creatorTwitterUserId: token.creatorTwitterUserId || null,
       revenueWalletAddress: revenueWallet,
       splitAddress,
       buybackEnabled,
