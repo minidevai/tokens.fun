@@ -17,6 +17,7 @@
     "test:buyback:interactive": "npx tsx scripts/test-buyback-interactive.ts",
     "cron:refresh-revenue": "npx tsx scripts/refresh-revenue.ts",
     "cron:collect-fees": "npx tsx scripts/trigger-cron.ts /api/cron/collect-fees",
+    "cron:collect-clanker-fees": "npx tsx scripts/trigger-cron.ts /api/cron/collect-clanker-fees",
     "cron:sweep-fees": "npx tsx scripts/trigger-cron.ts /api/cron/sweep-fees",
     "cron:fee-pipeline": "npx tsx scripts/collect-and-sweep.ts"
   },

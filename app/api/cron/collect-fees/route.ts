@@ -6,7 +6,9 @@ import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq, and, isNotNull } from "drizzle-orm";
 import { sweepFeesToSplits } from "@/lib/services/feeSweepService";
-// Hook address is per-token (stored in pool_hook column)
+// Hook address is per-token (stored in pool_hook column).
+// Clanker tokens (protocol='clanker') are handled by the separate
+// /api/cron/collect-clanker-fees route — this cron stays Doppler-only.
 
 // Collection + sweep are time-bounded internally; allow up to 60s wall-clock.
 export const maxDuration = 60;
@@ -69,6 +71,7 @@ export async function GET(request: NextRequest) {
       .where(
         and(
           eq(deployedTokens.isActive, true),
+          eq(deployedTokens.protocol, "doppler"), // frozen Doppler path; Clanker handled below
           isNotNull(deployedTokens.poolId),
           isNotNull(deployedTokens.poolHook)
         )
