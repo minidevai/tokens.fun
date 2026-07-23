@@ -13,6 +13,8 @@ import BuybackStatusCard from "@/components/admin/BuybackStatusCard";
 import { useDopplerAdmin } from "@/hooks/useDopplerAdmin";
 import { useClankerAdmin } from "@/hooks/useClankerAdmin";
 import ClankerAdminPanel from "@/components/admin/ClankerAdminPanel";
+import ChainBadge from "@/components/ChainBadge";
+import { getChain } from "@/lib/chains/registry";
 import ClankerRewardManager from "@/components/admin/ClankerRewardManager";
 import ClankerVaultCard from "@/components/admin/ClankerVaultCard";
 
@@ -263,7 +265,7 @@ export default function AdminPageClient({
               <div className="flex gap-3 mt-2">
                 {/* BaseScan - always show */}
                 <a
-                  href={`https://basescan.org/token/${tokenAddress}`}
+                  href={getChain(tokenData.chainId ?? 8453).explorerTokenUrl(tokenAddress)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-10 h-10 flex items-center justify-center rounded-2xl border border-border hover:border-border-hover text-muted-foreground"
@@ -316,27 +318,7 @@ export default function AdminPageClient({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-1 font-bold">
-                  {/* <img
-                    src="/images/Base_square_blue.png"
-                    className="h-4 mr-1"
-                    alt="Base"
-                  /> */}
-                  <svg
-                    viewBox="0 0 15 14"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="w-5 h-5"
-                  >
-                    <path
-                      d="M7.53667 13.6993C11.2366 13.6993 14.2359 10.6999 14.2359 6.99999C14.2359 3.30008 11.2366 0.30072 7.53667 0.30072C3.83677 0.30072 0.837402 3.30008 0.837402 6.99999C0.837402 10.6999 3.83677 13.6993 7.53667 13.6993Z"
-                      fill="#0052FF"
-                    ></path>
-                    <path
-                      d="M7.56631 11.6554C10.1629 11.6554 12.2677 9.55415 12.2677 6.96213C12.2677 4.37011 10.1629 2.26886 7.56631 2.26886C5.10286 2.26886 3.08194 4.16021 2.88123 6.56762H9.09547V7.35664H2.88123C3.08194 9.76403 5.10286 11.6554 7.56631 11.6554Z"
-                      fill="white"
-                    ></path>
-                  </svg>
-                  <span className="text-foreground">Base</span>
+                  <ChainBadge chainId={tokenData.chainId ?? 8453} withLabel size={20} />
                 </div>
 
                 {/* Address Pill */}
@@ -577,7 +559,7 @@ export default function AdminPageClient({
                         </button>
                       </div>
                       <a
-                        href={`https://basescan.org/tx/${txHash}`}
+                        href={getChain(tokenData.chainId ?? 8453).explorerTxUrl(txHash)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="mt-2 text-xs text-primary flex items-center gap-1 justify-center hover:underline"

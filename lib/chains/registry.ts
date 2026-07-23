@@ -36,6 +36,7 @@ export interface ChainConfig {
   geckoTerminalSlug: string;
   explorerTxUrl: (h: string) => string;
   explorerTokenUrl: (a: string) => string;
+  explorerAddressUrl: (a: string) => string;
   weth: `0x${string}`;
   clankerLocker: `0x${string}`; // LpLocker — read reward positions (tokenRewards)
   clankerVault: `0x${string}`; // vault (vested-token claim)
@@ -66,6 +67,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     geckoTerminalSlug: "base",
     explorerTxUrl: (h) => `https://basescan.org/tx/${h}`,
     explorerTokenUrl: (a) => `https://basescan.org/token/${a}`,
+    explorerAddressUrl: (a) => `https://basescan.org/address/${a}`,
     weth: "0x4200000000000000000000000000000000000006",
     clankerLocker: "0x63D2DfEA64b3433F4071A98665bcD7Ca14d93496",
     clankerVault: "0x8E845EAd15737bF71904A30BdDD3aEE76d6ADF6C",
@@ -87,6 +89,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     geckoTerminalSlug: "robinhood",
     explorerTxUrl: (h) => `https://robinhoodchain.blockscout.com/tx/${h}`,
     explorerTokenUrl: (a) => `https://robinhoodchain.blockscout.com/token/${a}`,
+    explorerAddressUrl: (a) => `https://robinhoodchain.blockscout.com/address/${a}`,
     weth: "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
     clankerLocker: "0x290F735F63824BB5836cDe24a35F5103A5B5Bc99",
     clankerVault: "0x99B2a80ed21c7af1F5cc1A97383DADeEC7DD1427",

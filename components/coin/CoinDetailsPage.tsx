@@ -1,6 +1,7 @@
 "use client";
 
 import { CardData } from "@/types/card";
+import { getChain } from "@/lib/chains/registry";
 import { useState } from "react";
 import {
   useTokenData,
@@ -859,7 +860,7 @@ export default function CoinDetailsPage({
                   <p className="text-xs mt-3">
                     View transactions on{" "}
                     <a
-                      href={`https://basescan.org/token/${tokenDetails.contractAddress}`}
+                      href={getChain(tokenDetails.chainId ?? 8453).explorerTokenUrl(tokenDetails.contractAddress)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-primary underline"
@@ -889,7 +890,7 @@ export default function CoinDetailsPage({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <a
-                              href={`https://basescan.org/address/${holder.address}`}
+                              href={getChain(tokenDetails.chainId ?? 8453).explorerAddressUrl(holder.address)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-sm text-primary hover:underline truncate max-w-[120px]"
@@ -923,7 +924,7 @@ export default function CoinDetailsPage({
                   <p className="text-xs text-muted-foreground mt-4 text-center">
                     View all on{" "}
                     <a
-                      href={`https://basescan.org/token/${tokenDetails.contractAddress}#balances`}
+                      href={`${getChain(tokenDetails.chainId ?? 8453).explorerTokenUrl(tokenDetails.contractAddress)}#balances`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-primary underline"
@@ -942,7 +943,7 @@ export default function CoinDetailsPage({
                   <p className="text-xs mt-2">
                     View on{" "}
                     <a
-                      href={`https://basescan.org/token/${tokenDetails.contractAddress}#balances`}
+                      href={`${getChain(tokenDetails.chainId ?? 8453).explorerTokenUrl(tokenDetails.contractAddress)}#balances`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-primary underline"
