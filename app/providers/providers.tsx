@@ -7,6 +7,8 @@ import { Toaster } from "react-hot-toast";
 import { TwitterLinker } from "./TwitterLinker";
 import { SocialsButton } from "@/components/navbar/SocialsButton";
 import { useSessionTracking } from "@/hooks/useSessionTracking";
+import { ChainProvider } from "./ChainProvider";
+import { CHAINS } from "@/lib/chains/registry";
 
 function SessionTracker() {
   useSessionTracking();
@@ -54,58 +56,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
             theme: "light",
           },
           loginMethods: ["wallet"],
-          defaultChain: {
-            id: 8453,
-            name: "Base",
-            network: "base",
-            nativeCurrency: {
-              name: "Ether",
-              symbol: "ETH",
-              decimals: 18,
-            },
-            rpcUrls: {
-              default: {
-                http: ["https://mainnet.base.org"],
-              },
-              public: {
-                http: ["https://mainnet.base.org"],
-              },
-            },
-            blockExplorers: {
-              default: {
-                name: "BaseScan",
-                url: "https://basescan.org",
-              },
-            },
-          },
-          supportedChains: [
-            {
-              id: 8453,
-              name: "Base",
-              network: "base",
-              nativeCurrency: {
-                name: "Ether",
-                symbol: "ETH",
-                decimals: 18,
-              },
-              rpcUrls: {
-                default: {
-                  http: ["https://mainnet.base.org"],
-                },
-                public: {
-                  http: ["https://mainnet.base.org"],
-                },
-              },
-              blockExplorers: {
-                default: {
-                  name: "BaseScan",
-                  url: "https://basescan.org",
-                },
-              },
-            },
-          ],
+          // Registry-driven: Base stays the default; Robinhood is added so the
+          // wallet can switch to 4663 for Robinhood launches/trades.
+          defaultChain: CHAINS[8453].viemChain,
+          supportedChains: [CHAINS[8453].viemChain, CHAINS[4663].viemChain],
         }}
       >
+        <ChainProvider>
         <TwitterLinker />
         <SessionTracker />
         {/* Mounted globally so the X-bot's connect link opens the Socials modal
@@ -114,6 +71,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             the preview card to bare tokens.fun). Renders nothing until present. */}
         <SocialsButton />
         {children}
+        </ChainProvider>
         {/* Toaster for react-hot-toast — used by TopUpDialog for tx feedback. */}
         <Toaster
           position="top-center"
