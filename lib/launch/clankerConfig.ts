@@ -90,6 +90,9 @@ export interface ClankerVaultInput {
 export interface ClankerLaunchInput {
   name: string;
   symbol: string;
+  /** Target chain (8453 Base | 4663 Robinhood). Defaults to Base. The SDK resolves
+   *  WETH + the dynamic-fee hook per chain, so only this id needs to change. */
+  chainId?: number;
   /** Legacy field (Doppler tokenURI / IPFS metadata JSON). Kept for callers. */
   tokenURI: string;
   /**
@@ -124,7 +127,7 @@ export function buildClankerConfig(input: ClankerLaunchInput): ClankerTokenV4 {
     name: input.name,
     symbol: input.symbol,
     image: input.image || input.tokenURI,
-    chainId: BASE_CHAIN_ID,
+    chainId: (input.chainId ?? BASE_CHAIN_ID) as ClankerTokenV4["chainId"],
     tokenAdmin: input.creator,
     metadata: {
       description: input.metadata?.description ?? "",

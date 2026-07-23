@@ -14,7 +14,8 @@ import {
   sniperFeesFromInput,
   SNIPER_SECONDS_MAX,
 } from "@/lib/launch/clankerConfig";
-import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
+import { useEnsureNetwork } from "@/hooks/useEnsureNetwork";
+import { useActiveChain } from "@/app/providers/ChainProvider";
 import { useEarnKit } from "@/hooks/useEarnKit";
 
 // Cost per "Build it for me" generation. Mirrors the backend's
@@ -158,8 +159,9 @@ export default function CreateSection({
     error: deployError,
     clearError,
   } = useClankerDeployment();
+  const { chainId: activeChainId } = useActiveChain();
   const { isCorrectNetwork, isSwitching, retrySwitchNetwork } =
-    useEnsureBaseNetwork();
+    useEnsureNetwork(activeChainId);
 
   // EarnKit balance — used to disable Launch when "Build it for me" is
   // selected and the user doesn't have enough credits for the generation.
@@ -1066,6 +1068,7 @@ export default function CreateSection({
       const deployResult = await deployToken({
         name: appName,
         symbol: tokenSymbol,
+        chainId: activeChainId,
         tokenURI: tokenURI || "",
         description: appIdea || undefined,
         socialMediaUrls: socialUrls.length > 0 ? socialUrls : undefined,

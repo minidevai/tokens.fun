@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { verifyClankerRecipients, readStartingMarketCapEth } from "@/lib/server/verifyClankerRecipients";
+import { isSupportedChain } from "@/lib/chains/registry";
 import { db } from "@/db";
 import { deployedTokens, users, referralCodes } from "@/db/schema";
 import { nanoid } from "nanoid";
@@ -461,7 +462,8 @@ export async function POST(request: NextRequest) {
     // genuine non-Clanker token (read reverts / no Clanker hook) is Doppler.
     // RPC failure fails OPEN (alert, keep the body's protocol) — matching why the
     // old multi-read verifier was removed for blocking launches during outages.
-    const verifiedChainId = Number.isInteger(body.chainId) ? Number(body.chainId) : 8453;
+    // Never trust the client's chainId — clamp to a supported chain (Base default).
+    const verifiedChainId = isSupportedChain(Number(body.chainId)) ? Number(body.chainId) : 8453;
     let verifiedProtocol: "doppler" | "clanker" = body.protocol === "clanker" ? "clanker" : "doppler";
     let verifiedPoolHookFromChain: string | null = null;
 

@@ -19,7 +19,7 @@
 import { useCallback, useState } from "react";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { createWalletClient, createPublicClient, http, custom, isAddress, type Address } from "viem";
-import { base } from "viem/chains";
+import { getChain } from "@/lib/chains/registry";
 import { FEE_CONFIGS } from "clanker-sdk";
 import { buildClankerRewardRecipients } from "@/lib/launch/clankerRewards";
 import {
@@ -28,7 +28,6 @@ import {
   type SniperFees,
 } from "@/lib/launch/clankerConfig";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
-import { CLANKER_BASE } from "@/lib/launch/clankerFees";
 
 const BASE_CHAIN_ID = 8453;
 
@@ -62,6 +61,8 @@ function normalizeSocials(
 export interface ClankerDeployInput {
   name: string;
   symbol: string;
+  /** Target chain (8453 Base | 4663 Robinhood). Defaults to Base. */
+  chainId?: number;
   tokenURI: string; // IPFS image/metadata URI
   description?: string;
   /** Accepts raw URL strings or {platform,url}; normalized internally. */
@@ -132,16 +133,21 @@ export function useClankerDeployment() {
         if (!accounts?.length) throw new Error("No accounts found in wallet");
         const account = accounts[0] as Address;
 
-        // Ensure the wallet is on Base.
+        // Target chain (defaults to Base). All addresses/RPC come from the registry.
+        const chainId = input.chainId ?? BASE_CHAIN_ID;
+        const chain = getChain(chainId);
+        const targetHex = `0x${chainId.toString(16)}`;
+
+        // Ensure the wallet is on the target chain.
         const currentChainId = parseInt(
           (await provider.request({ method: "eth_chainId" })) as string,
           16,
         );
-        if (currentChainId !== BASE_CHAIN_ID) {
+        if (currentChainId !== chainId) {
           try {
             await provider.request({
               method: "wallet_switchEthereumChain",
-              params: [{ chainId: "0x2105" }],
+              params: [{ chainId: targetHex }],
             });
           } catch (switchErr: unknown) {
             if ((switchErr as { code?: number })?.code === 4902) {
@@ -149,23 +155,22 @@ export function useClankerDeployment() {
                 method: "wallet_addEthereumChain",
                 params: [
                   {
-                    chainId: "0x2105",
-                    chainName: "Base",
+                    chainId: targetHex,
+                    chainName: chain.label,
                     nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
-                    rpcUrls: ["https://mainnet.base.org"],
-                    blockExplorerUrls: ["https://basescan.org"],
+                    rpcUrls: [chain.rpcUrl],
+                    blockExplorerUrls: [chain.explorerTokenUrl("").replace(/\/token\/$/, "")],
                   },
                 ],
               });
             } else {
-              throw new Error("Please switch your wallet to Base network and try again.");
+              throw new Error(`Please switch your wallet to ${chain.label} and try again.`);
             }
           }
         }
 
-        const rpcUrl = process.env.NEXT_PUBLIC_BASE_RPC_URL || "https://base.publicnode.com";
-        const publicClient = createPublicClient({ chain: base, transport: http(rpcUrl) });
-        const walletClient = createWalletClient({ account, chain: base, transport: custom(provider) });
+        const publicClient = createPublicClient({ chain: chain.viemChain, transport: http(chain.rpcUrl) });
+        const walletClient = createWalletClient({ account, chain: chain.viemChain, transport: custom(provider) });
 
         const hasReferral =
           !!input.referrerWallet && /^0x[0-9a-fA-F]{40}$/.test(input.referrerWallet);
@@ -183,6 +188,7 @@ export function useClankerDeployment() {
         const config = buildClankerConfig({
           name: input.name,
           symbol: input.symbol,
+          chainId,
           tokenURI: input.tokenURI,
           image: input.imageUrl || input.tokenURI, // Clanker wants the image, not metadata JSON
           creator: account, // token admin = the signing wallet
@@ -212,7 +218,7 @@ export function useClankerDeployment() {
             body: JSON.stringify({
               // saveExtras first — known fields below always win.
               ...(input.saveExtras ?? {}),
-              chainId: BASE_CHAIN_ID,
+              chainId,
               protocol: "clanker",
               txHash: result.txHash,
               tokenAddress: result.tokenAddress,
@@ -221,9 +227,9 @@ export function useClankerDeployment() {
               imageUrl: input.imageUrl || input.tokenURI,
               description: input.description ?? null,
               socialMediaUrls: input.socialMediaUrls ?? null,
-              poolHook: CLANKER_BASE.dynamicHookV2,
-              locker: CLANKER_BASE.lpLockerFeeConversion,
-              pairedToken: CLANKER_BASE.weth,
+              poolHook: chain.feeDynamicHook,
+              locker: chain.clankerLocker,
+              pairedToken: chain.weth,
               feeType: "dynamic",
               feeConfig: FEE_CONFIGS.Dynamic3,
               rewardRecipients: recipients.map((r) => ({
