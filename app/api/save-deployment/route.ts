@@ -472,6 +472,7 @@ export async function POST(request: NextRequest) {
         body.tokenAddress,
         process.env.NEXT_PUBLIC_ADMIN_WALLET,
         process.env.NEXT_PUBLIC_BUYBACK_WALLET,
+        verifiedChainId,
       );
       if (check.verified) {
         verifiedProtocol = "clanker";
@@ -500,7 +501,7 @@ export async function POST(request: NextRequest) {
     // price. Best-effort — null just renders "—" on the Tokenomics tab.
     const startingMarketCapEth =
       verifiedProtocol === "clanker" && verifiedPoolId
-        ? await readStartingMarketCapEth(body.tokenAddress, verifiedPoolId)
+        ? await readStartingMarketCapEth(body.tokenAddress, verifiedPoolId, verifiedChainId)
         : null;
 
     // Reward recipients. Clanker sends `rewardRecipients` directly ({recipient,

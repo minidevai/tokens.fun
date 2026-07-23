@@ -23,12 +23,7 @@ import {
   type Address,
   type Hex,
 } from "viem";
-import { base } from "viem/chains";
-import { CLANKER_BASE } from "@/lib/launch/clankerFees";
-
-// Uniswap V4 StateView (Base) — reads pool slot0 (current sqrtPrice) by poolId.
-const STATEVIEW_BASE = "0xA3c0c9b65baD0b08107Aa264b0f3dB444b867A71" as Address;
-const WETH_BASE = "0x4200000000000000000000000000000000000006";
+import { getChain } from "@/lib/chains/registry";
 
 /** A Uniswap V4 PoolKey (as returned by the Clanker locker's tokenRewards). */
 export interface V4PoolKey {
@@ -71,11 +66,13 @@ export function computeV4PoolId(k: V4PoolKey): `0x${string}` {
 const MIN_PLATFORM_BPS = 4500;
 const MIN_MINI_BPS = 1000;
 
-const KNOWN_CLANKER_HOOKS = new Set(
-  [CLANKER_BASE.dynamicHookV2, "0x34a45c6B61876d739400Bd71228CbcbD4F53E8cC"].map((h) =>
-    h.toLowerCase(),
-  ),
-);
+/** Hooks accepted as a Clanker dynamic-fee pool for a chain: the chain's registered
+ *  dynamic hook, plus a legacy alt hook on Base for older tokens. */
+function knownClankerHooks(chainId: number): Set<string> {
+  const hooks = [getChain(chainId).feeDynamicHook.toLowerCase()];
+  if (chainId === 8453) hooks.push("0x34a45c6b61876d739400bd71228cbcbd4f53e8cc");
+  return new Set(hooks);
+}
 
 const tokenRewardsAbi = [
   {
@@ -119,19 +116,16 @@ export type ClankerRecipientCheck =
   // A genuine Clanker token whose platform/MINI slot was stripped — reject.
   | { verified: false; reason: string };
 
-function client() {
-  const rpc =
-    process.env.BASE_RPC_URL ||
-    (process.env.ALCHEMY_API_KEY
-      ? `https://base-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`
-      : "https://base.publicnode.com");
-  return createPublicClient({ chain: base, transport: http(rpc, { timeout: 15_000 }) });
+function client(chainId: number) {
+  const c = getChain(chainId);
+  return createPublicClient({ chain: c.viemChain, transport: http(c.rpcUrl, { timeout: 15_000 }) });
 }
 
 export async function verifyClankerRecipients(
   tokenAddress: string,
   platformWallet: string | undefined,
   miniWallet: string | undefined,
+  chainId: number = 8453,
 ): Promise<ClankerRecipientCheck> {
   if (!platformWallet || !miniWallet) {
     // Can't verify without the expected wallets configured — fail open, don't block.
@@ -143,8 +137,8 @@ export async function verifyClankerRecipients(
     rewardRecipients: readonly string[];
   };
   try {
-    info = (await client().readContract({
-      address: CLANKER_BASE.lpLockerFeeConversion,
+    info = (await client(chainId).readContract({
+      address: getChain(chainId).clankerLocker,
       abi: tokenRewardsAbi,
       functionName: "tokenRewards",
       args: [getAddress(tokenAddress)],
@@ -165,7 +159,7 @@ export async function verifyClankerRecipients(
   if (!hook || hook === "0x0000000000000000000000000000000000000000" || info.rewardRecipients.length === 0) {
     return { verified: false, notClanker: true };
   }
-  if (!KNOWN_CLANKER_HOOKS.has(hook)) {
+  if (!knownClankerHooks(chainId).has(hook)) {
     return { verified: false, notClanker: true };
   }
 
@@ -208,10 +202,11 @@ export async function verifyClankerRecipients(
  */
 export async function readClankerPoolId(
   tokenAddress: string,
+  chainId: number = 8453,
 ): Promise<`0x${string}` | null> {
   try {
-    const info = (await client().readContract({
-      address: CLANKER_BASE.lpLockerFeeConversion,
+    const info = (await client(chainId).readContract({
+      address: getChain(chainId).clankerLocker,
       abi: tokenRewardsAbi,
       functionName: "tokenRewards",
       args: [getAddress(tokenAddress)],
@@ -258,12 +253,14 @@ const totalSupplyAbi = [
 export async function readStartingMarketCapEth(
   tokenAddress: string,
   poolId: string,
+  chainId: number = 8453,
 ): Promise<string | null> {
   try {
-    const pc = client();
+    const c = getChain(chainId);
+    const pc = client(chainId);
     const [slot0, supply] = await Promise.all([
       pc.readContract({
-        address: STATEVIEW_BASE,
+        address: c.uniStateView,
         abi: slot0Abi,
         functionName: "getSlot0",
         args: [poolId as Hex],
@@ -278,7 +275,7 @@ export async function readStartingMarketCapEth(
     if (sqrtPriceX96 === BigInt(0)) return null;
     const sqrtP = Number(sqrtPriceX96) / 2 ** 96;
     const rawPrice = sqrtP * sqrtP; // currency1 per currency0 (both 18 decimals)
-    const tokenIsCurrency0 = tokenAddress.toLowerCase() < WETH_BASE.toLowerCase();
+    const tokenIsCurrency0 = tokenAddress.toLowerCase() < c.weth.toLowerCase();
     const wethPerToken = tokenIsCurrency0 ? rawPrice : 1 / rawPrice;
     const supplyTokens = Number(supply) / 1e18;
     const mcapEth = wethPerToken * supplyTokens;
