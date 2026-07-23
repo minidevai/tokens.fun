@@ -61,7 +61,12 @@ export async function GET(request: NextRequest) {
       // Rehype pools use dynamic fee flag (hook controls the fee)
       // Standard Multicurve uses static 10000
       const isRehype = token.feeType === "rehype" || feeConfig?.dynamicFee || feeConfig?.hookControlled;
-      const isDynamicFee = isRehype || (token.feeType === "dynamic" && !feeConfig?.staticFee);
+      // Every Clanker v4 pool is hook-controlled → uses Uniswap's dynamic-fee flag
+      // (0x800000) in the PoolKey, whether the fee RATE is static (Robinhood) or
+      // dynamic (Base). The rate model lives in `feeType`, NOT the pool fee flag.
+      const isClankerHookPool = token.protocol === "clanker";
+      const isDynamicFee =
+        isClankerHookPool || isRehype || (token.feeType === "dynamic" && !feeConfig?.staticFee);
       const fee = isDynamicFee ? DYNAMIC_FEE_FLAG : (feeConfig?.staticFee ?? feeConfig?.fee ?? 10000);
 
       // Uniswap V4 currency ordering: lower address = currency0 (use DB addresses, not query param)

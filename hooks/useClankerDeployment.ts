@@ -230,8 +230,11 @@ export function useClankerDeployment() {
               poolHook: chain.poolHook,
               locker: chain.clankerLocker,
               pairedToken: chain.weth,
-              feeType: "dynamic",
-              feeConfig: FEE_CONFIGS.Dynamic3,
+              // Accurate per-chain fee RATE model (Base dynamic 1–3%, Robinhood static 1%).
+              // The pool fee FLAG stays hook-controlled (0x800000) for both — trading
+              // derives that from protocol, not feeType (see /api/pool-info, /api/pool-key).
+              feeType: chain.feeType,
+              feeConfig: chain.feeType === "static" ? FEE_CONFIGS.StaticBasic : FEE_CONFIGS.Dynamic3,
               rewardRecipients: recipients.map((r) => ({
                 recipient: r.recipient,
                 admin: r.admin,

@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { ethers } from "ethers";
+import { getChain } from "@/lib/chains/registry";
 
 // Public endpoint for DEX aggregators and external integrations
 // Returns the complete Uniswap V4 pool key needed to route swaps through Clanker pools
@@ -17,8 +18,6 @@ const CORS_HEADERS = {
 const DYNAMIC_FEE_FLAG = 0x800000;
 // All Clanker pools use tick spacing 200
 const CLANKER_TICK_SPACING = 200;
-// Uniswap V4 Universal Router on Base
-const UNIVERSAL_ROUTER = "0x6ff5693b99212da76ad316178a184ab56d299b43";
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
@@ -55,9 +54,15 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const pairedToken = token.pairedToken || "0x4200000000000000000000000000000000000006";
-    const isDynamicFee = token.feeType !== "static";
-    const fee = isDynamicFee ? DYNAMIC_FEE_FLAG : (token.feeConfig as any)?.staticFee ?? DYNAMIC_FEE_FLAG;
+    const chain = getChain(token.chainId ?? 8453);
+    const pairedToken = token.pairedToken || chain.weth;
+    // Every Clanker v4 pool is hook-controlled → uses the dynamic-fee flag (0x800000)
+    // in the PoolKey, whether the fee RATE is static (Robinhood) or dynamic (Base).
+    const isClankerHookPool = token.protocol === "clanker" || !!token.poolHook;
+    const fee = isClankerHookPool
+      ? DYNAMIC_FEE_FLAG
+      : (token.feeConfig as any)?.staticFee ?? DYNAMIC_FEE_FLAG;
+    const isDynamicFee = fee === DYNAMIC_FEE_FLAG;
 
     // Uniswap V4 currency ordering: lower address (lexicographic) = currency0
     const currency0 = tokenAddress.toLowerCase() < pairedToken.toLowerCase() ? tokenAddress : pairedToken;
@@ -86,8 +91,8 @@ export async function GET(request: NextRequest) {
       poolIdVerified: poolIdMatches,
 
       // Swap routing info
-      chainId: 8453,
-      universalRouter: UNIVERSAL_ROUTER,
+      chainId: chain.chainId,
+      universalRouter: chain.uniUniversalRouter,
       isDynamicFee,
 
       // hookData format required by Clanker hooks when calling Universal Router:
