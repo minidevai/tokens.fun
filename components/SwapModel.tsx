@@ -15,7 +15,8 @@ import { IoChevronDown, IoChevronUp } from "react-icons/io5";
 import { executeBaseSwap, getBaseQuote } from "@/app/lib/uniswap/baseSwap";
 import type { SwapTokenInfo } from "@/types/trade";
 import { ethers } from "ethers";
-import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
+import { useEnsureNetwork } from "@/hooks/useEnsureNetwork";
+import { getChain } from "@/lib/chains/registry";
 import { ReportIssueModal } from "./ReportIssueModal";
 import ConnectWalletButton from "./ConnectWallet";
 
@@ -57,15 +58,15 @@ const ERC20_BALANCE_ABI = [
   "function decimals() view returns (uint8)",
 ];
 
-// Singleton provider to avoid recreating on every fetch
-let cachedProvider: ethers.providers.JsonRpcProvider | null = null;
-const getBaseProvider = () => {
-  if (!cachedProvider) {
-    cachedProvider = new ethers.providers.JsonRpcProvider(
-      "https://mainnet.base.org",
-    );
+// Per-chain read providers (cached) — points quotes/balances at the token's chain.
+const providerCache = new Map<number, ethers.providers.JsonRpcProvider>();
+const getChainProvider = (chainId: number) => {
+  let p = providerCache.get(chainId);
+  if (!p) {
+    p = new ethers.providers.JsonRpcProvider(getChain(chainId).rpcUrl);
+    providerCache.set(chainId, p);
   }
-  return cachedProvider;
+  return p;
 };
 
 // Cache decimals since they never change
@@ -94,8 +95,10 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const { authenticated } = usePrivy();
   const { wallets } = useWallets();
   const modalRef = useRef<HTMLDivElement>(null);
+  // The token being traded governs the chain (defaults to Base).
+  const tokenChainId = targetToken?.chainId ?? 8453;
   const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } =
-    useEnsureBaseNetwork();
+    useEnsureNetwork(tokenChainId);
 
   // isBuyMode: true = buying token with ETH (Sell ETH), false = selling token for ETH (Sell Token)
   const [isBuyMode, setIsBuyMode] = useState(true);
@@ -129,7 +132,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
     setLoadingBalances(true);
     try {
-      const baseProvider = getBaseProvider();
+      const baseProvider = getChainProvider(tokenChainId);
       const userAddress = wallets[0].address;
 
       // Fetch ETH and token balance in parallel
@@ -272,6 +275,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
           inputAmount,
           sellToken.decimals,
           poolAddress,
+          tokenChainId,
         );
 
         if (quote) {
@@ -459,6 +463,8 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
         buyToken.address,
         inputAmount,
         sellToken.decimals,
+        undefined,
+        tokenChainId,
       );
 
       // If failed due to price movement, wait a moment and retry once
@@ -478,6 +484,8 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
           buyToken.address,
           inputAmount,
           sellToken.decimals,
+          undefined,
+          tokenChainId,
         );
       }
 

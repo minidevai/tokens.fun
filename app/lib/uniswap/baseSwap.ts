@@ -1,23 +1,15 @@
 import { ethers } from "ethers";
 import { Actions, V4Planner } from "@uniswap/v4-sdk";
 import { CommandType, RoutePlanner } from "@uniswap/universal-router-sdk";
+import { getChain } from "@/lib/chains/registry";
 
 /* -------------------------------------------------------------------------- */
-/*                              Base Chain Constants                           */
+/*                      Uniswap V4 addresses (per chain)                       */
 /* -------------------------------------------------------------------------- */
-
-// Base chain ID
-const BASE_CHAIN_ID = 8453;
-
-// Uniswap V4 contracts on Base
-const QUOTER = "0x0d5e0f971ed27fbff6c2837bf31316121532048d";
-const STATE_VIEW = "0xa3c0c9b65bad0b08107aa264b0f3db444b867a71";
-// Universal Router on Base - from https://docs.uniswap.org/contracts/v4/deployments
-const UNIVERSAL_ROUTER = "0x6ff5693b99212da76ad316178a184ab56d299b43";
+// Quoter / StateView / Universal Router / WETH are resolved per chain from the
+// registry inside each exported function (see `getChain(chainId)`), so swaps work
+// on Base and Robinhood alike. Permit2 is the same canonical address everywhere.
 const PERMIT2_ADDRESS = "0x000000000022D473030F116dDEE9F6B43aC78BA3";
-
-// WETH on Base
-const WETH = "0x4200000000000000000000000000000000000006";
 
 // Slippage tolerance (2% for normal pools, higher for dynamic fee pools)
 const SLIPPAGE_BPS = 200;
@@ -130,12 +122,14 @@ interface PoolInfo {
 
 async function getPoolInfoFromApi(
   tokenAddress: string,
-  provider: ethers.providers.Provider
+  provider: ethers.providers.Provider,
+  chainId: number = 8453
 ): Promise<PoolInfo | null> {
+  const { uniStateView: STATE_VIEW } = getChain(chainId);
   try {
     // Fetch token info from our API route (avoids CORS)
     const response = await fetch(
-      `/api/pool-info?token=${tokenAddress}`
+      `/api/pool-info?token=${tokenAddress}&chainId=${chainId}`
     );
     
     if (!response.ok) {
@@ -248,10 +242,14 @@ export async function getBaseQuote(
   tokenOutAddress: string,
   amountIn: string,
   tokenInDecimals: number = 18,
-  poolId?: string
+  poolId?: string,
+  chainId: number = 8453
 ): Promise<{ amountOut: string; decimals: number; poolId: string; isDynamicFeePool?: boolean; poolKey?: any } | null> {
   try {
     if (!amountIn || Number(amountIn) <= 0) return null;
+
+    // Per-chain Uniswap v4 addresses (Base | Robinhood).
+    const { uniQuoter: QUOTER, uniStateView: STATE_VIEW, weth: WETH } = getChain(chainId);
 
     console.log("=== V4 QUOTE DEBUG ===");
     console.log("Token In:", tokenInAddress);
@@ -269,7 +267,7 @@ export async function getBaseQuote(
       : actualTokenIn;
 
     // Always fetch pool info from API to get hook address (even if poolId is known)
-    const poolInfo = await getPoolInfoFromApi(nonWethToken, provider);
+    const poolInfo = await getPoolInfoFromApi(nonWethToken, provider, chainId);
     const actualPoolId = poolId || poolInfo?.poolId;
     
     if (!actualPoolId) {
@@ -454,11 +452,19 @@ export async function executeBaseSwap(
   tokenOutAddress: string,
   amountIn: string,
   tokenInDecimals: number = 18,
-  poolId?: string
+  poolId?: string,
+  chainId: number = 8453
 ): Promise<SwapResult> {
   try {
     const provider = signer.provider!;
     const user = await signer.getAddress();
+
+    // Per-chain Uniswap v4 addresses (Base | Robinhood).
+    const {
+      uniUniversalRouter: UNIVERSAL_ROUTER,
+      weth: WETH,
+      label: CHAIN_LABEL,
+    } = getChain(chainId);
 
     console.log("=== EXECUTING SWAP ===");
     console.log("User:", user);
@@ -466,10 +472,10 @@ export async function executeBaseSwap(
     console.log("Token Out:", tokenOutAddress);
     console.log("Amount In:", amountIn);
 
-    // Check we're on Base
+    // Check we're on the target chain.
     const network = await provider.getNetwork();
-    if (network.chainId !== BASE_CHAIN_ID) {
-      return { ok: false, reason: "Please switch to Base network" };
+    if (network.chainId !== chainId) {
+      return { ok: false, reason: `Please switch to ${CHAIN_LABEL} network` };
     }
 
     // Check balance before proceeding - use provider from signer

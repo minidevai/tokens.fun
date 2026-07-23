@@ -76,9 +76,11 @@ function buildDetailsFromToken(token: TokenDetails): Details {
   const chainName =
     token.chainId === 8453
       ? "Base"
-      : token.chainId === 10143
-        ? "Monad"
-        : "Unknown";
+      : token.chainId === 4663
+        ? "Robinhood"
+        : token.chainId === 10143
+          ? "Monad"
+          : "Unknown";
   const deployedDate = new Date(token.deployedAt).toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
@@ -328,7 +330,13 @@ function InfoBar({
   const [copiedDeployer, setCopiedDeployer] = useState(false);
 
   const chainName =
-    chainId === 8453 ? "Base" : chainId === 10143 ? "Monad" : "Unknown";
+    chainId === 8453
+      ? "Base"
+      : chainId === 4663
+        ? "Robinhood"
+        : chainId === 10143
+          ? "Monad"
+          : "Unknown";
   const shortenAddress = (addr: string) =>
     `${addr.slice(0, 6)}...${addr.slice(-4)}`;
 
@@ -441,6 +449,7 @@ export default function CoinDetailsPage({
     name: data.appName,
     imageUrl: data.tokenImage,
     poolAddress: tokenDetails.poolAddress,
+    chainId: tokenDetails.chainId,
   };
 
   // Helper function to find social links by name
