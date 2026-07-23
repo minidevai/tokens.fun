@@ -33,7 +33,7 @@ describe("chain registry", () => {
   it("carries per-chain branding", () => {
     expect(getChain(8453).logo).toBe("/images/base.png");
     expect(getChain(4663).logo).toBe("/images/robinhood.png");
-    expect(getChain(4663).label).toBe("Robinhood");
+    expect(getChain(4663).label).toBe("Robinhood Chain");
   });
 
   it("Base hook differs from Robinhood hook, and fee types differ", () => {

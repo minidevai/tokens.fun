@@ -88,7 +88,7 @@ export const CHAINS: Record<number, ChainConfig> = {
   4663: {
     chainId: 4663,
     key: "robinhood",
-    label: "Robinhood",
+    label: "Robinhood Chain",
     logo: "/images/robinhood.png",
     viemChain: robinhoodChain,
     rpcUrl: process.env.ROBINHOOD_RPC_URL || "https://rpc.mainnet.chain.robinhood.com",
