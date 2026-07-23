@@ -502,14 +502,19 @@ export async function executeBaseSwap(
       }
     }
 
-    // Get quote first (this also validates the pool exists)
+    // Get quote first (this also validates the pool exists). Reads go through a
+    // dedicated provider on the TOKEN's chain (not the wallet's injected provider,
+    // which can return 0x for view calls), and MUST pass chainId so the correct
+    // chain's StateView/Quoter are used (default 8453 would read Base and revert).
+    const readProvider = new ethers.providers.StaticJsonRpcProvider(getChain(chainId).rpcUrl, chainId);
     const quote = await getBaseQuote(
-      provider,
+      readProvider,
       tokenInAddress,
       tokenOutAddress,
       amountIn,
       tokenInDecimals,
-      poolId
+      poolId,
+      chainId
     );
 
     if (!quote) {
