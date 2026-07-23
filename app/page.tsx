@@ -10,6 +10,7 @@ import { desc, eq, and, or, isNull, inArray, sql } from "drizzle-orm";
 import CountdownOverlay from "@/components/home/CountdownOverlay";
 import { getSocialProfileByIds, pickCreatorAvatar } from "@/lib/social-profile";
 import LeaderboardClient from "@/components/home/LeaderboardClient";
+import HomeChainBody from "@/components/home/HomeChainBody";
 import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
 
 // ISR: revalidate every 60 seconds — home page reads from cached DB columns so
@@ -205,6 +206,9 @@ async function getLeaderboardTokens(
       .select({ token: deployedTokens, user: users })
       .from(deployedTokens)
       .leftJoin(users, eq(deployedTokens.userId, users.id))
+      // Base home shows only Base tokens; Robinhood tokens render in the
+      // client-side Robinhood view (HomeChainBody → /api/tokens?chainId=4663).
+      .where(eq(deployedTokens.chainId, 8453))
       .orderBy(orderByExpr)
       .limit(limit);
 
@@ -429,7 +433,8 @@ export default async function Home() {
     .select({ token: deployedTokens, user: users })
     .from(deployedTokens)
     .leftJoin(users, eq(deployedTokens.userId, users.id))
-    .where(eq(deployedTokens.isFeatured, true));
+    // Base-only: featured Robinhood tokens (if any) surface in the Robinhood view.
+    .where(and(eq(deployedTokens.isFeatured, true), eq(deployedTokens.chainId, 8453)));
 
   // Batch-load token_apps for all featured tokens. Done once up front so we
   // don't N+1 per token.
@@ -621,26 +626,23 @@ export default async function Home() {
       <Navbar />
       <main className="w-full flex flex-col items-center">
         <Header />
-        <Section
-          title={"Featured"}
-          apps={featuredTokens.slice(0, 8)}
-          showVerifiedTick={true}
-        />
+        <HomeChainBody>
+          <Section
+            title={"Featured"}
+            apps={featuredTokens.slice(0, 8)}
+            showVerifiedTick={true}
+          />
 
-        {/* <Section
-          title={"Recent"}
-          apps={allTokens}
-          showVerifiedTick={false}
-        /> */}
-        <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
-          <CountdownOverlay>
-            <LeaderboardClient
-              tokensByVolume={tokensByVolume}
-              tokensByMarketCap={tokensByMarketCap}
-              tokensByRevenue={tokensByRevenue}
-            />
-          </CountdownOverlay>
-        </div>
+          <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
+            <CountdownOverlay>
+              <LeaderboardClient
+                tokensByVolume={tokensByVolume}
+                tokensByMarketCap={tokensByMarketCap}
+                tokensByRevenue={tokensByRevenue}
+              />
+            </CountdownOverlay>
+          </div>
+        </HomeChainBody>
       </main>
       <Footer />
     </div>
