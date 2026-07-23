@@ -600,8 +600,17 @@ export async function executeBaseSwap(
     const v4Planner = new V4Planner();
     const routePlanner = new RoutePlanner();
 
-    // Doppler hooks use empty hook data
-    const hookData = "0x";
+    // Clanker hooks decode hookData as abi.encode(address referrer, bytes data).
+    // Base's dynamic hook tolerates empty "0x", but Robinhood's static hook reverts
+    // on it (require in the hook) — so pass the proper no-referrer encoding there.
+    // Verified on Robinhood mainnet: "0x" reverts, this encoding succeeds.
+    const hookData =
+      chainId === 8453
+        ? "0x"
+        : ethers.utils.defaultAbiCoder.encode(
+            ["address", "bytes"],
+            [ethers.constants.AddressZero, "0x"],
+          );
 
     // Build the swap config object using pool key from quote
     const swapConfig = {
