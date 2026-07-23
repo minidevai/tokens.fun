@@ -1,0 +1,116 @@
+/**
+ * Chain registry — the single source of truth for every supported chain.
+ *
+ * Anything that used to hardcode `8453` (RPC, Clanker/Uniswap addresses, explorer,
+ * WETH, GeckoTerminal slug, branding) reads from here by chainId instead. Adding a
+ * chain is one entry; the toggle, filters, launch, trade, charts, admin, and badges
+ * all pick it up.
+ *
+ * Addresses verified 2026-07-23 (see docs/superpowers/plans/2026-07-23-robinhood-chain-toggle.md).
+ */
+import { defineChain, type Chain } from "viem";
+import { base } from "viem/chains";
+
+/** Robinhood Chain (4663) — Arbitrum-based Ethereum L2, mainnet launched 2026-07-01. */
+export const robinhoodChain: Chain = defineChain({
+  id: 4663,
+  name: "Robinhood Chain",
+  nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
+  rpcUrls: {
+    default: {
+      http: [process.env.ROBINHOOD_RPC_URL || "https://rpc.mainnet.chain.robinhood.com"],
+    },
+  },
+  blockExplorers: {
+    default: { name: "Blockscout", url: "https://robinhoodchain.blockscout.com" },
+  },
+});
+
+export interface ChainConfig {
+  chainId: number;
+  key: "base" | "robinhood";
+  label: string;
+  logo: string; // public asset path — rendered by <ChainBadge/>
+  viemChain: Chain;
+  rpcUrl: string;
+  geckoTerminalSlug: string;
+  explorerTxUrl: (h: string) => string;
+  explorerTokenUrl: (a: string) => string;
+  weth: `0x${string}`;
+  clankerLocker: `0x${string}`; // LpLocker — read reward positions (tokenRewards)
+  feeLocker: `0x${string}`; // per-recipient permissionless claim
+  feeDynamicHook: `0x${string}`; // used by computeV4PoolId
+  uniPoolManager: `0x${string}`;
+  uniUniversalRouter: `0x${string}`;
+  uniQuoter: `0x${string}`;
+  uniStateView: `0x${string}`;
+  permit2: `0x${string}`;
+}
+
+/** Permit2 is deployed at the same canonical address on every chain. */
+const PERMIT2 = "0x000000000022D473030F116dDEE9F6B43aC78BA3" as const;
+
+export const CHAINS: Record<number, ChainConfig> = {
+  8453: {
+    chainId: 8453,
+    key: "base",
+    label: "Base",
+    logo: "/images/base.png",
+    viemChain: base,
+    rpcUrl:
+      process.env.BASE_RPC_URL ||
+      (process.env.ALCHEMY_API_KEY
+        ? `https://base-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`
+        : "https://base.publicnode.com"),
+    geckoTerminalSlug: "base",
+    explorerTxUrl: (h) => `https://basescan.org/tx/${h}`,
+    explorerTokenUrl: (a) => `https://basescan.org/token/${a}`,
+    weth: "0x4200000000000000000000000000000000000006",
+    clankerLocker: "0x63D2DfEA64b3433F4071A98665bcD7Ca14d93496",
+    feeLocker: "0xF3622742b1E446D92e45E22923Ef11C2fcD55D68",
+    feeDynamicHook: "0xd60D6b218116cfd801e28f78d011a203d2b068cc",
+    uniPoolManager: "0x498581fF718922c3f8e6a244956aF099B2652b2b",
+    uniUniversalRouter: "0x6ff5693b99212da76ad316178a184ab56d299b43",
+    uniQuoter: "0x0d5e0f971ed27fbff6c2837bf31316121532048d",
+    uniStateView: "0xa3c0c9b65bad0b08107aa264b0f3db444b867a71",
+    permit2: PERMIT2,
+  },
+  4663: {
+    chainId: 4663,
+    key: "robinhood",
+    label: "Robinhood",
+    logo: "/images/robinhood.png",
+    viemChain: robinhoodChain,
+    rpcUrl: process.env.ROBINHOOD_RPC_URL || "https://rpc.mainnet.chain.robinhood.com",
+    geckoTerminalSlug: "robinhood",
+    explorerTxUrl: (h) => `https://robinhoodchain.blockscout.com/tx/${h}`,
+    explorerTokenUrl: (a) => `https://robinhoodchain.blockscout.com/token/${a}`,
+    weth: "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+    clankerLocker: "0x290F735F63824BB5836cDe24a35F5103A5B5Bc99",
+    feeLocker: "0x88db2340bE5991B2b5Fca2Baee39B5CE048Cd70c",
+    feeDynamicHook: "0x65efDF8Cce99b53C925DF878Df275Df21cB6E8Cc",
+    uniPoolManager: "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+    uniUniversalRouter: "0x8876789976decbfcbbbe364623c63652db8c0904",
+    uniQuoter: "0x8dc178efb8111bb0973dd9d722ebeff267c98f94",
+    uniStateView: "0xf3334192d15450cdd385c8b70e03f9a6bd9e673b",
+    permit2: PERMIT2,
+  },
+};
+
+export const SUPPORTED_CHAIN_IDS = [8453, 4663] as const;
+export const DEFAULT_CHAIN_ID = 8453;
+export const CHAIN_BY_KEY = {
+  base: CHAINS[8453],
+  robinhood: CHAINS[4663],
+} as const;
+
+export function isSupportedChain(id: number): id is 8453 | 4663 {
+  return id === 8453 || id === 4663;
+}
+
+/** Resolve a ChainConfig, throwing on an unsupported chainId. */
+export function getChain(chainId: number): ChainConfig {
+  const c = CHAINS[chainId];
+  if (!c) throw new Error(`Unsupported chainId: ${chainId}`);
+  return c;
+}
