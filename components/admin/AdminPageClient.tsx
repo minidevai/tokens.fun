@@ -37,6 +37,7 @@ interface TokenData {
   description?: string;
   rewardRecipients?: { recipient: string; admin: string; bps: number }[];
   protocol?: string;
+  chainId?: number;
 }
 
 interface AdminPageClientProps {
@@ -116,7 +117,7 @@ export default function AdminPageClient({
   // vault); the Doppler management cards don't apply. One shared hook feeds all
   // Clanker cards so they read a single source of truth.
   const isClanker = tokenData.protocol === "clanker";
-  const clanker = useClankerAdmin(tokenAddress, isClanker);
+  const clanker = useClankerAdmin(tokenAddress, isClanker, tokenData.chainId ?? 8453);
 
   // Local state for form inputs
   const [selectedRecipientIndices, setSelectedRecipientIndices] = useState<

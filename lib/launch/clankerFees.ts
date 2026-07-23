@@ -26,6 +26,7 @@ import {
   type Hex,
   type TransactionReceipt,
 } from "viem";
+import { getChain } from "@/lib/chains/registry";
 
 /** Multicall3 — same canonical address on every chain, incl. Base. */
 export const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11" as Address;
@@ -107,12 +108,14 @@ export async function availableClankerWeth(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   publicClient: any,
   recipient: Address,
+  chainId: number = 8453,
 ): Promise<bigint> {
+  const c = getChain(chainId);
   return publicClient.readContract({
-    address: CLANKER_BASE.feeLocker,
+    address: c.feeLocker,
     abi: feeLockerAbi,
     functionName: "availableFees",
-    args: [getAddress(recipient), CLANKER_BASE.weth],
+    args: [getAddress(recipient), c.weth],
   }) as Promise<bigint>;
 }
 
@@ -125,12 +128,14 @@ export async function claimClankerWeth(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   walletClient: any,
   recipient: Address,
+  chainId: number = 8453,
 ): Promise<Hex> {
+  const c = getChain(chainId);
   return walletClient.writeContract({
-    address: CLANKER_BASE.feeLocker,
+    address: c.feeLocker,
     abi: feeLockerAbi,
     functionName: "claim",
-    args: [getAddress(recipient), CLANKER_BASE.weth],
+    args: [getAddress(recipient), c.weth],
   });
 }
 
@@ -145,15 +150,17 @@ export async function claimAllClankerRecipients(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   walletClient: any,
   recipients: Address[],
+  chainId: number = 8453,
 ): Promise<Hex> {
+  const c = getChain(chainId);
   const unique = [...new Set(recipients.map((r) => getAddress(r)))];
   const calls = unique.map((r) => ({
-    target: CLANKER_BASE.feeLocker,
+    target: c.feeLocker,
     allowFailure: true,
     callData: encodeFunctionData({
       abi: feeLockerAbi,
       functionName: "claim",
-      args: [r, CLANKER_BASE.weth],
+      args: [r, c.weth],
     }),
   }));
   return walletClient.writeContract({

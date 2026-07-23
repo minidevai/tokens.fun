@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useWallets } from "@privy-io/react-auth";
 import { createPublicClient, createWalletClient, http, custom, getAddress, isAddress, type Address } from "viem";
-import { base } from "viem/chains";
+import { getChain } from "@/lib/chains/registry";
 import {
   availableClankerWeth,
   claimClankerWeth,
@@ -30,14 +30,18 @@ import {
   type ClankerVaultInfo,
 } from "@/lib/launch/clankerAdmin";
 
-function publicClient() {
-  const rpc = process.env.NEXT_PUBLIC_BASE_RPC_URL || "https://base.publicnode.com";
-  return createPublicClient({ chain: base, transport: http(rpc) });
+function publicClient(chainId: number) {
+  const c = getChain(chainId);
+  return createPublicClient({ chain: c.viemChain, transport: http(c.rpcUrl) });
 }
 
 export type ClankerAdmin = ReturnType<typeof useClankerAdmin>;
 
-export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) {
+export function useClankerAdmin(
+  tokenAddress?: string,
+  enabled: boolean = true,
+  chainId: number = 8453,
+) {
   const { wallets } = useWallets();
   const [address, setAddress] = useState<Address | null>(null);
   const [claimableWei, setClaimableWei] = useState<bigint>(BigInt(0)); // connected wallet's share
@@ -61,7 +65,7 @@ export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) 
     setError(null);
     setResultFor(null);
     try {
-      const pc = publicClient();
+      const pc = publicClient(chainId);
       let acct: Address | null = null;
       if (wallet) {
         const provider = await wallet.getEthereumProvider();
@@ -72,9 +76,9 @@ export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) 
       // Each read is independent + fault-isolated: a token not registered in the
       // Clanker locker (reward read reverts) must not blank the others.
       const [claimable, pos, v] = await Promise.all([
-        acct ? availableClankerWeth(pc, acct).catch(() => BigInt(0)) : Promise.resolve(BigInt(0)),
-        token ? readClankerRewardPositions(pc, token).catch(() => []) : Promise.resolve([]),
-        token ? readClankerVault(pc, token) : Promise.resolve(null),
+        acct ? availableClankerWeth(pc, acct, chainId).catch(() => BigInt(0)) : Promise.resolve(BigInt(0)),
+        token ? readClankerRewardPositions(pc, token, chainId).catch(() => []) : Promise.resolve([]),
+        token ? readClankerVault(pc, token, chainId) : Promise.resolve(null),
       ]);
       setClaimableWei(claimable);
       setPositions(pos);
@@ -83,7 +87,7 @@ export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) 
       // everyone" button (each recipient's aggregate WETH in the fee locker).
       const distinct = [...new Set(pos.map((p) => p.recipient.toLowerCase()))];
       const perRecipient = await Promise.all(
-        distinct.map((r) => availableClankerWeth(pc, getAddress(r)).catch(() => BigInt(0))),
+        distinct.map((r) => availableClankerWeth(pc, getAddress(r), chainId).catch(() => BigInt(0))),
       );
       setTotalClaimableWei(perRecipient.reduce((s, x) => s + x, BigInt(0)));
     } catch (e) {
@@ -91,7 +95,7 @@ export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) 
     } finally {
       setLoading(false);
     }
-  }, [wallets, token, enabled]);
+  }, [wallets, token, enabled, chainId]);
 
   useEffect(() => {
     void refresh();
@@ -115,11 +119,11 @@ export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) 
         const provider = await wallet.getEthereumProvider();
         const accounts = (await provider.request({ method: "eth_requestAccounts" })) as string[];
         const acct = getAddress(accounts[0]);
-        const walletClient = createWalletClient({ account: acct, chain: base, transport: custom(provider) });
+        const walletClient = createWalletClient({ account: acct, chain: getChain(chainId).viemChain, transport: custom(provider) });
         const hash = await fn(walletClient, acct);
         setTxHash(hash);
         setResultFor(label);
-        await publicClient().waitForTransactionReceipt({ hash, timeout: 90_000 });
+        await publicClient(chainId).waitForTransactionReceipt({ hash, timeout: 90_000 });
         await refresh();
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -128,7 +132,7 @@ export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) 
         setBusy(null);
       }
     },
-    [wallets, refresh],
+    [wallets, refresh, chainId],
   );
 
   // Claim fees for EVERY beneficiary of this token in one tx (Multicall3). Each
@@ -140,18 +144,18 @@ export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) 
       runWrite("claim-fees", (wc, acct) => {
         const recipients = positions.map((p) => p.recipient as Address);
         return recipients.length > 0
-          ? claimAllClankerRecipients(wc, recipients)
-          : claimClankerWeth(wc, acct);
+          ? claimAllClankerRecipients(wc, recipients, chainId)
+          : claimClankerWeth(wc, acct, chainId);
       }),
-    [runWrite, positions],
+    [runWrite, positions, chainId],
   );
 
   const claimVault = useCallback(
     () => {
       if (!token) return Promise.resolve();
-      return runWrite("claim-vault", (wc, acct) => claimClankerVault(wc, token, acct));
+      return runWrite("claim-vault", (wc, acct) => claimClankerVault(wc, token, acct, chainId));
     },
-    [runWrite, token],
+    [runWrite, token, chainId],
   );
 
   const updateRecipient = useCallback(
@@ -161,10 +165,10 @@ export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) 
         return Promise.resolve();
       }
       return runWrite(`recipient-${index}`, (wc) =>
-        updateClankerRewardRecipient(wc, token, index, getAddress(newRecipient)),
+        updateClankerRewardRecipient(wc, token, index, getAddress(newRecipient), chainId),
       );
     },
-    [runWrite, token],
+    [runWrite, token, chainId],
   );
 
   const updateAdmin = useCallback(
@@ -174,10 +178,10 @@ export function useClankerAdmin(tokenAddress?: string, enabled: boolean = true) 
         return Promise.resolve();
       }
       return runWrite(`admin-${index}`, (wc) =>
-        updateClankerRewardAdmin(wc, token, index, getAddress(newAdmin)),
+        updateClankerRewardAdmin(wc, token, index, getAddress(newAdmin), chainId),
       );
     },
-    [runWrite, token],
+    [runWrite, token, chainId],
   );
 
   const isRewardAdmin = useCallback(

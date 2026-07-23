@@ -12,7 +12,7 @@
  * Signatures verified against clanker-sdk write-clanker-contracts ABIs.
  */
 import { getAddress, type Address, type Hex } from "viem";
-import { CLANKER_BASE } from "@/lib/launch/clankerFees";
+import { getChain } from "@/lib/chains/registry";
 
 // ── LP fee-conversion locker: reward positions + admin updates ──────────────
 const lpLockerAdminAbi = [
@@ -117,9 +117,10 @@ export async function readClankerRewardPositions(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   publicClient: any,
   token: Address,
+  chainId: number = 8453,
 ): Promise<ClankerRewardPosition[]> {
   const info = (await publicClient.readContract({
-    address: CLANKER_BASE.lpLockerFeeConversion,
+    address: getChain(chainId).clankerLocker,
     abi: lpLockerAdminAbi,
     functionName: "tokenRewards",
     args: [getAddress(token)],
@@ -150,17 +151,19 @@ export async function readClankerVault(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   publicClient: any,
   token: Address,
+  chainId: number = 8453,
 ): Promise<ClankerVaultInfo | null> {
   try {
+    const vault = getChain(chainId).clankerVault;
     const [alloc, available] = await Promise.all([
       publicClient.readContract({
-        address: CLANKER_BASE.vault,
+        address: vault,
         abi: vaultAbi,
         functionName: "allocation",
         args: [getAddress(token)],
       }) as Promise<readonly [string, bigint, bigint, bigint, bigint, string]>,
       publicClient.readContract({
-        address: CLANKER_BASE.vault,
+        address: vault,
         abi: vaultAbi,
         functionName: "amountAvailableToClaim",
         args: [getAddress(token)],
@@ -187,9 +190,10 @@ export async function updateClankerRewardRecipient(
   token: Address,
   rewardIndex: number,
   newRecipient: Address,
+  chainId: number = 8453,
 ): Promise<Hex> {
   return walletClient.writeContract({
-    address: CLANKER_BASE.lpLockerFeeConversion,
+    address: getChain(chainId).clankerLocker,
     abi: lpLockerAdminAbi,
     functionName: "updateRewardRecipient",
     args: [getAddress(token), BigInt(rewardIndex), getAddress(newRecipient)],
@@ -203,9 +207,10 @@ export async function updateClankerRewardAdmin(
   token: Address,
   rewardIndex: number,
   newAdmin: Address,
+  chainId: number = 8453,
 ): Promise<Hex> {
   return walletClient.writeContract({
-    address: CLANKER_BASE.lpLockerFeeConversion,
+    address: getChain(chainId).clankerLocker,
     abi: lpLockerAdminAbi,
     functionName: "updateRewardAdmin",
     args: [getAddress(token), BigInt(rewardIndex), getAddress(newAdmin)],
@@ -218,9 +223,10 @@ export async function claimClankerVault(
   walletClient: any,
   token: Address,
   recipient: Address,
+  chainId: number = 8453,
 ): Promise<Hex> {
   return walletClient.writeContract({
-    address: CLANKER_BASE.vault,
+    address: getChain(chainId).clankerVault,
     abi: vaultAbi,
     functionName: "claim",
     args: [getAddress(token), getAddress(recipient)],
