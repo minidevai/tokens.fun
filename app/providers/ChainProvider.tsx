@@ -32,6 +32,9 @@ interface ChainContextValue {
   chainId: number;
   chain: ChainConfig;
   setChainId: (id: number) => void;
+  /** False until the persisted chain is read on mount — lets chain-dependent UI
+   *  show a brief loading state instead of flashing the default (Base) first. */
+  hydrated: boolean;
 }
 
 const ChainContext = createContext<ChainContextValue | null>(null);
@@ -57,10 +60,12 @@ function readInitialChainId(): number {
 export function ChainProvider({ children }: { children: ReactNode }) {
   // SSR-safe initial value; reconcile to persisted/URL value after mount.
   const [chainId, setChainIdState] = useState<number>(DEFAULT_CHAIN_ID);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     const desired = readInitialChainId();
     if (desired !== chainId) setChainIdState(desired);
+    setHydrated(true);
     // Run once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -78,7 +83,7 @@ export function ChainProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <ChainContext.Provider value={{ chainId, chain: getChain(chainId), setChainId }}>
+    <ChainContext.Provider value={{ chainId, chain: getChain(chainId), setChainId, hydrated }}>
       {children}
     </ChainContext.Provider>
   );

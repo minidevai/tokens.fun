@@ -28,7 +28,18 @@ export default function HomeChainBody({
   base: HomeData;
   robinhood: HomeData;
 }) {
-  const { chainId, chain } = useActiveChain();
+  const { chainId, chain, hydrated } = useActiveChain();
+
+  // Until the persisted chain is read (client-side), show a brief loading state
+  // instead of flashing the default-chain (Base) content and then swapping.
+  if (!hydrated) {
+    return (
+      <div className="flex w-full justify-center py-32">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-foreground" />
+      </div>
+    );
+  }
+
   const data = chainId === 4663 ? robinhood : base;
   const isEmpty =
     data.featuredTokens.length === 0 && data.tokensByVolume.length === 0;
