@@ -11,6 +11,7 @@ import AboutButton from "../navbar/AboutButton";
 // Founders flow disabled — founders.tokens.fun links removed from the nav.
 // import FoundersButton from "../navbar/FoundersButton";
 import BotButton from "../navbar/BotButton";
+import ChainToggle from "../ChainToggle";
 import { ReferButton } from "../navbar/ReferButton";
 
 const SearchBar = dynamic(() => import("../navbar/SearchBar"), { ssr: false });
@@ -77,6 +78,7 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
           </div>
 
           <div className="hidden flex-1 items-center justify-end gap-2 lg:flex lg:gap-2.5">
+            <ChainToggle />
             <BotButton />
             <NavAuthControls authMode={authMode} />
             <BalanceChip />

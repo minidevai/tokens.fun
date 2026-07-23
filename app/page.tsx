@@ -1,15 +1,12 @@
 import Footer from "@/components/layout/Footer";
 import Header from "@/components/home/Header";
 import Navbar from "@/components/layout/NavBar";
-import Section from "@/components/home/Section";
 import { CardData } from "@/types/card";
 import { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
 import { deployedTokens, tokenApps, users, agents } from "@/db/schema";
 import { desc, eq, and, or, isNull, inArray, sql } from "drizzle-orm";
-import CountdownOverlay from "@/components/home/CountdownOverlay";
 import { getSocialProfileByIds, pickCreatorAvatar } from "@/lib/social-profile";
-import LeaderboardClient from "@/components/home/LeaderboardClient";
 import HomeChainBody from "@/components/home/HomeChainBody";
 import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
 
@@ -193,6 +190,7 @@ function toLeaderboard(cards: CardData[]): Leaderboard[] {
 async function getLeaderboardTokens(
   limit: number = 100,
   sortBy: "volume" | "marketCap" | "revenue" = "volume",
+  chainId: number = 8453,
 ): Promise<Leaderboard[]> {
   try {
     const orderByExpr =
@@ -206,9 +204,7 @@ async function getLeaderboardTokens(
       .select({ token: deployedTokens, user: users })
       .from(deployedTokens)
       .leftJoin(users, eq(deployedTokens.userId, users.id))
-      // Base home shows only Base tokens; Robinhood tokens render in the
-      // client-side Robinhood view (HomeChainBody → /api/tokens?chainId=4663).
-      .where(eq(deployedTokens.chainId, 8453))
+      .where(eq(deployedTokens.chainId, chainId))
       .orderBy(orderByExpr)
       .limit(limit);
 
@@ -395,16 +391,16 @@ async function getLeaderboardTokens(
   }
 }
 
-export default async function Home() {
+// Build one chain's home payload (featured cards + 3 leaderboards). Called once
+// per supported chain so the toggle can swap between identical UIs, just filtered.
+async function getHomeData(chainId: number, totalPlatformRevenue: number) {
   const miniAddress = "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07";
 
-  const [rowsByVolume, rowsByMarketCap, rowsByRevenue, totalPlatformRevenue] =
-    await Promise.all([
-      getLeaderboardTokens(100, "volume"),
-      getLeaderboardTokens(100, "marketCap"),
-      getLeaderboardTokens(100, "revenue"),
-      getPlatformRevenueUsd(),
-    ]);
+  const [rowsByVolume, rowsByMarketCap, rowsByRevenue] = await Promise.all([
+    getLeaderboardTokens(100, "volume", chainId),
+    getLeaderboardTokens(100, "marketCap", chainId),
+    getLeaderboardTokens(100, "revenue", chainId),
+  ]);
 
   // Post-fan-out: Leaderboard.id is the APP id (uuid), not the token
   // address. Match on token.token.address so every app row on the MINI
@@ -433,8 +429,7 @@ export default async function Home() {
     .select({ token: deployedTokens, user: users })
     .from(deployedTokens)
     .leftJoin(users, eq(deployedTokens.userId, users.id))
-    // Base-only: featured Robinhood tokens (if any) surface in the Robinhood view.
-    .where(and(eq(deployedTokens.isFeatured, true), eq(deployedTokens.chainId, 8453)));
+    .where(and(eq(deployedTokens.isFeatured, true), eq(deployedTokens.chainId, chainId)));
 
   // Batch-load token_apps for all featured tokens. Done once up front so we
   // don't N+1 per token.
@@ -621,28 +616,23 @@ export default async function Home() {
   );
   const featuredTokens = [...miniCards, ...otherCards];
 
+  return { featuredTokens, tokensByVolume, tokensByMarketCap, tokensByRevenue };
+}
+
+export default async function Home() {
+  // Platform revenue is chain-agnostic (the MINI override); compute once, share.
+  const totalPlatformRevenue = await getPlatformRevenueUsd();
+  const [base, robinhood] = await Promise.all([
+    getHomeData(8453, totalPlatformRevenue),
+    getHomeData(4663, totalPlatformRevenue),
+  ]);
+
   return (
     <div className="min-h-screen w-full">
       <Navbar />
       <main className="w-full flex flex-col items-center">
         <Header />
-        <HomeChainBody>
-          <Section
-            title={"Featured"}
-            apps={featuredTokens.slice(0, 8)}
-            showVerifiedTick={true}
-          />
-
-          <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
-            <CountdownOverlay>
-              <LeaderboardClient
-                tokensByVolume={tokensByVolume}
-                tokensByMarketCap={tokensByMarketCap}
-                tokensByRevenue={tokensByRevenue}
-              />
-            </CountdownOverlay>
-          </div>
-        </HomeChainBody>
+        <HomeChainBody base={base} robinhood={robinhood} />
       </main>
       <Footer />
     </div>
