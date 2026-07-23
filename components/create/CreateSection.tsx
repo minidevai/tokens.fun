@@ -16,6 +16,7 @@ import {
 } from "@/lib/launch/clankerConfig";
 import { useEnsureNetwork } from "@/hooks/useEnsureNetwork";
 import { useActiveChain } from "@/app/providers/ChainProvider";
+import { getChain } from "@/lib/chains/registry";
 import { useEarnKit } from "@/hooks/useEarnKit";
 
 // Cost per "Build it for me" generation. Mirrors the backend's
@@ -112,9 +113,9 @@ function friendlyLaunchError(raw?: string | null): string {
   if (msg.includes("user rejected") || msg.includes("denied") || msg.includes("user cancel") || msg.includes("rejected the request"))
     return "You cancelled the transaction in your wallet.";
   if (msg.includes("insufficient funds"))
-    return "Your wallet doesn't have enough ETH to cover gas. Add a little ETH on Base and try again.";
-  if (msg.includes("switch your wallet") || msg.includes("base network"))
-    return "Please switch your wallet to the Base network and try again.";
+    return "Your wallet doesn't have enough ETH to cover gas. Add a little ETH and try again.";
+  if (msg.includes("switch your wallet") || msg.includes("base network") || msg.includes("network"))
+    return "Please switch your wallet to the correct network and try again.";
   if (msg.includes("vault percentage") || msg.includes("of supply"))
     return "Vault must lock between 1% and 30% of supply.";
   if (msg.includes("lockup") || msg.includes("cliff"))
@@ -160,6 +161,7 @@ export default function CreateSection({
     clearError,
   } = useClankerDeployment();
   const { chainId: activeChainId } = useActiveChain();
+  const activeChain = getChain(activeChainId);
   const { isCorrectNetwork, isSwitching, retrySwitchNetwork } =
     useEnsureNetwork(activeChainId);
 
@@ -933,7 +935,7 @@ export default function CreateSection({
     }
 
     if (!isCorrectNetwork) {
-      setLaunchError("Please switch to Base network to deploy your token.");
+      setLaunchError(`Please switch to ${activeChain.label} network to deploy your token.`);
       return;
     }
 
@@ -1038,7 +1040,7 @@ export default function CreateSection({
       }
 
       setLaunchStatus(
-        "Deploying token on Base... Please confirm in your wallet.",
+        `Deploying token on ${activeChain.label}... Please confirm in your wallet.`,
       );
 
       const socialUrls: string[] = [];
@@ -3232,7 +3234,7 @@ export default function CreateSection({
                               Wrong network
                             </p>
                             <p className="text-xs text-warning-600">
-                              Please switch to Base to deploy your token.
+                              Please switch to {activeChain.label} to deploy your token.
                             </p>
                           </div>
                           <button

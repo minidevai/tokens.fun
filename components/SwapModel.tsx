@@ -97,6 +97,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const modalRef = useRef<HTMLDivElement>(null);
   // The token being traded governs the chain (defaults to Base).
   const tokenChainId = targetToken?.chainId ?? 8453;
+  const tokenChain = getChain(tokenChainId); // for chain-aware labels + explorer links
   const { isCorrectNetwork, isSwitching, switchError, retrySwitchNetwork } =
     useEnsureNetwork(tokenChainId);
 
@@ -262,14 +263,16 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
       try {
         setQuoting(true);
 
-        const eip1193Provider = await wallets[0].getEthereumProvider();
-        const provider = new Web3Provider(eip1193Provider);
+        // Quote is a READ — use a provider on the TOKEN's chain, not the wallet's
+        // (the wallet may still be on Base while quoting a Robinhood token, which
+        // would read the wrong chain's StateView and revert with data=0x).
+        const readProvider = getChainProvider(tokenChainId);
 
         // Get pool address from tokenInfo
         const poolAddress = tokenInfo?.poolAddress;
 
         const quote = await getBaseQuote(
-          provider,
+          readProvider,
           sellToken.address,
           buyToken.address,
           inputAmount,
@@ -434,7 +437,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
     // Ensure we're on the correct network
     if (!isCorrectNetwork) {
-      setError("Please switch to Base network to continue");
+      setError(`Please switch to ${tokenChain.label} network to continue`);
       return;
     }
 
@@ -743,17 +746,17 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                       Transaction Successful!
                     </p>
                     <p className="text-xs text-success-600 mt-0.5">
-                      Your swap has been confirmed on Base
+                      Your swap has been confirmed on {tokenChain.label}
                     </p>
                   </div>
                 </div>
                 <a
-                  href={`https://basescan.org/tx/${txHash}`}
+                  href={txHash ? tokenChain.explorerTxUrl(txHash) : "#"}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-3 flex items-center justify-center gap-2 w-full py-2 rounded-xl bg-success-100 hover:opacity-80 transition-colors text-success-700 text-sm font-medium"
                 >
-                  <span>View on BaseScan</span>
+                  <span>View on explorer</span>
                   <FiExternalLink className="w-4 h-4" />
                 </a>
               </div>
@@ -805,10 +808,10 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                     </p>
                     <p className="text-xs text-warning-600 mt-0.5">
                       {isSwitching
-                        ? "Switching to Base network..."
+                        ? `Switching to ${tokenChain.label} network...`
                         : switchError
                           ? switchError
-                          : "Please switch to Base network to continue"}
+                          : `Please switch to ${tokenChain.label} network to continue`}
                     </p>
                   </div>
                 </div>
