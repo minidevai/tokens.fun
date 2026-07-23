@@ -41,7 +41,12 @@ export interface ChainConfig {
   clankerLocker: `0x${string}`; // LpLocker — read reward positions (tokenRewards)
   clankerVault: `0x${string}`; // vault (vested-token claim)
   feeLocker: `0x${string}`; // per-recipient permissionless claim
-  feeDynamicHook: `0x${string}`; // used by computeV4PoolId
+  // The Clanker fee hook ENABLED on this chain's factory (what tokens actually use):
+  // Base runs the dynamic-fee hook v2; Robinhood only has the static-fee hook enabled.
+  poolHook: `0x${string}`;
+  // Deploy-time fee model. "dynamic" → FEE_CONFIGS.Dynamic3 + sniper fees (Base);
+  // "static" → FEE_CONFIGS.StaticBasic, sniper handled by the MEV module (Robinhood).
+  feeType: "dynamic" | "static";
   uniPoolManager: `0x${string}`;
   uniUniversalRouter: `0x${string}`;
   uniQuoter: `0x${string}`;
@@ -72,7 +77,8 @@ export const CHAINS: Record<number, ChainConfig> = {
     clankerLocker: "0x63D2DfEA64b3433F4071A98665bcD7Ca14d93496",
     clankerVault: "0x8E845EAd15737bF71904A30BdDD3aEE76d6ADF6C",
     feeLocker: "0xF3622742b1E446D92e45E22923Ef11C2fcD55D68",
-    feeDynamicHook: "0xd60D6b218116cfd801e28f78d011a203d2b068cc",
+    poolHook: "0xd60D6b218116cfd801e28f78d011a203d2b068cc", // dynamic-fee hook v2
+    feeType: "dynamic",
     uniPoolManager: "0x498581fF718922c3f8e6a244956aF099B2652b2b",
     uniUniversalRouter: "0x6ff5693b99212da76ad316178a184ab56d299b43",
     uniQuoter: "0x0d5e0f971ed27fbff6c2837bf31316121532048d",
@@ -94,7 +100,10 @@ export const CHAINS: Record<number, ChainConfig> = {
     clankerLocker: "0x290F735F63824BB5836cDe24a35F5103A5B5Bc99",
     clankerVault: "0x99B2a80ed21c7af1F5cc1A97383DADeEC7DD1427",
     feeLocker: "0x88db2340bE5991B2b5Fca2Baee39B5CE048Cd70c",
-    feeDynamicHook: "0x65efDF8Cce99b53C925DF878Df275Df21cB6E8Cc",
+    // Robinhood's factory only has the STATIC hook enabled; the dynamic hook
+    // (0x65efDF8C…) is deployed but reverts HookNotEnabled on deploy (verified on-chain).
+    poolHook: "0x48B8F6AD3A1b4aA477314c9a23035b8F84dDe8cc", // static-fee hook v2
+    feeType: "static",
     uniPoolManager: "0x8366a39cc670b4001a1121b8f6a443a643e40951",
     uniUniversalRouter: "0x8876789976decbfcbbbe364623c63652db8c0904",
     uniQuoter: "0x8dc178efb8111bb0973dd9d722ebeff267c98f94",

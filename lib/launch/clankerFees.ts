@@ -69,7 +69,6 @@ export const CLANKER_BASE = {
   weth: "0x4200000000000000000000000000000000000006" as Address,
 } as const;
 
-const WETH_LC = CLANKER_BASE.weth.toLowerCase();
 
 export interface ClankerFeeClients {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -188,9 +187,10 @@ export async function collectClankerRewards(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   walletClient: any,
   token: Address,
+  chainId: number = 8453,
 ): Promise<Hex> {
   return walletClient.writeContract({
-    address: CLANKER_BASE.lpLockerFeeConversion,
+    address: getChain(chainId).clankerLocker,
     abi: lpLockerAbi,
     functionName: "collectRewards",
     args: [getAddress(token)],
@@ -212,13 +212,14 @@ const feesSwappedEvent = parseAbiItem(
  *   realized WETH = (WETH-side of ClaimedRewards) + Σ(FeesSwapped.amountOut → WETH)
  * Returns 0n if the harvest collected nothing (a no-op collect).
  */
-export function parseHarvestedWeth(receipt: TransactionReceipt, token: Address): bigint {
+export function parseHarvestedWeth(receipt: TransactionReceipt, token: Address, chainId: number = 8453): bigint {
+  const chain = getChain(chainId);
   const tokenLc = token.toLowerCase();
-  const wethIsCurrency0 = WETH_LC < tokenLc; // Uniswap v4 sorts currencies ascending
+  const wethIsCurrency0 = chain.weth.toLowerCase() < tokenLc; // Uniswap v4 sorts currencies ascending
   let realized = BigInt(0);
 
   for (const log of receipt.logs) {
-    if (log.address.toLowerCase() !== CLANKER_BASE.lpLockerFeeConversion.toLowerCase()) continue;
+    if (log.address.toLowerCase() !== chain.clankerLocker.toLowerCase()) continue;
     try {
       const d = decodeEventLog({ abi: [claimedRewardsEvent, feesSwappedEvent], data: log.data, topics: log.topics });
       if (d.eventName === "ClaimedRewards") {
@@ -228,7 +229,7 @@ export function parseHarvestedWeth(receipt: TransactionReceipt, token: Address):
       } else if (d.eventName === "FeesSwapped") {
         const a = d.args as { token: string; swappedToken: string; amountOut: bigint };
         if (a.token.toLowerCase() !== tokenLc) continue;
-        if (a.swappedToken.toLowerCase() === WETH_LC) realized += a.amountOut; // converted side
+        if (a.swappedToken.toLowerCase() === chain.weth.toLowerCase()) realized += a.amountOut; // converted side
       }
     } catch {
       /* not one of our events */

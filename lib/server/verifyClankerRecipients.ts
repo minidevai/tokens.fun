@@ -69,7 +69,7 @@ const MIN_MINI_BPS = 1000;
 /** Hooks accepted as a Clanker dynamic-fee pool for a chain: the chain's registered
  *  dynamic hook, plus a legacy alt hook on Base for older tokens. */
 function knownClankerHooks(chainId: number): Set<string> {
-  const hooks = [getChain(chainId).feeDynamicHook.toLowerCase()];
+  const hooks = [getChain(chainId).poolHook.toLowerCase()];
   if (chainId === 8453) hooks.push("0x34a45c6b61876d739400bd71228cbcbd4f53e8cc");
   return new Set(hooks);
 }

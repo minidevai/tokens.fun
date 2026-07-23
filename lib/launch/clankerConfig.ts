@@ -26,6 +26,7 @@ import { FEE_CONFIGS, POOL_POSITIONS, type ClankerTokenV4 } from "clanker-sdk";
 const LAUNCH_POSITIONS = POOL_POSITIONS.Project;
 import type { Address } from "viem";
 import type { ClankerRewardRecipient } from "./clankerRewards";
+import { getChain } from "@/lib/chains/registry";
 
 export const BASE_CHAIN_ID = 8453;
 /** Clanker caps the vault (vesting) at 30% of supply, with a 7-day minimum lockup. */
@@ -123,11 +124,19 @@ export function buildClankerConfig(input: ClankerLaunchInput): ClankerTokenV4 {
     throw new Error("Clanker reward recipients must sum to 10000 bps");
   }
 
+  const chainId = input.chainId ?? BASE_CHAIN_ID;
+  // Per-chain fee model. Base runs the dynamic hook (Dynamic3 == MINI's config, 1–3%)
+  // with a descending sniper fee. Robinhood's factory only has the STATIC hook enabled
+  // (the dynamic hook reverts HookNotEnabled), so we use a flat static fee there; the
+  // anti-sniper descending fee is applied by the MEV module instead of sniperFees.
+  const feeType = getChain(chainId).feeType;
+  const isStatic = feeType === "static";
+
   const config: ClankerTokenV4 = {
     name: input.name,
     symbol: input.symbol,
     image: input.image || input.tokenURI,
-    chainId: (input.chainId ?? BASE_CHAIN_ID) as ClankerTokenV4["chainId"],
+    chainId: chainId as ClankerTokenV4["chainId"],
     tokenAdmin: input.creator,
     metadata: {
       description: input.metadata?.description ?? "",
@@ -136,10 +145,9 @@ export function buildClankerConfig(input: ClankerLaunchInput): ClankerTokenV4 {
     },
     context: { interface: "tokens.fun", platform: "Crystals", messageId: "", id: "" },
     pool: { pairedToken: "WETH", positions: LAUNCH_POSITIONS },
-    // Dynamic3 == MINI's on-chain config; the SDK routes it to the V2 hook.
-    fees: FEE_CONFIGS.Dynamic3 as NonNullable<ClankerTokenV4["fees"]>,
-    // Anti-sniper descending fee — applied to every launch (see DEFAULT_SNIPER_FEES).
-    sniperFees: input.sniperFees ?? DEFAULT_SNIPER_FEES,
+    fees: (isStatic ? FEE_CONFIGS.StaticBasic : FEE_CONFIGS.Dynamic3) as NonNullable<
+      ClankerTokenV4["fees"]
+    >,
     rewards: {
       recipients: input.recipients.map((r) => ({
         admin: r.admin,
@@ -150,6 +158,12 @@ export function buildClankerConfig(input: ClankerLaunchInput): ClankerTokenV4 {
     },
     vanity: false,
   };
+
+  // Dynamic chains carry the descending sniper fee in the hook; static chains
+  // (Robinhood) let the MEV module handle it, so we omit sniperFees there.
+  if (!isStatic) {
+    config.sniperFees = input.sniperFees ?? DEFAULT_SNIPER_FEES;
+  }
 
   if (input.devBuyEth && input.devBuyEth > 0) {
     config.devBuy = { ethAmount: input.devBuyEth };

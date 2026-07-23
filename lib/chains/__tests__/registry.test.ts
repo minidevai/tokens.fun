@@ -19,9 +19,11 @@ describe("chain registry", () => {
     expect(rh.weth.toLowerCase()).toBe(
       "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
     );
-    expect(rh.feeDynamicHook.toLowerCase()).toBe(
-      "0x65efdf8cce99b53c925df878df275df21cb6e8cc",
+    // Robinhood's enabled hook is the STATIC hook (the dynamic one reverts on-chain).
+    expect(rh.poolHook.toLowerCase()).toBe(
+      "0x48b8f6ad3a1b4aa477314c9a23035b8f84dde8cc",
     );
+    expect(rh.feeType).toBe("static");
     expect(rh.geckoTerminalSlug).toBe("robinhood");
     expect(rh.explorerTokenUrl("0xabc")).toBe(
       "https://robinhoodchain.blockscout.com/token/0xabc",
@@ -34,8 +36,11 @@ describe("chain registry", () => {
     expect(getChain(4663).label).toBe("Robinhood");
   });
 
-  it("Base hook differs from Robinhood hook", () =>
-    expect(getChain(8453).feeDynamicHook).not.toBe(getChain(4663).feeDynamicHook));
+  it("Base hook differs from Robinhood hook, and fee types differ", () => {
+    expect(getChain(8453).poolHook).not.toBe(getChain(4663).poolHook);
+    expect(getChain(8453).feeType).toBe("dynamic");
+    expect(getChain(4663).feeType).toBe("static");
+  });
 
   it("shares the canonical Permit2 across chains", () =>
     expect(getChain(8453).permit2).toBe(getChain(4663).permit2));

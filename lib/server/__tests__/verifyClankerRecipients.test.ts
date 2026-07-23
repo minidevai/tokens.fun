@@ -11,20 +11,20 @@ function poolKey(hooks: string): V4PoolKey {
 
 describe("computeV4PoolId", () => {
   it("is deterministic for the same key", () => {
-    const h = getChain(8453).feeDynamicHook;
+    const h = getChain(8453).poolHook;
     expect(computeV4PoolId(poolKey(h))).toBe(computeV4PoolId(poolKey(h)));
   });
 
   it("produces a DIFFERENT poolId for the Base vs Robinhood hook", () => {
     // This is the bug the design doc warns about: if we used Base's hook for a
     // Robinhood pool, the derived poolId (and the chart) would be wrong.
-    const baseId = computeV4PoolId(poolKey(getChain(8453).feeDynamicHook));
-    const rhId = computeV4PoolId(poolKey(getChain(4663).feeDynamicHook));
+    const baseId = computeV4PoolId(poolKey(getChain(8453).poolHook));
+    const rhId = computeV4PoolId(poolKey(getChain(4663).poolHook));
     expect(baseId).not.toBe(rhId);
   });
 
   it("returns a 32-byte hex id", () => {
-    const id = computeV4PoolId(poolKey(getChain(4663).feeDynamicHook));
+    const id = computeV4PoolId(poolKey(getChain(4663).poolHook));
     expect(id).toMatch(/^0x[0-9a-f]{64}$/i);
   });
 });

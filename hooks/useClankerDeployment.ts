@@ -227,7 +227,7 @@ export function useClankerDeployment() {
               imageUrl: input.imageUrl || input.tokenURI,
               description: input.description ?? null,
               socialMediaUrls: input.socialMediaUrls ?? null,
-              poolHook: chain.feeDynamicHook,
+              poolHook: chain.poolHook,
               locker: chain.clankerLocker,
               pairedToken: chain.weth,
               feeType: "dynamic",
