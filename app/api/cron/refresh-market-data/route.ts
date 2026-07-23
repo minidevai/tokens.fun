@@ -6,6 +6,7 @@ import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
 import { withDbRetry } from "@/lib/db-retry";
 import { getPlatformSwapFeeRevenue } from "@/lib/platform-swap-fees";
 import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
+import { getChain, isSupportedChain } from "@/lib/chains/registry";
 
 // MINI is excluded from the platform aggregates (it's the platform's own token).
 const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
@@ -85,15 +86,30 @@ type LiveMkt = {
   liquidityUsd: number | null;
 };
 
+type DexPair = {
+  chainId: string;
+  baseToken?: { address?: string };
+  priceUsd?: string;
+  marketCap?: number;
+  volume?: { h24?: number };
+  priceChange?: { h24?: number };
+  liquidity?: { usd?: number };
+};
+
+// DexScreener chain slugs we trust as a primary source. Chains not listed here
+// (e.g. Robinhood) use GeckoTerminal as the primary instead — it indexes them.
+const DEXSCREENER_SLUG: Record<number, string> = { 8453: "base" };
+
 // GeckoTerminal multi endpoint (30 addresses/call) — fallback source for tokens
 // DexScreener doesn't return. Only price/marketCap/volume are available here.
 async function fetchGeckoTerminal(
   addresses: string[],
+  network: string,
 ): Promise<Map<string, LiveMkt>> {
   const map = new Map<string, LiveMkt>();
   try {
     const res = await fetch(
-      `https://api.geckoterminal.com/api/v2/networks/base/tokens/multi/${addresses.join(",")}`,
+      `https://api.geckoterminal.com/api/v2/networks/${network}/tokens/multi/${addresses.join(",")}`,
       { cache: "no-store", signal: AbortSignal.timeout(15_000) },
     );
     if (!res.ok) return map;
@@ -128,6 +144,7 @@ export async function GET(request: NextRequest) {
         .select({
           id: deployedTokens.id,
           tokenAddress: deployedTokens.tokenAddress,
+          chainId: deployedTokens.chainId,
         })
         .from(deployedTokens)
         .where(eq(deployedTokens.isActive, true)),
@@ -139,102 +156,93 @@ export async function GET(request: NextRequest) {
 
     console.log(`[RefreshMarketData] Refreshing ${tokens.length} tokens`);
 
+    // Group by chain so each group queries the right per-chain endpoints.
+    const byChain = new Map<number, typeof tokens>();
+    for (const t of tokens) {
+      const cid = isSupportedChain(t.chainId) ? t.chainId : 8453;
+      const list = byChain.get(cid);
+      if (list) list.push(t);
+      else byChain.set(cid, [t]);
+    }
+
     let updated = 0;
     const batchSize = 30;
 
-    for (let i = 0; i < tokens.length; i += batchSize) {
-      const batch = tokens.slice(i, i + batchSize);
-      const addresses = batch.map((t) => t.tokenAddress).join(",");
+    for (const [chainId, chainTokens] of byChain) {
+      const gtSlug = getChain(chainId).geckoTerminalSlug;
+      const dexSlug = DEXSCREENER_SLUG[chainId]; // undefined → GeckoTerminal-primary
 
-      try {
-        const res = await fetch(
-          `https://api.dexscreener.com/latest/dex/tokens/${addresses}`,
-          { cache: "no-store", signal: AbortSignal.timeout(15_000) },
-        );
+      for (let i = 0; i < chainTokens.length; i += batchSize) {
+        const batch = chainTokens.slice(i, i + batchSize);
 
-        if (!res.ok) {
-          console.error(`[RefreshMarketData] DexScreener returned ${res.status} for batch ${i / batchSize + 1}`);
-          continue;
-        }
-
-        const data = (await res.json()) as {
-          pairs?: {
-            chainId: string;
-            baseToken?: { address?: string };
-            priceUsd?: string;
-            marketCap?: number;
-            volume?: { h24?: number };
-            priceChange?: { h24?: number };
-            liquidity?: { usd?: number };
-          }[];
-        };
-
-        // Build map: tokenAddress (lowercase) -> best Base pair (highest liquidity)
-        type Pair = NonNullable<typeof data.pairs>[number];
-        const pairMap = new Map<string, Pair>();
-        for (const pair of data.pairs || []) {
-          if (pair.chainId !== "base") continue;
-          const addr = pair.baseToken?.address?.toLowerCase();
-          if (!addr) continue;
-          const existing = pairMap.get(addr);
-          if (
-            !existing ||
-            (pair.liquidity?.usd || 0) > (existing.liquidity?.usd || 0)
-          ) {
-            pairMap.set(addr, pair);
-          }
-        }
-
-        // Tokens DexScreener didn't return a Base pair for — try GeckoTerminal
-        // rather than zeroing out their last-good cached values.
-        const missing = batch
-          .filter((t) => !pairMap.has(t.tokenAddress.toLowerCase()))
-          .map((t) => t.tokenAddress);
-        const gtMap =
-          missing.length > 0 ? await fetchGeckoTerminal(missing) : new Map();
-
-        // Update each token in this batch
-        for (const token of batch) {
-          const addr = token.tokenAddress.toLowerCase();
-          const pair = pairMap.get(addr);
-          const gt = gtMap.get(addr);
-
-          // Neither provider knows this token — preserve the last-good cached
-          // values instead of clobbering them with zeros.
-          if (!pair && !gt) continue;
-
-          const set = pair
-            ? {
-                cachedPriceUsd: pair.priceUsd || "0",
-                cachedMarketCap: String(pair.marketCap || 0),
-                cachedVolume24h: String(pair.volume?.h24 || 0),
-                cachedPriceChange24h: String(pair.priceChange?.h24 || 0),
-                cachedLiquidityUsd: String(pair.liquidity?.usd || 0),
-                marketDataUpdatedAt: new Date(),
+        try {
+          // Best pair per token from DexScreener (only when this chain is indexed
+          // there). Robinhood etc. skip this and use GeckoTerminal as primary.
+          const pairMap = new Map<string, DexPair>();
+          if (dexSlug) {
+            const res = await fetch(
+              `https://api.dexscreener.com/latest/dex/tokens/${batch.map((t) => t.tokenAddress).join(",")}`,
+              { cache: "no-store", signal: AbortSignal.timeout(15_000) },
+            );
+            if (res.ok) {
+              const data = (await res.json()) as { pairs?: DexPair[] };
+              for (const pair of data.pairs || []) {
+                if (pair.chainId !== dexSlug) continue;
+                const addr = pair.baseToken?.address?.toLowerCase();
+                if (!addr) continue;
+                const existing = pairMap.get(addr);
+                if (!existing || (pair.liquidity?.usd || 0) > (existing.liquidity?.usd || 0)) {
+                  pairMap.set(addr, pair);
+                }
               }
-            : {
-                // GeckoTerminal fallback: price/mcap/volume only. Leave
-                // priceChange/liquidity untouched (no reliable source here).
-                cachedPriceUsd: String(gt.price || 0),
-                cachedMarketCap: String(gt.marketCap || 0),
-                cachedVolume24h: String(gt.volume24h || 0),
-                marketDataUpdatedAt: new Date(),
-              };
+            } else {
+              console.error(`[RefreshMarketData] DexScreener ${res.status} (chain ${chainId})`);
+            }
+          }
 
-          await withDbRetry(() =>
-            db
-              .update(deployedTokens)
-              .set(set)
-              .where(eq(deployedTokens.id, token.id)),
-          );
-          updated++;
+          // Everything DexScreener didn't cover → GeckoTerminal (primary for
+          // chains without a Dex slug; fallback otherwise). Never zero out the
+          // last-good cached values for tokens neither provider knows.
+          const missing = batch
+            .filter((t) => !pairMap.has(t.tokenAddress.toLowerCase()))
+            .map((t) => t.tokenAddress);
+          const gtMap =
+            missing.length > 0 ? await fetchGeckoTerminal(missing, gtSlug) : new Map();
+
+          for (const token of batch) {
+            const addr = token.tokenAddress.toLowerCase();
+            const pair = pairMap.get(addr);
+            const gt = gtMap.get(addr);
+            if (!pair && !gt) continue;
+
+            const set = pair
+              ? {
+                  cachedPriceUsd: pair.priceUsd || "0",
+                  cachedMarketCap: String(pair.marketCap || 0),
+                  cachedVolume24h: String(pair.volume?.h24 || 0),
+                  cachedPriceChange24h: String(pair.priceChange?.h24 || 0),
+                  cachedLiquidityUsd: String(pair.liquidity?.usd || 0),
+                  marketDataUpdatedAt: new Date(),
+                }
+              : {
+                  // GeckoTerminal: price/mcap/volume only. Leave
+                  // priceChange/liquidity untouched (no reliable source here).
+                  cachedPriceUsd: String(gt.price || 0),
+                  cachedMarketCap: String(gt.marketCap || 0),
+                  cachedVolume24h: String(gt.volume24h || 0),
+                  marketDataUpdatedAt: new Date(),
+                };
+
+            await withDbRetry(() =>
+              db.update(deployedTokens).set(set).where(eq(deployedTokens.id, token.id)),
+            );
+            updated++;
+          }
+        } catch (err) {
+          console.error(`[RefreshMarketData] batch error (chain ${chainId}):`, err);
         }
-      } catch (err) {
-        console.error(`[RefreshMarketData] Batch ${i / batchSize + 1} error:`, err);
-      }
 
-      // Rate limit pause between batches
-      if (i + batchSize < tokens.length) {
+        // Rate-limit pause between batches.
         await new Promise((r) => setTimeout(r, 500));
       }
     }

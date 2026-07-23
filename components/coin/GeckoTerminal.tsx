@@ -10,6 +10,7 @@ export default function GeckoTerminal({
   // Map chain ID to GeckoTerminal network name
   const networkMap: Record<number, string> = {
     8453: "base",
+    4663: "robinhood",
     10143: "monad", // Monad testnet - may need adjustment
   };
 
