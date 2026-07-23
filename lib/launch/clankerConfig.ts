@@ -159,11 +159,11 @@ export function buildClankerConfig(input: ClankerLaunchInput): ClankerTokenV4 {
     vanity: false,
   };
 
-  // Dynamic chains carry the descending sniper fee in the hook; static chains
-  // (Robinhood) let the MEV module handle it, so we omit sniperFees there.
-  if (!isStatic) {
-    config.sniperFees = input.sniperFees ?? DEFAULT_SNIPER_FEES;
-  }
+  // Anti-sniper descending fee. On dynamic chains the fee hook consumes it; on
+  // static chains (Robinhood) the SDK feeds the SAME sniperFees into the MEV
+  // module (verified in the SDK's mevModuleData encoder), so setting it on both
+  // makes the create-form slider control the sniper on every chain.
+  config.sniperFees = input.sniperFees ?? DEFAULT_SNIPER_FEES;
 
   if (input.devBuyEth && input.devBuyEth > 0) {
     config.devBuy = { ethAmount: input.devBuyEth };

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
+import { getChain, isSupportedChain } from "@/lib/chains/registry";
+import { fetchBlockscoutHolders } from "@/lib/server/blockscoutHolders";
 
 const MORALIS_API_KEY = process.env.MORALIS_API_KEY;
 
@@ -36,15 +38,41 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Holder-data source is per-chain (see the registry). Robinhood isn't indexed
+    // by Moralis, so it reads holders from its Blockscout explorer instead.
+    const chainNum = Number(chainId);
+    const chain = isSupportedChain(chainNum) ? getChain(chainNum) : null;
+
+    if (chain?.blockscoutApiBase) {
+      try {
+        const data = await fetchBlockscoutHolders(tokenAddress, chain.blockscoutApiBase);
+        return NextResponse.json({ success: true, data });
+      } catch (e) {
+        console.error("Blockscout holders error:", e);
+        return NextResponse.json(
+          { error: "Failed to fetch holder data from Blockscout" },
+          { status: 502 }
+        );
+      }
+    }
+
+    // Moralis chain name comes from the registry (Base → "base"). We do NOT fall
+    // back to "base" for an unknown chain — that silently returns Base holders
+    // mislabeled as another chain's. A chain must declare a provider explicitly.
+    const chainName = chain?.moralisChain;
+    if (!chainName) {
+      return NextResponse.json(
+        { error: `Holder data is not available for chainId ${chainId}` },
+        { status: 400 }
+      );
+    }
+
     if (!MORALIS_API_KEY) {
       return NextResponse.json(
         { error: "Moralis API key not configured" },
         { status: 500 }
       );
     }
-
-    // Map chainId to Moralis chain name
-    const chainName = chainId === "8453" ? "base" : chainId === "1" ? "eth" : "base";
 
     // Fetch holder stats (for total count) and holder list in parallel
     const [statsRes, holdersRes] = await Promise.all([

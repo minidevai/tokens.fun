@@ -149,7 +149,7 @@ export function useTokenData(
         // Fetch token data, vault info, holder data, and dev buy in parallel
         const [tokenDataRes, vaultInfoRes, holderRes, devBuyRes] = await Promise.all([
           fetch(`/api/token-data?${params.toString()}`),
-          fetch(`/api/vault-info?tokenAddress=${contractAddress}`),
+          fetch(`/api/vault-info?tokenAddress=${contractAddress}&chainId=${chainId}`),
           fetch(`/api/holders?tokenAddress=${contractAddress}&chainId=${chainId}`),
           fetch(`/api/dev-buy?tokenAddress=${contractAddress}`),
         ]);

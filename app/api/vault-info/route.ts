@@ -4,11 +4,10 @@ import { ERC20_ABI } from "@/lib/contracts/dopplerContracts";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { sql } from "drizzle-orm";
+import { getChain, isSupportedChain, DEFAULT_CHAIN_ID } from "@/lib/chains/registry";
 
-const BASE_RPC_URL = process.env.BASE_RPC_URL || "https://mainnet.base.org";
-
-// ClankerVault (Base v4.0.0) — holds per-token creator allocations for Clanker tokens.
-const CLANKER_VAULT_ADDRESS = "0x8E845EAd15737bF71904A30BdDD3aEE76d6ADF6C";
+// ClankerVault is the same contract on every chain but at a chain-specific address
+// (registry.clankerVault). It holds per-token creator allocations for Clanker tokens.
 const CLANKER_VAULT_ABI = [
   {
     name: "allocation",
@@ -80,6 +79,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Resolve the token's chain (RPC + ClankerVault address are per-chain). A
+    // Robinhood token read against Base's vault would always report hasVault:false.
+    const chainId = Number(searchParams.get("chainId") ?? DEFAULT_CHAIN_ID);
+    const chain = getChain(isSupportedChain(chainId) ? chainId : DEFAULT_CHAIN_ID);
+
     // Resolve the launch protocol. Clanker tokens use the ClankerVault contract,
     // NOT Doppler's DERC20 token-level vesting — never read Doppler data for them.
     const row = await db
@@ -90,10 +94,11 @@ export async function GET(request: NextRequest) {
     const protocol = row[0]?.protocol ?? "doppler";
 
     if (protocol === "clanker") {
-      return await getClankerVaultInfo(tokenAddress);
+      return await getClankerVaultInfo(tokenAddress, chain);
     }
 
-    const provider = new ethers.providers.JsonRpcProvider(BASE_RPC_URL);
+    // Doppler's token-level vesting is a Base-only protocol; read on the token's chain.
+    const provider = new ethers.providers.JsonRpcProvider(chain.rpcUrl);
 
     const tokenContract = new ethers.Contract(
       tokenAddress,
@@ -190,9 +195,12 @@ export async function GET(request: NextRequest) {
  * protocol-agnostic. hasVault=false when no allocation exists (the common,
  * opt-in-off case).
  */
-async function getClankerVaultInfo(tokenAddress: string) {
-  const provider = new ethers.providers.JsonRpcProvider(BASE_RPC_URL);
-  const vault = new ethers.Contract(CLANKER_VAULT_ADDRESS, CLANKER_VAULT_ABI, provider);
+async function getClankerVaultInfo(
+  tokenAddress: string,
+  chain: ReturnType<typeof getChain>,
+) {
+  const provider = new ethers.providers.JsonRpcProvider(chain.rpcUrl);
+  const vault = new ethers.Contract(chain.clankerVault, CLANKER_VAULT_ABI, provider);
   const token = new ethers.Contract(tokenAddress, ERC20_ABI, provider);
 
   const [alloc, available, totalSupply, decimals] = await Promise.all([

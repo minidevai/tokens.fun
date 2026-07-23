@@ -52,6 +52,11 @@ export interface ChainConfig {
   uniQuoter: `0x${string}`;
   uniStateView: `0x${string}`;
   permit2: `0x${string}`;
+  // Holder-data source. Moralis indexes Base but NOT Robinhood (chain 0x1237 is
+  // rejected as an invalid enum), so Robinhood reads holders from its Blockscout
+  // explorer instead. Exactly one of these is set per chain.
+  moralisChain?: string; // Moralis `chain` param (e.g. "base"); undefined ⇒ unsupported
+  blockscoutApiBase?: string; // e.g. "https://…blockscout.com/api/v2"; holders via Blockscout
 }
 
 /** Permit2 is deployed at the same canonical address on every chain. */
@@ -84,6 +89,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     uniQuoter: "0x0d5e0f971ed27fbff6c2837bf31316121532048d",
     uniStateView: "0xa3c0c9b65bad0b08107aa264b0f3db444b867a71",
     permit2: PERMIT2,
+    moralisChain: "base",
   },
   4663: {
     chainId: 4663,
@@ -109,6 +115,8 @@ export const CHAINS: Record<number, ChainConfig> = {
     uniQuoter: "0x8dc178efb8111bb0973dd9d722ebeff267c98f94",
     uniStateView: "0xf3334192d15450cdd385c8b70e03f9a6bd9e673b",
     permit2: PERMIT2,
+    // Moralis doesn't index Robinhood yet; use the chain's Blockscout explorer.
+    blockscoutApiBase: "https://robinhoodchain.blockscout.com/api/v2",
   },
 };
 

@@ -45,6 +45,26 @@ describe("buildClankerConfig", () => {
     expect(c.sniperFees).toEqual({ startingFee: 300000, endingFee: 30000, secondsToDecay: 20 });
   });
 
+  describe("Robinhood (4663) — static fee, MEV-module sniper", () => {
+    it("uses the flat StaticBasic fee, not the dynamic hook", () => {
+      const c = buildClankerConfig({ ...baseInput(), chainId: 4663 });
+      expect(c.chainId).toBe(4663);
+      expect(c.fees).toEqual(FEE_CONFIGS.StaticBasic);
+    });
+
+    it("still applies the sniper fee (fed to the MEV module) — same default as Base", () => {
+      // Robinhood's static hook can't run the descending fee, but its MEV module
+      // reads the SAME sniperFees, so the create-form slider controls it too.
+      const c = buildClankerConfig({ ...baseInput(), chainId: 4663 });
+      expect(c.sniperFees).toEqual({ startingFee: 800000, endingFee: 50000, secondsToDecay: 120 });
+    });
+
+    it("passes a custom slider sniper through to the MEV module", () => {
+      const c = buildClankerConfig({ ...baseInput(), chainId: 4663, sniperFees: sniperFeesFromInput(6, 90) });
+      expect(c.sniperFees).toEqual({ startingFee: 800000, endingFee: 60000, secondsToDecay: 90 });
+    });
+  });
+
   describe("sniperFeesFromInput (create-form input → SDK-valid fee)", () => {
     it("converts floor % + seconds to Unibps with 80% start", () => {
       expect(sniperFeesFromInput(5, 120)).toEqual({ startingFee: 800000, endingFee: 50000, secondsToDecay: 120 });
