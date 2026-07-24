@@ -86,8 +86,11 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
             <NavConnectWalletButton authMode={authMode} />
           </div>
 
+          {/* Mobile bar: keep it to the toggle + primary actions so it never
+              overflows on small phones (iPhone SE ~375px). Credits/Balance is
+              informational and lives in the drawer below. */}
           <div className="flex items-center gap-2 lg:hidden">
-            <BalanceChip />
+            <ChainToggle />
             <CreateButton />
             <NavConnectWalletButton authMode={authMode} />
             <button
@@ -150,6 +153,9 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
             </div>
             <div onClick={closeMenu} className="flex justify-center">
               <BotButton />
+            </div>
+            <div className="flex justify-center">
+              <BalanceChip />
             </div>
             <NavAuthControls authMode={authMode} mobile />
           </div>
