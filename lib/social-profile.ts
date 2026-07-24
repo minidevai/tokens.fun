@@ -284,7 +284,16 @@ export function pickCreatorAvatar(
   userAvatarUrl?: string | null,
   social?: CombinedProfileData | null,
 ): string | undefined {
+  // A deliberately-set custom avatar (e.g. an uploaded/Cloudinary URL) wins over
+  // the live social resolution. The backfill stores unavatar.io proxy URLs as
+  // users.avatar_url, and unavatar rate-limits (429) at render/browser time — so
+  // only a NON-proxy stored avatar is treated as "explicitly chosen" and preferred;
+  // a stored unavatar URL still defers to live social (unchanged behavior).
+  const isProxyAvatar = (u?: string | null) => !!u && /unavatar\.io/i.test(u);
+  const customAvatar =
+    userAvatarUrl && !isProxyAvatar(userAvatarUrl) ? userAvatarUrl : undefined;
   let avatar =
+    customAvatar ||
     social?.farcaster?.avatarUrl ||
     social?.twitter?.avatarUrl ||
     social?.avatarUrl ||
