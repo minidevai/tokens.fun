@@ -11,6 +11,7 @@ export type CardData = {
   appName: string;
   symbol?: string; // Token symbol for trading
   tokenAddress?: string; // Token contract address for trading
+  chainId?: number; // Token's chain (8453 Base | 4663 Robinhood) — drives the chain badge. Defaults to Base.
   poolAddress?: string; // V4 pool address/ID
   authorHandle: string;
   authorAvatar?: string;

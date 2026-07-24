@@ -531,6 +531,7 @@ async function getHomeData(chainId: number, totalPlatformRevenue: number) {
         position: 0,
         symbol: row.token.symbol || "TOKEN",
         tokenAddress: row.token.tokenAddress,
+        chainId: row.token.chainId, // drives the chain badge (Base vs Robinhood)
         poolAddress: row.token.poolId || undefined,
         authorHandle: displayHandle,
         authorAvatar: creatorAvatar,

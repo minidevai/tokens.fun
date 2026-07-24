@@ -247,9 +247,11 @@ export default function TokenViewSection({
   const [isAppSelectOpen, setIsAppSelectOpen] = useState(false);
 
   const tabs = [
-    // Agents don't get the app-iframe "preview" tab — their apps live in the
-    // Agent Activity feed. Non-agents keep it (App Preview / MINI's activity).
-    ...(!isAgent
+    // Agents normally don't get the app-iframe "preview" tab — their apps live
+    // in the Agent Activity feed. Exception: an agent that connected a direct
+    // app URL (localAppUrl) DOES get an "App Preview" tab so its live app shows
+    // beside the GeckoTerminal chart. Non-agents always keep it.
+    ...(!isAgent || localAppUrl
       ? [
           {
             id: "preview" as const,
@@ -525,6 +527,17 @@ export default function TokenViewSection({
                 app.
               </p>
             </div>
+          </div>
+        ) : isAgent && activeTab === "preview" && localAppUrl ? (
+          /* ── Agent with a connected app URL → live app preview iframe
+                 (beside the chart), same frame as the non-agent preview. ── */
+          <div className="rounded-[2.25rem] h-[70vh] overflow-hidden bg-background">
+            <AppPreview
+              url={localAppUrl}
+              contractAddress={contractAddress}
+              minidevIdeaId={minidevIdeaId}
+              tokenAdmin={tokenAdmin}
+            />
           </div>
         ) : isAgent ? (
           /* ── Agentic apps: cards, no iframe. Click → app editor. ── */
