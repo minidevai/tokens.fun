@@ -314,7 +314,10 @@ export default async function CoinPage({ params }: Props) {
             tokenAdmin={token.tokenAdmin}
             deployerAddress={token.deployerAddress}
             apps={apps}
-            showAppPreview={false}
+            // Show the App Preview tab only for coin-page tokens that connected a
+            // live app URL (e.g. ELEVEN → eleven.tokens.fun). Plain tokens with no
+            // app stay chart-only.
+            showAppPreview={!!heroAppUrl}
           />
         </section>
       </main>

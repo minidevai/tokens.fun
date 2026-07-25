@@ -45,6 +45,7 @@ export function mapCardToTokenData(
     tokenAddress: card.tokenAddress ?? card.id ?? "",
     tokenName:    card.appName   ?? "Unknown Token",
     tokenSymbol:  card.symbol    ?? "TOKEN",
+    chainId:      card.chainId,
     tokenImage:   card.tokenImage,
     marketCap:    mcapStat?.value,
     volume24h:    volStat?.value,

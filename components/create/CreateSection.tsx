@@ -16,7 +16,7 @@ import {
 } from "@/lib/launch/clankerConfig";
 import { useEnsureNetwork } from "@/hooks/useEnsureNetwork";
 import { useActiveChain } from "@/app/providers/ChainProvider";
-import { getChain } from "@/lib/chains/registry";
+import { getChain, CHAINS, SUPPORTED_CHAIN_IDS } from "@/lib/chains/registry";
 import { useEarnKit } from "@/hooks/useEarnKit";
 
 // Cost per "Build it for me" generation. Mirrors the backend's
@@ -160,7 +160,7 @@ export default function CreateSection({
     error: deployError,
     clearError,
   } = useClankerDeployment();
-  const { chainId: activeChainId } = useActiveChain();
+  const { chainId: activeChainId, setChainId } = useActiveChain();
   const activeChain = getChain(activeChainId);
   const { isCorrectNetwork, isSwitching, retrySwitchNetwork } =
     useEnsureNetwork(activeChainId);
@@ -304,7 +304,11 @@ export default function CreateSection({
   const [appUrl, setAppUrl] = useState("");
 
   // Token Section State
-  const [network, setNetwork] = useState("Base");
+  // Network is driven by the shared ChainProvider (same source as the top navbar
+  // toggle). Selecting a chain here calls setChainId, which updates the toggle AND
+  // the deploy chain (deployToken uses activeChainId). Derived label kept for the
+  // existing "network selected" validation checks.
+  const network = activeChain.label;
   const [tokenSymbol, setTokenSymbol] = useState("");
   const [appIconPreview, setAppIconPreview] = useState("");
   const [appIconUrl, setAppIconUrl] = useState("");
@@ -2634,22 +2638,28 @@ export default function CreateSection({
                     <div className="space-y-1.5">
                       <FieldLabel label="Network" required />
                       <div className="flex flex-wrap gap-2">
-                        {[{ name: "Base", icon: "/images/base.png" }].map(
-                          (net) => (
+                        {SUPPORTED_CHAIN_IDS.map((id) => {
+                          const c = CHAINS[id];
+                          const selected = id === activeChainId;
+                          return (
                             <button
-                              key={net.name}
-                              onClick={() => setNetwork(net.name)}
+                              key={id}
+                              type="button"
+                              // Updates the shared chain (top toggle + deploy chain);
+                              // useEnsureNetwork then prompts the wallet to switch.
+                              onClick={() => setChainId(id)}
                               className={`flex items-center justify-center gap-2 px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
-                                network === net.name
+                                selected
                                   ? "bg-[#34C759]/10 border-primary text-primary"
                                   : "bg-secondary border-border text-muted-foreground"
                               }`}
                             >
-                              <img src={net.icon} alt="" className="w-4 h-4" />
-                              {net.name}
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={c.logo} alt="" className="w-4 h-4 rounded-full object-contain" />
+                              {c.label}
                             </button>
-                          ),
-                        )}
+                          );
+                        })}
                       </div>
                     </div>
 

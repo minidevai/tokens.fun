@@ -6,11 +6,13 @@ import { FiCopy } from "react-icons/fi";
 import { IoCheckmarkOutline } from "react-icons/io5";
 import AppCard, { AppCardData } from "./AppCard";
 import CTAButton from "../ui/CTAButton";
+import ChainBadge from "../ChainBadge";
 
 export interface TokenCardData {
   tokenAddress: string;
   tokenName: string;
   tokenSymbol: string;
+  chainId?: number; // drives the chain badge (Base vs Robinhood); defaults to Base
   tokenImage?: string;
   marketCap?: string;
   volume24h?: string;
@@ -30,6 +32,7 @@ export default function TokenCard({ data, className = "" }: Props) {
     tokenAddress,
     tokenName,
     tokenSymbol,
+    chainId,
     tokenImage,
     marketCap,
     volume24h,
@@ -193,21 +196,8 @@ export default function TokenCard({ data, className = "" }: Props) {
                 )}
                 {/* Address */}
                 <div className="flex border border-border bg-background px-3 h-[38px] rounded-full items-center justify-center gap-1.5">
-                  {/* Base Chain Icon */}
-                  <svg
-                    viewBox="0 0 15 14"
-                    fill="none"
-                    className="w-3.5 h-3.5 shrink-0"
-                  >
-                    <path
-                      d="M7.53667 13.6993C11.2366 13.6993 14.2359 10.6999 14.2359 6.99999C14.2359 3.30008 11.2366 0.30072 7.53667 0.30072C3.83677 0.30072 0.837402 3.30008 0.837402 6.99999C0.837402 10.6999 3.83677 13.6993 7.53667 13.6993Z"
-                      fill="#0052FF"
-                    />
-                    <path
-                      d="M7.56631 11.6554C10.1629 11.6554 12.2677 9.55415 12.2677 6.96213C12.2677 4.37011 10.1629 2.26886 7.56631 2.26886C5.10286 2.26886 3.08194 4.16021 2.88123 6.56762H9.09547V7.35664H2.88123C3.08194 9.76403 5.10286 11.6554 7.56631 11.6554Z"
-                      fill="white"
-                    />
-                  </svg>
+                  {/* Per-chain badge (Base vs Robinhood), not a hardcoded Base icon */}
+                  <ChainBadge chainId={chainId ?? 8453} size={14} />
                   <button
                     onClick={copyAddress}
                     className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"

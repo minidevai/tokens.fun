@@ -156,6 +156,7 @@ export default async function BuilderProfilePage({ params }: Props) {
         position: 0,
         symbol: token.symbol || "TOKEN",
         tokenAddress: token.tokenAddress,
+        chainId: token.chainId, // drives the per-chain badge on the profile card
         poolAddress: token.poolId || undefined,
         authorHandle: displayHandle,
         authorAvatar: creatorAvatar,
