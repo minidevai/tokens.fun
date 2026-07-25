@@ -1,7 +1,13 @@
 import Link from "next/link";
 import WarningMsg from "./WarningMsg";
 
-export default function Header() {
+export default function Header({
+  totalVolumeLabel,
+}: {
+  /** Preformatted total 24h volume (e.g. "$1.2m"). Undefined below $0.01 (see
+   *  app/page.tsx) so the line is simply omitted rather than showing "$0.00". */
+  totalVolumeLabel?: string;
+}) {
   return (
     <header className="w-full flex justify-center">
       <div className="w-full">
@@ -61,6 +67,17 @@ export default function Header() {
               </Link>
               */}
             </div>
+            {/* Social proof: total 24h trading volume across launched tokens.
+                page.tsx passes undefined below $0.01 so a fresh/low-activity
+                deployment never shows a "$0.00" line. */}
+            {totalVolumeLabel && (
+              <p className="mt-6 text-sm md:text-base text-muted-foreground">
+                <span className="font-semibold text-foreground">
+                  {totalVolumeLabel}
+                </span>{" "}
+                in 24h trading volume
+              </p>
+            )}
           </div>
         </div>
       </div>

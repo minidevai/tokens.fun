@@ -11,6 +11,7 @@ import {
 } from "@/hooks/useTokenData";
 import CTAButton from "../ui/CTAButton";
 import clsx from "clsx";
+import { changeColorClass } from "@/lib/format/changeColor";
 import { IoGlobeOutline, IoCheckmarkOutline } from "react-icons/io5";
 import { FiCopy } from "react-icons/fi";
 import { FaDiscord, FaXTwitter, FaTelegram } from "react-icons/fa6";
@@ -778,10 +779,14 @@ export default function CoinDetailsPage({
                       stat.id === "revenue" &&
                         "bg-gradient-to-br from-green-400 via-green-500 to-green-700 bg-clip-text text-transparent font-bold",
 
-                      stat.id === "24h△"
-                        ? parseFloat(stat.value) >= 0
-                          ? "text-success"
-                          : "text-destructive"
+                      // Guard on the stable label, not the fragile id: the
+                      // coin/agent routes build the id as mojibake ("24hâ–³") so
+                      // the old id-match silently failed there (change rendered
+                      // uncolored); only /app/[appId] used a clean "24h△".
+                      // Keying on the label colors all three routes consistently,
+                      // including a neutral (not green) 0.00%.
+                      stat.label === "24h Change"
+                        ? changeColorClass(parseFloat(stat.value))
                         : "text-foreground",
                     )}
                     title={stat.value}

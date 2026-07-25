@@ -1450,6 +1450,15 @@ export default function CreateSection({
                       >
                         {sec.name}
                       </span>
+                      <span
+                        className={`mt-1 text-[11px] leading-snug ${
+                          isActive
+                            ? "text-muted-foreground"
+                            : "text-muted-foreground/40"
+                        }`}
+                      >
+                        {sec.subtitle}
+                      </span>
                     </div>
                   </div>
                 );
@@ -3464,25 +3473,33 @@ export default function CreateSection({
 
               {/* Back and Next Controls */}
               <div className="flex justify-between items-center mt-12 pt-6 border-t border-border">
-                <button
-                  onClick={handleBack}
-                  className="flex items-center gap-2 text-foreground hover:text-primary transition-colors text-sm font-medium px-4 py-2 -ml-4 cursor-pointer"
-                >
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
+                {/* Back is hidden on the first step (AGENT): there is nowhere to
+                    go "back" to, and the old handler quietly pushed to "/",
+                    which read as a wizard step but silently exited the flow. The
+                    spacer keeps Next right-aligned in this justify-between row. */}
+                {activeSection !== "app" ? (
+                  <button
+                    onClick={handleBack}
+                    className="flex items-center gap-2 text-foreground hover:text-primary transition-colors text-sm font-medium px-4 py-2 -ml-4 cursor-pointer"
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M15 19l-7-7 7-7"
-                    />
-                  </svg>
-                  Back
-                </button>
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M15 19l-7-7 7-7"
+                      />
+                    </svg>
+                    Back
+                  </button>
+                ) : (
+                  <div />
+                )}
 
                 {activeSection !== "token" && (
                   <button
