@@ -1,7 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
-import Card from "@/components/home/Card";
+import React from "react";
 import type { CardData } from "@/types/card";
 import Carousel from "./Carousel";
 
@@ -19,22 +18,6 @@ export default function Section({
   showVerifiedTick = false,
   leading,
 }: SectionProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  const scrollByCard = (direction: "prev" | "next") => {
-    const container = scrollRef.current;
-    if (!container) return;
-
-    const card = container.querySelector<HTMLElement>("[data-card]");
-    if (!card) return;
-
-    const scrollAmount = card.offsetWidth + 16; // gap-4 = 16px
-    container.scrollBy({
-      left: direction === "next" ? scrollAmount : -scrollAmount,
-      behavior: "smooth",
-    });
-  };
-
   return (
     <section className="w-full flex justify-center pb-8 pt-4 lg:pb-12 bg-background">
       <div className="w-full max-w-7xl px-4 lg:px-6">

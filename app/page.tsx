@@ -47,6 +47,27 @@ async function getPlatformRevenueUsd(): Promise<number> {
   }
 }
 
+// Total 24h trading volume across every launched token (USD), excluding MINI —
+// a chain-agnostic social-proof stat for the hero. cachedVolume24h is a nullable
+// text column, so NULLIF('') guards empty cells and ::numeric coerces; the whole
+// thing is wrapped in try/catch → 0 so a bad row never breaks the home render.
+async function getTotalVolumeUsd(): Promise<number> {
+  try {
+    const rows = await db
+      .select({
+        // Only cast cells that look like a plain decimal — a malformed cache
+        // value (e.g. "null", "1,234") would otherwise throw on ::numeric and
+        // abort the whole SUM, silently zeroing the stat for every visitor.
+        total: sql<string>`COALESCE(SUM(CASE WHEN LOWER(${deployedTokens.tokenAddress}) <> ${MINI_ADDRESS_LC} AND ${deployedTokens.cachedVolume24h} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${deployedTokens.cachedVolume24h}::numeric ELSE 0 END), 0)`,
+      })
+      .from(deployedTokens);
+    return Number(rows[0]?.total || 0);
+  } catch (err) {
+    console.error("[Home] Failed to compute total volume:", err);
+    return 0;
+  }
+}
+
 // Fetch tokens deployed by us from our database — uses cached market data (no DexScreener calls)
 async function getOurTokens(
   limit: number = 20,
@@ -623,16 +644,21 @@ async function getHomeData(chainId: number, totalPlatformRevenue: number) {
 export default async function Home() {
   // Platform revenue is chain-agnostic (the MINI override); compute once, share.
   const totalPlatformRevenue = await getPlatformRevenueUsd();
-  const [base, robinhood] = await Promise.all([
+  const [base, robinhood, totalVolumeUsd] = await Promise.all([
     getHomeData(8453, totalPlatformRevenue),
     getHomeData(4663, totalPlatformRevenue),
+    getTotalVolumeUsd(),
   ]);
 
   return (
     <div className="min-h-screen w-full">
       <Navbar />
       <main className="w-full flex flex-col items-center">
-        <Header />
+        <Header
+          totalVolumeLabel={
+            totalVolumeUsd >= 0.01 ? formatMoney(totalVolumeUsd) : undefined
+          }
+        />
         <HomeChainBody base={base} robinhood={robinhood} />
       </main>
       <Footer />

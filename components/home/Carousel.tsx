@@ -48,6 +48,15 @@ export default function Carousel({
     };
   }, []);
 
+  // Re-measure when the card set changes: a chain toggle swaps `apps` without
+  // remounting this Carousel, so without this the arrow-visibility flags stay
+  // stale — hiding the nav arrows on a genuinely scrollable row, or leaving
+  // phantom arrows on a single-card row.
+  useEffect(() => {
+    checkScroll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apps]);
+
   const scrollByCard = (direction: "prev" | "next") => {
     const container = scrollRef.current;
     if (!container) return;
@@ -105,8 +114,10 @@ export default function Carousel({
 
   return (apps && apps.length > 0) || leading ? (
     <div className="relative">
-      {/* Navigation Buttons */}
-      <div className="absolute -top-16 right-0 flex gap-2 z-10">
+      {/* Navigation Buttons — hidden when the row isn't scrollable (e.g. a single card),
+          so a sparse Featured row doesn't show phantom greyed-out arrows. */}
+      {(canScrollPrev || canScrollNext) && (
+        <div className="absolute -top-16 right-0 flex gap-2 z-10">
         <button
           onClick={() => scrollByCard("prev")}
           disabled={!canScrollPrev}
@@ -138,7 +149,8 @@ export default function Carousel({
             />
           </svg>
         </button>
-      </div>
+        </div>
+      )}
 
       {/* Cards Container */}
       <div
