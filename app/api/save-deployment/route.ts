@@ -473,6 +473,9 @@ export async function POST(request: NextRequest) {
         process.env.NEXT_PUBLIC_ADMIN_WALLET,
         process.env.NEXT_PUBLIC_BUYBACK_WALLET,
         verifiedChainId,
+        // Save runs seconds after the deploy tx; retry the locker read through
+        // RPC propagation lag so poolId + protocol are captured now, not left null.
+        { retries: 6, retryDelayMs: 1500 },
       );
       if (check.verified) {
         verifiedProtocol = "clanker";

@@ -468,7 +468,11 @@ export async function POST(request: NextRequest) {
     // Fee claims are keyed by token, not poolId — but the coin page's chart embed
     // needs the V4 pool id, so derive it on-chain from the deployed pool. Best-effort:
     // a null (RPC hiccup) just leaves the chart unavailable, never blocks the deploy.
-    const poolId: string | null = await readClankerPoolId(tokenAddress);
+    // Retry through propagation lag so a just-deployed token's chart resolves.
+    const poolId: string | null = await readClankerPoolId(tokenAddress, 8453, {
+      retries: 6,
+      retryDelayMs: 1500,
+    });
     // Launch-time market cap in ETH (display-only) from the pool's initial price.
     const startingMarketCapEth = poolId
       ? await readStartingMarketCapEth(tokenAddress, poolId)

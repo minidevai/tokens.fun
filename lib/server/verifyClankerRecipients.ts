@@ -126,29 +126,46 @@ export async function verifyClankerRecipients(
   platformWallet: string | undefined,
   miniWallet: string | undefined,
   chainId: number = 8453,
+  // Retry the locker read to survive RPC propagation lag right after a deploy.
+  // Opt-in (default 0) so page-render callers pay no latency; the save path passes
+  // retries so a freshly-deployed token's poolId + protocol are captured then and
+  // there instead of failing open to null/Doppler.
+  opts: { retries?: number; retryDelayMs?: number } = {},
 ): Promise<ClankerRecipientCheck> {
   if (!platformWallet || !miniWallet) {
     // Can't verify without the expected wallets configured — fail open, don't block.
     return { verified: false, rpcError: true, reason: "platform/mini wallet not configured" };
   }
-  let info: {
-    poolKey: V4PoolKey;
-    rewardBps: readonly number[];
-    rewardRecipients: readonly string[];
-  };
-  try {
-    info = (await client(chainId).readContract({
-      address: getChain(chainId).clankerLocker,
-      abi: tokenRewardsAbi,
-      functionName: "tokenRewards",
-      args: [getAddress(tokenAddress)],
-    })) as typeof info;
-  } catch (err) {
+  const retries = Math.max(0, opts.retries ?? 0);
+  const retryDelayMs = opts.retryDelayMs ?? 1500;
+  let info:
+    | { poolKey: V4PoolKey; rewardBps: readonly number[]; rewardRecipients: readonly string[] }
+    | undefined;
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      info = (await client(chainId).readContract({
+        address: getChain(chainId).clankerLocker,
+        abi: tokenRewardsAbi,
+        functionName: "tokenRewards",
+        args: [getAddress(tokenAddress)],
+      })) as typeof info;
+      lastErr = undefined;
+      break;
+    } catch (err) {
+      // Right after a deploy the locker registration may not have propagated to
+      // this RPC node yet — a revert OR a network error here is usually transient,
+      // so retry both before concluding the token isn't a Clanker token.
+      lastErr = err;
+      if (attempt < retries) await new Promise((r) => setTimeout(r, retryDelayMs));
+    }
+  }
+  if (!info) {
     // A revert means the token isn't registered in the Clanker locker → not a
     // Clanker token (e.g. a legacy Doppler token). A network error is a genuine
-    // RPC failure. Both throw; distinguish by the error shape so we don't wrongly
-    // reject a Doppler token OR wrongly pass a Clanker token during an outage.
-    const msg = err instanceof Error ? err.message : String(err);
+    // RPC failure. Distinguish by the error shape so we don't wrongly reject a
+    // Doppler token OR wrongly pass a Clanker token during an outage.
+    const msg = lastErr instanceof Error ? lastErr.message : String(lastErr);
     const looksLikeRevert = /revert|execution reverted|returned no data|0x$/i.test(msg);
     if (looksLikeRevert) return { verified: false, notClanker: true };
     return { verified: false, rpcError: true, reason: `on-chain read failed: ${msg}` };
@@ -203,20 +220,33 @@ export async function verifyClankerRecipients(
 export async function readClankerPoolId(
   tokenAddress: string,
   chainId: number = 8453,
+  // Retry through RPC propagation lag when reading right after a deploy (opt-in).
+  opts: { retries?: number; retryDelayMs?: number } = {},
 ): Promise<`0x${string}` | null> {
-  try {
-    const info = (await client(chainId).readContract({
-      address: getChain(chainId).clankerLocker,
-      abi: tokenRewardsAbi,
-      functionName: "tokenRewards",
-      args: [getAddress(tokenAddress)],
-    })) as { poolKey: V4PoolKey };
-    const hook = info.poolKey?.hooks?.toLowerCase();
-    if (!hook || hook === "0x0000000000000000000000000000000000000000") return null;
-    return computeV4PoolId(info.poolKey);
-  } catch {
-    return null;
+  const retries = Math.max(0, opts.retries ?? 0);
+  const retryDelayMs = opts.retryDelayMs ?? 1500;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const info = (await client(chainId).readContract({
+        address: getChain(chainId).clankerLocker,
+        abi: tokenRewardsAbi,
+        functionName: "tokenRewards",
+        args: [getAddress(tokenAddress)],
+      })) as { poolKey: V4PoolKey };
+      const hook = info.poolKey?.hooks?.toLowerCase();
+      if (!hook || hook === "0x0000000000000000000000000000000000000000") {
+        // Registered but no hook yet, or genuinely not Clanker — retry once more in
+        // case it's propagation lag, otherwise give up (chart stays unavailable).
+        if (attempt < retries) { await new Promise((r) => setTimeout(r, retryDelayMs)); continue; }
+        return null;
+      }
+      return computeV4PoolId(info.poolKey);
+    } catch {
+      if (attempt < retries) { await new Promise((r) => setTimeout(r, retryDelayMs)); continue; }
+      return null;
+    }
   }
+  return null;
 }
 
 const slot0Abi = [
