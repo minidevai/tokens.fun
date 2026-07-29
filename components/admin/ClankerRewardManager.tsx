@@ -8,6 +8,7 @@
  */
 import { useState } from "react";
 import type { ClankerAdmin } from "@/hooks/useClankerAdmin";
+import { clankerRewardRoleLabel } from "@/lib/launch/clankerRewards";
 
 function short(a: string) {
   return a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "—";
@@ -67,7 +68,7 @@ export default function ClankerRewardManager({ clanker }: { clanker: ClankerAdmi
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="font-bold text-sm text-foreground">
-                  Reward Index {p.index} · {(p.bps / 100).toFixed(2)}%
+                  {clankerRewardRoleLabel(p.index)} · {(p.bps / 100).toFixed(2)}%
                 </span>
                 {!canEdit && (
                   <span className="text-[11px] text-amber-600">Not admin</span>
