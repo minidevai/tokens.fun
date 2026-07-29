@@ -255,8 +255,8 @@ export async function POST(request: NextRequest) {
     if (!body.creatorWallet || !isAddress(body.creatorWallet, { strict: false })) {
       return NextResponse.json({ error: "Valid creator wallet address required" }, { status: 400 });
     }
-    if (!body.tokenURI || typeof body.tokenURI !== "string" || !body.tokenURI.startsWith("ipfs://")) {
-      return NextResponse.json({ error: "Token URI must be a valid IPFS URI (ipfs://...)" }, { status: 400 });
+    if (!body.tokenURI || typeof body.tokenURI !== "string" || !/^(ipfs|https):\/\//.test(body.tokenURI)) {
+      return NextResponse.json({ error: "Token URI must be an ipfs:// or https:// URI" }, { status: 400 });
     }
     if (body.symbol.length > 10) {
       return NextResponse.json({ error: "Token symbol must be 10 characters or less" }, { status: 400 });

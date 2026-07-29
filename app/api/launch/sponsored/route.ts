@@ -49,8 +49,8 @@ export async function POST(request: NextRequest) {
     if (!isSupportedChain(chainId)) {
       return NextResponse.json({ error: "Unsupported chain" }, { status: 400 });
     }
-    if (!body.name || !body.symbol || typeof body.tokenURI !== "string" || !body.tokenURI.startsWith("ipfs://")) {
-      return NextResponse.json({ error: "name, symbol and an ipfs:// tokenURI are required" }, { status: 400 });
+    if (!body.name || !body.symbol || typeof body.tokenURI !== "string" || !/^(ipfs|https):\/\//.test(body.tokenURI)) {
+      return NextResponse.json({ error: "name, symbol and an ipfs:// or https:// tokenURI are required" }, { status: 400 });
     }
     if (String(body.symbol).length > 10 || String(body.name).length > 50) {
       return NextResponse.json({ error: "name/symbol too long" }, { status: 400 });

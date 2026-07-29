@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
-import { uploadFileToIPFS, uploadJsonToIPFS, ipfsToHttp } from "@/lib/ipfs/upload";
+import { uploadTokenMetadataToCloudinary } from "@/lib/upload/cloudinary";
 
 // Simple rate limiting (in-memory, resets on server restart)
 const uploadRateLimit = new Map<string, { count: number; resetAt: number }>();
@@ -69,27 +69,22 @@ export async function POST(request: NextRequest) {
     const tokenName = formData.get("name") as string || "";
     const tokenSymbol = formData.get("symbol") as string || "";
 
-    // Upload image to IPFS
-    const imageCID = await uploadFileToIPFS(buffer, `${tokenSymbol || "token"}-image`, file.type);
-
-    // Build metadata JSON with IPFS image reference
-    const metadata: Record<string, string> = {
+    // Upload image + metadata JSON to Cloudinary (https). Clanker stores the
+    // tokenURI as a plain string and renders https metadata fine.
+    const { tokenURI, imageUrl } = await uploadTokenMetadataToCloudinary({
+      imageBuffer: buffer,
       name: tokenName,
       symbol: tokenSymbol,
-      image: `ipfs://${imageCID}`,
-    };
-    const metadataCID = await uploadJsonToIPFS(metadata, `${tokenSymbol || "token"}-metadata.json`);
-    const tokenURI = `ipfs://${metadataCID}`;
-
-    // Display URL via Pinata gateway
-    const displayUrl = ipfsToHttp(`ipfs://${imageCID}`);
+    });
 
     return NextResponse.json({
       success: true,
-      url: displayUrl, // for UI display
-      tokenURI, // for on-chain DERC20 tokenURI
-      imageCID,
-      metadataCID,
+      url: imageUrl, // for UI display
+      tokenURI, // https metadata JSON for the on-chain tokenURI
+      imageUrl,
+      // Back-compat keys (the client forwards imageCID into saveExtras); now https URLs.
+      imageCID: imageUrl,
+      metadataCID: tokenURI,
     });
   } catch (error) {
     console.error("Image upload error:", error);

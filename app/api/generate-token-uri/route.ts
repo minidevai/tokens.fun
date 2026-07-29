@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
-import { uploadJsonToIPFS, uploadFileToIPFS, ipfsToHttp } from "@/lib/ipfs/upload";
+import { uploadJsonToCloudinary } from "@/lib/upload/cloudinary";
 import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
 
 const DEPLOY_API_KEY = process.env.DEPLOY_API_KEY || "";
@@ -44,35 +44,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    // Prefer a direct CID. For a plain http(s) URL, pin it to IPFS so the
-    // on-chain metadata references a permanent asset (matches the web flow).
-    let imageRef: string;
-    let displayImageUrl: string | undefined;
-
-    if (imageCID) {
-      imageRef = `ipfs://${imageCID}`;
-      displayImageUrl = ipfsToHttp(imageRef);
-    } else if (imageUrl && imageUrl.startsWith("ipfs://")) {
-      imageRef = imageUrl;
-      displayImageUrl = ipfsToHttp(imageUrl);
-    } else if (imageUrl) {
-      try {
-        const imgRes = await fetch(imageUrl, { signal: AbortSignal.timeout(20_000) });
-        if (!imgRes.ok) throw new Error(`fetch returned ${imgRes.status}`);
-        const contentType = imgRes.headers.get("content-type") || "image/png";
-        const buffer = Buffer.from(await imgRes.arrayBuffer());
-        const pinnedCID = await uploadFileToIPFS(buffer, `${symbol.toUpperCase()}-image`, contentType);
-        imageRef = `ipfs://${pinnedCID}`;
-        displayImageUrl = ipfsToHttp(imageRef);
-      } catch (pinErr) {
-        // Non-fatal: reference the URL directly rather than fail the launch.
-        console.warn("[generate-token-uri] image pin failed, referencing URL directly:", pinErr);
-        imageRef = imageUrl;
-        displayImageUrl = imageUrl;
-      }
-    } else {
-      imageRef = "";
-    }
+    // Reference the image directly by URL — an https (Cloudinary) URL is preferred;
+    // a legacy ipfs:// CID is still honored. No re-pinning: the metadata JSON is
+    // hosted on Cloudinary and the tokenURI is its https URL.
+    const imageRef = imageUrl || (imageCID ? `ipfs://${imageCID}` : "");
 
     const metadata: Record<string, string> = {
       name,
@@ -81,15 +56,14 @@ export async function POST(request: NextRequest) {
       ...(description ? { description } : {}),
     };
 
-    console.log(`[generate-token-uri] metadata:`, JSON.stringify(metadata));
+    const base = symbol.toLowerCase().replace(/[^a-z0-9-]/g, "") || "token";
+    const tokenUri = await uploadJsonToCloudinary(metadata, `${base}-metadata`);
 
-    const metadataCID = await uploadJsonToIPFS(metadata, `${symbol.toUpperCase()}-metadata.json`);
-
-    console.log(`[generate-token-uri] tokenUri: ipfs://${metadataCID}`);
+    console.log(`[generate-token-uri] tokenUri: ${tokenUri}`);
 
     return NextResponse.json({
-      tokenUri: `ipfs://${metadataCID}`,
-      imageUrl: displayImageUrl,
+      tokenUri,
+      imageUrl: imageRef,
     });
   } catch (error) {
     console.error("[generate-token-uri] Error:", error);

@@ -1090,7 +1090,7 @@ export default function CreateSection({
       // client-signed pay-your-own-gas flow below.
       const canSponsor =
         !!tokenURI &&
-        tokenURI.startsWith("ipfs://") &&
+        /^(ipfs|https):\/\//.test(tokenURI) &&
         !(showInitialBuy && parseFloat(devBuyAmount) > 0) &&
         !(enableVault && vaultPercentage > 0);
       const useSponsored = canSponsor && (await checkSponsorEligibility()).eligible;
