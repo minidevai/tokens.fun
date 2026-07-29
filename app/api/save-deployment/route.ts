@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { verifyClankerRecipients, readStartingMarketCapEth } from "@/lib/server/verifyClankerRecipients";
+import { verifyDeployerOwnership } from "@/lib/server/verifyDeployerOwnership";
 import { isSupportedChain } from "@/lib/chains/registry";
 import { db } from "@/db";
 import { deployedTokens, users, referralCodes } from "@/db/schema";
@@ -133,15 +134,58 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // ── Social verification: at least one verified social account ─────
-    const hasVerifiedTwitter = !!verifiedUser.linkedTwitter;
-    const hasVerifiedFarcaster = !!verifiedUser.linkedFarcaster;
+    // ── Social account is OPTIONAL ────────────────────────────────────────
+    // The hard "verified Twitter/Farcaster required" gate was removed: wallet-
+    // only creators can launch. Social is still used for creator identity when
+    // present (see verifiedTwitter*/verifiedFarcaster* below), and the
+    // eligibility + daily-limit checks below still run. NOTE: with the social
+    // gate gone, per-identity SYBIL protection now rests on the eligibility
+    // on-chain-tx-count check (which fails OPEN if ALCHEMY_API_KEY is unset) + the
+    // per-user daily limit. NOTE: coin-ownership (who can save a given token) is a
+    // SEPARATE guarantee, enforced fail-CLOSED below by verifyDeployerOwnership.
 
-    if (!hasVerifiedTwitter && !hasVerifiedFarcaster) {
-      return NextResponse.json(
-        { error: "A verified social account (Twitter or Farcaster) is required to launch a token. Please connect your account via Privy first." },
-        { status: 403 },
-      );
+    // Parse the body up front so the idempotency short-circuit below can run
+    // BEFORE the eligibility + daily-limit checks. (Full field validation still
+    // happens further down.)
+    const body: SaveDeploymentRequest = await request.json();
+
+    // The caller's identity = ALL of their SIWE-linked wallets (lowercased). Used
+    // for both the idempotency short-circuit and the on-chain ownership proof: the
+    // deploy hook may sign with any linked wallet, and we persist that signer as
+    // the deployer — so both checks must accept the whole set, not just the primary.
+    const ownerCallers = Array.from(
+      new Set(
+        [verifiedUser.walletAddress, ...(verifiedUser.linkedWalletAddresses ?? [])]
+          .filter((a): a is string => !!a)
+          .map((a) => a.toLowerCase()),
+      ),
+    );
+
+    // ── Idempotency ───────────────────────────────────────────────────────
+    // A token deploy is two steps: an irreversible on-chain mint, then this save.
+    // If the client retries the save after a transient failure, the row may
+    // already exist. Short-circuit to success when the existing row's deployer is
+    // one of THIS user's linked wallets so the retry resolves cleanly — without
+    // hitting the unique constraint, being re-counted against the daily limit, or
+    // re-running on-chain verification. A different user falls through to normal
+    // verification (they can't claim someone else's token — the on-chain deployer
+    // check + unique constraint block it).
+    const requestedAddr =
+      typeof body.tokenAddress === "string" ? body.tokenAddress.toLowerCase() : null;
+    if (requestedAddr) {
+      const existing = await db
+        .select({ deployerAddress: deployedTokens.deployerAddress })
+        .from(deployedTokens)
+        .where(eq(deployedTokens.tokenAddress, requestedAddr))
+        .limit(1);
+      const existingDeployer = existing[0]?.deployerAddress?.toLowerCase();
+      if (existingDeployer && ownerCallers.includes(existingDeployer)) {
+        return NextResponse.json({
+          success: true,
+          message: "Deployment already saved",
+          idempotent: true,
+        });
+      }
     }
 
     // ── Creator eligibility check ─────────────────────────────────────────
@@ -195,8 +239,6 @@ export async function POST(request: NextRequest) {
         { status: 429 }
       );
     }
-
-    const body: SaveDeploymentRequest = await request.json();
 
     // ── Override identity fields with verified data — never trust body ─
     body.userWalletAddress = verifiedUser.walletAddress;
@@ -467,6 +509,43 @@ export async function POST(request: NextRequest) {
     let verifiedProtocol: "doppler" | "clanker" = body.protocol === "clanker" ? "clanker" : "doppler";
     let verifiedPoolHookFromChain: string | null = null;
 
+    // ── Deployer ownership: prove the caller actually deployed THIS token ──
+    // The DB "creator" is written from the caller's wallet, and a token + its
+    // deploy tx are PUBLIC on-chain. Without this check any authenticated wallet
+    // could POST an orphaned (deployed-but-unsaved) coin and be recorded as its
+    // creator. We read the on-chain truth: the caller must have SENT the deploy tx
+    // and that tx must have created this token. An RPC failure is retryable (503),
+    // NOT a false 403 — the legit save just retries once the node catches up (the
+    // client's saveWithRetry treats 5xx as transient, 4xx as final).
+    // Accept ANY of the user's SIWE-linked wallets as the deployer (ownerCallers,
+    // computed above) — the deploy hook signs with whichever wallet is active.
+    const ownership = await verifyDeployerOwnership(
+      verifiedTokenAddress,
+      body.txHash,
+      ownerCallers,
+      verifiedChainId,
+    );
+    if (!ownership.ok) {
+      if (ownership.retryable) {
+        return NextResponse.json(
+          { error: "Could not verify token ownership on-chain yet. Please retry." },
+          { status: 503 },
+        );
+      }
+      return NextResponse.json(
+        {
+          error:
+            "This wallet did not deploy this token. A token can only be saved by its on-chain deployer.",
+        },
+        { status: 403 },
+      );
+    }
+    // The real on-chain deployer/admin is the wallet that SENT the deploy tx (the
+    // hook sets it as the token's admin). Persist that, not the Privy primary — a
+    // non-primary linked wallet may have signed, and downstream admin/profile
+    // checks must point at the actual on-chain owner.
+    const deployerWallet = (ownership.signer ?? verifiedUser.walletAddress).toLowerCase();
+
     {
       const check = await verifyClankerRecipients(
         body.tokenAddress,
@@ -572,9 +651,9 @@ export async function POST(request: NextRequest) {
 
         // Deployment info — FROM ON-CHAIN + VERIFIED WALLET
         txHash: body.txHash,
-        deployerAddress: verifiedUser.walletAddress,
-        tokenAdmin: verifiedTokenAdmin,
-        originalAdmin: verifiedTokenAdmin,
+        deployerAddress: deployerWallet,
+        tokenAdmin: deployerWallet,
+        originalAdmin: deployerWallet,
 
         // Metadata — image from on-chain, description from body (non-critical display data)
         imageUrl: verifiedImageUrl || body.imageUrl || null,

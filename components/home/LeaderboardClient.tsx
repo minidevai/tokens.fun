@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import ChainBadge from "@/components/ChainBadge";
 import { Leaderboard } from "@/types/leaderboard";
 import { TokenSortOption } from "@/app/lib/api";
 import { IoChevronBack, IoChevronForward } from "react-icons/io5";
@@ -312,17 +313,25 @@ export default function LeaderboardClient({
                     </td>
                     <td className="py-4 truncate">
                       <div className="flex items-center gap-3">
-                        {token.image ? (
-                          <img
-                            src={token.image}
-                            className="w-10 h-10 rounded-full bg-background shrink-0 object-cover border border-border/50"
-                            alt=""
+                        <div className="relative shrink-0">
+                          {token.image ? (
+                            <img
+                              src={token.image}
+                              className="w-10 h-10 rounded-full bg-background object-cover border border-border/50"
+                              alt=""
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-background/40 flex items-center justify-center text-[10px]">
+                              {token.symbol.slice(0, 2)}
+                            </div>
+                          )}
+                          {/* Per-token chain badge overlaid bottom-right (Base vs Robinhood). */}
+                          <ChainBadge
+                            chainId={token.token.chainId ?? 8453}
+                            size={14}
+                            className="absolute -bottom-1 -right-1 ring-2 ring-background rounded-full bg-background"
                           />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full bg-background/40 shrink-0 flex items-center justify-center text-[10px]">
-                            {token.symbol.slice(0, 2)}
-                          </div>
-                        )}
+                        </div>
                         <div className="truncate">
                           <div
                             className={`font-bold text-sm truncate transition-colors ${isThisRowLoading ? "text-primary" : ""}`}

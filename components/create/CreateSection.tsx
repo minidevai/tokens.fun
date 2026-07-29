@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { validateTokenContent } from "@/lib/validation/tokenContent";
@@ -10,6 +10,7 @@ import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "../ui/FieldBits";
 import { IoCheckmarkOutline, IoInformationCircle } from "react-icons/io5";
 import { useClankerDeployment } from "@/hooks/useClankerDeployment";
+import { useSponsoredLaunch } from "@/hooks/useSponsoredLaunch";
 import {
   sniperFeesFromInput,
   SNIPER_SECONDS_MAX,
@@ -160,6 +161,8 @@ export default function CreateSection({
     error: deployError,
     clearError,
   } = useClankerDeployment();
+  const { checkEligibility: checkSponsorEligibility, launchSponsored } =
+    useSponsoredLaunch();
   const { chainId: activeChainId, setChainId } = useActiveChain();
   const activeChain = getChain(activeChainId);
   const { isCorrectNetwork, isSwitching, retrySwitchNetwork } =
@@ -564,6 +567,10 @@ export default function CreateSection({
   const [launching, setLaunching] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [launchStatus, setLaunchStatus] = useState("");
+  // Set when a coin is minted on-chain but its save fails — blocks a duplicate
+  // launch (see the guard at the top of handleLaunch). A ref, not state, because
+  // it must gate the very next click synchronously without a re-render.
+  const deployedButUnsavedAddrRef = useRef<string | null>(null);
   const [showToast, setShowToast] = useState(false); // Success toast state
 
   // Resolve referral code to wallet address
@@ -891,6 +898,15 @@ export default function CreateSection({
   };
 
   const handleLaunch = async () => {
+    // Double-deploy guard: if a coin was already minted on-chain this session but
+    // its save didn't land, a second Launch click would deploy a DUPLICATE coin
+    // and burn gas again. Block it and point the user at the live coin instead.
+    if (deployedButUnsavedAddrRef.current) {
+      setLaunchError(
+        `Your coin is already live on-chain (${deployedButUnsavedAddrRef.current}) from this session — it just didn't finish saving. Contact support with that address to get it recorded. Do NOT launch again or you'll deploy a duplicate and pay gas twice.`,
+      );
+      return;
+    }
     if (!authenticated || !wallets.length) {
       login();
       return;
@@ -909,13 +925,9 @@ export default function CreateSection({
         focusFirstEmptyField();
         return;
       }
-      if (!farcasterAccount && !twitterAccount) {
-        setLaunchError(
-          "Connect Farcaster or X on the Socials step before launching.",
-        );
-        setActiveSection("socials");
-        return;
-      }
+      // Social account is optional (the server-side "verified social required"
+      // gate was removed). A wallet-only creator can attach an app; socials are
+      // still used for creator identity when connected, just not required.
       await handleAttachToExisting();
       return;
     }
@@ -1071,7 +1083,38 @@ export default function CreateSection({
         isSelfReferral,
       });
 
-      const deployResult = await deployToken({
+      // Gasless path: if the session qualifies (verified Twitter + under the
+      // per-Twitter cap) and this is a plain launch (ipfs metadata, no dev-buy,
+      // no vault), the platform pays gas and the user signs NOTHING. Eligibility
+      // is re-checked + enforced server-side. Otherwise fall back to the
+      // client-signed pay-your-own-gas flow below.
+      const canSponsor =
+        !!tokenURI &&
+        tokenURI.startsWith("ipfs://") &&
+        !(showInitialBuy && parseFloat(devBuyAmount) > 0) &&
+        !(enableVault && vaultPercentage > 0);
+      const useSponsored = canSponsor && (await checkSponsorEligibility()).eligible;
+
+      let deployResult: Awaited<ReturnType<typeof deployToken>>;
+      if (useSponsored) {
+        setLaunchStatus("Launching — gas sponsored, no signature needed...");
+        const s = await launchSponsored({
+          name: appName,
+          symbol: tokenSymbol,
+          tokenURI: tokenURI as string,
+          chainId: activeChainId,
+          imageUrl: imageUrl || undefined,
+          description: appIdea || undefined,
+          website: tokenWebsite || undefined,
+          twitter: tokenTwitter || undefined,
+          telegram: tokenTelegram || undefined,
+          farcaster: tokenFarcaster || undefined,
+        });
+        deployResult = s.success
+          ? { success: true, tokenAddress: s.tokenAddress, txHash: s.txHash }
+          : { success: false, error: s.error };
+      } else {
+      deployResult = await deployToken({
         name: appName,
         symbol: tokenSymbol,
         chainId: activeChainId,
@@ -1126,9 +1169,26 @@ export default function CreateSection({
           creatorEmail: creatorEmail.trim() || undefined,
         },
       });
+      }
 
       if (!deployResult.success || !deployResult.tokenAddress) {
-        setLaunchError(friendlyLaunchError(deployResult.error));
+        // A deployed-but-unsaved result means the coin IS live on-chain but the
+        // DB save didn't land. Record the address so the next Launch click can't
+        // mint a DUPLICATE, and surface the (already recovery-worded) error.
+        if (deployResult.deployedButUnsaved && deployResult.tokenAddress) {
+          deployedButUnsavedAddrRef.current = deployResult.tokenAddress;
+          // Clear the token-identifying draft so a page refresh can't restore the
+          // same name/symbol and tempt a duplicate launch of the already-live coin.
+          clearDraft();
+          // Surface the raw recovery message verbatim ("your coin is LIVE — don't
+          // launch again, tx 0x…"). friendlyLaunchError would rewrite it into
+          // generic retry guidance and drop the address/tx the user needs.
+          setLaunchError(
+            deployResult.error ?? friendlyLaunchError(deployResult.error),
+          );
+        } else {
+          setLaunchError(friendlyLaunchError(deployResult.error));
+        }
         setLaunching(false);
         setLaunchStatus("");
         return;

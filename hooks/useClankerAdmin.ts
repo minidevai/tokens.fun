@@ -63,7 +63,10 @@ export function useClankerAdmin(
     const wallet = wallets[0];
     setLoading(true);
     setError(null);
-    setResultFor(null);
+    // NOTE: do NOT clear resultFor/txHash here. run() calls refresh() right after a
+    // successful action, so clearing the result here made the success tx link flash
+    // and vanish instantly. The result now persists until the next action clears it
+    // (run() resets it at its start) or the user leaves the page (unmount).
     try {
       const pc = publicClient(chainId);
       let acct: Address | null = null;

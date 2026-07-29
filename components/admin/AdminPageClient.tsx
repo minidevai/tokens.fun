@@ -15,6 +15,7 @@ import { useClankerAdmin } from "@/hooks/useClankerAdmin";
 import ClankerAdminPanel from "@/components/admin/ClankerAdminPanel";
 import ChainBadge from "@/components/ChainBadge";
 import { getChain } from "@/lib/chains/registry";
+import { clankerRewardRoleLabel } from "@/lib/launch/clankerRewards";
 import ClankerRewardManager from "@/components/admin/ClankerRewardManager";
 import ClankerVaultCard from "@/components/admin/ClankerVaultCard";
 
@@ -622,7 +623,7 @@ export default function AdminPageClient({
                       />
                       <div className="flex flex-col text-sm">
                         <span className="font-bold text-foreground">
-                          Reward Index {idx}
+                          {clankerRewardRoleLabel(idx)}
                         </span>
                         <span className="text-muted-foreground text-xs">
                           {(reward.bps / 100).toFixed(2)}% • Recipient:{" "}

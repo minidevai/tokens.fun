@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import type { Activity } from "@/types/activity";
+import { fetchWithTimeout } from "@/lib/fetchWithTimeout";
 
 interface Trade {
   txHash: string;
@@ -146,22 +147,30 @@ export function useTokenData(
           type: "all",
         });
 
-        // Fetch token data, vault info, holder data, and dev buy in parallel
+        // Fetch token data, vault info, holder data, and dev buy in parallel.
+        // Each fetch has a hard timeout and swallows its own error, so a single
+        // slow or HANGING route (e.g. a stalled RPC read) can never freeze the
+        // whole batch — that infinite hang is why the Activity + Holders tabs
+        // buffered forever. Every section resolves independently within the
+        // timeout; a failed one just renders empty.
+        const TIMEOUT_MS = 12_000;
         const [tokenDataRes, vaultInfoRes, holderRes, devBuyRes] = await Promise.all([
-          fetch(`/api/token-data?${params.toString()}`),
-          fetch(`/api/vault-info?tokenAddress=${contractAddress}&chainId=${chainId}`),
-          fetch(`/api/holders?tokenAddress=${contractAddress}&chainId=${chainId}`),
-          fetch(`/api/dev-buy?tokenAddress=${contractAddress}`),
+          fetchWithTimeout(`/api/token-data?${params.toString()}`, { timeoutMs: TIMEOUT_MS }).catch(() => null),
+          fetchWithTimeout(`/api/vault-info?tokenAddress=${contractAddress}&chainId=${chainId}`, { timeoutMs: TIMEOUT_MS }).catch(() => null),
+          fetchWithTimeout(`/api/holders?tokenAddress=${contractAddress}&chainId=${chainId}`, { timeoutMs: TIMEOUT_MS }).catch(() => null),
+          fetchWithTimeout(`/api/dev-buy?tokenAddress=${contractAddress}`, { timeoutMs: TIMEOUT_MS }).catch(() => null),
         ]);
 
-        if (!tokenDataRes.ok) throw new Error("Failed to fetch token data");
-
-        const data = await tokenDataRes.json();
+        // A failed token-data fetch no longer blanks the other sections.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const data: any = tokenDataRes && tokenDataRes.ok
+          ? await tokenDataRes.json().catch(() => ({}))
+          : {};
         
         // Parse vault info (don't fail if this errors)
         let vaultInfo: VaultData | null = null;
         try {
-          if (vaultInfoRes.ok) {
+          if (vaultInfoRes && vaultInfoRes.ok) {
             const vaultJson = await vaultInfoRes.json();
             if (vaultJson.success && vaultJson.hasVault) {
               vaultInfo = { hasVault: true, ...vaultJson.data };
@@ -177,7 +186,7 @@ export function useTokenData(
         // Parse holder data (don't fail if this errors)
         let holders: HolderData | null = null;
         try {
-          if (holderRes.ok) {
+          if (holderRes && holderRes.ok) {
             const holderJson = await holderRes.json();
             if (holderJson.success) {
               holders = holderJson.data;
@@ -190,7 +199,7 @@ export function useTokenData(
         // Parse dev buy data (don't fail if this errors)
         let devBuy: DevBuyData | null = null;
         try {
-          if (devBuyRes.ok) {
+          if (devBuyRes && devBuyRes.ok) {
             const devBuyJson = await devBuyRes.json();
             if (devBuyJson.success) {
               devBuy = devBuyJson.data;

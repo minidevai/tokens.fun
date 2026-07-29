@@ -336,7 +336,7 @@ export function ReferButton() {
 
               {/* Referral code input */}
               <div className="space-y-2">
-                <span className="text-xs font-medium text-muted">
+                <span className="text-xs font-medium text-muted-foreground">
                   Choose Your Referral Code
                 </span>
                 <div className="relative">

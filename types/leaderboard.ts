@@ -22,6 +22,7 @@ export interface Leaderboard {
     symbol: string;
     name: string;
     image?: string;
+    chainId?: number; // drives the per-row chain badge (Base vs Robinhood)
   };
   creator: {
     handle: string;

@@ -26,7 +26,7 @@ export default function SearchBar() {
 
   useEffect(() => {
     const performSearch = async () => {
-      if (debouncedQuery.length < 2) {
+      if (debouncedQuery.trim().length < 1) {
         setResults([]);
         return;
       }
@@ -111,11 +111,11 @@ export default function SearchBar() {
               className="w-full rounded-full pl-12 pr-10 outline-none bg-background"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onFocus={() => query.length >= 2 && setIsOpen(true)}
+              onFocus={() => query.trim().length >= 1 && setIsOpen(true)}
             />
           </div>
         </div>
-        {isOpen && query.length >= 2 && <SearchResultsContent />}
+        {isOpen && query.trim().length >= 1 && <SearchResultsContent />}
       </div>
 
       {/* 2. DESKTOP UI (Dialog Trigger) */}

@@ -556,7 +556,10 @@ export async function POST(request: NextRequest) {
         decimals: 18,
         totalSupply: "100000000000000000000000000000",
         txHash: transactionHash,
-        deployerAddress: account.address as string,
+        // The platform-shown deployer is the CREATOR's reward wallet, never the
+        // gas wallet that signed the tx (this path is also gas-sponsored). The gas
+        // wallet remains the on-chain tx sender; only our DB attribution changes.
+        deployerAddress: body.creatorWallet,
         tokenAdmin: body.creatorWallet,
         originalAdmin: body.creatorWallet,
         imageUrl: body.imageUrl || null,

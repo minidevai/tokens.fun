@@ -17,6 +17,12 @@ vi.mock("@/lib/auth/verifyOnChain", () => ({
   verifyDeploymentOnChain: (...args: any[]) => mockVerifyOnChain(...args),
 }));
 
+// Mock deployer-ownership verification (reads the deploy tx receipt on-chain).
+const mockVerifyDeployerOwnership = vi.fn();
+vi.mock("@/lib/server/verifyDeployerOwnership", () => ({
+  verifyDeployerOwnership: (...args: any[]) => mockVerifyDeployerOwnership(...args),
+}));
+
 // Mock DB
 const mockDbSelect = vi.fn();
 const mockDbInsert = vi.fn();
@@ -105,6 +111,8 @@ describe("POST /api/save-deployment", () => {
     vi.clearAllMocks();
     mockDbSelect.mockResolvedValue([]);
     mockVerifyOnChain.mockResolvedValue(validOnChainData);
+    // Default: the caller is the on-chain deployer of the token.
+    mockVerifyDeployerOwnership.mockResolvedValue({ ok: true });
     // Default: Clanker on-chain recipient check passes.
     mockVerifyClankerRecipients.mockResolvedValue({
       verified: true,
@@ -129,18 +137,165 @@ describe("POST /api/save-deployment", () => {
     expect(res.status).toBe(401);
   });
 
-  it("rejects users with no social accounts — 403", async () => {
+  it("allows wallet-only creators (no social) past auth — social gate removed", async () => {
+    // The hard "verified Twitter/Farcaster required" gate was removed. A
+    // wallet-only creator must NOT be blocked with a 401/403 at the auth/social
+    // stage; sybil protection now rests on eligibility (on-chain tx) + daily limit.
     mockVerifyPrivyToken.mockResolvedValue({
       privyUserId: "did:privy:user1",
       walletAddress: "0x" + "c".repeat(40),
       linkedTwitter: undefined,
       linkedFarcaster: undefined,
     });
+    mockDbSelect.mockResolvedValue([{ id: "did:privy:user1" }]);
+    mockDbUpdate.mockResolvedValue(undefined);
+    mockDbInsert.mockReturnValue(undefined);
+
+    const { POST } = await import("../route");
+    const res = await POST(makeRequest(validBody, "Bearer valid") as any);
+    expect(res.status).not.toBe(401);
+    expect(res.status).not.toBe(403);
+  });
+
+  it("is idempotent — a re-save of the same token by the same deployer returns success without re-inserting", async () => {
+    // Simulates a client retry after a transient save failure: the coin was
+    // already saved on the first attempt. The route must short-circuit to success
+    // (so the retry resolves) WITHOUT inserting a duplicate or re-counting the
+    // daily limit / re-running verification.
+    const wallet = "0x" + "c".repeat(40);
+    mockVerifyPrivyToken.mockResolvedValue({
+      privyUserId: "did:privy:dup",
+      walletAddress: wallet,
+      linkedTwitter: undefined,
+      linkedFarcaster: undefined,
+    });
+    // First select() is the idempotency lookup — return an existing row owned by
+    // this same deployer.
+    mockDbSelect.mockResolvedValueOnce([{ deployerAddress: wallet }]);
+
+    const { POST } = await import("../route");
+    const res = await POST(makeRequest(validBody, "Bearer valid") as any);
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.success).toBe(true);
+    expect(mockDbInsert).not.toHaveBeenCalled();
+  });
+
+  it("is idempotent when the existing row's deployer is a NON-primary linked wallet of the caller", async () => {
+    // First save stored a non-primary linked wallet as the deployer. On retry, the
+    // same Privy user must still short-circuit to success (not fall into the daily
+    // limit / unique-insert failure) because that wallet is in their linked set.
+    const primary = "0x" + "c".repeat(40);
+    const secondary = "0x" + "d".repeat(40);
+    mockVerifyPrivyToken.mockResolvedValue({
+      privyUserId: "did:privy:multi",
+      walletAddress: primary,
+      linkedWalletAddresses: [primary, secondary],
+      linkedTwitter: undefined,
+      linkedFarcaster: undefined,
+    });
+    // Idempotency lookup returns a row deployed by the secondary linked wallet.
+    mockDbSelect.mockResolvedValueOnce([{ deployerAddress: secondary }]);
+
+    const { POST } = await import("../route");
+    const res = await POST(makeRequest(validBody, "Bearer valid") as any);
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.success).toBe(true);
+    const insertedToken = mockDbInsert.mock.calls.some(
+      ([v]) => v && typeof v === "object" && "tokenAddress" in v,
+    );
+    expect(insertedToken).toBe(false);
+  });
+
+  it("persists the MATCHED on-chain signer (not the Privy primary) as deployer/admin", async () => {
+    // The core of the change: a non-primary linked wallet signed the deploy, so the
+    // real on-chain deployer/admin is that signer — it must be what we store.
+    const primary = "0x" + "c".repeat(40);
+    const secondary = "0x" + "d".repeat(40);
+    mockVerifyPrivyToken.mockResolvedValue({
+      privyUserId: "did:privy:signer",
+      walletAddress: primary,
+      linkedWalletAddresses: [primary, secondary],
+      linkedTwitter: undefined,
+      linkedFarcaster: undefined,
+    });
+    mockVerifyDeployerOwnership.mockResolvedValue({ ok: true, signer: secondary });
+
+    const { POST } = await import("../route");
+    const res = await POST(makeRequest(validBody, "Bearer valid") as any);
+    expect(res.status).not.toBe(403);
+
+    const tokenInsert = mockDbInsert.mock.calls
+      .map(([v]) => v)
+      .find((v) => v && typeof v === "object" && "tokenAddress" in v);
+    expect(tokenInsert).toBeTruthy();
+    expect(tokenInsert.deployerAddress).toBe(secondary);
+    expect(tokenInsert.tokenAdmin).toBe(secondary);
+    expect(tokenInsert.originalAdmin).toBe(secondary);
+  });
+
+  it("does NOT short-circuit idempotency for a token owned by a DIFFERENT user", async () => {
+    // Security-critical: an existing row whose deployer is NOT one of the caller's
+    // linked wallets must fall through to ownership verification, never return a
+    // false idempotent success.
+    mockVerifyPrivyToken.mockResolvedValue({
+      privyUserId: "did:privy:other",
+      walletAddress: "0x" + "c".repeat(40),
+      linkedWalletAddresses: ["0x" + "c".repeat(40)],
+      linkedTwitter: undefined,
+      linkedFarcaster: undefined,
+    });
+    // Existing row deployed by a stranger (not in the caller's linked set).
+    mockDbSelect.mockResolvedValueOnce([{ deployerAddress: "0x" + "f".repeat(40) }]);
+    // Ownership then fails (caller didn't deploy it) → must be 403, not idempotent 200.
+    mockVerifyDeployerOwnership.mockResolvedValue({ ok: false, retryable: false });
+
     const { POST } = await import("../route");
     const res = await POST(makeRequest(validBody, "Bearer valid") as any);
     expect(res.status).toBe(403);
-    const data = await res.json();
-    expect(data.error).toContain("verified social account");
+  });
+
+  it("rejects a wallet that did NOT deploy the token — 403 (orphan-claim guard)", async () => {
+    mockVerifyPrivyToken.mockResolvedValue({
+      privyUserId: "did:privy:stranger",
+      walletAddress: "0x" + "e".repeat(40), // not the deployer
+      linkedTwitter: undefined,
+      linkedFarcaster: undefined,
+    });
+    // On-chain read succeeds and shows the caller is not the deployer.
+    mockVerifyDeployerOwnership.mockResolvedValue({ ok: false, retryable: false });
+
+    const { POST } = await import("../route");
+    const res = await POST(makeRequest(validBody, "Bearer valid") as any);
+
+    expect(res.status).toBe(403);
+    // The token row must never be inserted (a user row may be created earlier).
+    const insertedToken = mockDbInsert.mock.calls.some(
+      ([v]) => v && typeof v === "object" && "tokenAddress" in v,
+    );
+    expect(insertedToken).toBe(false);
+  });
+
+  it("returns a retryable 503 when the on-chain ownership read fails (not a false 403)", async () => {
+    mockVerifyPrivyToken.mockResolvedValue({
+      privyUserId: "did:privy:rpcdown",
+      walletAddress: "0x" + "c".repeat(40),
+      linkedTwitter: undefined,
+      linkedFarcaster: undefined,
+    });
+    mockVerifyDeployerOwnership.mockResolvedValue({ ok: false, retryable: true });
+
+    const { POST } = await import("../route");
+    const res = await POST(makeRequest(validBody, "Bearer valid") as any);
+
+    expect(res.status).toBe(503);
+    const insertedToken = mockDbInsert.mock.calls.some(
+      ([v]) => v && typeof v === "object" && "tokenAddress" in v,
+    );
+    expect(insertedToken).toBe(false);
   });
 
   it("allows deployment with verified Twitter account", async () => {
@@ -193,10 +348,15 @@ describe("POST /api/save-deployment", () => {
     const { POST } = await import("../route");
     const res = await POST(makeRequest(spoofedBody, "Bearer valid") as any);
 
-    // The request should proceed but use realWallet, not attackerWallet
-    // (We verify via the mock — the insert should use the verified wallet)
     expect(res.status).not.toBe(401);
     expect(res.status).not.toBe(403);
+    // The persisted deployer must be the verified wallet, never the body-spoofed one.
+    const tokenInsert = mockDbInsert.mock.calls
+      .map(([v]) => v)
+      .find((v) => v && typeof v === "object" && "tokenAddress" in v);
+    expect(tokenInsert).toBeTruthy();
+    expect(tokenInsert.deployerAddress).toBe(realWallet.toLowerCase());
+    expect(tokenInsert.deployerAddress).not.toBe(attackerWallet.toLowerCase());
   });
 
   it("overrides spoofed Twitter handle with verified one", async () => {
@@ -216,9 +376,15 @@ describe("POST /api/save-deployment", () => {
     const { POST } = await import("../route");
     const res = await POST(makeRequest(spoofedBody, "Bearer valid") as any);
 
-    // Should succeed — but the saved Twitter handle should be "realhandle", not "elonmusk"
     expect(res.status).not.toBe(401);
     expect(res.status).not.toBe(403);
+    // The saved Twitter handle must be the Privy-verified one, never the body-spoofed one.
+    const tokenInsert = mockDbInsert.mock.calls
+      .map(([v]) => v)
+      .find((v) => v && typeof v === "object" && "tokenAddress" in v);
+    expect(tokenInsert).toBeTruthy();
+    expect(tokenInsert.creatorTwitterHandle).toBe("realhandle");
+    expect(tokenInsert.creatorTwitterHandle).not.toBe("elonmusk");
   });
 
   // Clanker path: the on-chain reward-split re-derivation (verifyClankerRecipients)

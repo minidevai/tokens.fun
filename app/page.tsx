@@ -174,35 +174,6 @@ async function getOurTokens(
   }
 }
 
-// Convert CardData to Leaderboard format
-function toLeaderboard(cards: CardData[]): Leaderboard[] {
-  return cards.map((t: any) => ({
-    id: t.id,
-    name: t.appName,
-    symbol: t.symbol || "???",
-    image: t.tokenImage,
-    token: {
-      address: t.tokenAddress || t.id,
-      symbol: t.symbol || "???",
-      name: t.appName,
-      image: t.tokenImage,
-    },
-    creator: {
-      handle: t.authorHandle || "anon",
-      avatar: t.creatorAvatar || t.authorAvatar,
-      address: t.tokenAdmin || t.tokenAddress || "",
-    },
-    priceChange: {
-      h1: t.marketData?.priceChange?.h1 || 0,
-      h6: t.marketData?.priceChange?.h6 || 0,
-      h24: t.marketData?.priceChange?.h24 || 0,
-    },
-    volume: t.marketData?.volume?.h24 || 0,
-    marketCap: t.marketData?.marketCap || 0,
-    revenue: t.revenue ?? 0,
-  }));
-}
-
 // ---------------------------------------------------------------------------
 // Lean leaderboard fetch — reads from DB and fetches social avatars efficiently.
 // Uses a deduplication map so if a single creator deployed 20 tokens, we only
@@ -211,7 +182,8 @@ function toLeaderboard(cards: CardData[]): Leaderboard[] {
 async function getLeaderboardTokens(
   limit: number = 100,
   sortBy: "volume" | "marketCap" | "revenue" = "volume",
-  chainId: number = 8453,
+  // Omit to include ALL chains (the home page merges Base + Robinhood into one list).
+  chainId?: number,
 ): Promise<Leaderboard[]> {
   try {
     const orderByExpr =
@@ -225,7 +197,7 @@ async function getLeaderboardTokens(
       .select({ token: deployedTokens, user: users })
       .from(deployedTokens)
       .leftJoin(users, eq(deployedTokens.userId, users.id))
-      .where(eq(deployedTokens.chainId, chainId))
+      .where(chainId != null ? eq(deployedTokens.chainId, chainId) : undefined)
       .orderBy(orderByExpr)
       .limit(limit);
 
@@ -328,6 +300,7 @@ async function getLeaderboardTokens(
           symbol: row.token.symbol || "TOKEN",
           name: row.token.name || "Unknown Token",
           image: row.token.imageUrl || undefined,
+          chainId: row.token.chainId,
         };
         const creator = {
           handle:
@@ -414,7 +387,7 @@ async function getLeaderboardTokens(
 
 // Build one chain's home payload (featured cards + 3 leaderboards). Called once
 // per supported chain so the toggle can swap between identical UIs, just filtered.
-async function getHomeData(chainId: number, totalPlatformRevenue: number) {
+async function getHomeData(chainId: number | undefined, totalPlatformRevenue: number) {
   const miniAddress = "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07";
 
   const [rowsByVolume, rowsByMarketCap, rowsByRevenue] = await Promise.all([
@@ -450,7 +423,11 @@ async function getHomeData(chainId: number, totalPlatformRevenue: number) {
     .select({ token: deployedTokens, user: users })
     .from(deployedTokens)
     .leftJoin(users, eq(deployedTokens.userId, users.id))
-    .where(and(eq(deployedTokens.isFeatured, true), eq(deployedTokens.chainId, chainId)));
+    .where(
+      chainId != null
+        ? and(eq(deployedTokens.isFeatured, true), eq(deployedTokens.chainId, chainId))
+        : eq(deployedTokens.isFeatured, true),
+    );
 
   // Batch-load token_apps for all featured tokens. Done once up front so we
   // don't N+1 per token.
@@ -644,9 +621,10 @@ async function getHomeData(chainId: number, totalPlatformRevenue: number) {
 export default async function Home() {
   // Platform revenue is chain-agnostic (the MINI override); compute once, share.
   const totalPlatformRevenue = await getPlatformRevenueUsd();
-  const [base, robinhood, totalVolumeUsd] = await Promise.all([
-    getHomeData(8453, totalPlatformRevenue),
-    getHomeData(4663, totalPlatformRevenue),
+  // One merged dataset across ALL chains (no per-chain toggle) — each row/card
+  // shows its own chain badge. Plus the platform-wide 24h volume for the hero.
+  const [data, totalVolumeUsd] = await Promise.all([
+    getHomeData(undefined, totalPlatformRevenue),
     getTotalVolumeUsd(),
   ]);
 
@@ -659,7 +637,7 @@ export default async function Home() {
             totalVolumeUsd >= 0.01 ? formatMoney(totalVolumeUsd) : undefined
           }
         />
-        <HomeChainBody base={base} robinhood={robinhood} />
+        <HomeChainBody data={data} />
       </main>
       <Footer />
     </div>

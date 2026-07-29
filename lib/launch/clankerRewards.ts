@@ -39,6 +39,24 @@ export const CLANKER_REWARD_BPS = {
 } as const;
 
 /**
+ * Human-readable label for each reward slot, in the SAME order the recipients are
+ * built below (index 0 = platform, 1 = creator, 2 = MINI buyback, 3 = referrer).
+ * Kept in this file so the labels can never drift from buildClankerRewardRecipients.
+ * Used by the admin UI to show WHERE fees go instead of a bare "Reward Index N".
+ */
+export const CLANKER_REWARD_ROLE_LABELS = [
+  "Platform Wallet",
+  "Token Creator Wallet",
+  "MINI Buyback Wallet",
+  "Referrer Wallet",
+] as const;
+
+/** Label a reward slot by its on-chain index (order matches buildClankerRewardRecipients). */
+export function clankerRewardRoleLabel(index: number): string {
+  return CLANKER_REWARD_ROLE_LABELS[index] ?? `Reward Slot ${index}`;
+}
+
+/**
  * Build the Clanker reward-recipient array (max 7; we use 3 or 4). Throws if the
  * bps don't sum to exactly 10000 — a guard against a mis-edited split table.
  */

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getChain, isSupportedChain } from "@/lib/chains/registry";
+import { fetchBlockscoutActivity } from "@/lib/server/blockscoutActivity";
 
 // Fetch token data from DexScreener
 async function fetchDexScreenerData(contractAddress: string) {
@@ -45,11 +46,16 @@ export async function GET(request: NextRequest) {
   // GeckoTerminal network slug per chain (Base → "base", Robinhood → "robinhood").
   // Reads from the registry so a new chain doesn't silently fall back to Base.
   const chainNum = Number(chainId);
-  const network = isSupportedChain(chainNum)
-    ? getChain(chainNum).geckoTerminalSlug
+  const chain = isSupportedChain(chainNum) ? getChain(chainNum) : null;
+  const network = chain
+    ? chain.geckoTerminalSlug
     : chainId === "10143"
       ? "monad"
       : "base";
+  // GeckoTerminal indexes Robinhood price/OHLCV but returns an EMPTY /trades feed,
+  // so on chains with a Blockscout API (Robinhood) we source Activity from
+  // Blockscout token transfers instead. Base keeps the GeckoTerminal trades feed.
+  const useBlockscoutActivity = !!chain?.blockscoutApiBase;
 
   try {
     const result: Record<string, unknown> = {};
@@ -65,7 +71,8 @@ export async function GET(request: NextRequest) {
     }
     
     if (dataType === "all" || dataType === "trades") {
-      if (poolAddress) {
+      // Only fetch GeckoTerminal trades on chains it actually serves them for.
+      if (poolAddress && !useBlockscoutActivity) {
         fetchPromises.push(fetchGeckoTrades(poolAddress, network));
       }
     }
@@ -150,6 +157,32 @@ export async function GET(request: NextRequest) {
     } else if ((dataType === "all" || dataType === "trades") && !result.trades) {
       // If trades weren't fetched or failed, set empty array
       result.trades = [];
+    }
+
+    // Robinhood (and any Blockscout chain): source Activity from Blockscout token
+    // transfers, priced with the GeckoTerminal/DexScreener USD price we already
+    // fetched. Only when trades are requested.
+    if (
+      useBlockscoutActivity &&
+      chain?.blockscoutApiBase &&
+      (dataType === "all" || dataType === "trades")
+    ) {
+      const geckoPrice = parseFloat(
+        (result.geckoTerminal as { priceUsd?: string })?.priceUsd ?? "",
+      );
+      const dexPrice = parseFloat(
+        (result.dexscreener as { priceUsd?: string })?.priceUsd ?? "",
+      );
+      const priceUsd = Number.isFinite(geckoPrice)
+        ? geckoPrice
+        : Number.isFinite(dexPrice)
+          ? dexPrice
+          : null;
+      result.trades = await fetchBlockscoutActivity(
+        contractAddress,
+        chain.blockscoutApiBase,
+        priceUsd,
+      );
     }
 
     return NextResponse.json(result);

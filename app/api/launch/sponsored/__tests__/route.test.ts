@@ -1,0 +1,170 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const mockVerifyPrivyToken = vi.fn();
+vi.mock("@/lib/auth/verifyPrivyToken", () => ({
+  verifyPrivyToken: (...a: any[]) => mockVerifyPrivyToken(...a),
+}));
+
+const mockCheckEligibility = vi.fn();
+vi.mock("@/lib/validation/creatorEligibility", () => ({
+  checkCreatorEligibility: (...a: any[]) => mockCheckEligibility(...a),
+}));
+
+const mockDeploy = vi.fn();
+vi.mock("@/lib/launch/gasWalletDeploy", () => ({
+  deployClankerWithGasWallet: (...a: any[]) => mockDeploy(...a),
+}));
+
+vi.mock("@/lib/server/verifyClankerRecipients", () => ({
+  readClankerPoolId: vi.fn().mockResolvedValue("0x" + "d".repeat(64)),
+  readStartingMarketCapEth: vi.fn().mockResolvedValue(null),
+}));
+
+// Sequenced DB select results; each select() consumes the next.
+let selectResults: any[] = [];
+const mockDbInsert = vi.fn();
+vi.mock("@/db", () => ({
+  db: {
+    select: () => {
+      const r = selectResults.shift() ?? [];
+      const thenable: any = Promise.resolve(r);
+      thenable.limit = () => Promise.resolve(r);
+      return { from: () => ({ where: () => thenable }) };
+    },
+    insert: () => ({
+      values: (...a: any[]) => {
+        mockDbInsert(...a);
+        return { returning: () => Promise.resolve([{ id: "u1" }]) };
+      },
+    }),
+  },
+}));
+vi.mock("@/db/schema", () => ({ deployedTokens: {}, users: {} }));
+vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
+
+const SESSION_WALLET = "0x" + "a".repeat(40);
+const GAS_WALLET = "0x" + "f".repeat(40);
+const TWITTER = { subject: "tw-123", username: "alice" };
+
+function makeReq(body: any = {}, auth = "Bearer valid") {
+  return new Request("http://localhost/api/launch/sponsored", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: auth },
+    body: JSON.stringify({ name: "Test", symbol: "TST", tokenURI: "ipfs://x", chainId: 8453, ...body }),
+  }) as any;
+}
+
+describe("POST /api/launch/sponsored", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    selectResults = [];
+    process.env.SPONSORED_LAUNCH_ENABLED = "true";
+    process.env.TWITTER_BEARER_TOKEN = "test-token"; // present → the bar is evaluated
+    process.env.ADMIN_WALLET_ADDRESS = "0x" + "1".repeat(40);
+    process.env.NEXT_PUBLIC_BUYBACK_WALLET = "0x" + "2".repeat(40);
+    mockVerifyPrivyToken.mockResolvedValue({
+      privyUserId: "did:privy:1",
+      walletAddress: SESSION_WALLET,
+      linkedTwitter: TWITTER,
+    });
+    mockCheckEligibility.mockResolvedValue({ eligible: true, checks: {} });
+    mockDeploy.mockResolvedValue({
+      tokenAddress: "0x" + "b".repeat(40),
+      txHash: "0x" + "c".repeat(64),
+      rewardRecipients: [{ recipient: SESSION_WALLET, admin: SESSION_WALLET, bps: 4000 }],
+    });
+  });
+
+  it("401 without a verified session", async () => {
+    mockVerifyPrivyToken.mockResolvedValue(null);
+    const { POST } = await import("../route");
+    expect((await POST(makeReq())).status).toBe(401);
+  });
+
+  it("403 when the session has no connected Twitter", async () => {
+    mockVerifyPrivyToken.mockResolvedValue({ privyUserId: "x", walletAddress: SESSION_WALLET, linkedTwitter: undefined });
+    selectResults = [[{ total: 0 }]]; // only the global-cap count runs (no twitter → no per-twitter count)
+    const { POST } = await import("../route");
+    const res = await POST(makeReq());
+    expect(res.status).toBe(403);
+    expect((await res.json()).reason).toBe("no-twitter");
+  });
+
+  it("403 (fail-closed) when TWITTER_BEARER_TOKEN is unset — the bar can't be evaluated", async () => {
+    delete process.env.TWITTER_BEARER_TOKEN;
+    selectResults = [[{ total: 0 }], [{ total: 0 }]];
+    const { POST } = await import("../route");
+    const res = await POST(makeReq());
+    expect(res.status).toBe(403);
+    expect((await res.json()).reason).toBe("twitter-bar");
+    expect(mockDeploy).not.toHaveBeenCalled();
+  });
+
+  it("403 when the Twitter fails the follower/age bar", async () => {
+    mockCheckEligibility.mockResolvedValue({ eligible: false, checks: {} });
+    selectResults = [[{ total: 0 }], [{ total: 0 }]];
+    const { POST } = await import("../route");
+    const res = await POST(makeReq());
+    expect(res.status).toBe(403);
+    expect((await res.json()).reason).toBe("twitter-bar");
+  });
+
+  it("403 per-twitter-cap once this Twitter has 2 launches — even from a different wallet", async () => {
+    // Different session wallet, SAME twitter → still blocked (per-Twitter, not per-wallet).
+    mockVerifyPrivyToken.mockResolvedValue({
+      privyUserId: "did:privy:2",
+      walletAddress: "0x" + "9".repeat(40),
+      linkedTwitter: TWITTER,
+    });
+    selectResults = [[{ total: 2 }], [{ total: 0 }]];
+    const { POST } = await import("../route");
+    const res = await POST(makeReq());
+    expect(res.status).toBe(403);
+    expect((await res.json()).reason).toBe("per-twitter-cap");
+    expect(mockDeploy).not.toHaveBeenCalled();
+  });
+
+  it("429 when the global daily cap is reached", async () => {
+    selectResults = [[{ total: 0 }], [{ total: 100 }]]; // default global cap = 100
+    const { POST } = await import("../route");
+    const res = await POST(makeReq());
+    expect(res.status).toBe(429);
+    expect((await res.json()).reason).toBe("global-cap");
+    expect(mockDeploy).not.toHaveBeenCalled();
+  });
+
+  it("403 when the feature is disabled", async () => {
+    process.env.SPONSORED_LAUNCH_ENABLED = "false";
+    selectResults = [[{ total: 0 }], [{ total: 0 }]];
+    const { POST } = await import("../route");
+    const res = await POST(makeReq());
+    expect(res.status).toBe(403);
+    expect((await res.json()).reason).toBe("disabled");
+    expect(mockDeploy).not.toHaveBeenCalled();
+  });
+
+  it("on success, deploys for the SESSION wallet and stores it as deployer — never the gas wallet", async () => {
+    selectResults = [[{ total: 0 }], [{ total: 0 }], [{ id: "u1" }]]; // per-twitter, global, user lookup
+    const { POST } = await import("../route");
+    const res = await POST(makeReq());
+    expect(res.status).toBe(200);
+
+    // deploy called with the session wallet as creator
+    expect(mockDeploy).toHaveBeenCalledTimes(1);
+    expect(mockDeploy.mock.calls[0][0].creatorWallet).toBe(SESSION_WALLET.toLowerCase());
+
+    // the persisted token row's deployer = session wallet, NOT the gas wallet
+    const tokenRow = mockDbInsert.mock.calls.map(([v]) => v).find((v) => v && "tokenAddress" in v);
+    expect(tokenRow).toBeTruthy();
+    expect(tokenRow.deployerAddress).toBe(SESSION_WALLET.toLowerCase());
+    expect(tokenRow.deployerAddress).not.toBe(GAS_WALLET.toLowerCase());
+    expect(tokenRow.creatorTwitterUserId).toBe(TWITTER.subject);
+  });
+
+  it("ignores a body-supplied creatorWallet — identity comes from the session", async () => {
+    selectResults = [[{ total: 0 }], [{ total: 0 }], [{ id: "u1" }]];
+    const { POST } = await import("../route");
+    await POST(makeReq({ creatorWallet: GAS_WALLET }));
+    expect(mockDeploy.mock.calls[0][0].creatorWallet).toBe(SESSION_WALLET.toLowerCase());
+  });
+});

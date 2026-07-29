@@ -28,6 +28,7 @@ import {
   type SniperFees,
 } from "@/lib/launch/clankerConfig";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
+import { saveWithRetry } from "@/hooks/saveWithRetry";
 
 const BASE_CHAIN_ID = 8453;
 
@@ -101,6 +102,13 @@ export interface ClankerDeployResult {
   tokenAddress?: string;
   txHash?: string;
   error?: string;
+  /**
+   * True when the coin IS minted on-chain but the DB save ultimately failed
+   * (after retries). The caller must NOT let the user launch again (that would
+   * deploy a duplicate and burn gas twice) and should surface the address for
+   * recovery instead of dead-ending on the form.
+   */
+  deployedButUnsaved?: boolean;
 }
 
 export function useClankerDeployment() {
@@ -253,16 +261,42 @@ export function useClankerDeployment() {
                   : null,
             }),
           });
-        let saveResponse = await save();
-        if (!saveResponse.ok) saveResponse = await save(); // one retry — deploy already landed
+        // The deploy already landed on-chain. Retry the save through transient
+        // failures (network / 5xx) so the coin still lands in the DB and the UI
+        // can route to its page. A 4xx (e.g. a 429 daily-limit) is a real
+        // rejection and is NOT retried. The server save is idempotent per
+        // (tokenAddress, deployer), so a retry after a partial success resolves
+        // cleanly instead of tripping the unique constraint / re-counting.
+        let saveResponse: Response;
+        try {
+          saveResponse = await saveWithRetry(save);
+        } catch {
+          // Every attempt threw — the network is down but the coin IS minted.
+          const msg = `Your coin is LIVE on-chain (${result.tokenAddress}) but we couldn't record it (network error). Do NOT launch again — that would deploy a duplicate. Contact support with tx ${result.txHash} to get it recorded.`;
+          setError(msg);
+          return {
+            success: false,
+            deployedButUnsaved: true,
+            tokenAddress: result.tokenAddress,
+            txHash: result.txHash,
+            error: msg,
+          };
+        }
         if (!saveResponse.ok) {
           // The token IS minted on-chain but we couldn't record it. Do NOT report a
           // clean success — the coin/admin pages and fee cron would never see it.
-          // Surface the address so it can be recovered/reconciled.
+          // Surface the address so it can be recovered/reconciled, and flag
+          // deployedButUnsaved so the UI blocks a duplicate launch.
           const detail = await saveResponse.text().catch(() => "");
-          const msg = `Token deployed on-chain (${result.tokenAddress}) but failed to save (${saveResponse.status}). Please contact support with tx ${result.txHash}. ${detail.slice(0, 160)}`;
+          const msg = `Token deployed on-chain (${result.tokenAddress}) but failed to save (${saveResponse.status}). Your coin is live — don't launch again. Please contact support with tx ${result.txHash}. ${detail.slice(0, 160)}`;
           setError(msg);
-          return { success: false, tokenAddress: result.tokenAddress, txHash: result.txHash, error: msg };
+          return {
+            success: false,
+            deployedButUnsaved: true,
+            tokenAddress: result.tokenAddress,
+            txHash: result.txHash,
+            error: msg,
+          };
         }
 
         return { success: true, tokenAddress: result.tokenAddress, txHash: result.txHash };

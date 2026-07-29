@@ -1,0 +1,153 @@
+import { NextRequest, NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
+import { db } from "@/db";
+import { deployedTokens, users } from "@/db/schema";
+import { sql } from "drizzle-orm";
+import { isAddress, type Address } from "viem";
+import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
+import { isSupportedChain } from "@/lib/chains/registry";
+import { deployClankerWithGasWallet } from "@/lib/launch/gasWalletDeploy";
+import { buildSponsoredTokenRow } from "@/lib/launch/buildSponsoredTokenRow";
+import { readClankerPoolId, readStartingMarketCapEth } from "@/lib/server/verifyClankerRecipients";
+import { evaluateSponsorship } from "@/lib/launch/evaluateSponsorship";
+import { sanitizeSocialUrls } from "@/lib/validation/appUrl";
+import { nanoid } from "nanoid";
+
+/**
+ * Gasless (platform-sponsored) token launch from the UI.
+ *
+ * 🔴 MONEY SURFACE: the platform gas wallet pays for the deploy. Gated by a verified
+ * Twitter (the sybil-scarce resource) + a per-Twitter cap + a global daily cap +
+ * a kill switch. Identity (creator wallet + twitter) comes ONLY from the verified
+ * Privy session — never from the request body. Stored deployer = the creator's
+ * wallet, never the gas wallet (see buildSponsoredTokenRow).
+ */
+export async function POST(request: NextRequest) {
+  try {
+    // ── Auth: verified Privy session ──────────────────────────────────────
+    const verifiedUser = await verifyPrivyToken(request.headers.get("authorization"));
+    if (!verifiedUser || !verifiedUser.walletAddress) {
+      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    }
+    const creatorWallet = verifiedUser.walletAddress.toLowerCase();
+    const twitter = verifiedUser.linkedTwitter ?? null;
+
+    // ── Gate (server-authoritative, shared with the eligibility endpoint) ──
+    const decision = await evaluateSponsorship({ linkedTwitter: twitter });
+
+    if (!decision.eligible) {
+      const status = decision.reason === "global-cap" ? 429 : 403;
+      return NextResponse.json(
+        { error: "Not eligible for a sponsored launch", reason: decision.reason },
+        { status },
+      );
+    }
+
+    // ── Validate launch inputs (identity is NOT taken from the body) ───────
+    const body = await request.json();
+    const chainId = Number(body.chainId);
+    if (!isSupportedChain(chainId)) {
+      return NextResponse.json({ error: "Unsupported chain" }, { status: 400 });
+    }
+    if (!body.name || !body.symbol || typeof body.tokenURI !== "string" || !body.tokenURI.startsWith("ipfs://")) {
+      return NextResponse.json({ error: "name, symbol and an ipfs:// tokenURI are required" }, { status: 400 });
+    }
+    if (String(body.symbol).length > 10 || String(body.name).length > 50) {
+      return NextResponse.json({ error: "name/symbol too long" }, { status: 400 });
+    }
+    // URL allow-list: an attacker-controlled image URL is rendered later, so reject
+    // anything but http(s) server-side (blocks javascript:/data:/file: etc.).
+    if (body.imageUrl != null && !/^https?:\/\//i.test(String(body.imageUrl))) {
+      return NextResponse.json({ error: "imageUrl must be an http(s) URL" }, { status: 400 });
+    }
+
+    const platformWallet = process.env.ADMIN_WALLET_ADDRESS as Address | undefined;
+    const miniWallet = process.env.NEXT_PUBLIC_BUYBACK_WALLET as Address | undefined;
+    if (!platformWallet || !isAddress(platformWallet) || !miniWallet || !isAddress(miniWallet)) {
+      return NextResponse.json({ error: "Server wallet configuration incomplete" }, { status: 503 });
+    }
+
+    // Resolve/create the user row BEFORE the deploy, so nothing between the
+    // (irreversible, gas-costing) mint and the counting-row insert can throw and
+    // leave gas spent-but-uncounted. After the deploy the only remaining step is
+    // the token insert; the on-chain enrichment reads below cannot throw (they
+    // return null on any error).
+    const existing = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(sql`lower(${users.walletAddress}) = ${creatorWallet}`)
+      .limit(1);
+    let userId: string;
+    if (existing.length > 0) {
+      userId = existing[0].id;
+    } else {
+      const created = await db
+        .insert(users)
+        .values({ id: `web_${nanoid(8)}`, walletAddress: creatorWallet, lastLoginAt: new Date() })
+        .returning();
+      userId = created[0].id;
+    }
+
+    // ── Deploy from the gas wallet (chain-aware) ──────────────────────────
+    const deployResult = await deployClankerWithGasWallet({
+      chainId,
+      name: String(body.name),
+      symbol: String(body.symbol),
+      tokenURI: body.tokenURI,
+      image: body.imageUrl || undefined,
+      description: body.description || undefined,
+      creatorWallet: creatorWallet as Address, // reward recipient + token admin
+      platformWallet,
+      miniWallet,
+    });
+
+    // Best-effort on-chain reads (return null on error — never throw, never block).
+    const poolId = await readClankerPoolId(deployResult.tokenAddress, chainId, { retries: 6, retryDelayMs: 1500 });
+    const startingMarketCapEth = poolId
+      ? await readStartingMarketCapEth(deployResult.tokenAddress, poolId, chainId)
+      : null;
+
+    const row = buildSponsoredTokenRow({
+      chainId,
+      userId,
+      tokenAddress: deployResult.tokenAddress,
+      txHash: deployResult.txHash,
+      creatorWallet, // stored as deployer/admin — NOT the gas wallet
+      name: String(body.name),
+      symbol: String(body.symbol),
+      poolId,
+      rewardRecipients: deployResult.rewardRecipients.map((r) => ({
+        recipient: r.recipient,
+        admin: r.admin,
+        bps: r.bps,
+      })),
+      imageUrl: body.imageUrl || null,
+      description: body.description || null,
+      socialMediaUrls: sanitizeSocialUrls([
+        ...(body.website ? [{ platform: "website", url: body.website }] : []),
+        ...(body.twitter ? [{ platform: "twitter", url: body.twitter }] : []),
+        ...(body.telegram ? [{ platform: "telegram", url: body.telegram }] : []),
+        ...(body.farcaster ? [{ platform: "farcaster", url: body.farcaster }] : []),
+      ]),
+      startingMarketCapEth,
+      // Socials from the verified session ONLY.
+      creatorTwitterHandle: twitter?.username ?? null,
+      creatorTwitterUserId: twitter?.subject ?? null,
+      creatorFarcasterFid: verifiedUser.linkedFarcaster?.fid ?? null,
+      creatorFarcasterUsername: verifiedUser.linkedFarcaster?.username ?? null,
+    });
+
+    await db.insert(deployedTokens).values(row);
+
+    return NextResponse.json({
+      success: true,
+      sponsored: true,
+      tokenAddress: deployResult.tokenAddress,
+      txHash: deployResult.txHash,
+    });
+  } catch (error) {
+    Sentry.captureException(error, { tags: { route: "launch-sponsored" } });
+    console.error("[launch/sponsored] failed:", error);
+    return NextResponse.json({ error: "Sponsored launch failed" }, { status: 500 });
+  }
+}

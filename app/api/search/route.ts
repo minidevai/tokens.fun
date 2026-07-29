@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { desc, ilike, or, eq } from "drizzle-orm";
+import { scoreTokenMatch } from "@/lib/search/rankTokenMatches";
 
 // --- Market Data Helpers ---
 async function fetchMarketData(address: string) {
@@ -46,7 +47,11 @@ export async function GET(request: NextRequest) {
   if (query.length > 100) return NextResponse.json({ data: [], error: "Query too long" }, { status: 400 });
 
   try {
-    const results = await db
+    // Pull a wider substring-match candidate set (newest-first), then rank by
+    // relevance in JS so the best match surfaces first instead of just the newest.
+    // Ranking on cheap name/symbol BEFORE the external market/avatar fetches keeps
+    // us to 15 external calls even though we scan more candidates.
+    const candidates = await db
       .select({
         token: deployedTokens,
         user: users,
@@ -60,7 +65,18 @@ export async function GET(request: NextRequest) {
         )
       )
       .orderBy(desc(deployedTokens.createdAt))
-      .limit(15); // Slightly lower limit to ensure fast API response with external fetches
+      .limit(50);
+
+    const results = candidates
+      .map((row, index) => ({
+        row,
+        index,
+        score: scoreTokenMatch(query, row.token.name, row.token.symbol),
+      }))
+      // Best score first; ties keep newest-first (the DB order).
+      .sort((a, b) => b.score - a.score || a.index - b.index)
+      .slice(0, 15)
+      .map((x) => x.row);
 
     // Process all external data (Market + Social) in parallel
     const formatted = await Promise.all(

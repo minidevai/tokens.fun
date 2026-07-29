@@ -856,7 +856,7 @@ export default function CoinDetailsPage({
                       rel="noopener noreferrer"
                       className="text-primary underline"
                     >
-                      Basescan
+                      {getChain(tokenDetails.chainId ?? 8453).viemChain.blockExplorers?.default?.name ?? "Explorer"}
                     </a>
                   </p>
                 </div>
@@ -920,7 +920,7 @@ export default function CoinDetailsPage({
                       rel="noopener noreferrer"
                       className="text-primary underline"
                     >
-                      Basescan
+                      {getChain(tokenDetails.chainId ?? 8453).viemChain.blockExplorers?.default?.name ?? "Explorer"}
                     </a>
                   </p>
                 </div>
@@ -939,7 +939,7 @@ export default function CoinDetailsPage({
                       rel="noopener noreferrer"
                       className="text-primary underline"
                     >
-                      Basescan
+                      {getChain(tokenDetails.chainId ?? 8453).viemChain.blockExplorers?.default?.name ?? "Explorer"}
                     </a>
                   </p>
                 </div>
