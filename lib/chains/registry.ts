@@ -69,11 +69,20 @@ export const CHAINS: Record<number, ChainConfig> = {
     label: "Base",
     logo: "/images/base.png",
     viemChain: base,
+    // Resolution order matters because of WHERE this runs:
+    //  - NEXT_PUBLIC_BASE_RPC_URL: the ONLY var the BROWSER can see (client-side
+    //    deploys read chain.rpcUrl). Set it to a dedicated frontend RPC if wanted.
+    //  - BASE_RPC_URL / ALCHEMY_API_KEY: SERVER-only (undefined in the browser), so
+    //    they drive server reads only — the client never saw the Alchemy key.
+    //  - Fallback: the official Base RPC, which allows browser/CORS requests. It
+    //    replaces base.publicnode.com, which 403s browser origins and silently broke
+    //    every client-side Base launch (the browser always fell through to it).
     rpcUrl:
+      process.env.NEXT_PUBLIC_BASE_RPC_URL ||
       process.env.BASE_RPC_URL ||
       (process.env.ALCHEMY_API_KEY
         ? `https://base-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`
-        : "https://base.publicnode.com"),
+        : "https://mainnet.base.org"),
     geckoTerminalSlug: "base",
     explorerTxUrl: (h) => `https://basescan.org/tx/${h}`,
     explorerTokenUrl: (a) => `https://basescan.org/token/${a}`,
