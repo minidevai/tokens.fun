@@ -323,10 +323,13 @@ function InfoBar({
   chainId,
   contractAddress,
   ownerAddress,
+  creatorHandle,
 }: {
   chainId: number;
   contractAddress: string;
   ownerAddress?: string | null;
+  /** Verified creator social handle (Farcaster/Twitter), if any. */
+  creatorHandle?: string | null;
 }) {
   const [copiedContract, setCopiedContract] = useState(false);
   const [copiedOwner, setCopiedOwner] = useState(false);
@@ -388,14 +391,28 @@ function InfoBar({
         )}
       </button>
 
-      {/* Owner Address Badge (by) - tokenAdmin who receives fees */}
+      {/* Creator attribution: show "Created by @handle" when a verified social
+          handle exists (uses the unit-tested creatorAttribution format). This is
+          ADDED, not a replacement — the owner/fee-recipient (tokenAdmin) address
+          badge below stays copyable so the on-chain owner is never hidden and is
+          not misattributed to the creator's handle. */}
+      {creatorHandle && (
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-secondary">
+          <span className="text-sm text-muted-foreground">Created by</span>
+          <span className="text-sm font-medium text-foreground">
+            @{creatorHandle.replace(/^@+/, "")}
+          </span>
+        </div>
+      )}
       {ownerAddress && (
         <button
           onClick={() => copyToClipboard(ownerAddress, "owner")}
           className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-secondary hover:bg-gray-100 transition-colors group"
-          title="Click to copy owner address"
+          title="Click to copy owner (fee recipient) address"
         >
-          <span className="text-sm text-muted-foreground">by</span>
+          <span className="text-sm text-muted-foreground">
+            {creatorHandle ? "Owner" : "Created by"}
+          </span>
           <span className="text-sm font-medium text-foreground cursor-pointer">
             {shortenAddress(ownerAddress)}
           </span>
@@ -759,6 +776,9 @@ export default function CoinDetailsPage({
             chainId={tokenDetails.chainId}
             contractAddress={tokenDetails.contractAddress}
             ownerAddress={tokenDetails.tokenAdmin}
+            creatorHandle={
+              data.creatorFarcasterUsername || data.creatorTwitterHandle
+            }
           />
 
           {/* Stats */}
@@ -801,7 +821,7 @@ export default function CoinDetailsPage({
           <div className="mb-3">
             <nav className="flex gap-2 overflow-x-auto whitespace-nowrap border-b border-border/60 pb-3 scrollbar-hide">
               {[
-                { key: "activity", label: "Activity" },
+                { key: "activity", label: "Trades" },
                 { key: "holders", label: "Holders" },
                 { key: "details", label: "Details" },
                 { key: "tokenomics", label: "Tokenomics" },

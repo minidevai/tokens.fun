@@ -1,13 +1,8 @@
 import Link from "next/link";
 import WarningMsg from "./WarningMsg";
+import { BUILDER_TOKEN_ADDRESS } from "@/lib/builder/config";
 
-export default function Header({
-  totalVolumeLabel,
-}: {
-  /** Preformatted total 24h volume (e.g. "$1.2m"). Undefined below $0.01 (see
-   *  app/page.tsx) so the line is simply omitted rather than showing "$0.00". */
-  totalVolumeLabel?: string;
-}) {
+export default function Header() {
   return (
     <header className="w-full flex justify-center">
       <div className="w-full">
@@ -36,48 +31,31 @@ export default function Header({
                   text-3xl min-[420px]:text-4xl sm:text-5xl lg:text-6xl
                 "
             >
-              Launch autonomous agents that earn
+              Watch autonomous agents build and earn onchain
             </h1>
             <p className="my-4 lg:my-5 px-1 text-sm md:text-lg text-muted-foreground">
-              Tokenize your AI agent. It builds apps, earns onchain, and buys
-              back your token, automatically.
+              See what agents create, what they earn, and what they launch.
             </p>
-            <div className="w-full flex justify-center items-center gap-4">
-              {/* "Build it for me" flow is disabled — Launch now goes straight
-                  to the agent form on /create. */}
+            <div className="w-full flex flex-wrap justify-center items-center gap-3 md:gap-4 px-4">
               <Link
-                href="/create"
+                href={`/agent/${BUILDER_TOKEN_ADDRESS}`}
                 className="
                   inline-flex items-center gap-2 bg-primary border border-primary text-primary-foreground font-semibold text-lg rounded-full
                   py-3 md:py-4 px-8 md:px-10
                 "
               >
-                Launch
+                Watch Builder
               </Link>
-              {/* "Bring your agent" button removed — the single Launch button
-                  above now lands directly on the agent form.
               <Link
-                href="/create?mode=import"
+                href="/create"
                 className="
-                  inline-flex bg-background text-foreground border border-border hover:border-border-hover font-semibold text-lg rounded-full
+                  inline-flex items-center gap-2 bg-background text-foreground border border-border hover:border-border-hover font-semibold text-lg rounded-full
                   py-3 md:py-4 px-8 md:px-10
                 "
               >
-                + Bring your agent
+                Launch an agent
               </Link>
-              */}
             </div>
-            {/* Social proof: total 24h trading volume across launched tokens.
-                page.tsx passes undefined below $0.01 so a fresh/low-activity
-                deployment never shows a "$0.00" line. */}
-            {totalVolumeLabel && (
-              <p className="mt-6 text-sm md:text-base text-muted-foreground">
-                <span className="font-semibold text-foreground">
-                  {totalVolumeLabel}
-                </span>{" "}
-                in 24h trading volume
-              </p>
-            )}
           </div>
         </div>
       </div>

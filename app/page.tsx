@@ -1,5 +1,6 @@
 import Footer from "@/components/layout/Footer";
 import Header from "@/components/home/Header";
+import BuilderCampaign from "@/components/home/BuilderCampaign";
 import Navbar from "@/components/layout/NavBar";
 import { CardData } from "@/types/card";
 import { Leaderboard } from "@/types/leaderboard";
@@ -43,27 +44,6 @@ async function getPlatformRevenueUsd(): Promise<number> {
     return Number(rows[0]?.total || 0);
   } catch (err) {
     console.error("[Home] Failed to compute platform revenue:", err);
-    return 0;
-  }
-}
-
-// Total 24h trading volume across every launched token (USD), excluding MINI —
-// a chain-agnostic social-proof stat for the hero. cachedVolume24h is a nullable
-// text column, so NULLIF('') guards empty cells and ::numeric coerces; the whole
-// thing is wrapped in try/catch → 0 so a bad row never breaks the home render.
-async function getTotalVolumeUsd(): Promise<number> {
-  try {
-    const rows = await db
-      .select({
-        // Only cast cells that look like a plain decimal — a malformed cache
-        // value (e.g. "null", "1,234") would otherwise throw on ::numeric and
-        // abort the whole SUM, silently zeroing the stat for every visitor.
-        total: sql<string>`COALESCE(SUM(CASE WHEN LOWER(${deployedTokens.tokenAddress}) <> ${MINI_ADDRESS_LC} AND ${deployedTokens.cachedVolume24h} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN ${deployedTokens.cachedVolume24h}::numeric ELSE 0 END), 0)`,
-      })
-      .from(deployedTokens);
-    return Number(rows[0]?.total || 0);
-  } catch (err) {
-    console.error("[Home] Failed to compute total volume:", err);
     return 0;
   }
 }
@@ -622,21 +602,15 @@ export default async function Home() {
   // Platform revenue is chain-agnostic (the MINI override); compute once, share.
   const totalPlatformRevenue = await getPlatformRevenueUsd();
   // One merged dataset across ALL chains (no per-chain toggle) — each row/card
-  // shows its own chain badge. Plus the platform-wide 24h volume for the hero.
-  const [data, totalVolumeUsd] = await Promise.all([
-    getHomeData(undefined, totalPlatformRevenue),
-    getTotalVolumeUsd(),
-  ]);
+  // shows its own chain badge.
+  const data = await getHomeData(undefined, totalPlatformRevenue);
 
   return (
     <div className="min-h-screen w-full">
       <Navbar />
       <main className="w-full flex flex-col items-center">
-        <Header
-          totalVolumeLabel={
-            totalVolumeUsd >= 0.01 ? formatMoney(totalVolumeUsd) : undefined
-          }
-        />
+        <Header />
+        <BuilderCampaign />
         <HomeChainBody data={data} />
       </main>
       <Footer />
