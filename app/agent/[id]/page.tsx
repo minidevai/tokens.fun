@@ -12,6 +12,8 @@ import Navbar from "@/components/layout/NavBar";
 import { notFound } from "next/navigation";
 import { FiArrowUpRight } from "react-icons/fi";
 import TokenViewSection from "@/components/coin/TokenViewSection";
+import BuilderView from "@/components/coin/builder/BuilderView";
+import { isBuilderToken, BUILDER_DESCRIPTION } from "@/lib/builder/config";
 import { type TokenAppSummary } from "@/components/TokenAppsGallery";
 import type { TokenDetails } from "@/components/coin/CoinDetailsPage";
 import { Metadata } from "next";
@@ -472,25 +474,49 @@ export default async function AgentPage({ params }: Props) {
         </aside>
 
         <section className="order-2 lg:order-1 h-fit lg:h-full lg:overflow-y-auto pr-2 scrollbar-hide">
-          <TokenViewSection
-            poolAddress={token.poolId || null}
-            chainId={token.chainId}
-            contractAddress={token.tokenAddress}
-            appUrl={heroAppUrl}
-            minidevIdeaId={token.minidevIdeaId || undefined}
-            minidevBuildStatus={heroBuildStatus}
-            minidevPreviewUrl={heroPreviewUrl}
-            tokenSource={token.tokenSource}
-            tokenAdmin={token.tokenAdmin}
-            deployerAddress={token.deployerAddress}
-            apps={apps}
-            variant="agent"
-            buybackConfigured={
-              !!agent?.buybackEnabled && (agent?.buybackPercent ?? 0) > 0
-            }
-            agentActivity={agentActivity}
-            dashboard={dashboard}
-          />
+          {isBuilderToken(token.tokenAddress) ? (
+            // Builder gets the dedicated Overview/Market narrative view. Every
+            // other agent/token keeps TokenViewSection, untouched.
+            <BuilderView
+              name={data.appName}
+              imageUrl={data.tokenImage}
+              description={BUILDER_DESCRIPTION}
+              symbol={tokenDetails.symbol || data.symbol || "BUILD"}
+              chainId={tokenDetails.chainId}
+              contractAddress={token.tokenAddress}
+              poolAddress={token.poolId || null}
+              tokenImage={data.tokenImage}
+              creatorHandle={
+                data.creatorFarcasterUsername || data.creatorTwitterHandle
+              }
+              creatorAddress={tokenDetails.tokenAdmin}
+              agentActivity={agentActivity}
+              dashboard={dashboard}
+              buybackConfigured={
+                !!agent?.buybackEnabled && (agent?.buybackPercent ?? 0) > 0
+              }
+            />
+          ) : (
+            <TokenViewSection
+              poolAddress={token.poolId || null}
+              chainId={token.chainId}
+              contractAddress={token.tokenAddress}
+              appUrl={heroAppUrl}
+              minidevIdeaId={token.minidevIdeaId || undefined}
+              minidevBuildStatus={heroBuildStatus}
+              minidevPreviewUrl={heroPreviewUrl}
+              tokenSource={token.tokenSource}
+              tokenAdmin={token.tokenAdmin}
+              deployerAddress={token.deployerAddress}
+              apps={apps}
+              variant="agent"
+              buybackConfigured={
+                !!agent?.buybackEnabled && (agent?.buybackPercent ?? 0) > 0
+              }
+              agentActivity={agentActivity}
+              dashboard={dashboard}
+            />
+          )}
         </section>
       </main>
     </div>
