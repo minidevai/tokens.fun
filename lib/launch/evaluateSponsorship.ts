@@ -44,13 +44,23 @@ export async function evaluateSponsorship(session: SponsorSession | null): Promi
     }
   }
 
-  // Count launches for this TWITTER (per-person cap, not per-wallet).
+  // Count SPONSORED launches for this TWITTER (per-person free-launch cap, not
+  // per-wallet). The `source` filter is load-bearing: regular self-paid launches
+  // ALSO stamp creatorTwitterUserId (save-deployment/route.ts), so without it a
+  // user's paid launches would eat their free allowance and someone who launched
+  // a couple coins normally could never use a sponsored one. Mirror the global
+  // cap query, which filters on source the same way.
   let sponsoredCount = 0;
   if (hasTwitter) {
     const rows = await db
       .select({ total: count() })
       .from(deployedTokens)
-      .where(eq(deployedTokens.creatorTwitterUserId, twitter!.subject));
+      .where(
+        and(
+          eq(deployedTokens.creatorTwitterUserId, twitter!.subject),
+          eq(deployedTokens.source, "website-sponsored"),
+        ),
+      );
     sponsoredCount = rows[0]?.total ?? 0;
   }
 
