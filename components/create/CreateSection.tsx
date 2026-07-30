@@ -15,6 +15,7 @@ import {
   sniperFeesFromInput,
   SNIPER_SECONDS_MAX,
 } from "@/lib/launch/clankerConfig";
+import { coinPageUrl } from "@/lib/launch/coinRedirect";
 import { useEnsureNetwork } from "@/hooks/useEnsureNetwork";
 import { useActiveChain } from "@/app/providers/ChainProvider";
 import { getChain, CHAINS, SUPPORTED_CHAIN_IDS } from "@/lib/chains/registry";
@@ -1281,52 +1282,41 @@ export default function CreateSection({
         }
       }
 
-      // Success path actions
-      setLaunching(false);
-      setLaunchStatus("");
+      // Success — the coin is live on-chain AND saved. Redirect to its page.
+      //
+      // This is a full-page navigation (window.location.href unloads the page),
+      // so tearing down the launch state and blanking every form field here is
+      // pointless: it only PAINTS AN EMPTY FORM for the redirect delay before
+      // the browser leaves. Keep `launching` true and the fields intact so the
+      // user sees "launched → opening your coin", never a blank form flash.
+      // The coin is now LIVE on-chain (and saved). From here on, block any
+      // relaunch of THIS token — if anything below throws (or the redirect never
+      // fires) and the user ends up back on the form, a second Launch would mint
+      // a duplicate coin and burn gas twice. The handleLaunch entry guard checks
+      // this ref (same mechanism as the deployed-but-unsaved path).
+      deployedButUnsavedAddrRef.current = tokenAddress;
+
+      // Build the redirect target NOW (synchronously, inside this try) so a
+      // malformed address is caught by the handler's catch below — which shows
+      // an error and resets `launching` — instead of throwing later inside the
+      // deferred setTimeout, where it would be uncaught and leave the user stuck
+      // on a disabled "Confirming…" button with no redirect and no error.
+      const coinHref = coinPageUrl(window.location.origin, tokenAddress);
+
+      setLaunchStatus("Coin launched. Opening your coin…");
       setShowToast(true);
-      // Re-check eligibility so the daily limit badge reflects the new count
-      setEligibilityStatus(null);
-      setEligibilityLoading(true);
-      getAccessToken().then(async (token) => {
-        try {
-          const res = await fetch("/api/check-eligibility", {
-            method: "POST",
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-          });
-          if (res.ok) setEligibilityStatus(await res.json());
-        } catch { /* non-fatal */ } finally { setEligibilityLoading(false); }
-      });
-
-      // Reset form data and flush draft
+      // Clear only the persisted draft so a later visit to /create can't restore
+      // this just-launched token's name/symbol and tempt a duplicate launch
+      // (same guard as the deployed-but-unsaved path above). This mutates
+      // localStorage only — it does NOT blank the visible form.
       clearDraft();
-      setAppIconUrl("");
-      setAppName("");
-      setAppIdea("");
-      setTokenSymbol("");
-      setAppNiche("");
-      setAppIconPreview("");
-      setAppIconUrl("");
-      setTemplate("");
-      // Keep audience at its default (see useState init). Resetting to ""
-      // would re-lock Next when the form is cleared, because the UI no
-      // longer collects audience but canProceed still checks it.
-      setAudience("Agents & Humans");
-      setAppUrl("");
-      setCategory("");
-      setDuneQueryIds("");
-      setCustomSlug("");
-      setSlugAvailable(null);
-      // "Build it for me" disabled — reset to the agent flow, not the old
-      // card-selection screen (the redirect below leaves the page anyway).
-      setAppType("Import my app");
-      setBuildMethod("");
-      setActiveSection("app");
 
-      // Coin-only: land on the coin page after the toast.
+      // Land on the coin page. A short beat lets the success toast register;
+      // `launching` stays true through it so the (still-populated) form never
+      // re-renders blank behind the toast.
       setTimeout(() => {
-        window.location.href = `${window.location.origin}/coin/${tokenAddress}`;
-      }, 2000);
+        window.location.href = coinHref;
+      }, 900);
     } catch (error) {
       console.error("Launch failed:", error);
       setLaunchError(
