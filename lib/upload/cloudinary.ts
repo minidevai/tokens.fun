@@ -6,6 +6,28 @@
  * era forced IPFS). Configured from CLOUDINARY_CLOUD_NAME / _API_KEY / _API_SECRET.
  */
 import { v2 as cloudinary, type UploadApiResponse } from "cloudinary";
+import { nanoid } from "nanoid";
+
+/**
+ * Collision-proof Cloudinary public_id from a human prefix + random suffix.
+ *
+ * ROOT-CAUSE FIX: a NON-unique public_id combined with `overwrite: false` makes
+ * Cloudinary RETURN the pre-existing asset (200 OK, its URL) instead of storing
+ * the new upload. So two tokens sharing a prefix — e.g. both symbol "TEST", or an
+ * agent path that hardcoded "token-image" — would silently share ONE image: the
+ * first one uploaded. Every later token inherited that placeholder. The random
+ * suffix guarantees each upload lands as its own asset, so no upload can ever be
+ * shadowed by an earlier one. (`unique_filename` does NOT help: it is ignored once
+ * an explicit `public_id` is set.)
+ */
+export function uniquePublicId(prefix: string): string {
+  const slug =
+    (prefix || "token")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "token";
+  return `${slug}-${nanoid(10)}`;
+}
 
 let configured = false;
 function ensureConfig() {
@@ -36,12 +58,13 @@ export async function uploadImageToCloudinary(
   buffer: Buffer,
   publicId: string,
 ): Promise<string> {
+  // `publicId` is treated as a PREFIX — a random suffix is appended so this upload
+  // can never be shadowed by an earlier asset with the same name (see uniquePublicId).
   const res = await uploadBuffer(buffer, {
     folder: "tokens",
-    public_id: publicId,
+    public_id: uniquePublicId(publicId),
     resource_type: "image",
     overwrite: false,
-    unique_filename: true,
   });
   return res.secure_url;
 }
@@ -54,11 +77,11 @@ export async function uploadJsonToCloudinary(
   const buffer = Buffer.from(JSON.stringify(json), "utf-8");
   const res = await uploadBuffer(buffer, {
     folder: "tokens/metadata",
-    // .json so the served URL reads as JSON for indexers/wallets.
-    public_id: `${publicId}.json`,
+    // Unique prefix (see uniquePublicId) so two tokens' metadata JSON can't collide
+    // and return each other's tokenURI; .json so the URL reads as JSON for indexers.
+    public_id: `${uniquePublicId(publicId)}.json`,
     resource_type: "raw",
     overwrite: false,
-    unique_filename: true,
   });
   return res.secure_url;
 }
