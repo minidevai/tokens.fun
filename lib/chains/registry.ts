@@ -106,7 +106,18 @@ export const CHAINS: Record<number, ChainConfig> = {
     label: "Robinhood Chain",
     logo: "/images/robinhood.png",
     viemChain: robinhoodChain,
-    rpcUrl: process.env.ROBINHOOD_RPC_URL || "https://rpc.mainnet.chain.robinhood.com",
+    // Same resolution model as Base (see 8453 above): NEXT_PUBLIC_* is the only
+    // var the BROWSER sees, so client-side Robinhood deploys use it or the public
+    // fallback — the server-only ALCHEMY_API_KEY drives SERVER reads/deploys
+    // (incl. the gas-wallet sponsored path) without ever leaking the key to the
+    // client. Alchemy is the primary server RPC when the key is present; the
+    // official public RPC is the last-resort fallback.
+    rpcUrl:
+      process.env.NEXT_PUBLIC_ROBINHOOD_RPC_URL ||
+      process.env.ROBINHOOD_RPC_URL ||
+      (process.env.ALCHEMY_API_KEY
+        ? `https://robinhood-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`
+        : "https://rpc.mainnet.chain.robinhood.com"),
     geckoTerminalSlug: "robinhood",
     explorerTxUrl: (h) => `https://robinhoodchain.blockscout.com/tx/${h}`,
     explorerTokenUrl: (a) => `https://robinhoodchain.blockscout.com/token/${a}`,

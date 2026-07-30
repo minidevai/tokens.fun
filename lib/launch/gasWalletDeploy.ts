@@ -37,7 +37,9 @@ export interface GasWalletDeployResult {
 // Public RPC fallbacks per chain, in addition to the registry's primary RPC.
 const RPC_FALLBACKS: Record<number, string[]> = {
   8453: ["https://mainnet.base.org", "https://base.publicnode.com", "https://base.llamarpc.com"],
-  4663: [],
+  // Robinhood primary is Alchemy (registry). Fall back to the official public RPC
+  // so a gas-wallet deploy still lands if Alchemy is briefly unavailable.
+  4663: ["https://rpc.mainnet.chain.robinhood.com"],
 };
 
 export async function deployClankerWithGasWallet(
