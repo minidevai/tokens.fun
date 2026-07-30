@@ -20,6 +20,7 @@ import ActivitiesList from "./ActivitiesList";
 import HoldersList from "./HoldersList";
 import DetailsList from "./DetailsList";
 import TokenomicsList from "./TokenomicsList";
+import CreatorProfileChip, { type CreatorProfile } from "./CreatorProfileChip";
 import type { Details } from "@/types/details";
 import type { Tokenomics } from "@/types/tokenomics";
 
@@ -323,13 +324,13 @@ function InfoBar({
   chainId,
   contractAddress,
   ownerAddress,
-  creatorHandle,
+  creator,
 }: {
   chainId: number;
   contractAddress: string;
   ownerAddress?: string | null;
-  /** Verified creator social handle (Farcaster/Twitter), if any. */
-  creatorHandle?: string | null;
+  /** Verified creator social profile (Farcaster/Twitter), if any. */
+  creator?: CreatorProfile | null;
 }) {
   const [copiedContract, setCopiedContract] = useState(false);
   const [copiedOwner, setCopiedOwner] = useState(false);
@@ -391,18 +392,17 @@ function InfoBar({
         )}
       </button>
 
-      {/* Creator attribution: show "Created by @handle" when a verified social
-          handle exists (uses the unit-tested creatorAttribution format). This is
-          ADDED, not a replacement — the owner/fee-recipient (tokenAdmin) address
-          badge below stays copyable so the on-chain owner is never hidden and is
-          not misattributed to the creator's handle. */}
-      {creatorHandle && (
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-secondary">
-          <span className="text-sm text-muted-foreground">Created by</span>
-          <span className="text-sm font-medium text-foreground">
-            @{creatorHandle.replace(/^@+/, "")}
-          </span>
-        </div>
+      {/* Creator attribution: rich "Created by @handle" hover card for a verified
+          social handle. Rendered ONLY for a real handle — never for a bare
+          address — and the owner/fee-recipient badge below stays separate and
+          copyable, so the creator identity is never confused with the on-chain
+          owner (which can be reassigned after launch). */}
+      {creator && (
+        <CreatorProfileChip
+          handle={creator.handle}
+          platform={creator.platform}
+          avatarUrl={creator.avatarUrl}
+        />
       )}
       {ownerAddress && (
         <button
@@ -410,9 +410,9 @@ function InfoBar({
           className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-border bg-secondary hover:bg-gray-100 transition-colors group"
           title="Click to copy owner (fee recipient) address"
         >
-          <span className="text-sm text-muted-foreground">
-            {creatorHandle ? "Owner" : "Created by"}
-          </span>
+          {/* Always "Owner": this is the tokenAdmin/fee-recipient, which is not
+              guaranteed to be the creator, so never label it "Created by". */}
+          <span className="text-sm text-muted-foreground">Owner</span>
           <span className="text-sm font-medium text-foreground cursor-pointer">
             {shortenAddress(ownerAddress)}
           </span>
@@ -484,6 +484,15 @@ export default function CoinDetailsPage({
   // Determine display name: prefer Farcaster username, then Twitter, then authorHandle
   const hasFarcaster = !!data.creatorFarcasterUsername;
   const hasTwitter = !!data.creatorTwitterHandle;
+
+  // Verified creator identity for the "Created by @handle" hover chip. Prefer
+  // Farcaster, then Twitter (matches the social section above). Null when no
+  // verified handle — the chip is never shown for a bare address.
+  const creator: CreatorProfile | null = hasFarcaster
+    ? { handle: data.creatorFarcasterUsername!, platform: "farcaster", avatarUrl: farcasterAvatar }
+    : hasTwitter
+      ? { handle: data.creatorTwitterHandle!, platform: "twitter", avatarUrl: twitterAvatar }
+      : null;
   const creatorName =
     data.creatorFarcasterUsername ||
     data.creatorTwitterHandle ||
@@ -776,9 +785,7 @@ export default function CoinDetailsPage({
             chainId={tokenDetails.chainId}
             contractAddress={tokenDetails.contractAddress}
             ownerAddress={tokenDetails.tokenAdmin}
-            creatorHandle={
-              data.creatorFarcasterUsername || data.creatorTwitterHandle
-            }
+            creator={creator}
           />
 
           {/* Stats */}
