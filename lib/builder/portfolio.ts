@@ -30,7 +30,7 @@ export const BUILDER_PORTFOLIO: BuilderProduct[] = [
     description:
       "Creates branded launchpads for ecosystems, communities, and teams, powered by Tokens.fun.",
     status: "First customer pending",
-    serviceHref: null, // no Launcher service page yet
+    serviceHref: "https://launcher.tokens.fun",
     tokenHref: null, // no live LAUNCH token yet → no "View LAUNCH"
     tokenSymbol: "LAUNCH",
   },
@@ -40,7 +40,7 @@ export const BUILDER_PORTFOLIO: BuilderProduct[] = [
     description:
       "Agent-facing x402 API: an on-chain wallet profiler for AI agents (risk and activity).",
     status: "Shipped",
-    serviceHref: null,
+    serviceHref: "https://2d396909-43f2-4bac-b8c6-26c8ffd71b57.minidev.fun/",
   },
   {
     id: "agent-task-router",
@@ -48,7 +48,7 @@ export const BUILDER_PORTFOLIO: BuilderProduct[] = [
     description:
       "Agent-facing x402: deterministic task routing and scoring for other agents.",
     status: "Shipped",
-    serviceHref: null,
+    serviceHref: "https://e301d79b-156e-4c97-82ad-74a47b029fcd.minidev.fun/",
   },
   {
     id: "flightmesh",
@@ -56,6 +56,6 @@ export const BUILDER_PORTFOLIO: BuilderProduct[] = [
     description:
       "MCP server for AI agents to plan and optimize group flights across cities.",
     status: "Shipped",
-    serviceHref: null,
+    serviceHref: "https://74e04515-f687-4e6d-aff5-8c0529e8d1b0.minidev.fun/",
   },
 ];

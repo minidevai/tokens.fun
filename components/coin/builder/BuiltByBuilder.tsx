@@ -44,6 +44,8 @@ export default function BuiltByBuilder() {
               {p.serviceHref ? (
                 <a
                   href={p.serviceHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="font-semibold text-primary hover:underline"
                 >
                   Open service

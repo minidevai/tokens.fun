@@ -4,7 +4,6 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import type { AgentActivityData } from "@/components/coin/AgentActivityPanel";
 import type { AgentDashboardData } from "@/components/coin/DashboardPanel";
-import BuilderHeader from "./BuilderHeader";
 import BuilderOverview from "./BuilderOverview";
 import type { BuilderTokenInfo } from "./BuilderActions";
 
@@ -53,22 +52,6 @@ export default function BuilderView(props: BuilderViewProps) {
     chainId: props.chainId,
   };
 
-  // Last active = newest timestamp across the merged activity, when available.
-  // Public-log posts are excluded when the moderation kill switch is off, so a
-  // suppressed post can't leak its timing through the header's "Active …" line.
-  const publicLogOn = process.env.NEXT_PUBLIC_AGENT_PUBLIC_LOG !== "off";
-  const times = [
-    ...(props.agentActivity?.activity ?? []).map((e) => e.at),
-    ...(publicLogOn
-      ? (props.agentActivity?.publicLog ?? []).map((p) => p.at)
-      : []),
-  ]
-    .map((t) => new Date(t).getTime())
-    .filter((n) => Number.isFinite(n));
-  const lastActiveIso = times.length
-    ? new Date(Math.max(...times)).toISOString()
-    : null;
-
   const tabs = [
     { id: "overview" as const, label: "Overview" },
     { id: "market" as const, label: "Market" },
@@ -76,18 +59,6 @@ export default function BuilderView(props: BuilderViewProps) {
 
   return (
     <div>
-      <BuilderHeader
-        name={props.name}
-        imageUrl={props.imageUrl}
-        description={props.description}
-        chainId={props.chainId}
-        contractAddress={props.contractAddress}
-        creatorHandle={props.creatorHandle}
-        creatorAddress={props.creatorAddress}
-        tokenInfo={tokenInfo}
-        lastActiveIso={lastActiveIso}
-      />
-
       <div
         role="tablist"
         aria-label="Builder views"
