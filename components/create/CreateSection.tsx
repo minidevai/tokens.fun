@@ -443,6 +443,9 @@ export default function CreateSection({
         setAppIconUrl(draft.appIconUrl);
         setAppIconPreview(draft.appIconUrl);
         setUseGeneratedImage(false);
+        // Restore the metadata URI too, else a restored draft launches with an
+        // image but no tokenURI (breaks the sponsored path).
+        if (draft.appTokenURI) setAppTokenURI(draft.appTokenURI);
       }
     } catch {
       /* ignore corrupt data */
@@ -692,11 +695,16 @@ export default function CreateSection({
       if (res.ok) {
         const data = await res.json();
         setAppIconUrl(data.url);
-        // Persist Cloudinary URL in draft
+        // Capture the metadata URI too — without it, a launch with an uploaded
+        // image has no tokenURI, which breaks the gasless/sponsored path
+        // (canSponsor requires a valid tokenURI).
+        if (data.tokenURI) setAppTokenURI(data.tokenURI);
+        // Persist Cloudinary URL + tokenURI in draft
         try {
           const saved = localStorage.getItem(DRAFT_KEY);
           const draft = saved ? JSON.parse(saved) : {};
           draft.appIconUrl = data.url;
+          if (data.tokenURI) draft.appTokenURI = data.tokenURI;
           localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
         } catch {
           /* ignore */
@@ -1053,6 +1061,54 @@ export default function CreateSection({
           }
         } catch (uploadErr) {
           console.error("Image upload failed:", uploadErr);
+        }
+      }
+
+      // Ensure a tokenURI exists before choosing the deploy path. The branches
+      // above can leave it empty when the image was uploaded via the form
+      // (appIconUrl set but tokenURI not captured), restored from a draft, or
+      // skipped (the image is optional). A valid tokenURI is required for the
+      // token metadata AND for the gasless/sponsored path (canSponsor). Build it
+      // from the existing image if present, else an auto-generated placeholder.
+      if (!tokenURI) {
+        try {
+          const uriToken = await getAccessToken();
+          if (imageUrl) {
+            const r = await fetch("/api/generate-token-uri", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                ...(uriToken ? { Authorization: `Bearer ${uriToken}` } : {}),
+              },
+              body: JSON.stringify({
+                name: appName,
+                symbol: tokenSymbol,
+                description: appIdea || undefined,
+                imageUrl,
+              }),
+            });
+            if (r.ok) tokenURI = (await r.json()).tokenUri || tokenURI;
+          } else {
+            const genUrl = `${window.location.origin}/api/token-image?${new URLSearchParams({ ticker: tokenSymbol || "TOKEN" }).toString()}`;
+            const blob = await fetch(genUrl).then((b) => b.blob());
+            const fd = new FormData();
+            fd.append("file", new File([blob], "token-image.png", { type: "image/png" }));
+            fd.append("name", appName);
+            fd.append("symbol", tokenSymbol);
+            const up = await fetch("/api/upload-image", {
+              method: "POST",
+              headers: uriToken ? { Authorization: `Bearer ${uriToken}` } : {},
+              body: fd,
+            });
+            if (up.ok) {
+              const d = await up.json();
+              imageUrl = d.url || imageUrl;
+              tokenURI = d.tokenURI || tokenURI;
+            }
+          }
+          if (tokenURI) setAppTokenURI(tokenURI);
+        } catch (e) {
+          console.error("[CreateSection] tokenURI fallback generation failed:", e);
         }
       }
 
