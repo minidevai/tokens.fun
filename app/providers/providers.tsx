@@ -8,7 +8,11 @@ import { TwitterLinker } from "./TwitterLinker";
 import { SocialsButton } from "@/components/navbar/SocialsButton";
 import { useSessionTracking } from "@/hooks/useSessionTracking";
 import { ChainProvider } from "./ChainProvider";
-import { CHAINS } from "@/lib/chains/registry";
+import {
+  CHAINS,
+  SUPPORTED_VIEM_CHAINS,
+  DEFAULT_CHAIN_ID,
+} from "@/lib/chains/registry";
 
 function SessionTracker() {
   useSessionTracking();
@@ -56,10 +60,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
             theme: "light",
           },
           loginMethods: ["wallet"],
-          // Registry-driven: Base stays the default; Robinhood is added so the
-          // wallet can switch to 4663 for Robinhood launches/trades.
-          defaultChain: CHAINS[8453].viemChain,
-          supportedChains: [CHAINS[8453].viemChain, CHAINS[4663].viemChain],
+          // Registry-driven: Base stays the default; every supported chain
+          // (Robinhood, Arbitrum, …) is added so the wallet can switch to it for
+          // launches/trades. Adding a chain to the registry is enough — no edit here.
+          defaultChain: CHAINS[DEFAULT_CHAIN_ID].viemChain,
+          supportedChains: SUPPORTED_VIEM_CHAINS,
         }}
       >
         <ChainProvider>

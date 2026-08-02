@@ -125,10 +125,12 @@ export function buildClankerConfig(input: ClankerLaunchInput): ClankerTokenV4 {
   }
 
   const chainId = input.chainId ?? BASE_CHAIN_ID;
-  // Per-chain fee model. Base runs the dynamic hook (Dynamic3 == MINI's config, 1–3%)
-  // with a descending sniper fee. Robinhood's factory only has the STATIC hook enabled
-  // (the dynamic hook reverts HookNotEnabled), so we use a flat static fee there; the
-  // anti-sniper descending fee is applied by the MEV module instead of sniperFees.
+  // Per-chain fee model, driven by getChain().feeType (never hardcoded here).
+  // Base AND Arbitrum run the dynamic hook (Dynamic3 == MINI's config, 1–3%) with a
+  // descending sniper fee — both factories have the dynamic hook enabled (verified
+  // on-chain). Robinhood's factory has ONLY the static hook enabled: its dynamic hook
+  // (0x65efDF8C…) is deployed but reverts HookNotEnabled on deploy, so Robinhood uses
+  // a flat static fee and the anti-sniper descending fee runs in the MEV module.
   const feeType = getChain(chainId).feeType;
   const isStatic = feeType === "static";
 

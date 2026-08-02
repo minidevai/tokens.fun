@@ -10,6 +10,7 @@ import {
   getChain,
   isSupportedChain,
   DEFAULT_CHAIN_ID,
+  CHAIN_BY_KEY,
   type ChainConfig,
 } from "./registry";
 
@@ -24,7 +25,9 @@ export function resolveChain(input: unknown): ChainConfig {
   return getChain(isSupportedChain(n) ? n : DEFAULT_CHAIN_ID);
 }
 
-/** Map the toggle's chain key ("base" | "robinhood") to a chainId; defaults to Base. */
+/** Map the toggle's chain key ("base" | "robinhood" | "arbitrum") to a chainId.
+ *  Generic over the registry so a new chain needs no edit here; unknown → Base. */
 export function chainKeyToId(key: string | null | undefined): number {
-  return key === "robinhood" ? 4663 : DEFAULT_CHAIN_ID;
+  const c = key ? CHAIN_BY_KEY[key as keyof typeof CHAIN_BY_KEY] : undefined;
+  return c?.chainId ?? DEFAULT_CHAIN_ID;
 }

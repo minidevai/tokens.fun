@@ -9,7 +9,7 @@
  * Addresses verified 2026-07-23 (see docs/superpowers/plans/2026-07-23-robinhood-chain-toggle.md).
  */
 import { defineChain, type Chain } from "viem";
-import { base } from "viem/chains";
+import { base, arbitrum } from "viem/chains";
 
 /** Robinhood Chain (4663) — Arbitrum-based Ethereum L2, mainnet launched 2026-07-01. */
 export const robinhoodChain: Chain = defineChain({
@@ -28,7 +28,7 @@ export const robinhoodChain: Chain = defineChain({
 
 export interface ChainConfig {
   chainId: number;
-  key: "base" | "robinhood";
+  key: "base" | "robinhood" | "arbitrum";
   label: string;
   logo: string; // public asset path — rendered by <ChainBadge/>
   viemChain: Chain;
@@ -138,18 +138,65 @@ export const CHAINS: Record<number, ChainConfig> = {
     // Moralis doesn't index Robinhood yet; use the chain's Blockscout explorer.
     blockscoutApiBase: "https://robinhoodchain.blockscout.com/api/v2",
   },
+  42161: {
+    chainId: 42161,
+    key: "arbitrum",
+    label: "Arbitrum",
+    logo: "/images/arbitrum.png",
+    viemChain: arbitrum,
+    // Same resolution model as Base/Robinhood: NEXT_PUBLIC_* is the only var the
+    // BROWSER sees (client-side deploys use it or the public fallback); the
+    // server-only ALCHEMY_API_KEY drives server reads/deploys (incl. the
+    // gas-wallet sponsored path) without leaking the key to the client.
+    rpcUrl:
+      process.env.NEXT_PUBLIC_ARBITRUM_RPC_URL ||
+      process.env.ARBITRUM_RPC_URL ||
+      (process.env.ALCHEMY_API_KEY
+        ? `https://arb-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`
+        : "https://arb1.arbitrum.io/rpc"),
+    geckoTerminalSlug: "arbitrum",
+    explorerTxUrl: (h) => `https://arbiscan.io/tx/${h}`,
+    explorerTokenUrl: (a) => `https://arbiscan.io/token/${a}`,
+    explorerAddressUrl: (a) => `https://arbiscan.io/address/${a}`,
+    weth: "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+    clankerLocker: "0xF3622742b1E446D92e45E22923Ef11C2fcD55D68",
+    clankerVault: "0xa1da0600Eb4A9F3D4a892feAa2c2caf80A4A2f14",
+    feeLocker: "0x92C0DCbAba17b0F5f3a7537dA82c0F80520e4dF6",
+    // Arbitrum's factory has the DYNAMIC hook enabled (verified on-chain
+    // 2026-08-03: a Dynamic3 deploy simulates OK), so — unlike Robinhood —
+    // dynamic is the default here, at parity with Base.
+    poolHook: "0xFd213BE7883db36e1049dC42f5BD6A0ec66B68cC", // dynamic-fee hook
+    feeType: "dynamic",
+    uniPoolManager: "0x360e68faccca8ca495c1b759fd9eee466db9fb32",
+    uniUniversalRouter: "0xa51afafe0263b40edaef0df8781ea9aa03e381a3",
+    uniQuoter: "0x3972c00f7ed4885e145823eb7c655375d275a1c5",
+    uniStateView: "0x76fd297e2d437cd7f76d50f01afe6160f86e9990",
+    permit2: PERMIT2,
+    moralisChain: "arbitrum",
+  },
 };
 
-export const SUPPORTED_CHAIN_IDS = [8453, 4663] as const;
+export const SUPPORTED_CHAIN_IDS = [8453, 4663, 42161] as const;
 export const DEFAULT_CHAIN_ID = 8453;
 export const CHAIN_BY_KEY = {
   base: CHAINS[8453],
   robinhood: CHAINS[4663],
+  arbitrum: CHAINS[42161],
 } as const;
 
-export function isSupportedChain(id: number): id is 8453 | 4663 {
-  return id === 8453 || id === 4663;
+export function isSupportedChain(id: number): id is 8453 | 4663 | 42161 {
+  return id === 8453 || id === 4663 || id === 42161;
 }
+
+/**
+ * The viem Chain objects for every supported chain, in registry order (Base
+ * first). The wallet provider (Privy/wagmi) spreads this into `supportedChains`
+ * so adding a chain to the registry makes it wallet-switchable with no edit to
+ * the provider. Typed as a non-empty tuple to satisfy Privy's config.
+ */
+export const SUPPORTED_VIEM_CHAINS = SUPPORTED_CHAIN_IDS.map(
+  (id) => CHAINS[id].viemChain,
+) as [Chain, ...Chain[]];
 
 /** Resolve a ChainConfig, throwing on an unsupported chainId. */
 export function getChain(chainId: number): ChainConfig {

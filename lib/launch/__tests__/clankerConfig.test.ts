@@ -35,6 +35,30 @@ describe("buildClankerConfig chainId", () => {
     expect(cfg.pool?.pairedToken).toBe("WETH");
   });
 
+  it("targets Arbitrum (42161) when chainId is passed", () => {
+    expect(buildClankerConfig(baseInput({ chainId: 42161 })).chainId).toBe(42161);
+  });
+
+  it("uses DYNAMIC fees on Arbitrum (parity with Base)", () => {
+    // Arbitrum's factory has the dynamic hook enabled (verified on-chain), so it
+    // must select the dynamic fee preset + sniper fees — not the static preset.
+    const cfg = buildClankerConfig(baseInput({ chainId: 42161 }));
+    expect((cfg.fees as { type: string }).type).toBe("dynamic");
+    expect(cfg.sniperFees).toBeDefined();
+  });
+
+  it("uses DYNAMIC fees on Base", () => {
+    expect(
+      (buildClankerConfig(baseInput({ chainId: 8453 })).fees as { type: string }).type,
+    ).toBe("dynamic");
+  });
+
+  it("uses STATIC fees on Robinhood (dynamic hook not enabled there)", () => {
+    expect(
+      (buildClankerConfig(baseInput({ chainId: 4663 })).fees as { type: string }).type,
+    ).toBe("static");
+  });
+
   it("throws when reward recipients do not sum to 10000 bps", () => {
     expect(() =>
       buildClankerConfig(

@@ -40,6 +40,8 @@ const RPC_FALLBACKS: Record<number, string[]> = {
   // Robinhood primary is Alchemy (registry). Fall back to the official public RPC
   // so a gas-wallet deploy still lands if Alchemy is briefly unavailable.
   4663: ["https://rpc.mainnet.chain.robinhood.com"],
+  // Arbitrum primary is Alchemy (registry). Public Arbitrum RPCs as fallback.
+  42161: ["https://arb1.arbitrum.io/rpc", "https://arbitrum.publicnode.com"],
 };
 
 export async function deployClankerWithGasWallet(
