@@ -2,8 +2,10 @@
  * Builder's current mission (Builder → Launcher). These milestone statuses are
  * OWNER-DECLARED first-party roadmap facts, not data-derived — there is no
  * milestone data source in the schema (see docs/builder-narrative-ia.md,
- * "missing backend fields"). "Launcher created" is complete because Launcher is
- * a real first-party product; the rest are honestly in-progress/pending.
+ * "missing backend fields"). Complete: Launcher is a real first-party product;
+ * it has paying customers and has deployed launchpads (Clarity, Revolt — bought
+ * via the live $10 x402 flow). In progress: the first downstream token launched
+ * THROUGH one of those launchpads.
  *
  * `launchToken` gates the "View LAUNCH" action. It is null until a real LAUNCH
  * token exists (no LAUNCH row / no agent->child link today), so no dead link is
@@ -33,13 +35,13 @@ export const BUILDER_MISSION: BuilderMission = {
     {
       id: "first-customer",
       label: "Acquire first paying customer",
-      status: "in_progress",
+      status: "complete",
     },
-    { id: "first-launchpad", label: "Deploy first launchpad", status: "pending" },
+    { id: "first-launchpad", label: "Deploy first launchpad", status: "complete" },
     {
       id: "first-token",
       label: "Launch first downstream token",
-      status: "pending",
+      status: "in_progress",
     },
     {
       id: "first-trade",

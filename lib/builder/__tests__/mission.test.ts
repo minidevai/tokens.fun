@@ -20,11 +20,15 @@ describe("BUILDER_MISSION", () => {
     expect(BUILDER_MISSION.milestones[0].status).toBe("complete");
   });
 
-  it("does not mark any milestone beyond the owner-declared first as complete", () => {
+  it("marks launcher-created, first-customer and first-launchpad complete", () => {
     const completed = BUILDER_MISSION.milestones.filter(
       (m) => m.status === "complete",
     );
-    expect(completed.map((m) => m.id)).toEqual(["launcher-created"]);
+    expect(completed.map((m) => m.id)).toEqual([
+      "launcher-created",
+      "first-customer",
+      "first-launchpad",
+    ]);
   });
 
   it("has no launch token configured, so the LAUNCH action is hidden (no dead link)", () => {
@@ -36,13 +40,13 @@ describe("BUILDER_MISSION", () => {
 describe("nextMilestone / latestCompletedMilestone", () => {
   it("next = first non-complete milestone", () => {
     expect(nextMilestone(BUILDER_MISSION)?.label).toBe(
-      "Acquire first paying customer",
+      "Launch first downstream token",
     );
   });
 
   it("latest = last complete milestone", () => {
     expect(latestCompletedMilestone(BUILDER_MISSION)?.label).toBe(
-      "Launcher created",
+      "Deploy first launchpad",
     );
   });
 
@@ -50,10 +54,10 @@ describe("nextMilestone / latestCompletedMilestone", () => {
     // nextMilestone returns the in-progress one (current stage); upcoming must
     // be the one after it, so "Current stage" and "Next" never show the same label.
     expect(nextMilestone(BUILDER_MISSION)?.label).toBe(
-      "Acquire first paying customer",
+      "Launch first downstream token",
     );
     expect(upcomingMilestone(BUILDER_MISSION)?.label).toBe(
-      "Deploy first launchpad",
+      "Generate first downstream trade",
     );
     expect(upcomingMilestone(BUILDER_MISSION)?.label).not.toBe(
       nextMilestone(BUILDER_MISSION)?.label,
