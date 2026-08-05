@@ -3277,7 +3277,11 @@ export default function CreateSection({
                           </div>
 
                           {/* Anti-sniper descending fee — fixed 80% → 5%, only the
-                              decay window (seconds) is editable (clamped [1,120]). */}
+                              decay window (seconds) is editable (clamped [1,120]).
+                              Hidden on chains without anti-sniper support (Arbitrum
+                              has no mevModuleV2, so the fee is silently dropped —
+                              don't imply protection that isn't applied). */}
+                          {activeChain.supportsAntiSniper && (
                           <div className="pt-3 space-y-1.5">
                             <FieldLabel label="Sniper tax" />
                             <p className="text-xs text-muted-foreground -mt-1">
@@ -3314,6 +3318,7 @@ export default function CreateSection({
                               </div>
                             </div>
                           </div>
+                          )}
                         </div>
                       )}
                     </div>

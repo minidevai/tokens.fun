@@ -47,6 +47,13 @@ export interface ChainConfig {
   // Deploy-time fee model. "dynamic" → FEE_CONFIGS.Dynamic3 + sniper fees (Base);
   // "static" → FEE_CONFIGS.StaticBasic, sniper handled by the MEV module (Robinhood).
   feeType: "dynamic" | "static";
+  // Whether the anti-sniper descending fee (80%→5%) is actually applied on this
+  // chain. Base (dynamic hook V2) and Robinhood (static MEV module) encode it into
+  // mevModuleData; Arbitrum has NO mevModuleV2, so the SDK emits empty mevModuleData
+  // and the fee is silently dropped (verified on-chain 2026-08-05). The create form
+  // hides the sniper controls when this is false so we don't imply protection that
+  // isn't applied.
+  supportsAntiSniper: boolean;
   uniPoolManager: `0x${string}`;
   uniUniversalRouter: `0x${string}`;
   uniQuoter: `0x${string}`;
@@ -93,6 +100,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     feeLocker: "0xF3622742b1E446D92e45E22923Ef11C2fcD55D68",
     poolHook: "0xd60D6b218116cfd801e28f78d011a203d2b068cc", // dynamic-fee hook v2
     feeType: "dynamic",
+    supportsAntiSniper: true, // mevModuleV2 present
     uniPoolManager: "0x498581fF718922c3f8e6a244956aF099B2652b2b",
     uniUniversalRouter: "0x6ff5693b99212da76ad316178a184ab56d299b43",
     uniQuoter: "0x0d5e0f971ed27fbff6c2837bf31316121532048d",
@@ -130,6 +138,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     // (0x65efDF8C…) is deployed but reverts HookNotEnabled on deploy (verified on-chain).
     poolHook: "0x48B8F6AD3A1b4aA477314c9a23035b8F84dDe8cc", // static-fee hook v2
     feeType: "static",
+    supportsAntiSniper: true, // static MEV module carries the sniper fee
     uniPoolManager: "0x8366a39cc670b4001a1121b8f6a443a643e40951",
     uniUniversalRouter: "0x8876789976decbfcbbbe364623c63652db8c0904",
     uniQuoter: "0x8dc178efb8111bb0973dd9d722ebeff267c98f94",
@@ -167,6 +176,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     // dynamic is the default here, at parity with Base.
     poolHook: "0xFd213BE7883db36e1049dC42f5BD6A0ec66B68cC", // dynamic-fee hook
     feeType: "dynamic",
+    supportsAntiSniper: false, // NO mevModuleV2 on Arbitrum → sniper fee is dropped
     uniPoolManager: "0x360e68faccca8ca495c1b759fd9eee466db9fb32",
     uniUniversalRouter: "0xa51afafe0263b40edaef0df8781ea9aa03e381a3",
     uniQuoter: "0x3972c00f7ed4885e145823eb7c655375d275a1c5",

@@ -82,6 +82,16 @@ describe("chain registry", () => {
     expect(SUPPORTED_VIEM_CHAINS[0].id).toBe(8453);
   });
 
+  it("declares anti-sniper support per chain", () => {
+    // Base (dynamic hook V2) and Robinhood (static MEV module) both encode the
+    // descending sniper fee into mevModuleData. Arbitrum has NO mevModuleV2, so
+    // the SDK emits empty mevModuleData — the anti-sniper fee is never applied
+    // (verified on-chain + at the SDK level 2026-08-05).
+    expect(getChain(8453).supportsAntiSniper).toBe(true);
+    expect(getChain(4663).supportsAntiSniper).toBe(true);
+    expect(getChain(42161).supportsAntiSniper).toBe(false);
+  });
+
   it("throws on unsupported chain", () => expect(() => getChain(1)).toThrow());
 
   it("isSupportedChain guards", () => {
