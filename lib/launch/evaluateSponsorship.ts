@@ -10,6 +10,7 @@ import { deployedTokens } from "@/db/schema";
 import { and, count, eq, gte } from "drizzle-orm";
 import { checkCreatorEligibility } from "@/lib/validation/creatorEligibility";
 import { sponsorDecision, type SponsorDecision } from "@/lib/launch/sponsorEligibility";
+import { isGasWalletLow } from "@/lib/launch/gasWalletBalance";
 
 /** Parse a positive-integer cap from env, falling back to `def` on missing/garbage.
  *  A NaN cap would silently disable the limit (NaN comparisons are always false). */
@@ -24,10 +25,23 @@ export interface SponsorSession {
   linkedTwitter?: { subject: string; username: string } | null;
 }
 
-export async function evaluateSponsorship(session: SponsorSession | null): Promise<SponsorDecision> {
+export async function evaluateSponsorship(
+  session: SponsorSession | null,
+  // The chain the launch targets. The gas wallet is funded per-chain, so whether
+  // we can sponsor depends on WHICH chain — an empty gas wallet on one chain must
+  // not sponsor there even if it's funded elsewhere.
+  chainId: number,
+): Promise<SponsorDecision> {
   const enabled = process.env.SPONSORED_LAUNCH_ENABLED === "true";
   const twitter = session?.linkedTwitter ?? null;
   const hasTwitter = !!twitter;
+
+  // Can the gas wallet actually pay for the deploy on this chain? If not (empty,
+  // or the balance can't be read), we route the user to a self-signed launch
+  // instead of a sponsored deploy that would revert out-of-gas and 500. Skip the
+  // RPC read entirely when the feature is off — no point checking a balance we
+  // won't use. Fails safe (low) on any read error.
+  const gasWalletLow = enabled ? await isGasWalletLow(chainId) : true;
 
   // The Twitter bar is the sybil gate for gas spend, so it must fail CLOSED: if we
   // cannot actually evaluate it (no TWITTER_BEARER_TOKEN), deny sponsorship rather
@@ -85,5 +99,6 @@ export async function evaluateSponsorship(session: SponsorSession | null): Promi
     sponsoredCount,
     cap: SPONSOR_CAP_PER_TWITTER,
     globalCapReached,
+    gasWalletLow,
   });
 }

@@ -11,11 +11,18 @@ const base = {
   sponsoredCount: 0,
   cap: 2,
   globalCapReached: false,
+  gasWalletLow: false,
 };
 
 describe("sponsorDecision", () => {
   it("is eligible when enabled, twitter passes, under cap, global not reached", () => {
     expect(sponsorDecision(base)).toEqual({ eligible: true, remaining: 2 });
+  });
+
+  it("is NOT eligible when the gas wallet is low (routes to a user-signed launch)", () => {
+    const out = sponsorDecision({ ...base, gasWalletLow: true });
+    expect(out.eligible).toBe(false);
+    expect(out.reason).toBe("gas-wallet-low");
   });
 
   it("kill switch wins over everything", () => {

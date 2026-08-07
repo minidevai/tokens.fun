@@ -20,10 +20,15 @@ export interface SponsorInputs {
   cap: number;
   /** The platform-wide daily sponsorship cap is reached. */
   globalCapReached: boolean;
+  /** The gas wallet can't afford a deploy on the target chain (or its balance
+   *  couldn't be read). Treated as "can't sponsor right now" so the client falls
+   *  back to a user-signed launch instead of the sponsored deploy 500-ing. */
+  gasWalletLow: boolean;
 }
 
 export type SponsorReason =
   | "disabled"
+  | "gas-wallet-low"
   | "no-twitter"
   | "twitter-bar"
   | "per-twitter-cap"
@@ -40,6 +45,10 @@ export function sponsorDecision(input: SponsorInputs): SponsorDecision {
   const remaining = Math.max(0, input.cap - input.sponsoredCount);
 
   if (!input.enabled) return { eligible: false, reason: "disabled", remaining };
+  // Infra gate: if the platform can't pay for the deploy, don't route the user
+  // into the sponsored flow at all — the client's fallback signs with their own
+  // wallet. Checked before identity/caps because it's about US, not the user.
+  if (input.gasWalletLow) return { eligible: false, reason: "gas-wallet-low", remaining };
   if (!input.hasTwitter) return { eligible: false, reason: "no-twitter", remaining };
   if (!input.twitterPasses) return { eligible: false, reason: "twitter-bar", remaining };
   // Per-Twitter cap is checked before the global cap: a user who has personally

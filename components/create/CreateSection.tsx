@@ -1150,7 +1150,8 @@ export default function CreateSection({
         /^(ipfs|https):\/\//.test(tokenURI) &&
         !(showInitialBuy && parseFloat(devBuyAmount) > 0) &&
         !(enableVault && vaultPercentage > 0);
-      const useSponsored = canSponsor && (await checkSponsorEligibility()).eligible;
+      const useSponsored =
+        canSponsor && (await checkSponsorEligibility(activeChainId)).eligible;
 
       let deployResult: Awaited<ReturnType<typeof deployToken>>;
       if (useSponsored) {

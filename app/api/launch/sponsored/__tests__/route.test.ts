@@ -20,6 +20,14 @@ vi.mock("@/lib/server/verifyClankerRecipients", () => ({
   readStartingMarketCapEth: vi.fn().mockResolvedValue(null),
 }));
 
+// Per-chain gas-wallet gate — default: funded (not low). The gas-wallet-low test
+// overrides it. Without this mock the real check reads an RPC and, with no gas key
+// in the test env, reports "low" — masking every other gate reason.
+const mockIsGasWalletLow = vi.fn(async () => false);
+vi.mock("@/lib/launch/gasWalletBalance", () => ({
+  isGasWalletLow: (...a: any[]) => mockIsGasWalletLow(...a),
+}));
+
 // Sequenced DB select results; each select() consumes the next.
 let selectResults: any[] = [];
 const mockDbInsert = vi.fn();
@@ -88,6 +96,16 @@ describe("POST /api/launch/sponsored", () => {
     const res = await POST(makeReq());
     expect(res.status).toBe(403);
     expect((await res.json()).reason).toBe("no-twitter");
+  });
+
+  it("503 gas-wallet-low when the gas wallet can't fund a deploy on the target chain (no mint attempted)", async () => {
+    mockIsGasWalletLow.mockResolvedValueOnce(true);
+    selectResults = [[{ total: 0 }], [{ total: 0 }]];
+    const { POST } = await import("../route");
+    const res = await POST(makeReq());
+    expect(res.status).toBe(503);
+    expect((await res.json()).reason).toBe("gas-wallet-low");
+    expect(mockDeploy).not.toHaveBeenCalled();
   });
 
   it("403 (fail-closed) when TWITTER_BEARER_TOKEN is unset — the bar can't be evaluated", async () => {

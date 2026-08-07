@@ -18,10 +18,19 @@ vi.mock("@/lib/validation/creatorEligibility", () => ({
   checkCreatorEligibility: vi.fn(async () => ({ eligible: true })),
 }));
 
+// The per-chain gas-wallet gate does a real RPC read; mock it so these DB/decision
+// tests stay hermetic. Default: wallet funded (not low). Individual tests override.
+vi.mock("@/lib/launch/gasWalletBalance", () => ({
+  isGasWalletLow: vi.fn(async () => false),
+}));
+
 import { and, eq } from "drizzle-orm";
 import { deployedTokens } from "@/db/schema";
 import { evaluateSponsorship } from "@/lib/launch/evaluateSponsorship";
 import { checkCreatorEligibility } from "@/lib/validation/creatorEligibility";
+import { isGasWalletLow } from "@/lib/launch/gasWalletBalance";
+
+const BASE_CHAIN = 8453;
 
 const TWITTER = { subject: "sub_123", username: "alice" };
 
@@ -41,7 +50,7 @@ beforeEach(() => {
 describe("evaluateSponsorship — per-twitter count only counts SPONSORED launches", () => {
   it("filters the per-twitter count by source='website-sponsored' (regression guard)", async () => {
     queueCounts(0, 0);
-    await evaluateSponsorship({ linkedTwitter: TWITTER });
+    await evaluateSponsorship({ linkedTwitter: TWITTER }, BASE_CHAIN);
 
     // The per-twitter count must be an AND of (creatorTwitterUserId == subject)
     // AND (source == 'website-sponsored'). The global cap query is also an AND,
@@ -56,20 +65,20 @@ describe("evaluateSponsorship — per-twitter count only counts SPONSORED launch
 describe("evaluateSponsorship — decision wiring", () => {
   it("is eligible when under cap, twitter passes, global not reached", async () => {
     queueCounts(1, 0);
-    const d = await evaluateSponsorship({ linkedTwitter: TWITTER });
+    const d = await evaluateSponsorship({ linkedTwitter: TWITTER }, BASE_CHAIN);
     expect(d).toEqual({ eligible: true, remaining: 1 });
   });
 
   it("denies at the per-twitter cap (2 sponsored launches used)", async () => {
     queueCounts(2, 0);
-    const d = await evaluateSponsorship({ linkedTwitter: TWITTER });
+    const d = await evaluateSponsorship({ linkedTwitter: TWITTER }, BASE_CHAIN);
     expect(d).toMatchObject({ eligible: false, reason: "per-twitter-cap", remaining: 0 });
   });
 
   it("fails CLOSED on the twitter bar when TWITTER_BEARER_TOKEN is absent", async () => {
     delete process.env.TWITTER_BEARER_TOKEN;
     queueCounts(0, 0);
-    const d = await evaluateSponsorship({ linkedTwitter: TWITTER });
+    const d = await evaluateSponsorship({ linkedTwitter: TWITTER }, BASE_CHAIN);
     expect(d).toMatchObject({ eligible: false, reason: "twitter-bar" });
     expect(checkCreatorEligibility).not.toHaveBeenCalled();
   });
@@ -77,13 +86,23 @@ describe("evaluateSponsorship — decision wiring", () => {
   it("trips the global daily circuit breaker when reached", async () => {
     // Under the personal cap (1 < 2) but the platform-wide daily cap is hit.
     queueCounts(1, 100);
-    const d = await evaluateSponsorship({ linkedTwitter: TWITTER });
+    const d = await evaluateSponsorship({ linkedTwitter: TWITTER }, BASE_CHAIN);
     expect(d).toMatchObject({ eligible: false, reason: "global-cap" });
   });
 
   it("denies with no linked twitter and never queries the per-twitter count", async () => {
     queueCounts(0, 0);
-    const d = await evaluateSponsorship({ linkedTwitter: null });
+    const d = await evaluateSponsorship({ linkedTwitter: null }, BASE_CHAIN);
     expect(d).toMatchObject({ eligible: false, reason: "no-twitter" });
+  });
+
+  it("routes to a user-signed launch (not eligible) when the gas wallet is low on the target chain", async () => {
+    // Under cap, twitter passes — but the gas wallet can't fund a deploy on this
+    // chain, so we must NOT commit to the sponsored path (would 500). The client
+    // falls back to a user-signed launch on this reason.
+    queueCounts(0, 0);
+    vi.mocked(isGasWalletLow).mockResolvedValueOnce(true);
+    const d = await evaluateSponsorship({ linkedTwitter: TWITTER }, 42161);
+    expect(d).toMatchObject({ eligible: false, reason: "gas-wallet-low" });
   });
 });

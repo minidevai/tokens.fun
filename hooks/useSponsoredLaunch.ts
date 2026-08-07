@@ -37,20 +37,26 @@ export interface SponsoredLaunchResult {
 export function useSponsoredLaunch() {
   const { getAccessToken } = usePrivy();
 
-  const checkEligibility = useCallback(async (): Promise<SponsorEligibility> => {
-    try {
-      const token = await getAccessToken();
-      if (!token) return { eligible: false, reason: "unauthenticated" };
-      const res = await fetch("/api/launch/sponsor-eligibility", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) return { eligible: false };
-      return (await res.json()) as SponsorEligibility;
-    } catch {
-      return { eligible: false };
-    }
-  }, [getAccessToken]);
+  const checkEligibility = useCallback(
+    async (chainId: number): Promise<SponsorEligibility> => {
+      try {
+        const token = await getAccessToken();
+        if (!token) return { eligible: false, reason: "unauthenticated" };
+        // Send the target chain: sponsorship depends on the gas wallet being
+        // funded on THAT chain, so the server must evaluate it per-chain.
+        const res = await fetch("/api/launch/sponsor-eligibility", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ chainId }),
+        });
+        if (!res.ok) return { eligible: false };
+        return (await res.json()) as SponsorEligibility;
+      } catch {
+        return { eligible: false };
+      }
+    },
+    [getAccessToken],
+  );
 
   const launchSponsored = useCallback(
     async (input: SponsoredLaunchInput): Promise<SponsoredLaunchResult> => {

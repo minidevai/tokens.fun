@@ -32,22 +32,32 @@ export async function POST(request: NextRequest) {
     const creatorWallet = verifiedUser.walletAddress.toLowerCase();
     const twitter = verifiedUser.linkedTwitter ?? null;
 
-    // ── Gate (server-authoritative, shared with the eligibility endpoint) ──
-    const decision = await evaluateSponsorship({ linkedTwitter: twitter });
-
-    if (!decision.eligible) {
-      const status = decision.reason === "global-cap" ? 429 : 403;
-      return NextResponse.json(
-        { error: "Not eligible for a sponsored launch", reason: decision.reason },
-        { status },
-      );
-    }
-
-    // ── Validate launch inputs (identity is NOT taken from the body) ───────
+    // ── Parse body + resolve the target chain FIRST: the gas-wallet gate is
+    //    per-chain, so the eligibility decision needs the chainId. Body parse is
+    //    free (no gas), so doing it before the gate is safe. ─────────────────
     const body = await request.json();
     const chainId = Number(body.chainId);
     if (!isSupportedChain(chainId)) {
       return NextResponse.json({ error: "Unsupported chain" }, { status: 400 });
+    }
+
+    // ── Gate (server-authoritative, shared with the eligibility endpoint) ──
+    const decision = await evaluateSponsorship({ linkedTwitter: twitter }, chainId);
+
+    if (!decision.eligible) {
+      // gas-wallet-low is a transient infra state (503), the daily cap is 429,
+      // everything else is a hard 403. The client checks eligibility first and
+      // falls back to a user-signed launch, so this mainly guards direct callers.
+      const status =
+        decision.reason === "global-cap"
+          ? 429
+          : decision.reason === "gas-wallet-low"
+            ? 503
+            : 403;
+      return NextResponse.json(
+        { error: "Not eligible for a sponsored launch", reason: decision.reason },
+        { status },
+      );
     }
     if (!body.name || !body.symbol || typeof body.tokenURI !== "string" || !/^(ipfs|https):\/\//.test(body.tokenURI)) {
       return NextResponse.json({ error: "name, symbol and an ipfs:// or https:// tokenURI are required" }, { status: 400 });

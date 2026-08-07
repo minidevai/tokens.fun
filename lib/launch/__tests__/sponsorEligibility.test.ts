@@ -8,6 +8,7 @@ const base = {
   sponsoredCount: 0,
   cap: 2,
   globalCapReached: false,
+  gasWalletLow: false,
 };
 
 describe("sponsorDecision", () => {
@@ -25,6 +26,12 @@ describe("sponsorDecision", () => {
     const out = sponsorDecision({ ...base, enabled: false });
     expect(out.eligible).toBe(false);
     expect(out.reason).toBe("disabled");
+  });
+
+  it("is NOT eligible when the gas wallet is too low to sponsor (falls back to user-signed, not a hard error)", () => {
+    const out = sponsorDecision({ ...base, gasWalletLow: true });
+    expect(out.eligible).toBe(false);
+    expect(out.reason).toBe("gas-wallet-low");
   });
 
   it("is NOT eligible without a connected Twitter", () => {
