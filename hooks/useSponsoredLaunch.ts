@@ -27,6 +27,9 @@ export interface SponsoredLaunchResult {
   tokenAddress?: string;
   txHash?: string;
   error?: string;
+  /** Server reason on failure (e.g. "gas-wallet-low"), so the caller can decide
+   *  to fall back to a user-signed launch instead of surfacing a hard error. */
+  reason?: string;
 }
 
 /**
@@ -70,7 +73,11 @@ export function useSponsoredLaunch() {
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.success) {
-          return { success: false, error: data.error || data.reason || "Sponsored launch failed" };
+          return {
+            success: false,
+            error: data.error || data.reason || "Sponsored launch failed",
+            reason: data.reason,
+          };
         }
         return { success: true, tokenAddress: data.tokenAddress, txHash: data.txHash };
       } catch (e) {

@@ -1153,7 +1153,7 @@ export default function CreateSection({
       const useSponsored =
         canSponsor && (await checkSponsorEligibility(activeChainId)).eligible;
 
-      let deployResult: Awaited<ReturnType<typeof deployToken>>;
+      let deployResult: Awaited<ReturnType<typeof deployToken>> | undefined;
       if (useSponsored) {
         setLaunchStatus("Launching — gas sponsored, no signature needed...");
         const s = await launchSponsored({
@@ -1168,11 +1168,23 @@ export default function CreateSection({
           telegram: tokenTelegram || undefined,
           farcaster: tokenFarcaster || undefined,
         });
-        deployResult = s.success
-          ? { success: true, tokenAddress: s.tokenAddress, txHash: s.txHash }
-          : { success: false, error: s.error };
-      } else {
-      deployResult = await deployToken({
+        if (s.success) {
+          deployResult = { success: true, tokenAddress: s.tokenAddress, txHash: s.txHash };
+        } else if (s.reason !== "gas-wallet-low") {
+          // A genuine failure — surface it. But if the gas wallet simply can't
+          // sponsor right now (drained/RPC blip between the eligibility preflight
+          // and now), fall THROUGH to the user-signed path below instead of
+          // blocking the launch.
+          deployResult = { success: false, error: s.error };
+        }
+      }
+      // Runs when the launch isn't sponsored, OR when the sponsored path bowed
+      // out with gas-wallet-low — the user launches from their own wallet.
+      if (!deployResult) {
+        if (useSponsored) {
+          setLaunchStatus("Sponsorship unavailable right now — launching from your wallet…");
+        }
+        deployResult = await deployToken({
         name: appName,
         symbol: tokenSymbol,
         chainId: activeChainId,

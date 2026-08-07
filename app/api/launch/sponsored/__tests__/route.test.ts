@@ -23,7 +23,7 @@ vi.mock("@/lib/server/verifyClankerRecipients", () => ({
 // Per-chain gas-wallet gate — default: funded (not low). The gas-wallet-low test
 // overrides it. Without this mock the real check reads an RPC and, with no gas key
 // in the test env, reports "low" — masking every other gate reason.
-const mockIsGasWalletLow = vi.fn(async () => false);
+const mockIsGasWalletLow = vi.fn(async (..._a: any[]) => false);
 vi.mock("@/lib/launch/gasWalletBalance", () => ({
   isGasWalletLow: (...a: any[]) => mockIsGasWalletLow(...a),
 }));
@@ -106,6 +106,18 @@ describe("POST /api/launch/sponsored", () => {
     expect(res.status).toBe(503);
     expect((await res.json()).reason).toBe("gas-wallet-low");
     expect(mockDeploy).not.toHaveBeenCalled();
+  });
+
+  it("503 gas-wallet-low when the deploy itself fails on insufficient funds (TOCTOU drain, nothing minted)", async () => {
+    // Eligibility passes, but the gas wallet drains before the deploy: the deploy
+    // throws insufficient-funds at send time (no token minted). Must surface a
+    // typed gas-wallet-low so the client falls back to a user-signed launch.
+    selectResults = [[{ total: 0 }], [{ total: 0 }]];
+    mockDeploy.mockRejectedValueOnce(new Error("insufficient funds for gas * price + value"));
+    const { POST } = await import("../route");
+    const res = await POST(makeReq());
+    expect(res.status).toBe(503);
+    expect((await res.json()).reason).toBe("gas-wallet-low");
   });
 
   it("403 (fail-closed) when TWITTER_BEARER_TOKEN is unset — the bar can't be evaluated", async () => {

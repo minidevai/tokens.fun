@@ -99,17 +99,36 @@ export async function POST(request: NextRequest) {
     }
 
     // ── Deploy from the gas wallet (chain-aware) ──────────────────────────
-    const deployResult = await deployClankerWithGasWallet({
-      chainId,
-      name: String(body.name),
-      symbol: String(body.symbol),
-      tokenURI: body.tokenURI,
-      image: body.imageUrl || undefined,
-      description: body.description || undefined,
-      creatorWallet: creatorWallet as Address, // reward recipient + token admin
-      platformWallet,
-      miniWallet,
-    });
+    let deployResult: Awaited<ReturnType<typeof deployClankerWithGasWallet>>;
+    try {
+      deployResult = await deployClankerWithGasWallet({
+        chainId,
+        name: String(body.name),
+        symbol: String(body.symbol),
+        tokenURI: body.tokenURI,
+        image: body.imageUrl || undefined,
+        description: body.description || undefined,
+        creatorWallet: creatorWallet as Address, // reward recipient + token admin
+        platformWallet,
+        miniWallet,
+      });
+    } catch (err) {
+      // Closes the TOCTOU window: the gas wallet can pass the eligibility check
+      // then drain before this deploy. An insufficient-funds error is raised at
+      // send time, BEFORE the tx broadcasts — so NO token was minted (no orphan,
+      // no double-deploy). Signal gas-wallet-low so the client falls back to a
+      // user-signed launch instead of getting a hard 500. Any other error is a
+      // genuine failure and must NOT trigger fallback (it may have minted).
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/insufficient funds|exceeds the balance of the account|gas required exceeds/i.test(msg)) {
+        console.warn("[launch/sponsored] gas wallet insufficient at deploy; client should user-sign:", msg);
+        return NextResponse.json(
+          { error: "Sponsorship is temporarily unavailable — launch from your wallet.", reason: "gas-wallet-low" },
+          { status: 503 },
+        );
+      }
+      throw err;
+    }
 
     // Best-effort on-chain reads (return null on error — never throw, never block).
     const poolId = await readClankerPoolId(deployResult.tokenAddress, chainId, { retries: 6, retryDelayMs: 1500 });
