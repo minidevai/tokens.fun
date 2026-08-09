@@ -95,7 +95,7 @@ export default function CurrentMission({
               exists yet (canShowLaunchAction === false). No dead links. */}
           {canShowLaunchAction(mission) && mission.launchToken && (
             <a
-              href={`/coin/${mission.launchToken.address}`}
+              href={mission.launchToken.url}
               className="inline-flex items-center gap-2 border border-border hover:border-border-hover text-foreground font-semibold rounded-full py-2.5 px-5"
             >
               View {mission.launchToken.symbol}

@@ -2,14 +2,18 @@
  * Builder's current mission (Builder → Launcher). These milestone statuses are
  * OWNER-DECLARED first-party roadmap facts, not data-derived — there is no
  * milestone data source in the schema (see docs/builder-narrative-ia.md,
- * "missing backend fields"). Complete: Launcher is a real first-party product;
- * it has paying customers and has deployed launchpads (Clarity, Revolt — bought
- * via the live $10 x402 flow). In progress: the first downstream token launched
- * THROUGH one of those launchpads.
+ * "missing backend fields"). All five are complete: Launcher is a real
+ * first-party product with paying customers and deployed launchpads (Clarity,
+ * Revolt — bought via the live $10 x402 flow); the first downstream token
+ * (CLM, 0x04C2Db31…76c1) launched through Clarity, and its first trade settled
+ * on-chain (tx 0x616b6c6e…ab61, Base block 49729289 — verified swap via the
+ * Universal Router).
  *
- * `launchToken` gates the "View LAUNCH" action. It is null until a real LAUNCH
- * token exists (no LAUNCH row / no agent->child link today), so no dead link is
- * ever rendered.
+ * `launchToken` gates the "View <symbol>" action. Deliberately null: the first
+ * downstream token exists (owner choice: we don't feature it on our pages), so
+ * the action stays hidden. If a future token IS featured, `url` must carry the
+ * coin's full live page URL — downstream coins live on the launcher subdomain,
+ * NOT tokens.fun/coin/<addr> (that path 404s for launcher coins).
  */
 export type MilestoneStatus = "complete" | "in_progress" | "pending";
 
@@ -23,7 +27,7 @@ export interface BuilderMission {
   title: string;
   description: string;
   milestones: Milestone[];
-  launchToken?: { symbol: string; address: string } | null;
+  launchToken?: { symbol: string; address: string; url: string } | null;
 }
 
 export const BUILDER_MISSION: BuilderMission = {
@@ -41,12 +45,12 @@ export const BUILDER_MISSION: BuilderMission = {
     {
       id: "first-token",
       label: "Launch first downstream token",
-      status: "in_progress",
+      status: "complete",
     },
     {
       id: "first-trade",
       label: "Generate first downstream trade",
-      status: "pending",
+      status: "complete",
     },
   ],
   launchToken: null,
@@ -62,7 +66,7 @@ export function latestCompletedMilestone(m: BuilderMission): Milestone | null {
 }
 
 export function canShowLaunchAction(m: BuilderMission): boolean {
-  return !!m.launchToken?.address;
+  return !!m.launchToken?.address && !!m.launchToken?.url;
 }
 
 /**

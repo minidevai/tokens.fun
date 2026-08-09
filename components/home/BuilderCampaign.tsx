@@ -64,7 +64,7 @@ export default function BuilderCampaign() {
                   route exists yet. It appears only when configured. */}
               {canShowLaunchAction(mission) && mission.launchToken && (
                 <Link
-                  href={`/coin/${mission.launchToken.address}`}
+                  href={mission.launchToken.url}
                   className="inline-flex items-center gap-2 border border-border hover:border-border-hover text-foreground font-semibold rounded-full py-2.5 px-6"
                 >
                   View {mission.launchToken.symbol}
