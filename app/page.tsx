@@ -1,15 +1,21 @@
 import Footer from "@/components/layout/Footer";
 import Header from "@/components/home/Header";
 import BuilderCampaign from "@/components/home/BuilderCampaign";
+import EconomyProofBand from "@/components/home/EconomyProofBand";
 import Navbar from "@/components/layout/NavBar";
 import { CardData } from "@/types/card";
 import { Leaderboard } from "@/types/leaderboard";
 import { db } from "@/db";
 import { deployedTokens, tokenApps, users, agents } from "@/db/schema";
 import { desc, eq, and, or, isNull, inArray, sql } from "drizzle-orm";
-import { getSocialProfileByIds, pickCreatorAvatar } from "@/lib/social-profile";
+import {
+  getSocialProfileByIds,
+  pickCreatorAvatar,
+  type CombinedProfileData,
+} from "@/lib/social-profile";
 import HomeChainBody from "@/components/home/HomeChainBody";
 import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
+import { buildHomeEconomyProof } from "@/lib/home/economyProof";
 
 // ISR: revalidate every 60 seconds — home page reads from cached DB columns so
 // data is already bounded-stale by design. Full CDN caching benefit applies.
@@ -45,6 +51,53 @@ async function getPlatformRevenueUsd(): Promise<number> {
   } catch (err) {
     console.error("[Home] Failed to compute platform revenue:", err);
     return 0;
+  }
+}
+
+async function getHomeEconomyCounts(): Promise<{
+  earningTokenCount: number;
+  shippedAppCount: number;
+  buybackAgentCount: number;
+}> {
+  try {
+    const [earningRows, shippedRows, buybackRows] = await Promise.all([
+      db
+        .select({
+          total: sql<string>`COUNT(*)`,
+        })
+        .from(deployedTokens)
+        .where(
+          sql`LOWER(${deployedTokens.tokenAddress}) <> ${MINI_ADDRESS_LC}
+            AND COALESCE(${deployedTokens.dopplerCollectedRevenueUsd}::numeric, 0) > 0`,
+        ),
+      db
+        .select({
+          total: sql<string>`COUNT(*)`,
+        })
+        .from(tokenApps)
+        .where(
+          sql`${tokenApps.isLive} = true
+            OR ${tokenApps.minidevBuildStatus} IN ('live', 'completed', 'preview_ready')`,
+        ),
+      db
+        .select({
+          total: sql<string>`COUNT(*)`,
+        })
+        .from(agents)
+        .where(
+          sql`${agents.buybackEnabled} = true
+            AND COALESCE(${agents.buybackPercent}, 0) > 0`,
+        ),
+    ]);
+
+    return {
+      earningTokenCount: Number(earningRows[0]?.total || 0),
+      shippedAppCount: Number(shippedRows[0]?.total || 0),
+      buybackAgentCount: Number(buybackRows[0]?.total || 0),
+    };
+  } catch (err) {
+    console.warn("[Home] Failed to compute economy proof counts:", err);
+    return { earningTokenCount: 0, shippedAppCount: 0, buybackAgentCount: 0 };
   }
 }
 
@@ -231,7 +284,7 @@ async function getLeaderboardTokens(
     }
 
     // Deduplicate social fetches across the 100 tokens
-    const socialCache = new Map<string, Promise<any>>();
+    const socialCache = new Map<string, Promise<CombinedProfileData | null>>();
     const getSocial = (opts: {
       farcasterFid?: number | null;
       farcasterUsername?: string | null;
@@ -600,10 +653,17 @@ async function getHomeData(chainId: number | undefined, totalPlatformRevenue: nu
 
 export default async function Home() {
   // Platform revenue is chain-agnostic (the MINI override); compute once, share.
-  const totalPlatformRevenue = await getPlatformRevenueUsd();
+  const [totalPlatformRevenue, economyCounts] = await Promise.all([
+    getPlatformRevenueUsd(),
+    getHomeEconomyCounts(),
+  ]);
   // One merged dataset across ALL chains (no per-chain toggle) — each row/card
   // shows its own chain badge.
   const data = await getHomeData(undefined, totalPlatformRevenue);
+  const economyProof = buildHomeEconomyProof({
+    platformRevenueUsd: totalPlatformRevenue,
+    ...economyCounts,
+  });
 
   return (
     <div className="min-h-screen w-full">
@@ -611,6 +671,7 @@ export default async function Home() {
       <main className="w-full flex flex-col items-center">
         <Header />
         <BuilderCampaign />
+        <EconomyProofBand metrics={economyProof} />
         <HomeChainBody data={data} />
       </main>
       <Footer />
