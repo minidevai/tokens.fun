@@ -12,6 +12,7 @@ import AppPreviewLogs from "@/components/coin/AppPreviewLogs";
 import AgentActivityPanel, {
   type AgentActivityData,
 } from "@/components/coin/AgentActivityPanel";
+import AgentStartupSnapshot from "@/components/coin/AgentStartupSnapshot";
 import DashboardPanel, {
   type AgentDashboardData,
 } from "@/components/coin/DashboardPanel";
@@ -288,6 +289,14 @@ export default function TokenViewSection({
       {/* Yellow "Building your app..." banner removed 2026-05 — the iframe
           area now renders its own loading state with the same info, so the
           double-render of "still building" was redundant noise. */}
+
+      {isAgent && (dashboard || agentActivity) && (
+        <AgentStartupSnapshot
+          dashboard={dashboard}
+          agentActivity={agentActivity}
+          buybackConfigured={buybackConfigured}
+        />
+      )}
 
       {/* Tabs / Select Container — also hosts the multi-app chip bar on the
           left side so the two pill rows share one visual line instead of
