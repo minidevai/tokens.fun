@@ -20,6 +20,10 @@ import { useEnsureNetwork } from "@/hooks/useEnsureNetwork";
 import { useActiveChain } from "@/app/providers/ChainProvider";
 import { getChain, CHAINS, SUPPORTED_CHAIN_IDS } from "@/lib/chains/registry";
 import { useEarnKit } from "@/hooks/useEarnKit";
+import {
+  buildLaunchQualityChecklist,
+  countLaunchQualityWins,
+} from "@/lib/create/launchQuality";
 
 // Cost per "Build it for me" generation. Mirrors the backend's
 // IDEA_GENERATION_CREDIT_COST (default 10) — the env there is the source of
@@ -752,6 +756,33 @@ export default function CreateSection({
         (e) => e.includes("Description") || e.includes("financial") || e.includes("impersonation language")
       )
     : [];
+  const launchQualityItems = useMemo(
+    () =>
+      buildLaunchQualityChecklist({
+        appName,
+        appIdea,
+        appIconUrl: appIconPreview || (useGeneratedImage ? generatedImageUrl : ""),
+        hasSocialAccount: Boolean(farcasterAccount || twitterAccount),
+        buybackEnabled,
+        buybackPercent,
+        vaultEnabled: enableVault,
+        vaultPercentage,
+      }),
+    [
+      appName,
+      appIdea,
+      appIconPreview,
+      useGeneratedImage,
+      generatedImageUrl,
+      farcasterAccount,
+      twitterAccount,
+      buybackEnabled,
+      buybackPercent,
+      enableVault,
+      vaultPercentage,
+    ],
+  );
+  const launchQualityWins = countLaunchQualityWins(launchQualityItems);
 
   const getWordCount = (str: string) =>
     str.trim() === "" ? 0 : str.trim().split(/\s+/).length;
@@ -3460,6 +3491,55 @@ export default function CreateSection({
                       {appType === "Import my app" && (importTarget === "existing" || importTarget === "external") && appUrl && isBlockedAppUrl(appUrl) && (
                         <div className="rounded-xl px-3 py-2 text-xs border space-y-1 bg-amber-50 text-amber-700 border-amber-200">
                           <p>✗ App URL: Social media and messaging links are not allowed — use a real app URL.</p>
+                        </div>
+                      )}
+
+                      {!(appType === "Import my app" && (importTarget === "existing" || importTarget === "external")) && (
+                        <div className="rounded-lg border border-border bg-background p-4">
+                          <div className="mb-3 flex items-center justify-between gap-3">
+                            <p className="text-sm font-semibold text-foreground">
+                              Launch quality
+                            </p>
+                            <p className="text-xs font-medium text-muted-foreground">
+                              {launchQualityWins}/{launchQualityItems.length}
+                            </p>
+                          </div>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {launchQualityItems.map((item) => (
+                              <div
+                                key={item.id}
+                                className={`rounded-lg border px-3 py-2 ${
+                                  item.done
+                                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                    : "border-border bg-muted/30 text-muted-foreground"
+                                }`}
+                              >
+                                <div className="flex items-start gap-2">
+                                  <span
+                                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                                      item.done
+                                        ? "bg-emerald-600 text-white"
+                                        : "bg-background text-muted-foreground"
+                                    }`}
+                                  >
+                                    {item.done ? (
+                                      <IoCheckmarkOutline className="h-3 w-3" />
+                                    ) : null}
+                                  </span>
+                                  <div>
+                                    <p className="text-xs font-semibold">
+                                      {item.label}
+                                    </p>
+                                    {!item.done && (
+                                      <p className="mt-0.5 text-[11px] leading-snug">
+                                        {item.hint}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       )}
 
