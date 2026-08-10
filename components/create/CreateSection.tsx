@@ -19,14 +19,7 @@ import { coinPageUrl } from "@/lib/launch/coinRedirect";
 import { useEnsureNetwork } from "@/hooks/useEnsureNetwork";
 import { useActiveChain } from "@/app/providers/ChainProvider";
 import { getChain, CHAINS, SUPPORTED_CHAIN_IDS } from "@/lib/chains/registry";
-import { useEarnKit } from "@/hooks/useEarnKit";
 
-// Cost per "Build it for me" generation. Mirrors the backend's
-// IDEA_GENERATION_CREDIT_COST (default 10) — the env there is the source of
-// truth, this is the UI-side display value so the disabled button can show
-// the user how short they are. If the env on the backend changes, this
-// constant should change too (or we surface it via /api/idea-cost).
-const BUILD_IT_FOR_ME_CREDIT_COST = 10;
 import { ToastContainer } from "../ui/ToastContainer";
 import { TiArrowRightThick } from "react-icons/ti";
 import { FaDiscord } from "react-icons/fa";
@@ -169,14 +162,10 @@ export default function CreateSection({
   const { isCorrectNetwork, isSwitching, retrySwitchNetwork } =
     useEnsureNetwork(activeChainId);
 
-  // EarnKit balance — used to disable Launch when "Build it for me" is
-  // selected and the user doesn't have enough credits for the generation.
-  // The button stays clickable for "Import my app" / launchpad-only flows
-  // because those don't trigger generation server-side.
-  const { balance: earnKitBalance } = useEarnKit();
-  const currentCredits = earnKitBalance ? parseInt(earnKitBalance.credits, 10) : 0;
-  const insufficientCreditsForBuild =
-    !Number.isNaN(currentCredits) && currentCredits < BUILD_IT_FOR_ME_CREDIT_COST;
+  // NOTE: credits are intentionally not surfaced in this UI. "Build it for me"
+  // generation is still metered server-side (/api/internal/idea returns 402 when
+  // the balance is short) — that system is untouched; we just don't show a credit
+  // balance or a client-side credit gate here.
 
   // Navigation state (Wizard layout)
   const router = useRouter();
@@ -947,7 +936,6 @@ export default function CreateSection({
       !appIdea ||
       !agreedToTerms ||
       !network ||
-      !creatorEmail ||
       (appType === "Build it for me" &&
         buildMethod === "template" &&
         (!appPrompt || !template)) ||
@@ -3336,22 +3324,6 @@ export default function CreateSection({
                       )}
                     </div>
 
-                    <div className="space-y-1.5">
-                      <FieldLabel label="Email" required />
-                      <input
-                        type="email"
-                        id="field-creatorEmail"
-                        placeholder="you@example.com"
-                        value={creatorEmail}
-                        onChange={(e) => setCreatorEmail(e.target.value)}
-                        className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
-                      />
-                      <p className="text-xs text-muted-foreground/50 mt-1">
-                        We&apos;ll send you updates about your app and token
-                        activity.
-                      </p>
-                    </div>
-
                     <div className="pt-6 border-t border-border-light">
                       <FieldLabel label="Creator Wallet" />
                       <input
@@ -3542,7 +3514,6 @@ export default function CreateSection({
                             !eligibilityStatus.eligible ||
                             !tokenSymbol ||
                             !network ||
-                            !creatorEmail ||
                             !isCorrectNetwork ||
                             (!!appName && !!tokenSymbol && !contentValidation.valid)
                           )) ||
@@ -3552,13 +3523,7 @@ export default function CreateSection({
                           (!farcasterAccount && !twitterAccount) ||
                           (appType === "Build it for me" &&
                             buildMethod === "template" &&
-                            (!appPrompt || !template)) ||
-                          // Insufficient EarnKit credits — backend's
-                          // /api/internal/idea would 402 anyway. Block client-
-                          // side so the user gets a clear UI hint with a path
-                          // to resolve (the credit-shortfall message below)
-                          // rather than a network error after submit.
-                          (appType === "Build it for me" && insufficientCreditsForBuild)
+                            (!appPrompt || !template))
                         }
                         className="w-full mt-4 py-4 text-xl bg-primary text-primary-foreground rounded-full font-bold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
                       >
@@ -3575,22 +3540,6 @@ export default function CreateSection({
                         A small share of every trade supports the MINI buyback.
                       </p>
 
-                      {/* Credit shortfall hint — only for the "Build it for me"
-                          path (Import / launchpad-only flows don't generate so
-                          they don't consume credits). Subtle styling: matches
-                          the button width, sits directly under, doesn't shout.
-                          Top-up lives in the BalanceChip dropdown in the navbar
-                          (no dedicated /credits page), so we direct the user
-                          there rather than to a 404. */}
-                      {appType === "Build it for me" && insufficientCreditsForBuild && (
-                        <p className="w-full mt-2 text-center text-xs text-muted-foreground">
-                          You have{" "}
-                          <span className="font-semibold text-foreground">{currentCredits}</span>{" "}
-                          credits and need{" "}
-                          <span className="font-semibold text-foreground">{BUILD_IT_FOR_ME_CREDIT_COST}</span>{" "}
-                          to build an app. Top up via the credits chip in the navbar.
-                        </p>
-                      )}
                     </div>
                   </div>
                 )}

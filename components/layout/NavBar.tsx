@@ -23,9 +23,6 @@ const NavConnectWalletButton = dynamic(
 const NavAuthControls = dynamic(() => import("../NavAuthControls"), {
   ssr: false,
 });
-const BalanceChip = dynamic(() => import("../credits/BalanceChip"), {
-  ssr: false,
-});
 
 type NavbarProps = {
   authMode?: "context" | "isolated";
@@ -79,7 +76,6 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
           <div className="hidden flex-1 items-center justify-end gap-2 lg:flex lg:gap-2.5">
             <BotButton />
             <NavAuthControls authMode={authMode} />
-            <BalanceChip />
             <CreateButton />
             <NavConnectWalletButton authMode={authMode} />
           </div>
@@ -150,9 +146,6 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
             </div>
             <div onClick={closeMenu} className="flex justify-center">
               <BotButton />
-            </div>
-            <div className="flex justify-center">
-              <BalanceChip />
             </div>
             <NavAuthControls authMode={authMode} mobile />
           </div>
