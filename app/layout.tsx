@@ -96,7 +96,7 @@ export const metadata: Metadata = {
     ],
   },
   other: {
-    "base:app_id": "69c23613c28019cfbb9e8e66",
+    "base:app_id": "6a79acadd198f685bc61e2e7",
   },
   twitter: {
     site: "@tokensdotfun",
