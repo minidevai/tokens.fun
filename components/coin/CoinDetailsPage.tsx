@@ -1,5 +1,7 @@
 "use client";
 
+import { chainLabel } from "@/lib/chains/chainLabel";
+
 import { CardData } from "@/types/card";
 import { getChain } from "@/lib/chains/registry";
 import ChainBadge from "@/components/ChainBadge";
@@ -77,14 +79,9 @@ interface CoinDetailsPageProps {
 
 // Helper to build Details from token data
 function buildDetailsFromToken(token: TokenDetails): Details {
-  const chainName =
-    token.chainId === 8453
-      ? "Base"
-      : token.chainId === 4663
-        ? "Robinhood Chain"
-        : token.chainId === 10143
-          ? "Monad"
-          : "Unknown";
+  // Registry-driven: the hardcoded list here did not know Arbitrum, so every
+  // Arbitrum coin rendered "Unknown".
+  const chainName = chainLabel(token.chainId);
   const deployedDate = new Date(token.deployedAt).toLocaleDateString("en-US", {
     year: "numeric",
     month: "short",
@@ -336,14 +333,7 @@ function InfoBar({
   const [copiedOwner, setCopiedOwner] = useState(false);
   const [copiedDeployer, setCopiedDeployer] = useState(false);
 
-  const chainName =
-    chainId === 8453
-      ? "Base"
-      : chainId === 4663
-        ? "Robinhood Chain"
-        : chainId === 10143
-          ? "Monad"
-          : "Unknown";
+  const chainName = chainLabel(chainId);
   const shortenAddress = (addr: string) =>
     `${addr.slice(0, 6)}...${addr.slice(-4)}`;
 

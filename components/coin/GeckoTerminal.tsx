@@ -1,3 +1,4 @@
+import { getChain, isSupportedChain, DEFAULT_CHAIN_ID } from "@/lib/chains/registry";
 interface GeckoTerminalProps {
   poolAddress: string;
   chainId: number;
@@ -8,13 +9,12 @@ export default function GeckoTerminal({
   chainId,
 }: GeckoTerminalProps) {
   // Map chain ID to GeckoTerminal network name
-  const networkMap: Record<number, string> = {
-    8453: "base",
-    4663: "robinhood",
-    10143: "monad", // Monad testnet - may need adjustment
-  };
-
-  const network = networkMap[chainId] ?? "base";
+  // From the registry, not a local map. The map had no Arbitrum entry and fell
+  // back to "base", so an Arbitrum pool rendered a BASE chart — the wrong chain's
+  // data, which looks correct and is not.
+  const network = isSupportedChain(chainId)
+    ? getChain(chainId).geckoTerminalSlug
+    : getChain(DEFAULT_CHAIN_ID).geckoTerminalSlug;
 
   // GeckoTerminal uses the pool address for the chart
   const geckoUrl = `https://www.geckoterminal.com/${network}/pools/${poolAddress}?embed=1&info=0&swaps=0&light_chart=1&chart_type=price&resolution=15m`;
