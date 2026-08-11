@@ -131,7 +131,11 @@ export const CHAINS: Record<number, ChainConfig> = {
     explorerTokenUrl: (a) => `https://robinhoodchain.blockscout.com/token/${a}`,
     explorerAddressUrl: (a) => `https://robinhoodchain.blockscout.com/address/${a}`,
     weth: "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
-    clankerLocker: "0x290F735F63824BB5836cDe24a35F5103A5B5Bc99",
+    // Clanker migrated this on-chain at block 31083629; the previous locker
+    // (0x290F735F63824BB5836cDe24a35F5103A5B5Bc99) is DISABLED on the factory,
+    // so deploys against it revert LockerNotEnabled(). Coins launched before that
+    // date still hold positions in the old locker.
+    clankerLocker: "0xE4910b09709423aFafD995dD76D8A81CF9134A09",
     clankerVault: "0x99B2a80ed21c7af1F5cc1A97383DADeEC7DD1427",
     feeLocker: "0x88db2340bE5991B2b5Fca2Baee39B5CE048Cd70c",
     // Robinhood's factory only has the STATIC hook enabled; the dynamic hook

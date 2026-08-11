@@ -19,7 +19,8 @@
     "cron:collect-fees": "npx tsx scripts/trigger-cron.ts /api/cron/collect-fees",
     "cron:collect-clanker-fees": "npx tsx scripts/trigger-cron.ts /api/cron/collect-clanker-fees",
     "cron:sweep-fees": "npx tsx scripts/trigger-cron.ts /api/cron/sweep-fees",
-    "cron:fee-pipeline": "npx tsx scripts/collect-and-sweep.ts"
+    "cron:fee-pipeline": "npx tsx scripts/collect-and-sweep.ts",
+    "postinstall": "node scripts/patchClankerLocker.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
