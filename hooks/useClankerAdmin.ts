@@ -16,10 +16,15 @@ import { useWallets } from "@privy-io/react-auth";
 import { createPublicClient, createWalletClient, http, custom, getAddress, isAddress, type Address } from "viem";
 import { getChain } from "@/lib/chains/registry";
 import {
-  availableClankerWeth,
-  claimClankerWeth,
+  availableClankerFees,
   claimAllClankerRecipients,
 } from "@/lib/launch/clankerFees";
+import {
+  claimFeeTokensFor,
+  buildClaimableBalances,
+  totalClaimableIsZero,
+  type ClaimableBalance,
+} from "@/lib/launch/clankerClaimable";
 import {
   readClankerRewardPositions,
   readClankerVault,
@@ -41,11 +46,18 @@ export function useClankerAdmin(
   tokenAddress?: string,
   enabled: boolean = true,
   chainId: number = 8453,
+  /**
+   * The coin's numeraire (deployed_tokens.paired_token). Decides which FeeLocker
+   * buckets to read: a MINI-paired coin accrues fees in MINI, and reading only
+   * the WETH bucket showed zero and left the claim button disabled.
+   */
+  pairedToken?: string | null,
 ) {
   const { wallets } = useWallets();
   const [address, setAddress] = useState<Address | null>(null);
-  const [claimableWei, setClaimableWei] = useState<bigint>(BigInt(0)); // connected wallet's share
-  const [totalClaimableWei, setTotalClaimableWei] = useState<bigint>(BigInt(0)); // all beneficiaries
+  // Per-numeraire, not a single WETH figure — see lib/launch/clankerClaimable.ts.
+  const [claimable, setClaimable] = useState<ClaimableBalance[]>([]); // connected wallet's share
+  const [totalClaimable, setTotalClaimable] = useState<ClaimableBalance[]>([]); // all beneficiaries
   const [positions, setPositions] = useState<ClankerRewardPosition[]>([]);
   const [vault, setVault] = useState<ClankerVaultInfo | null>(null);
   const [loading, setLoading] = useState(false);
@@ -78,27 +90,43 @@ export function useClankerAdmin(
       setAddress(acct);
       // Each read is independent + fault-isolated: a token not registered in the
       // Clanker locker (reward read reverts) must not blank the others.
-      const [claimable, pos, v] = await Promise.all([
-        acct ? availableClankerWeth(pc, acct, chainId).catch(() => BigInt(0)) : Promise.resolve(BigInt(0)),
+      // WETH plus this coin's own numeraire. A WETH-paired coin yields exactly one
+      // fee token, so the existing fleet makes no extra metered RPC calls.
+      const feeTokens = claimFeeTokensFor(chainId, pairedToken);
+      const [mine, pos, v] = await Promise.all([
+        acct
+          ? Promise.all(
+              feeTokens.map((ft) =>
+                availableClankerFees(pc, acct as Address, ft as Address, chainId).catch(() => BigInt(0)),
+              ),
+            )
+          : Promise.resolve(feeTokens.map(() => BigInt(0))),
         token ? readClankerRewardPositions(pc, token, chainId).catch(() => []) : Promise.resolve([]),
         token ? readClankerVault(pc, token, chainId) : Promise.resolve(null),
       ]);
-      setClaimableWei(claimable);
+      setClaimable(buildClaimableBalances(chainId, feeTokens, mine));
       setPositions(pos);
       setVault(v);
       // Total claimable across ALL distinct beneficiaries — powers the "claim for
       // everyone" button (each recipient's aggregate WETH in the fee locker).
       const distinct = [...new Set(pos.map((p) => p.recipient.toLowerCase()))];
-      const perRecipient = await Promise.all(
-        distinct.map((r) => availableClankerWeth(pc, getAddress(r), chainId).catch(() => BigInt(0))),
+      const perFeeToken = await Promise.all(
+        feeTokens.map(async (ft) => {
+          const each = await Promise.all(
+            distinct.map((r) =>
+              availableClankerFees(pc, getAddress(r), ft as Address, chainId).catch(() => BigInt(0)),
+            ),
+          );
+          return each.reduce((s, x) => s + x, BigInt(0));
+        }),
       );
-      setTotalClaimableWei(perRecipient.reduce((s, x) => s + x, BigInt(0)));
+      setTotalClaimable(buildClaimableBalances(chainId, feeTokens, perFeeToken));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
-  }, [wallets, token, enabled, chainId]);
+  }, [wallets, token, enabled, chainId, pairedToken]);
 
   useEffect(() => {
     void refresh();
@@ -140,17 +168,26 @@ export function useClankerAdmin(
 
   // Claim fees for EVERY beneficiary of this token in one tx (Multicall3). Each
   // claim is permissionless and pays the recipient, so one click pushes platform,
-  // creator, MINI (and referrer) their WETH — not just the connected wallet.
-  // Falls back to the connected wallet if positions haven't loaded.
+  // creator, buyback (and referrer) their share in the coin's PAIRED token — not
+  // just the connected wallet.
+  //
+  // The fallback runs when the reward-position read came back empty, which any
+  // RPC hiccup can cause (it is catch-guarded to []). It must still sweep EVERY
+  // fee bucket: claiming only feeTokens[0] (always WETH) on an NVDA-paired coin
+  // would report success while leaving the NVDA balance untouched.
   const claim = useCallback(
     () =>
       runWrite("claim-fees", (wc, acct) => {
         const recipients = positions.map((p) => p.recipient as Address);
-        return recipients.length > 0
-          ? claimAllClankerRecipients(wc, recipients, chainId)
-          : claimClankerWeth(wc, acct, chainId);
+        const feeTokens = claimFeeTokensFor(chainId, pairedToken) as Address[];
+        return claimAllClankerRecipients(
+          wc,
+          recipients.length > 0 ? recipients : [acct],
+          chainId,
+          feeTokens,
+        );
       }),
-    [runWrite, positions, chainId],
+    [runWrite, positions, chainId, pairedToken],
   );
 
   const claimVault = useCallback(
@@ -196,8 +233,9 @@ export function useClankerAdmin(
 
   return {
     address,
-    claimableWei,
-    totalClaimableWei,
+    claimable,
+    totalClaimable,
+    nothingToClaim: totalClaimableIsZero(totalClaimable),
     positions,
     vault,
     isVaultAdmin,

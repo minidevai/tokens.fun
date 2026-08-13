@@ -116,6 +116,7 @@ export default async function AdminPage({ params }: Props) {
     rewardRecipients: token.rewardRecipients || undefined,
     protocol: token.protocol || undefined,
     chainId: token.chainId ?? 8453,
+    pairedToken: token.pairedToken || undefined,
     creatorHandle,
     farcasterUsername: token.creatorFarcasterUsername,
     twitterHandle: token.creatorTwitterHandle,

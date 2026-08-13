@@ -15,6 +15,14 @@ import {
   sniperFeesFromInput,
   SNIPER_SECONDS_MAX,
 } from "@/lib/launch/clankerConfig";
+import { buildSponsoredLaunchBody } from "@/lib/launch/sponsoredLaunchBody";
+import {
+  deployNumeraireParam,
+  numeraireCopy,
+  numeraireOptions,
+  resolveNumeraire,
+} from "@/lib/launch/numeraireCopy";
+import { NumeraireField } from "./NumeraireField";
 import { coinPageUrl } from "@/lib/launch/coinRedirect";
 import { useEnsureNetwork } from "@/hooks/useEnsureNetwork";
 import { useActiveChain } from "@/app/providers/ChainProvider";
@@ -367,6 +375,27 @@ export default function CreateSection({
   const [tokenTwitter, setTokenTwitter] = useState("");
   const [tokenTelegram, setTokenTelegram] = useState("");
   const [tokenFarcaster, setTokenFarcaster] = useState("");
+
+  // ── Numeraire (what the pool is paired against) ──────────────────────────
+  // Holds the raw picked address; "" means "whatever this chain's default is".
+  // Everything downstream is DERIVED, never mirrored into state, so switching
+  // chains needs no reset effect: non-WETH numeraires are Robinhood-only, and on any other chain
+  // `resolveNumeraire` simply resolves back to that chain's WETH.
+  const [numeraireAddress, setNumeraireAddress] = useState("");
+  const numeraireChoices = useMemo(
+    () => numeraireOptions(activeChainId, numeraireAddress),
+    [activeChainId, numeraireAddress],
+  );
+  const selectedNumeraire = useMemo(
+    () => resolveNumeraire(activeChainId, numeraireAddress),
+    [activeChainId, numeraireAddress],
+  );
+  // Every "(paid in X)" string on this form. Identical to the previous hard-coded
+  // WETH copy whenever WETH is selected — locked by __tests__/launch/numeraireCopy.
+  const feeCopy = useMemo(
+    () => (selectedNumeraire ? numeraireCopy(selectedNumeraire) : null),
+    [selectedNumeraire],
+  );
 
   // Reward Recipient State
   const [rewardAddress, setRewardAddress] = useState("");
@@ -1133,6 +1162,12 @@ export default function CreateSection({
       // no vault), the platform pays gas and the user signs NOTHING. Eligibility
       // is re-checked + enforced server-side. Otherwise fall back to the
       // client-signed pay-your-own-gas flow below.
+      // buildSponsoredLaunchBody carries the selected numeraire to
+      // /api/launch/sponsored, which re-validates it against the allow-list and
+      // refuses BEFORE anything mints. Assembling the body there (not inline
+      // here) is deliberate: this call site is JSX-adjacent and untestable in
+      // this repo's vitest setup, and omitting the field once already shipped a
+      // WETH coin to a creator who picked a non-WETH numeraire.
       const canSponsor =
         !!tokenURI &&
         /^(ipfs|https):\/\//.test(tokenURI) &&
@@ -1144,18 +1179,21 @@ export default function CreateSection({
       let deployResult: Awaited<ReturnType<typeof deployToken>> | undefined;
       if (useSponsored) {
         setLaunchStatus("Launching — gas sponsored, no signature needed...");
-        const s = await launchSponsored({
-          name: appName,
-          symbol: tokenSymbol,
-          tokenURI: tokenURI as string,
-          chainId: activeChainId,
-          imageUrl: imageUrl || undefined,
-          description: appIdea || undefined,
-          website: tokenWebsite || undefined,
-          twitter: tokenTwitter || undefined,
-          telegram: tokenTelegram || undefined,
-          farcaster: tokenFarcaster || undefined,
-        });
+        const s = await launchSponsored(
+          buildSponsoredLaunchBody({
+            name: appName,
+            symbol: tokenSymbol,
+            tokenURI: tokenURI as string,
+            chainId: activeChainId,
+            imageUrl,
+            description: appIdea,
+            website: tokenWebsite,
+            twitter: tokenTwitter,
+            telegram: tokenTelegram,
+            farcaster: tokenFarcaster,
+            numeraireAddress,
+          }),
+        );
         if (s.success) {
           deployResult = { success: true, tokenAddress: s.tokenAddress, txHash: s.txHash };
         } else if (s.reason !== "gas-wallet-low") {
@@ -1176,6 +1214,10 @@ export default function CreateSection({
         name: appName,
         symbol: tokenSymbol,
         chainId: activeChainId,
+        // What the pool is paired against. Omitted when the creator left the
+        // default selected, so an untouched launch sends the same body it always
+        // has. A UX hint only — save-deployment re-checks the allow-list.
+        numeraire: deployNumeraireParam(activeChainId, numeraireAddress),
         tokenURI: tokenURI || "",
         description: appIdea || undefined,
         socialMediaUrls: socialUrls.length > 0 ? socialUrls : undefined,
@@ -2779,6 +2821,17 @@ export default function CreateSection({
                       </div>
                     </div>
 
+                    {/* Pairing sits directly under Network because it is the
+                        other half of "which pool am I creating", and it must be
+                        read BEFORE the fee split below — that copy is written in
+                        whichever token is picked here. Hidden on chains that
+                        offer only WETH. */}
+                    <NumeraireField
+                      options={numeraireChoices}
+                      onSelect={setNumeraireAddress}
+                      disabled={launching}
+                    />
+
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-1.5">
                         <FieldLabel label="Token Name" />
@@ -3243,17 +3296,17 @@ export default function CreateSection({
                             className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-xs"
                           />
                           <p className="text-xs text-muted-foreground/50">
-                            Wallet that receives your share of trading fees
-                            (paid in WETH).
+                            {feeCopy?.rewardWalletHint}
                           </p>
 
-                          {/* Clanker trading-fee split (WETH). Dynamic 1–3% LP
+                          {/* Clanker trading-fee split, denominated in the PAIRED
+                              token (its fee-conversion locker converts to the
+                              numeraire, which is not always WETH). Dynamic 1–3% LP
                               fee; Clanker keeps a fixed 20% off the top, the rest
                               splits as below. Referral draws 5% from platform. */}
                           <div className="pt-3 space-y-2">
                             <p className="text-xs text-muted-foreground">
-                              Trading fees (WETH) split — Clanker keeps a fixed 20%
-                              off the top; these shares are of the rest:
+                              {feeCopy?.feeSplitHeading}
                             </p>
                             <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
                               <span className="text-xs text-muted-foreground">Platform</span>
@@ -3333,8 +3386,7 @@ export default function CreateSection({
                         className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed mt-1.5"
                       />
                       <p className="text-xs text-muted-foreground/50 mt-1">
-                        You will receive 40% of this token&apos;s LP trading fees
-                        (paid in WETH), per the split above.
+                        {feeCopy?.creatorShareNote}
                       </p>
                     </div>
 

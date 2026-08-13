@@ -1,0 +1,142 @@
+/**
+ * Presentation logic for the launch-time numeraire choice.
+ *
+ * WHY A PURE MODULE AND NOT JSX
+ * -----------------------------
+ * Everything here is a decision, not a rendering: which option is selected,
+ * whether the risk notice appears, and — the reason this file exists — which
+ * token the fee copy names. That copy used to be the hard-coded literal "WETH"
+ * in three places in CreateSection.tsx, which is simply false on a launch paired
+ * against anything else: Clanker's fee-conversion locker accrues fees in the
+ * PAIRED token. A wrong currency on a fee disclosure is a money-surface bug, so
+ * it belongs somewhere it can be tested, and the repo's test runner is
+ * `environment: "node"` with `include: ["**\/*.test.ts"]` — no jsdom, no .tsx
+ * collection. The component stays thin and declarative; every string, badge and
+ * selection rule is decided here and asserted in __tests__/launch.
+ *
+ * TRUST BOUNDARY
+ * --------------
+ * Nothing in this file is a security control. It exists to stop the form from
+ * offering, or describing, a pairing the server would reject. `save-deployment`
+ * re-validates the numeraire with `assertAllowedNumeraire` against the same
+ * registry; a client that skips this module gains nothing.
+ */
+
+import {
+  defaultNumeraire,
+  getNumeraire,
+  listNumeraires,
+  type Numeraire,
+  type NumeraireStatus,
+} from "./numeraires";
+
+/* ── Copy ──────────────────────────────────────────────────────────────── */
+
+export interface NumeraireCopy {
+  /** The paired token's symbol — the word every fee string interpolates. */
+  symbol: string;
+  /** Helper under the reward-address input. */
+  rewardWalletHint: string;
+  /** Heading above the fee-split rows. */
+  feeSplitHeading: string;
+  /** Helper under the read-only creator wallet. */
+  creatorShareNote: string;
+  /** One-line pool summary (the Clanker modal's configuration summary). */
+  poolSummary: string;
+}
+
+/**
+ * Every fee string for a given pairing. The WETH output is byte-identical to
+ * the copy that shipped before the picker existed — locked by a regression test.
+ */
+export function numeraireCopy(numeraire: Numeraire): NumeraireCopy {
+  const { symbol } = numeraire;
+  return {
+    symbol,
+    rewardWalletHint: `Wallet that receives your share of trading fees (paid in ${symbol}).`,
+    feeSplitHeading: `Trading fees (${symbol}) split — Clanker keeps a fixed 20% off the top; these shares are of the rest:`,
+    creatorShareNote: `You will receive 40% of this token's LP trading fees (paid in ${symbol}), per the split above.`,
+    poolSummary: `${symbol} paired, ~10 ETH starting mcap`,
+  };
+}
+
+
+
+/* ── Picker ────────────────────────────────────────────────────────────── */
+
+export interface NumeraireOption {
+  /** Lower-cased allow-listed address — the value the picker sets. */
+  address: string;
+  symbol: string;
+  status: NumeraireStatus;
+  /** True for the chain's default (WETH). Drives the "Default" badge. */
+  isDefault: boolean;
+  selected: boolean;
+  /** "Default" on the chain's default pairing; null on the others. */
+  badge: string | null;
+  /** One line under the symbol: what picking this actually means. */
+  description: string;
+}
+
+/**
+ * The options to render for `chainId`, with exactly one marked selected.
+ *
+ * `selectedAddress` is whatever the form is currently holding — user input,
+ * restored state, or nothing. Anything not on the allow-list resolves to the
+ * chain default rather than throwing or showing an empty selection: an
+ * unselectable picker on a launch form is a dead end, and the server re-checks
+ * the value regardless.
+ *
+ * Returns [] for a chain with no configured numeraire so the picker can simply
+ * not render. This runs during React render — it must never throw.
+ */
+export function numeraireOptions(
+  chainId: number,
+  selectedAddress?: unknown,
+): NumeraireOption[] {
+  const all = listNumeraires(chainId);
+  const selected = resolveNumeraire(chainId, selectedAddress);
+  return all.map((n) => {
+    const isDefault = isDefaultNumeraire(n);
+    return {
+      address: n.address,
+      symbol: n.symbol,
+      status: n.status,
+      isDefault,
+      selected: n.address === selected?.address,
+      badge: isDefault ? "Default" : null,
+      description: `Fees paid in ${n.symbol}.`,
+    };
+  });
+}
+
+/**
+ * The numeraire the form should behave as if selected: the allow-listed entry
+ * for `address`, else the chain default, else null when the chain has none.
+ */
+export function resolveNumeraire(chainId: number, address?: unknown): Numeraire | null {
+  const chosen = getNumeraire(chainId, address);
+  if (chosen) return chosen;
+  return listNumeraires(chainId).length > 0 ? defaultNumeraire(chainId) : null;
+}
+
+/** Whether `numeraire` is its own chain's default pairing. */
+export function isDefaultNumeraire(numeraire: Numeraire): boolean {
+  return numeraire.address === defaultNumeraire(numeraire.chainId).address;
+}
+
+/**
+ * The value for the deploy call's optional `numeraire` field.
+ *
+ * Undefined on the default so an untouched launch sends a request body
+ * byte-identical to today's — the picker is additive, not a rewrite of the
+ * existing path.
+ */
+export function deployNumeraireParam(
+  chainId: number,
+  address?: unknown,
+): string | undefined {
+  const resolved = resolveNumeraire(chainId, address);
+  if (!resolved || isDefaultNumeraire(resolved)) return undefined;
+  return resolved.address;
+}

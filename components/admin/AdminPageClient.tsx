@@ -41,6 +41,8 @@ interface TokenData {
   rewardRecipients?: { recipient: string; admin: string; bps: number }[];
   protocol?: string;
   chainId?: number;
+  /** deployed_tokens.paired_token — the coin's numeraire (fees accrue in it). */
+  pairedToken?: string;
 }
 
 interface AdminPageClientProps {
@@ -62,6 +64,16 @@ function formatTokenAmount(amount: bigint, decimals: number): string {
 
 function copyToClipboard(text: string) {
   navigator.clipboard.writeText(text);
+}
+
+/**
+ * Revenue USD is null when the pool's numeraire has no usable price (e.g. a MINI
+ * TWAP that fails closed). Rendering that as "$0.00" would read as "this coin
+ * earned nothing" rather than "we could not price it" — a materially different
+ * claim on a money surface.
+ */
+function formatUsd(v: number | null | undefined) {
+  return typeof v === "number" ? `$${v.toFixed(2)}` : "—";
 }
 
 function resolveAvatar(tokenData: TokenData, tokenAddress: string) {
@@ -120,7 +132,12 @@ export default function AdminPageClient({
   // vault); the Doppler management cards don't apply. One shared hook feeds all
   // Clanker cards so they read a single source of truth.
   const isClanker = tokenData.protocol === "clanker";
-  const clanker = useClankerAdmin(tokenAddress, isClanker, tokenData.chainId ?? 8453);
+  const clanker = useClankerAdmin(
+    tokenAddress,
+    isClanker,
+    tokenData.chainId ?? 8453,
+    tokenData.pairedToken,
+  );
 
   // Local state for form inputs
   const [selectedRecipientIndices, setSelectedRecipientIndices] = useState<
@@ -134,7 +151,9 @@ export default function AdminPageClient({
     collected: {
       tokenFeesRaw: string;
       wethFeesRaw: string;
-      revenueUsd: number;
+      // null when the pool's numeraire has no usable price — a MINI pool with a
+      // stale/unavailable TWAP reports "price unavailable", never a fake $0.
+      revenueUsd: number | null;
       collectCount: number;
       lastCollectedAt: string | null;
       lastFetchedAt: string | null;
@@ -142,13 +161,13 @@ export default function AdminPageClient({
     pending: {
       tokenFeesRaw: string;
       wethFeesRaw: string;
-      revenueUsd: number;
+      revenueUsd: number | null;
       contractAddress: string | null;
     };
     total: {
       tokenFeesRaw: string;
       wethFeesRaw: string;
-      revenueUsd: number;
+      revenueUsd: number | null;
     };
   } | null>(null);
   const [revenueError, setRevenueError] = useState<string | null>(null);
@@ -375,7 +394,7 @@ export default function AdminPageClient({
                             Pending
                           </p>
                           <p className="text-sm font-semibold text-foreground">
-                            ${revenue.pendingUsd.toFixed(2)}
+                            {formatUsd(revenue.pendingUsd)}
                           </p>
                         </div>
                         <div>
@@ -383,7 +402,7 @@ export default function AdminPageClient({
                             Collected
                           </p>
                           <p className="text-sm font-semibold text-foreground">
-                            ${revenue.collectedUsd.toFixed(2)}
+                            {formatUsd(revenue.collectedUsd)}
                           </p>
                         </div>
                         <div>
@@ -391,7 +410,7 @@ export default function AdminPageClient({
                             Total
                           </p>
                           <p className="text-sm font-semibold text-foreground">
-                            ${revenue.totalUsd.toFixed(2)}
+                            {formatUsd(revenue.totalUsd)}
                           </p>
                         </div>
                       </div>
@@ -468,7 +487,7 @@ export default function AdminPageClient({
                       <div className="flex justify-between items-center mb-3">
                         <span className="text-muted-foreground">Total Revenue</span>
                         <span className="font-bold text-foreground">
-                          ${revenueData.total.revenueUsd.toFixed(2)}
+                          {formatUsd(revenueData.total.revenueUsd)}
                         </span>
                       </div>
 
@@ -477,7 +496,7 @@ export default function AdminPageClient({
                           <div className="flex justify-between mb-2">
                             <span className="text-muted-foreground">Collected</span>
                             <span className="font-medium">
-                              ${revenueData.collected.revenueUsd.toFixed(2)}
+                              {formatUsd(revenueData.collected.revenueUsd)}
                             </span>
                           </div>
                           <div className="flex justify-between text-xs text-muted-foreground">
@@ -498,7 +517,7 @@ export default function AdminPageClient({
                           <div className="flex justify-between mb-2">
                             <span className="text-muted-foreground">Pending</span>
                             <span className="font-medium">
-                              ${revenueData.pending.revenueUsd.toFixed(2)}
+                              {formatUsd(revenueData.pending.revenueUsd)}
                             </span>
                           </div>
                           <div className="flex justify-between text-xs text-muted-foreground">

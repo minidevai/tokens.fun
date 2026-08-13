@@ -8,6 +8,7 @@ import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 import { isSupportedChain } from "@/lib/chains/registry";
 import { deployClankerWithGasWallet } from "@/lib/launch/gasWalletDeploy";
 import { buildSponsoredTokenRow } from "@/lib/launch/buildSponsoredTokenRow";
+import { assertAllowedNumeraire, defaultNumeraire } from "@/lib/launch/numeraires";
 import { readClankerPoolId, readStartingMarketCapEth } from "@/lib/server/verifyClankerRecipients";
 import { evaluateSponsorship } from "@/lib/launch/evaluateSponsorship";
 import { sanitizeSocialUrls } from "@/lib/validation/appUrl";
@@ -39,6 +40,26 @@ export async function POST(request: NextRequest) {
     const chainId = Number(body.chainId);
     if (!isSupportedChain(chainId)) {
       return NextResponse.json({ error: "Unsupported chain" }, { status: 400 });
+    }
+
+    // ── Numeraire: validated HERE, before anything mints ──────────────────
+    // Deploying is not idempotent and not reversible, so every rejection must
+    // happen before the tx broadcasts — a post-mint 400 would leave a live coin
+    // with no row pointing at it. This is also the server-side half of the create
+    // form's picker: the client gate is a UX hint and proves nothing.
+    // "" is the picker's initial state and means "not chosen".
+    const requestedNumeraire =
+      typeof body.numeraire === "string" && body.numeraire.trim() ? body.numeraire.trim() : null;
+    let numeraire;
+    try {
+      numeraire = requestedNumeraire
+        ? assertAllowedNumeraire(chainId, requestedNumeraire)
+        : defaultNumeraire(chainId);
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Numeraire is not allow-listed" },
+        { status: 400 },
+      );
     }
 
     // ── Gate (server-authoritative, shared with the eligibility endpoint) ──
@@ -111,6 +132,7 @@ export async function POST(request: NextRequest) {
         creatorWallet: creatorWallet as Address, // reward recipient + token admin
         platformWallet,
         miniWallet,
+        numeraire: numeraire.address,
       });
     } catch (err) {
       // Closes the TOCTOU window: the gas wallet can pass the eligibility check
@@ -133,11 +155,12 @@ export async function POST(request: NextRequest) {
     // Best-effort on-chain reads (return null on error — never throw, never block).
     const poolId = await readClankerPoolId(deployResult.tokenAddress, chainId, { retries: 6, retryDelayMs: 1500 });
     const startingMarketCapEth = poolId
-      ? await readStartingMarketCapEth(deployResult.tokenAddress, poolId, chainId)
+      ? await readStartingMarketCapEth(deployResult.tokenAddress, poolId, chainId, numeraire.address)
       : null;
 
     const row = buildSponsoredTokenRow({
       chainId,
+      numeraire: numeraire.address,
       userId,
       tokenAddress: deployResult.tokenAddress,
       txHash: deployResult.txHash,

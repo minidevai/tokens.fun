@@ -13,6 +13,7 @@ import {
 } from "react-icons/fi";
 import { IoChevronDown, IoChevronUp } from "react-icons/io5";
 import { executeBaseSwap, getBaseQuote } from "@/app/lib/uniswap/baseSwap";
+import { priceImpactNotice } from "@/app/lib/uniswap/priceImpactNotice";
 import type { SwapTokenInfo } from "@/types/trade";
 import { ethers } from "ethers";
 import { useEnsureNetwork } from "@/hooks/useEnsureNetwork";
@@ -119,6 +120,13 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
   const [loading, setLoading] = useState(false);
   const [quoting, setQuoting] = useState(false);
   const [txHash, setTxHash] = useState<string | null>(null);
+  // Quoted price impact, so the buyer sees the cost BEFORE signing rather than
+  // discovering it via a refusal. null = unknown; we say nothing rather than guess.
+  const [priceImpactBps, setPriceImpactBps] = useState<number | null>(null);
+  // Hops in the quoted route — the impact banner is scoped to bridged trades.
+  const [routeHops, setRouteHops] = useState<number>(1);
+  // Raw (wei) output the user was last shown — the slippage basis for the swap.
+  const [quotedAmountOutRaw, setQuotedAmountOutRaw] = useState<string | null>(null);
   const [isDynamicFeePool, setIsDynamicFeePool] = useState(false);
 
   // Derived values based on mode
@@ -244,6 +252,15 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
 
   // Get quote when input amount changes
   useEffect(() => {
+    // Invalidate the slippage anchor SYNCHRONOUSLY, before the debounce below.
+    // The anchor belongs to the previous input amount; leaving it in place lets a
+    // fast click swap 5 ETH while the floor is still anchored to a 1 ETH quote —
+    // a floor ~80% under fair value, which fills badly instead of reverting. That
+    // is precisely the failure `minAmountOut` exists to prevent.
+    setQuotedAmountOutRaw(null);
+    setPriceImpactBps(null);
+    setRouteHops(1);
+
     // Don't fetch quote if no input, empty input, or zero input
     const inputNum = parseFloat(inputAmount);
     if (
@@ -258,6 +275,14 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
       setError(null); // Clear any previous error for empty/zero input
       return;
     }
+
+    // Guards the async continuation below. Clearing the debounce timer is not
+    // enough: once getBaseQuote is in flight, its response resolves regardless of
+    // what the user typed since, and re-arms the anchor with the PREVIOUS input's
+    // quote. Type "1", wait for the fetch to start, type "5" — without this flag
+    // the 1-ETH anchor is reinstalled and a 5-ETH swap goes out against a floor
+    // ~80% under fair value. Same failure as the debounce race, different door.
+    let cancelled = false;
 
     const timeout = setTimeout(async () => {
       try {
@@ -281,6 +306,8 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
           tokenChainId,
         );
 
+        if (cancelled) return; // a newer input superseded this quote
+
         if (quote) {
           const formatted = parseFloat(quote.amountOut).toLocaleString(
             undefined,
@@ -289,21 +316,38 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
             },
           );
           setOutputAmount(formatted);
+          // Keep the RAW figure too: `outputAmount` is a localised display string
+          // and cannot be used as a slippage basis. This is the number the user
+          // actually approves by clicking swap, and the floor is anchored to it.
+          try {
+            setQuotedAmountOutRaw(
+              ethers.utils.parseUnits(quote.amountOut, quote.decimals).toString(),
+            );
+          } catch {
+            setQuotedAmountOutRaw(null);
+          }
           setIsDynamicFeePool(quote.isDynamicFeePool || false);
+          setPriceImpactBps(quote.priceImpactBps ?? null);
+          setRouteHops(quote.route?.length ?? 1);
           setError(null);
         } else {
           setOutputAmount("");
+          setQuotedAmountOutRaw(null);
           setError("No liquidity pool found for this token.");
         }
       } catch (err) {
+        if (cancelled) return;
         console.error("Quote error:", err);
         setOutputAmount("");
       } finally {
-        setQuoting(false);
+        if (!cancelled) setQuoting(false);
       }
     }, 400);
 
-    return () => clearTimeout(timeout);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
   }, [inputAmount, sellToken, buyToken, wallets, tokenInfo]);
 
   // Toggle swap direction
@@ -425,6 +469,9 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
     if (!isCorrectNetwork || isSwitching) return true; // Must be on Base network
     if (!inputAmount || inputAmount.trim() === "") return true;
     if (!outputAmount) return true; // No quote available
+    // No fresh anchor => the quote in view does not correspond to this input yet.
+    // Swapping here would fall back to an unanchored floor; wait for the quote.
+    if (!quotedAmountOutRaw) return true;
     if (loading) return true;
 
     const validationError = getValidationError();
@@ -468,6 +515,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
         sellToken.decimals,
         undefined,
         tokenChainId,
+        { expectedAmountOutRaw: quotedAmountOutRaw },
       );
 
       // If failed due to price movement, wait a moment and retry once
@@ -481,6 +529,8 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
         // Wait 1 second for new block/state
         await new Promise((resolve) => setTimeout(resolve, 1000));
 
+        // Retry against the SAME approval. Re-anchoring here would auto-accept
+        // whatever price caused the first attempt to fail — which is the bug.
         result = await executeBaseSwap(
           signer,
           sellToken.address,
@@ -489,6 +539,7 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
           sellToken.decimals,
           undefined,
           tokenChainId,
+          { expectedAmountOutRaw: quotedAmountOutRaw },
         );
       }
 
@@ -691,6 +742,29 @@ export function SwapModal({ open, onClose, targetToken }: Props) {
                   vary.
                 </p>
               )}
+
+              {/* Price impact. Routing through a thin numeraire costs real money
+                  (~12.5% at $5K on the MINI bridge hop), and the swap is refused
+                  outright at 25% — the user needs the number before signing, not
+                  a surprise revert after. */}
+              {!quoting &&
+                outputAmount &&
+                (() => {
+                  const notice = priceImpactNotice(priceImpactBps, routeHops);
+                  if (!notice) return null;
+                  return (
+                    <p
+                      className={`mt-2 text-xs ${
+                        notice.level === "warn"
+                          ? "text-warning-600"
+                          : "text-red-500 font-medium"
+                      }`}
+                      role="status"
+                    >
+                      {notice.text}
+                    </p>
+                  );
+                })()}
 
               {/* Buy token balance */}
               <div className="flex items-center justify-between mt-3">

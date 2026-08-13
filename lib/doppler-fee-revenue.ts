@@ -5,6 +5,8 @@ import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 import { ensureRevenueLedger, upsertRevenueLedger, type LedgerEntry } from "@/lib/revenue-ledger";
+import { defaultNumeraire, getNumeraire } from "@/lib/launch/numeraires";
+import { quoteNumeraire, valueRawUsd } from "@/lib/launch/numerairePrice";
 
 const WETH_ADDRESS = DOPPLER_CONTRACTS.WETH.toLowerCase();
 const COLLECT_EVENT_BATCH_SIZE = BigInt(500_000);
@@ -62,6 +64,14 @@ export type DopplerCollectedFees = {
 
 export type TokenSideFees = {
   tokenFeesRaw: string;
+  /** The non-token side of the pool, in the NUMERAIRE's raw units. */
+  numeraireFeesRaw: string;
+  /**
+   * @deprecated Alias of `numeraireFeesRaw`, kept because the /api/revenue JSON
+   * shape is read by `hooks/useDopplerAdmin.ts` and `AdminPageClient.tsx`. The
+   * side is only WETH when the pool's numeraire is WETH. Remove once those
+   * consumers move to `numeraireFeesRaw` (tracked as a follow-up).
+   */
   wethFeesRaw: string;
   tokenIsCurrency0: boolean;
 };
@@ -139,10 +149,12 @@ export function mapPoolFeesToTokenSides({
   const token = tokenAddress.toLowerCase();
   const pair = (pairedToken || WETH_ADDRESS).toLowerCase();
   const tokenIsCurrency0 = token < pair;
+  const numeraireFeesRaw = tokenIsCurrency0 ? fees1Raw : fees0Raw;
 
   return {
     tokenFeesRaw: tokenIsCurrency0 ? fees0Raw : fees1Raw,
-    wethFeesRaw: tokenIsCurrency0 ? fees1Raw : fees0Raw,
+    numeraireFeesRaw,
+    wethFeesRaw: numeraireFeesRaw,
     tokenIsCurrency0,
   };
 }
@@ -513,12 +525,30 @@ async function collectFeesByPool(poolIds: Set<string>, from: bigint, to: bigint)
   return out;
 }
 
-function revenueUsdFor(
+/**
+ * Launched tokens are DERC20/Clanker ERC20s, always 18 decimals. The NUMERAIRE
+ * side is the one that varies, and it is read from the registry — never assumed.
+ */
+const LAUNCHED_TOKEN_DECIMALS = 18;
+
+/** Just enough of a numeraire quote to value the non-token side of a pool. */
+export type NumeraireValuation = { usdPerUnit: number; decimals: number };
+
+/**
+ * USD value of one pool's fees.
+ *
+ * Returns null — never a partial number — when the numeraire side is non-zero
+ * but its price is unknown. Callers must skip the write: the same reasoning as
+ * `refreshDopplerFeeRevenue` skipping on a missing ETH price. Persisting the
+ * token side alone understates revenue just as silently as valuing MINI at the
+ * ETH price overstates it.
+ */
+export function revenueUsdFor(
   token: { tokenAddress: string; pairedToken: string | null; cachedPriceUsd: string | null },
   fees0Raw: string,
   fees1Raw: string,
-  ethPriceUsd: number,
-): number {
+  numeraire: NumeraireValuation | null,
+): number | null {
   const fees = mapPoolFeesToTokenSides({
     tokenAddress: token.tokenAddress,
     pairedToken: token.pairedToken,
@@ -526,9 +556,74 @@ function revenueUsdFor(
     fees1Raw,
   });
   const tokenPriceUsd = Number(token.cachedPriceUsd || "0");
-  const tokenFees = Number(BigInt(fees.tokenFeesRaw)) / 1e18;
-  const wethFees = Number(BigInt(fees.wethFeesRaw)) / 1e18;
-  return tokenFees * tokenPriceUsd + wethFees * ethPriceUsd;
+  const tokenUsd = valueRawUsd(fees.tokenFeesRaw, LAUNCHED_TOKEN_DECIMALS, tokenPriceUsd) ?? 0;
+  const numeraireUsd = valueRawUsd(
+    fees.numeraireFeesRaw,
+    numeraire?.decimals ?? LAUNCHED_TOKEN_DECIMALS,
+    numeraire?.usdPerUnit ?? null,
+  );
+  if (numeraireUsd === null) return null;
+  return tokenUsd + numeraireUsd;
+}
+
+/**
+ * The `dopplerCollectedRevenueUsd` fields for an update.
+ *
+ * A null `revenueUsd` means the numeraire could not be priced. In that case the
+ * column is OMITTED, not nulled: nulling would replace a real, previously
+ * computed revenue figure with something the UI renders as $0. This is the same
+ * rule `refreshDopplerFeeRevenue` already follows when the ETH price is missing
+ * — skip the write, leave the last known good value alone.
+ */
+export function revenueUsdUpdateFields(
+  revenueUsd: number | null,
+): { dopplerCollectedRevenueUsd?: string | null } {
+  if (revenueUsd === null) return {};
+  return { dopplerCollectedRevenueUsd: revenueUsd > 0 ? revenueUsd.toString() : null };
+}
+
+/**
+ * One quote per DISTINCT (chain, numeraire) across the whole refresh, so a run
+ * over N tokens costs at most one metered price read per numeraire — not N.
+ * A numeraire that is not allow-listed resolves to null and its tokens are
+ * skipped: we do not know its decimals or its price, so any number we wrote
+ * would be a guess.
+ */
+async function resolveNumeraireValuations(
+  tokens: { chainId: number; pairedToken: string | null }[],
+  ethPriceUsd: number,
+): Promise<Map<string, NumeraireValuation | null>> {
+  const out = new Map<string, NumeraireValuation | null>();
+  for (const token of tokens) {
+    const key = numeraireKey(token);
+    if (out.has(key)) continue;
+    const entry = resolveNumeraireEntry(token);
+    if (!entry) {
+      out.set(key, null);
+      continue;
+    }
+    const quote = await quoteNumeraire(entry, { ethPriceUsd });
+    out.set(key, quote ? { usdPerUnit: quote.usdPerUnit, decimals: quote.decimals } : null);
+  }
+  return out;
+}
+
+function numeraireKey(token: { chainId: number; pairedToken: string | null }) {
+  return `${token.chainId}:${(token.pairedToken || WETH_ADDRESS).toLowerCase()}`;
+}
+
+function resolveNumeraireEntry(token: { chainId: number; pairedToken: string | null }) {
+  // A null pairedToken is a legacy row from before the column was populated;
+  // those pools were all WETH. A NON-null value must be allow-listed — an
+  // unknown address means unknown decimals and unknown price.
+  if (!token.pairedToken) {
+    try {
+      return defaultNumeraire(token.chainId);
+    } catch {
+      return null;
+    }
+  }
+  return getNumeraire(token.chainId, token.pairedToken);
 }
 
 // Incremental + batched refresh. First run bootstraps each pool's cumulative
@@ -542,6 +637,7 @@ export async function refreshDopplerFeeRevenue() {
       tokenAddress: deployedTokens.tokenAddress,
       name: deployedTokens.name,
       pairedToken: deployedTokens.pairedToken,
+      chainId: deployedTokens.chainId,
       poolId: deployedTokens.poolId,
       blockNumber: deployedTokens.blockNumber,
       cachedPriceUsd: deployedTokens.cachedPriceUsd,
@@ -555,12 +651,16 @@ export async function refreshDopplerFeeRevenue() {
     .where(and(eq(deployedTokens.protocol, "doppler"), isNotNull(deployedTokens.poolId)));
 
   const ethPriceUsd = await getEthPriceUsdForRefresh();
-  // Without a valid ETH price we'd value the WETH side of every token's fees at
-  // $0 (usually the majority of the revenue). Skip the whole refresh rather than
-  // persist corrupted, WETH-less numbers.
+  // Without a valid ETH price we'd value the numeraire side of every token's fees
+  // at $0 (usually the majority of the revenue). Skip the whole refresh rather
+  // than persist corrupted, numeraire-less numbers.
   if (!(ethPriceUsd > 0)) {
     return { mode: "skipped", reason: "no ETH price", totalTokens: tokens.length };
   }
+  // One metered price read per distinct numeraire for the whole run. WETH costs
+  // zero on-chain calls; a pool-priced numeraire costs one cached TWAP read.
+  const numeraireValuations = await resolveNumeraireValuations(tokens, ethPriceUsd);
+  let skippedNoNumerairePrice = 0;
   const fetchedAt = new Date();
   const client = createPublicClient({
     chain: base,
@@ -606,24 +706,40 @@ export async function refreshDopplerFeeRevenue() {
         poolId: token.poolId,
         fromBlock: token.blockNumber ?? null,
       });
-      const revenueUsd = revenueUsdFor(withLivePrice(token), collected.collectedFees0Raw, collected.collectedFees1Raw, ethPriceUsd);
+      const revenueUsd = revenueUsdFor(
+        withLivePrice(token),
+        collected.collectedFees0Raw,
+        collected.collectedFees1Raw,
+        numeraireValuations.get(numeraireKey(token)) ?? null,
+      );
+      // No numeraire price => we cannot value this pool. Persist the raw fees
+      // (they are facts) but never a made-up USD figure.
+      if (revenueUsd === null) skippedNoNumerairePrice++;
       await db
         .update(deployedTokens)
         .set({
           dopplerCollectedFees0Raw: collected.collectedFees0Raw,
           dopplerCollectedFees1Raw: collected.collectedFees1Raw,
-          dopplerCollectedRevenueUsd: revenueUsd > 0 ? revenueUsd.toString() : null,
+          ...revenueUsdUpdateFields(revenueUsd),
           dopplerCollectCount: collected.collectCount,
           dopplerLastCollectedAt: collected.lastCollectAt,
           dopplerFeeLastFetchedAt: fetchedAt,
         })
         .where(eq(deployedTokens.id, token.id));
-      if (revenueUsd > 0) ledgerEntries.push({ tokenAddress: token.tokenAddress, name: token.name, revenueUsd });
+      if (revenueUsd !== null && revenueUsd > 0) {
+        ledgerEntries.push({ tokenAddress: token.tokenAddress, name: token.name, revenueUsd });
+      }
       if (collected.collectCount > 0) updated++;
     }
     await flushLedger();
     await setScanCursor(latest);
-    return { mode: "bootstrap", updated, totalTokens: tokens.length, source: "chain-logs" };
+    return {
+      mode: "bootstrap",
+      updated,
+      totalTokens: tokens.length,
+      skippedNoNumerairePrice,
+      source: "chain-logs",
+    };
   }
 
   // ── Incremental: one batched pass over new blocks, fold deltas in. ─────────
@@ -641,19 +757,27 @@ export async function refreshDopplerFeeRevenue() {
     const newF0 = (BigInt(token.fees0 || "0") + (delta?.f0 ?? BigInt(0))).toString();
     const newF1 = (BigInt(token.fees1 || "0") + (delta?.f1 ?? BigInt(0))).toString();
     if (newF0 === "0" && newF1 === "0") continue; // nothing collected ever
-    const revenueUsd = revenueUsdFor(withLivePrice(token), newF0, newF1, ethPriceUsd);
+    const revenueUsd = revenueUsdFor(
+      withLivePrice(token),
+      newF0,
+      newF1,
+      numeraireValuations.get(numeraireKey(token)) ?? null,
+    );
+    if (revenueUsd === null) skippedNoNumerairePrice++;
     await db
       .update(deployedTokens)
       .set({
         dopplerCollectedFees0Raw: newF0,
         dopplerCollectedFees1Raw: newF1,
-        dopplerCollectedRevenueUsd: revenueUsd > 0 ? revenueUsd.toString() : null,
+        ...revenueUsdUpdateFields(revenueUsd),
         dopplerCollectCount: (token.count || 0) + (delta?.n ?? 0),
         ...(delta ? { dopplerLastCollectedAt: fetchedAt } : {}),
         dopplerFeeLastFetchedAt: fetchedAt,
       })
       .where(eq(deployedTokens.id, token.id));
-    if (revenueUsd > 0) ledgerEntries.push({ tokenAddress: token.tokenAddress, name: token.name, revenueUsd });
+    if (revenueUsd !== null && revenueUsd > 0) {
+      ledgerEntries.push({ tokenAddress: token.tokenAddress, name: token.name, revenueUsd });
+    }
     if (delta) updated++;
   }
 
@@ -662,6 +786,7 @@ export async function refreshDopplerFeeRevenue() {
   return {
     mode: "incremental",
     updated,
+    skippedNoNumerairePrice,
     scannedFrom: from.toString(),
     scannedTo: latest.toString(),
     source: "chain-logs-incremental",

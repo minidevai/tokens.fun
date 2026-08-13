@@ -7,26 +7,36 @@ import { deployedTokens } from "@/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import {
   collectClankerRewards,
-  parseHarvestedWeth,
-  availableClankerWeth,
-  claimClankerWeth,
+  parseHarvestedFees,
+  availableClankerFees,
+  claimClankerFees,
+  resolveClankerFeeToken,
+  planClankerClaims,
 } from "@/lib/launch/clankerFees";
+import { WETH_BASE } from "@/lib/launch/numeraires";
 
 export const maxDuration = 60;
 
 /**
  * Cron: harvest + claim Clanker LP fees.
  *
- * Two phases, because the FeeLocker aggregates WETH per (recipient) across all
- * pools — claiming is per-recipient, but revenue attribution must stay per-token:
+ * Two phases, because the FeeLocker aggregates per (recipient, FEE TOKEN) across
+ * all pools — claiming is per-bucket, but revenue attribution must stay per-token:
  *
  *  1. HARVEST (per token): `collectRewards(token)` sweeps the pool's fees into the
- *     FeeLocker (converted to WETH). We read the realized WETH straight from the tx
- *     (ClaimedRewards + FeesSwapped) and accumulate it into that token's
- *     `lifetimeFeesWeth` — correct per-token revenue with no aggregate double-count.
- *  2. CLAIM (per distinct recipient): `claim(recipient, WETH)` drains each recipient's
- *     WETH to their wallet once. The MINI-buyback recipient's WETH then feeds the
- *     existing WETH→MINI→burn worker.
+ *     FeeLocker, converted into that pool's PAIRED token (not always WETH — see
+ *     lib/launch/clankerFees.ts). We read the realized amount straight from the tx
+ *     (ClaimedRewards + FeesSwapped), parsed against the token's own numeraire, and
+ *     accumulate it into that token's `lifetimeFeesWeth` — correct per-token revenue
+ *     with no aggregate double-count.
+ *  2. CLAIM (per distinct recipient × fee token): `claim(recipient, feeToken)`
+ *     drains each bucket to the recipient's wallet once. The MINI-buyback
+ *     recipient's WETH then feeds the existing WETH→MINI→burn worker.
+ *
+ * `lifetimeFeesWeth` is WETH-denominated, so a non-WETH harvest is deliberately NOT
+ * added to it (adding raw MINI to a WETH column is a silent units bug). Those
+ * harvests are counted and reported as `harvestedNonWethUnattributed` until the
+ * revenue schema carries a per-numeraire column.
  *
  * Doppler tokens are handled by /api/cron/collect-fees. Schedule: every 4 hours.
  */
@@ -60,6 +70,7 @@ export async function GET(request: NextRequest) {
       .select({
         tokenAddress: deployedTokens.tokenAddress,
         rewardRecipients: deployedTokens.rewardRecipients,
+        pairedToken: deployedTokens.pairedToken,
         cachedVolume24h: deployedTokens.cachedVolume24h,
         marketDataUpdatedAt: deployedTokens.marketDataUpdatedAt,
       })
@@ -103,19 +114,17 @@ export async function GET(request: NextRequest) {
 
     let harvested = 0;
     let harvestFailed = 0;
+    let harvestedNonWethUnattributed = 0;
     let harvestSkippedIdle = 0;
     const errors: string[] = [];
 
-    // Distinct recipients across ALL tokens (cheap DB read) — claiming is
-    // per-recipient (aggregate WETH), so we claim everyone with a balance even if
-    // their token was skipped for harvest.
-    const distinctRecipients = new Set<string>();
-    for (const t of tokens) {
-      if (t.tokenAddress.toLowerCase() === MINI_ADDRESS_LC) continue;
-      for (const r of (t.rewardRecipients ?? []) as { recipient: string }[]) {
-        if (r.recipient) distinctRecipients.add(r.recipient.toLowerCase());
-      }
-    }
+    // Every (recipient, fee token) bucket the fleet can hold money in (cheap DB
+    // read) — claiming is per-bucket, aggregated across pools, so we claim every
+    // bucket with a balance even if its token was skipped for harvest.
+    const claimPlan = planClankerClaims(
+      tokens.filter((t) => t.tokenAddress.toLowerCase() !== MINI_ADDRESS_LC),
+      8453,
+    );
 
     // ── Phase 1: harvest ACTIVE tokens + accumulate per-token realized WETH ──────
     for (let i = 0; i < tokens.length; i++) {
@@ -128,18 +137,32 @@ export async function GET(request: NextRequest) {
       const token = t.tokenAddress as Address;
 
       try {
+        const feeToken = resolveClankerFeeToken(8453, t.pairedToken);
+        if (!feeToken) {
+          // Unrecognised paired token: we do not know which bucket the fees land
+          // in, so harvesting would produce an unattributable number. Surface it.
+          harvestFailed++;
+          errors.push(`harvest ${token}: unrecognised pairedToken ${t.pairedToken}`);
+          continue;
+        }
         const txHash = await collectClankerRewards(walletClient, token);
         const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
-        const wethThisHarvest = parseHarvestedWeth(receipt, token);
+        const realizedThisHarvest = parseHarvestedFees(receipt, token, feeToken);
         harvested++;
-        if (wethThisHarvest > BigInt(0)) {
+        if (realizedThisHarvest > BigInt(0) && feeToken.toLowerCase() !== WETH_BASE) {
+          // Non-WETH numeraire: real revenue, but not in this column's units.
+          harvestedNonWethUnattributed++;
+          console.log(
+            `[collect-clanker-fees] Harvested ${realizedThisHarvest} raw ${feeToken} for ${token} (not credited to lifetimeFeesWeth)`,
+          );
+        } else if (realizedThisHarvest > BigInt(0)) {
           await db
             .update(deployedTokens)
             .set({
-              lifetimeFeesWeth: sql`(COALESCE(${deployedTokens.lifetimeFeesWeth}, '0')::numeric + ${wethThisHarvest.toString()})::text`,
+              lifetimeFeesWeth: sql`(COALESCE(${deployedTokens.lifetimeFeesWeth}, '0')::numeric + ${realizedThisHarvest.toString()})::text`,
             })
             .where(eq(deployedTokens.tokenAddress, t.tokenAddress));
-          console.log(`[collect-clanker-fees] Harvested ${wethThisHarvest} wei WETH for ${token}`);
+          console.log(`[collect-clanker-fees] Harvested ${realizedThisHarvest} wei WETH for ${token}`);
         }
       } catch (err) {
         harvestFailed++;
@@ -147,26 +170,31 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // ── Phase 2: claim each distinct recipient's aggregate WETH once ─────────────
+    // ── Phase 2: drain each (recipient, fee token) bucket once ──────────────────
     let claimed = 0;
     let claimSkippedDust = 0;
     let claimFailed = 0;
-    for (const recipientLc of distinctRecipients) {
+    for (const { recipient, feeToken } of claimPlan.targets) {
       if (Date.now() - startTime > TIME_BUDGET_MS) break;
-      const recipient = recipientLc as Address;
       try {
-        const available = await availableClankerWeth(publicClient, recipient);
-        if (available < MIN_CLAIM_WEI) {
+        const available = await availableClankerFees(publicClient, recipient, feeToken);
+        // The dust floor is denominated in WETH wei, so it only applies to the WETH
+        // bucket; another numeraire's raw units are a different scale entirely and
+        // get claimed whenever there is anything there.
+        const floor = feeToken.toLowerCase() === WETH_BASE ? MIN_CLAIM_WEI : BigInt(1);
+        if (available < floor) {
           claimSkippedDust++;
           continue;
         }
-        const txHash = await claimClankerWeth(walletClient, recipient);
+        const txHash = await claimClankerFees(walletClient, recipient, feeToken);
         await publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
         claimed++;
-        console.log(`[collect-clanker-fees] Claimed ${available} wei WETH for ${recipient}`);
+        console.log(`[collect-clanker-fees] Claimed ${available} raw ${feeToken} for ${recipient}`);
       } catch (err) {
         claimFailed++;
-        errors.push(`claim ${recipient}: ${(err instanceof Error ? err.message : String(err)).slice(0, 80)}`);
+        errors.push(
+          `claim ${recipient}/${feeToken}: ${(err instanceof Error ? err.message : String(err)).slice(0, 80)}`,
+        );
       }
     }
 
@@ -176,7 +204,9 @@ export async function GET(request: NextRequest) {
       harvested,
       harvestSkippedIdle,
       harvestFailed,
-      distinctRecipients: distinctRecipients.size,
+      harvestedNonWethUnattributed,
+      claimTargets: claimPlan.targets.length,
+      unknownPairedTokens: claimPlan.unknownPairs.length > 0 ? claimPlan.unknownPairs : undefined,
       claimed,
       claimSkippedDust,
       claimFailed,

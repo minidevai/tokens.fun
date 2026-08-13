@@ -121,7 +121,8 @@ export function HowItWorksButton() {
 
               <p className="text-sm text-foreground leading-relaxed">
                 <span className="font-bold">Liquidity Fees:</span> Trading fees
-                are collected in WETH and distributed on-chain. Of the
+                are collected in the token your coin is paired against — WETH by
+                default — and distributed on-chain. Of the
                 distributable fees, the platform receives 50%, you (the creator)
                 receive 40%, and 10% goes to the MINI buyback. New tokens also
                 launch with anti-sniper protection — a high fee that taxes snipers
