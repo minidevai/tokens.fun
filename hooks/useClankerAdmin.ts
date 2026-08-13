@@ -233,6 +233,8 @@ export function useClankerAdmin(
 
   return {
     address,
+    /** The coin's chain — admin cards need it to build explorer links. */
+    chainId,
     claimable,
     totalClaimable,
     nothingToClaim: totalClaimableIsZero(totalClaimable),

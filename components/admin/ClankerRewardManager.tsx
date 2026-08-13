@@ -9,6 +9,7 @@
 import { useState } from "react";
 import type { ClankerAdmin } from "@/hooks/useClankerAdmin";
 import { clankerRewardRoleLabel } from "@/lib/launch/clankerRewards";
+import { getChain } from "@/lib/chains/registry";
 
 function short(a: string) {
   return a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "—";
@@ -37,7 +38,7 @@ export default function ClankerRewardManager({ clanker }: { clanker: ClankerAdmi
       )}
       {mine && txHash && (
         <a
-          href={`https://basescan.org/tx/${txHash}`}
+          href={getChain(clanker.chainId).explorerTxUrl(txHash)}
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs text-primary hover:underline break-all"

@@ -10,11 +10,17 @@
  * Fees accrue in the pool's PAIRED token, so a MINI-paired coin pays out in MINI.
  * This card must never label a figure "WETH" — the symbol comes from the balance.
  *
+ * The figures are NOT scoped to this coin, and the copy must not imply they are:
+ * `feesToClaim[recipient][feeToken]` aggregates every pool that recipient earns
+ * from, and the locker exposes no per-pool claim. A creator with three coins sees
+ * one total on all three pages, and claiming from any of them drains it.
+ *
  * Uses the app's semantic color tokens (foreground / muted-foreground / primary)
  * so it reads correctly on the light admin surface — never hardcode text-white.
  */
 import type { ClankerAdmin } from "@/hooks/useClankerAdmin";
 import { formatClaimable } from "@/lib/launch/clankerClaimable";
+import { getChain } from "@/lib/chains/registry";
 
 export default function ClankerAdminPanel({ clanker }: { clanker: ClankerAdmin }) {
   const {
@@ -31,9 +37,11 @@ export default function ClankerAdminPanel({ clanker }: { clanker: ClankerAdmin }
         <div>
           <h2 className="font-title font-bold text-2xl text-foreground">Claim Rewards</h2>
           <p className="text-xs text-muted-foreground mt-1">
-            One click pays out every beneficiary of this token — platform, creator,
-            and MINI buyback each get their share, paid in this coin&apos;s paired
-            token. Anyone can trigger it.
+            One click pays out every beneficiary — platform, creator, and MINI
+            buyback. Fees accrue in each pool&apos;s paired token, and Clanker&apos;s
+            locker holds a recipient&apos;s balance per token across ALL their coins,
+            so these figures are their totals, not this coin&apos;s alone. Anyone can
+            trigger it.
           </p>
         </div>
         <button
@@ -48,7 +56,7 @@ export default function ClankerAdminPanel({ clanker }: { clanker: ClankerAdmin }
       {mine && error && <p className="mb-3 text-xs text-red-500 break-words">{error}</p>}
       {mine && txHash && (
         <a
-          href={`https://basescan.org/tx/${txHash}`}
+          href={getChain(clanker.chainId).explorerTxUrl(txHash)}
           target="_blank"
           rel="noopener noreferrer"
           className="mb-3 block text-xs text-primary hover:underline break-all"
@@ -70,7 +78,7 @@ export default function ClankerAdminPanel({ clanker }: { clanker: ClankerAdmin }
               {totalText}
             </div>
             <div className="text-[11px] text-muted-foreground mt-0.5">
-              claimable across all beneficiaries
+              claimable across all beneficiaries · all their coins, not just this one
               {claimable.length > 0 && <> · your share {yourShareText}</>}
             </div>
           </div>

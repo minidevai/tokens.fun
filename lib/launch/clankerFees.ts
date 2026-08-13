@@ -366,14 +366,25 @@ export async function collectClankerRewards(
   walletClient: any,
   token: Address,
   chainId: number = 8453,
+  /**
+   * Locker holding THIS token's positions. Clanker migrated lockers on-chain, and
+   * `collectRewards` reverts when aimed at the wrong one — in both directions
+   * (verified on-chain). Callers with a mixed-vintage fleet must resolve it per
+   * token via `pickLocker`; omitting it keeps the chain's current locker, which is
+   * correct for anything launched after the migration.
+   */
+  locker?: Address,
 ): Promise<Hex> {
   return walletClient.writeContract({
-    address: getChain(chainId).clankerLocker,
+    address: locker ?? getChain(chainId).clankerLocker,
     abi: lpLockerAbi,
     functionName: "collectRewards",
     args: [getAddress(token)],
   });
 }
+
+/** ABI fragment for simulating `collectRewards` when probing which locker owns a token. */
+export const collectRewardsAbi = lpLockerAbi;
 
 // ── Per-token realized numeraire, parsed from the collectRewards tx receipt ──
 

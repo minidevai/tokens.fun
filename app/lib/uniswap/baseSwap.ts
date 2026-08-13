@@ -2,6 +2,7 @@ import { ethers } from "ethers";
 import { getChain } from "@/lib/chains/registry";
 import { computeMinAmountOut } from "./minAmountOut";
 import { routeMatchesTrade } from "./routeMatchesTrade";
+import { feeAdjustedMidOut, routeLpFees } from "./feeAdjustedImpact";
 import {
   bridgePoolKeyFor,
   buildRoute,
@@ -483,12 +484,18 @@ export async function getBaseQuote(
      * WETH-paired coin, which is the entire live fleet).
      */
     const sqrtPriceByPoolId: Record<string, string> = {};
+    // Live LP fee per pool, read from the SAME slot0 word as the price — so it
+    // costs no extra RPC. Needed because the Quoter's output is fee-inclusive
+    // while the mid price is not; comparing them charged the whole fee to
+    // "impact" and refused fresh launches during the 80%->5% anti-sniper decay.
+    const lpFeeByPoolId: Record<string, number> = {};
     const coinPoolIdDerived = poolIdFromKey(discoveredPoolKey);
     // Only reuse it if the id it was READ from is the id we will ROUTE through.
     // `actualPoolId` can be a caller-supplied override, so comparing against that
     // would risk attributing one pool's price to another.
     if (poolInfo?.sqrtPriceX96 && poolInfo.poolId?.toLowerCase() === coinPoolIdDerived) {
       sqrtPriceByPoolId[coinPoolIdDerived] = poolInfo.sqrtPriceX96;
+      if (typeof poolInfo.lpFee === "number") lpFeeByPoolId[coinPoolIdDerived] = poolInfo.lpFee;
     } else if (poolInfo?.poolId) {
       // The stored pool id and the stored pool key disagree. Routing follows the
       // KEY (that is what the quoter prices and the router executes), so this is
@@ -512,11 +519,22 @@ export async function getBaseQuote(
       );
       missingPriceHops.forEach((hop, i) => {
         const s = slots[i];
-        if (s) sqrtPriceByPoolId[hop.poolId] = s.sqrtPriceX96.toString();
+        if (s) {
+          sqrtPriceByPoolId[hop.poolId] = s.sqrtPriceX96.toString();
+          if (s.lpFee !== undefined && s.lpFee !== null) lpFeeByPoolId[hop.poolId] = Number(s.lpFee);
+        }
       });
     }
 
     const midOut = quoteRouteAtMidPrice(route, sqrtPriceByPoolId, parsedAmount);
+    // Discount the mid by the fees the route will actually charge, so impact
+    // measures DEPTH only. Null when any hop's fee is unreadable — that degrades
+    // to "impact unknown, refuse nothing" rather than a fabricated refusal.
+    const routeFees = routeLpFees(route, lpFeeByPoolId);
+    const midOutForImpact =
+      midOut !== null && midOut !== undefined && routeFees !== null
+        ? feeAdjustedMidOut(midOut, routeFees)
+        : null;
 
     // Hook data for quoter — Doppler hooks use empty hook data
     const hookDataFormats = ["0x", "0x00"];
@@ -550,7 +568,7 @@ export async function getBaseQuote(
 
         const amountOutWei = ethers.BigNumber.from(quoteResult.amountOut);
         const amountOut = ethers.utils.formatUnits(amountOutWei, tokenOutDecimals);
-        const impact = computePriceImpactBps(midOut, amountOutWei);
+        const impact = computePriceImpactBps(midOutForImpact, amountOutWei);
         console.log("Multi-hop quote - Amount Out:", amountOut, "priceImpactBps:", impact);
         console.log("=== END V4 QUOTE DEBUG ===");
 
@@ -608,7 +626,7 @@ export async function getBaseQuote(
           isDynamicFeePool,
           poolKey: discoveredPoolKey,
           route,
-          priceImpactBps: computePriceImpactBps(midOut, amountOutWei),
+          priceImpactBps: computePriceImpactBps(midOutForImpact, amountOutWei),
         };
       } catch (quoterError: any) {
         // Store error and try next hook data format
