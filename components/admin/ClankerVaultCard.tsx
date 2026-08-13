@@ -7,6 +7,7 @@
  */
 import { formatUnits } from "viem";
 import type { ClankerAdmin } from "@/hooks/useClankerAdmin";
+import { getChain } from "@/lib/chains/registry";
 
 function fmt(amount: bigint, decimals = 18) {
   const n = Number(formatUnits(amount, decimals));
@@ -33,7 +34,7 @@ export default function ClankerVaultCard({
       {mine && error && <p className="text-xs text-red-500 break-words">{error}</p>}
       {mine && txHash && (
         <a
-          href={`https://basescan.org/tx/${txHash}`}
+          href={getChain(clanker.chainId).explorerTxUrl(txHash)}
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs text-primary hover:underline break-all"

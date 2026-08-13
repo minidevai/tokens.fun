@@ -158,7 +158,13 @@ describe("getBaseQuote — WETH-paired coin (the existing fleet)", () => {
     expect(lc(quote!.route[0].currencyOut)).toBe(lc(COIN));
     expect(quoterCalls).toEqual(["quoteExactInputSingle"]);
     expect(quote!.amountOut).toBe("3.8");
-    expect(quote!.priceImpactBps).toBe(500);
+    // Impact is SLIPPAGE ONLY — the pool's LP fee is discounted out of the mid
+    // first. The quote is 5% below the raw mid, but 1% of that is this pool's fee
+    // (the mock's slot0 lpFee is 10000 = 1%), so the real depth cost is
+    // (0.99 - 0.95) / 0.99 = 4.04%. Charging the fee to "impact" is what refused
+    // fresh launches during the 80%->5% anti-sniper decay.
+    expect(quote!.priceImpactBps).toBe(404);
+    expect(quote!.priceImpactBps!).toBeLessThan(500); // fee must not be counted
   });
 
   // Cost guard (CLAUDE.md, metered external services): price impact must NOT add
@@ -241,7 +247,12 @@ describe("getBaseQuote — NVDA-paired coin (unbuyable before this change)", () 
 
     const quote = await getBaseQuote(provider, ethers.constants.AddressZero, COIN, "1", 18, undefined, 4663);
 
-    expect(quote!.priceImpactBps).toBe(500);
+    // Two hops, each charging 1%, so the fees COMPOUND: the fee-adjusted mid is
+    // 0.99 * 0.99 = 0.9801 of raw, leaving (0.9801 - 0.95) / 0.9801 = 3.07% of
+    // genuine depth cost. Strictly below the single-hop figure because the second
+    // hop's fee is also removed — not because the route got cheaper.
+    expect(quote!.priceImpactBps).toBe(307);
+    expect(quote!.priceImpactBps!).toBeLessThan(500);
   });
 
   it("pays for exactly ONE extra getSlot0 — the bridge pool", async () => {

@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createPublicClient, createWalletClient, http, type Hex, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { base } from "viem/chains";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { eq, and, sql } from "drizzle-orm";
@@ -11,9 +10,13 @@ import {
   availableClankerFees,
   claimClankerFees,
   resolveClankerFeeToken,
-  planClankerClaims,
+  collectRewardsAbi,
 } from "@/lib/launch/clankerFees";
-import { WETH_BASE } from "@/lib/launch/numeraires";
+import {
+  planFeeCollectionByChain,
+  pickLocker,
+} from "@/lib/launch/clankerFeeCronPlan";
+import { getChain } from "@/lib/chains/registry";
 
 export const maxDuration = 60;
 
@@ -71,6 +74,7 @@ export async function GET(request: NextRequest) {
         tokenAddress: deployedTokens.tokenAddress,
         rewardRecipients: deployedTokens.rewardRecipients,
         pairedToken: deployedTokens.pairedToken,
+        chainId: deployedTokens.chainId,
         cachedVolume24h: deployedTokens.cachedVolume24h,
         marketDataUpdatedAt: deployedTokens.marketDataUpdatedAt,
       })
@@ -99,15 +103,7 @@ export async function GET(request: NextRequest) {
       return !(fresh && Number.isFinite(vol) && vol < MIN_VOLUME_USD);
     };
 
-    const rpcUrl =
-      process.env.BASE_RPC_URL ||
-      (process.env.ALCHEMY_API_KEY
-        ? `https://base-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`
-        : "https://base.publicnode.com");
     const account = privateKeyToAccount(GAS_WALLET_KEY);
-    const publicClient = createPublicClient({ chain: base, transport: http(rpcUrl, { timeout: 30_000 }) });
-    const walletClient = createWalletClient({ account, chain: base, transport: http(rpcUrl, { timeout: 30_000 }) });
-
     const startTime = Date.now();
     const TIME_BUDGET_MS = Number(process.env.COLLECT_TIME_BUDGET_MS) || 45_000;
     const MAX_HARVESTS = Number(process.env.CLANKER_MAX_HARVESTS_PER_RUN) || 40;
@@ -116,85 +112,142 @@ export async function GET(request: NextRequest) {
     let harvestFailed = 0;
     let harvestedNonWethUnattributed = 0;
     let harvestSkippedIdle = 0;
-    const errors: string[] = [];
-
-    // Every (recipient, fee token) bucket the fleet can hold money in (cheap DB
-    // read) — claiming is per-bucket, aggregated across pools, so we claim every
-    // bucket with a balance even if its token was skipped for harvest.
-    const claimPlan = planClankerClaims(
-      tokens.filter((t) => t.tokenAddress.toLowerCase() !== MINI_ADDRESS_LC),
-      8453,
-    );
-
-    // ── Phase 1: harvest ACTIVE tokens + accumulate per-token realized WETH ──────
-    for (let i = 0; i < tokens.length; i++) {
-      const t = tokens[i];
-      if (Date.now() - startTime > TIME_BUDGET_MS || harvested >= MAX_HARVESTS) break;
-      if (!shouldHarvest(t)) {
-        harvestSkippedIdle++;
-        continue;
-      }
-      const token = t.tokenAddress as Address;
-
-      try {
-        const feeToken = resolveClankerFeeToken(8453, t.pairedToken);
-        if (!feeToken) {
-          // Unrecognised paired token: we do not know which bucket the fees land
-          // in, so harvesting would produce an unattributable number. Surface it.
-          harvestFailed++;
-          errors.push(`harvest ${token}: unrecognised pairedToken ${t.pairedToken}`);
-          continue;
-        }
-        const txHash = await collectClankerRewards(walletClient, token);
-        const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
-        const realizedThisHarvest = parseHarvestedFees(receipt, token, feeToken);
-        harvested++;
-        if (realizedThisHarvest > BigInt(0) && feeToken.toLowerCase() !== WETH_BASE) {
-          // Non-WETH numeraire: real revenue, but not in this column's units.
-          harvestedNonWethUnattributed++;
-          console.log(
-            `[collect-clanker-fees] Harvested ${realizedThisHarvest} raw ${feeToken} for ${token} (not credited to lifetimeFeesWeth)`,
-          );
-        } else if (realizedThisHarvest > BigInt(0)) {
-          await db
-            .update(deployedTokens)
-            .set({
-              lifetimeFeesWeth: sql`(COALESCE(${deployedTokens.lifetimeFeesWeth}, '0')::numeric + ${realizedThisHarvest.toString()})::text`,
-            })
-            .where(eq(deployedTokens.tokenAddress, t.tokenAddress));
-          console.log(`[collect-clanker-fees] Harvested ${realizedThisHarvest} wei WETH for ${token}`);
-        }
-      } catch (err) {
-        harvestFailed++;
-        errors.push(`harvest ${token}: ${(err instanceof Error ? err.message : String(err)).slice(0, 80)}`);
-      }
-    }
-
-    // ── Phase 2: drain each (recipient, fee token) bucket once ──────────────────
     let claimed = 0;
     let claimSkippedDust = 0;
     let claimFailed = 0;
-    for (const { recipient, feeToken } of claimPlan.targets) {
+    let claimTargets = 0;
+    const unknownPairs: string[] = [];
+    const errors: string[] = [];
+
+    // One work item per chain, each planned against ITS OWN numeraires. This used
+    // to run the whole fleet through Base's table, so every Robinhood token
+    // resolved to an unknown pair and was skipped — and on Robinhood this cron is
+    // the ONLY path that credits fees: Clanker's current locker no-ops the in-swap
+    // sweep that the pre-migration locker performed.
+    const work = planFeeCollectionByChain(
+      tokens.filter((t) => t.tokenAddress.toLowerCase() !== MINI_ADDRESS_LC),
+    );
+
+    for (const chainWork of work) {
       if (Date.now() - startTime > TIME_BUDGET_MS) break;
-      try {
-        const available = await availableClankerFees(publicClient, recipient, feeToken);
-        // The dust floor is denominated in WETH wei, so it only applies to the WETH
-        // bucket; another numeraire's raw units are a different scale entirely and
-        // get claimed whenever there is anything there.
-        const floor = feeToken.toLowerCase() === WETH_BASE ? MIN_CLAIM_WEI : BigInt(1);
-        if (available < floor) {
-          claimSkippedDust++;
+      const chain = getChain(chainWork.chainId);
+      const rpcUrl =
+        chainWork.chainId === 8453
+          ? process.env.BASE_RPC_URL ||
+            (process.env.ALCHEMY_API_KEY
+              ? `https://base-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`
+              : "https://base.publicnode.com")
+          : chain.rpcUrl;
+      const publicClient = createPublicClient({
+        chain: chain.viemChain,
+        transport: http(rpcUrl, { timeout: 30_000 }),
+      });
+      const walletClient = createWalletClient({
+        account,
+        chain: chain.viemChain,
+        transport: http(rpcUrl, { timeout: 30_000 }),
+      });
+      const chainWethLc = chain.weth.toLowerCase();
+      unknownPairs.push(...chainWork.unknownPairs);
+      claimTargets += chainWork.targets.length;
+
+      // ── Phase 1: harvest ACTIVE tokens on this chain ─────────────────────────
+      for (const t of chainWork.tokens) {
+        if (Date.now() - startTime > TIME_BUDGET_MS || harvested >= MAX_HARVESTS) break;
+        if (!shouldHarvest(t)) {
+          harvestSkippedIdle++;
           continue;
         }
-        const txHash = await claimClankerFees(walletClient, recipient, feeToken);
-        await publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
-        claimed++;
-        console.log(`[collect-clanker-fees] Claimed ${available} raw ${feeToken} for ${recipient}`);
-      } catch (err) {
-        claimFailed++;
-        errors.push(
-          `claim ${recipient}/${feeToken}: ${(err instanceof Error ? err.message : String(err)).slice(0, 80)}`,
-        );
+        const token = t.tokenAddress as Address;
+        try {
+          const feeToken = resolveClankerFeeToken(chainWork.chainId, t.pairedToken);
+          if (!feeToken) {
+            harvestFailed++;
+            errors.push(`harvest ${token}: unrecognised pairedToken ${t.pairedToken}`);
+            continue;
+          }
+          // Which locker holds THIS token's positions. Clanker migrated lockers
+          // on-chain and `collectRewards` reverts at the wrong one in EITHER
+          // direction, so a mixed-vintage fleet has to probe: one metered eth_call
+          // for post-migration coins, two for older ones.
+          const locker = await pickLocker(chainWork.chainId, token, async (candidate) => {
+            try {
+              await publicClient.simulateContract({
+                address: candidate as Address,
+                abi: collectRewardsAbi,
+                functionName: "collectRewards",
+                args: [token],
+                account,
+              });
+              return true;
+            } catch {
+              return false;
+            }
+          });
+          if (!locker) {
+            harvestFailed++;
+            errors.push(`harvest ${token}: no locker on chain ${chainWork.chainId} accepts it`);
+            continue;
+          }
+          const txHash = await collectClankerRewards(
+            walletClient,
+            token,
+            chainWork.chainId,
+            locker as Address,
+          );
+          const receipt = await publicClient.waitForTransactionReceipt({
+            hash: txHash,
+            timeout: 30_000,
+          });
+          const realizedThisHarvest = parseHarvestedFees(receipt, token, feeToken);
+          harvested++;
+          if (realizedThisHarvest > BigInt(0) && feeToken.toLowerCase() !== chainWethLc) {
+            harvestedNonWethUnattributed++;
+            console.log(
+              `[collect-clanker-fees] Harvested ${realizedThisHarvest} raw ${feeToken} for ${token} (not credited to lifetimeFeesWeth)`,
+            );
+          } else if (realizedThisHarvest > BigInt(0)) {
+            await db
+              .update(deployedTokens)
+              .set({
+                lifetimeFeesWeth: sql`(COALESCE(${deployedTokens.lifetimeFeesWeth}, '0')::numeric + ${realizedThisHarvest.toString()})::text`,
+              })
+              .where(eq(deployedTokens.tokenAddress, t.tokenAddress));
+            console.log(
+              `[collect-clanker-fees] Harvested ${realizedThisHarvest} wei ${feeToken} for ${token}`,
+            );
+          }
+        } catch (err) {
+          harvestFailed++;
+          errors.push(
+            `harvest ${token}: ${(err instanceof Error ? err.message : String(err)).slice(0, 80)}`,
+          );
+        }
+      }
+
+      // ── Phase 2: drain each (recipient, fee token) bucket on this chain ───────
+      for (const { recipient, feeToken } of chainWork.targets) {
+        if (Date.now() - startTime > TIME_BUDGET_MS) break;
+        try {
+          const available = await availableClankerFees(publicClient, recipient, feeToken);
+          // The dust floor is WETH-wei denominated, so it applies only to this
+          // chain's WETH bucket; another numeraire's raw units are a different
+          // scale entirely.
+          const floor = feeToken.toLowerCase() === chainWethLc ? MIN_CLAIM_WEI : BigInt(1);
+          if (available < floor) {
+            claimSkippedDust++;
+            continue;
+          }
+          const txHash = await claimClankerFees(walletClient, recipient, feeToken);
+          await publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
+          claimed++;
+          console.log(`[collect-clanker-fees] Claimed ${available} raw ${feeToken} for ${recipient}`);
+        } catch (err) {
+          claimFailed++;
+          errors.push(
+            `claim ${recipient}/${feeToken}: ${(err instanceof Error ? err.message : String(err)).slice(0, 80)}`,
+          );
+        }
       }
     }
 
@@ -205,8 +258,9 @@ export async function GET(request: NextRequest) {
       harvestSkippedIdle,
       harvestFailed,
       harvestedNonWethUnattributed,
-      claimTargets: claimPlan.targets.length,
-      unknownPairedTokens: claimPlan.unknownPairs.length > 0 ? claimPlan.unknownPairs : undefined,
+      chains: work.map((w) => w.chainId),
+      claimTargets,
+      unknownPairedTokens: unknownPairs.length > 0 ? unknownPairs : undefined,
       claimed,
       claimSkippedDust,
       claimFailed,
