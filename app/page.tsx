@@ -10,6 +10,7 @@ import { desc, eq, and, or, isNull, inArray, sql } from "drizzle-orm";
 import { getSocialProfileByIds, pickCreatorAvatar } from "@/lib/social-profile";
 import HomeChainBody from "@/components/home/HomeChainBody";
 import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
+import { sortFeatured } from "@/lib/home/featuredOrder";
 
 // ISR: revalidate every 60 seconds — home page reads from cached DB columns so
 // data is already bounded-stale by design. Full CDN caching benefit applies.
@@ -399,15 +400,20 @@ async function getHomeData(chainId: number | undefined, totalPlatformRevenue: nu
   // Post multi-app: we fan out each featured token into one card per attached
   // app. A token with 2+ apps produces 2+ featured cards; tokens without any
   // token_apps rows fall back to a single synthetic card so they still show.
-  const featuredRows = await db
-    .select({ token: deployedTokens, user: users })
-    .from(deployedTokens)
-    .leftJoin(users, eq(deployedTokens.userId, users.id))
-    .where(
-      chainId != null
-        ? and(eq(deployedTokens.isFeatured, true), eq(deployedTokens.chainId, chainId))
-        : eq(deployedTokens.isFeatured, true),
-    );
+  // Sorted by 24h volume (see lib/home/featuredOrder.ts). The query has no
+  // ORDER BY of its own, so without this Postgres returns heap order and the
+  // cards sit in an arbitrary sequence that shifts between deploys.
+  const featuredRows = sortFeatured(
+    await db
+      .select({ token: deployedTokens, user: users })
+      .from(deployedTokens)
+      .leftJoin(users, eq(deployedTokens.userId, users.id))
+      .where(
+        chainId != null
+          ? and(eq(deployedTokens.isFeatured, true), eq(deployedTokens.chainId, chainId))
+          : eq(deployedTokens.isFeatured, true),
+      ),
+  );
 
   // Batch-load token_apps for all featured tokens. Done once up front so we
   // don't N+1 per token.
