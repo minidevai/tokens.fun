@@ -15,6 +15,7 @@ import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 import { validateTokenContent } from "@/lib/validation/tokenContent";
 import { checkCreatorEligibility } from "@/lib/validation/creatorEligibility";
 import { isBlockedAppUrl, isSafeHttpUrl, sanitizeSocialUrls } from "@/lib/validation/appUrl";
+import { assertAllowedNumeraire, defaultNumeraire } from "@/lib/launch/numeraires";
 
 interface SaveDeploymentRequest {
   // Core token info
@@ -38,6 +39,7 @@ interface SaveDeploymentRequest {
   chainId?: number;
 
   // Pool & contract info
+  /** Numeraire. Server-side allow-listed (see numeraires.ts); absent => WETH. */
   pairedToken?: string;
   poolId?: string;
   poolHook?: string;
@@ -466,8 +468,8 @@ export async function POST(request: NextRequest) {
     const verifiedTokenAddress = body.tokenAddress.toLowerCase();
     const verifiedTokenAdmin = body.userWalletAddress.toLowerCase();
     const verifiedPoolHook = body.poolHook || null;
-    const verifiedPairedToken =
-      body.pairedToken || "0x4200000000000000000000000000000000000006";
+    // `pairedToken` is NOT covered by the disabled on-chain verification above —
+    // it is allow-listed explicitly below, once verifiedChainId is known.
     const verifiedName = body.name;
     const verifiedSymbol = body.symbol;
     const verifiedImageUrl = body.imageUrl ?? null;
@@ -508,6 +510,35 @@ export async function POST(request: NextRequest) {
     const verifiedChainId = isSupportedChain(Number(body.chainId)) ? Number(body.chainId) : 8453;
     let verifiedProtocol: "doppler" | "clanker" = body.protocol === "clanker" ? "clanker" : "doppler";
     let verifiedPoolHookFromChain: string | null = null;
+
+    // ── Numeraire (paired token): SERVER-SIDE ALLOW-LIST ──────────────────
+    // The one field on this route that IS security-gated despite on-chain
+    // verification being disabled. `paired_token` is what /api/pool-info and
+    // /api/pool-key rebuild the traded Uniswap v4 pool key from, so a
+    // client-chosen value steers buyers at a pool of the caller's choosing and
+    // decides which token the fee locker accrues in. Only the reviewed per-chain
+    // allow-list (lib/launch/numeraires.ts) is admissible; absent => that chain's
+    // WETH, exactly as before, so existing clients are unaffected.
+    // Deliberately BEFORE the on-chain ownership read: a rejected numeraire must
+    // not cost an RPC round trip.
+    let verifiedPairedToken: string;
+    if (body.pairedToken === undefined || body.pairedToken === null || body.pairedToken === "") {
+      verifiedPairedToken = defaultNumeraire(verifiedChainId).address;
+    } else {
+      try {
+        verifiedPairedToken = assertAllowedNumeraire(verifiedChainId, body.pairedToken).address;
+      } catch (numeraireError) {
+        return NextResponse.json(
+          {
+            error:
+              numeraireError instanceof Error
+                ? numeraireError.message
+                : "Numeraire is not allow-listed",
+          },
+          { status: 400 },
+        );
+      }
+    }
 
     // ── Deployer ownership: prove the caller actually deployed THIS token ──
     // The DB "creator" is written from the caller's wallet, and a token + its
@@ -583,7 +614,7 @@ export async function POST(request: NextRequest) {
     // price. Best-effort — null just renders "—" on the Tokenomics tab.
     const startingMarketCapEth =
       verifiedProtocol === "clanker" && verifiedPoolId
-        ? await readStartingMarketCapEth(body.tokenAddress, verifiedPoolId, verifiedChainId)
+        ? await readStartingMarketCapEth(body.tokenAddress, verifiedPoolId, verifiedChainId, verifiedPairedToken)
         : null;
 
     // Reward recipients. Clanker sends `rewardRecipients` directly ({recipient,

@@ -20,6 +20,12 @@ export interface SponsoredLaunchInput {
   twitter?: string;
   telegram?: string;
   farcaster?: string;
+  /**
+   * Allow-listed numeraire the coin should pair against. Omit for the chain
+   * default (WETH). The server re-validates this against the allow-list and
+   * refuses before anything mints — this field only carries the choice.
+   */
+  numeraire?: string;
 }
 
 export interface SponsoredLaunchResult {

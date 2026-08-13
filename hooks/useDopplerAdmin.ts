@@ -6,6 +6,13 @@ import { ethers } from "ethers";
 import { Web3Provider } from "@ethersproject/providers";
 import { DOPPLER_CONTRACTS, ERC20_ABI } from "@/lib/contracts/dopplerContracts";
 
+/**
+ * Preserve "unknown" as null. `Number(x || 0)` turned an unpriceable numeraire
+ * into "$0.00 earned", which is a materially different claim on a money surface.
+ */
+const numOrNull = (v: unknown): number | null =>
+  v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v);
+
 const FEES_LOCKER_ABI = [
   {
     name: "collectFees",
@@ -113,9 +120,11 @@ export function useDopplerAdmin(
   const [pendingFeeContract, setPendingFeeContract] = useState<string | null>(null);
   // Collected / pending / total fee revenue (from /api/revenue) for display.
   const [revenue, setRevenue] = useState<{
-    collectedUsd: number;
-    pendingUsd: number;
-    totalUsd: number;
+    // null = the pool's numeraire has no usable price right now (e.g. a MINI
+    // TWAP that failed closed). Distinct from 0, which means "earned nothing".
+    collectedUsd: number | null;
+    pendingUsd: number | null;
+    totalUsd: number | null;
   } | null>(null);
 
   const [vaultInfo, setVaultInfo] = useState<any>(null);
@@ -274,9 +283,11 @@ export function useDopplerAdmin(
           setPendingFeeContract(pending.contractAddress || null);
           setHasPendingFees(tokenFees > BigInt(0) || wethFees > BigInt(0));
           setRevenue({
-            collectedUsd: Number(data?.collected?.revenueUsd || 0),
-            pendingUsd: Number(pending?.revenueUsd || 0),
-            totalUsd: Number(data?.claimable?.total?.revenueUsd ?? data?.total?.revenueUsd ?? 0),
+            // Preserve null. `Number(x || 0)` turned "we could not price this"
+            // into "$0.00 earned" — a materially different claim on a money surface.
+            collectedUsd: numOrNull(data?.collected?.revenueUsd),
+            pendingUsd: numOrNull(pending?.revenueUsd),
+            totalUsd: numOrNull(data?.claimable?.total?.revenueUsd ?? data?.total?.revenueUsd),
           });
 
           // Split pending fees across recipients by their share (bps).

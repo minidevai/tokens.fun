@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { FiUpload, FiX, FiChevronDown, FiAlertCircle } from "react-icons/fi";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { useClankerDeployment } from "@/hooks/useClankerDeployment";
+import { DEFAULT_CHAIN_ID } from "@/lib/chains/registry";
+import { defaultNumeraire } from "@/lib/launch/numeraires";
+import { numeraireCopy } from "@/lib/launch/numeraireCopy";
 import { FieldLabel, SectionHeader } from "@/components/ui/FieldBits";
 import { CustomSelect } from "../ui/CustomSelect";
 import { useEnsureBaseNetwork } from "@/hooks/useEnsureBaseNetwork";
@@ -83,6 +86,17 @@ const initialFormData: TokenFormData = {
 
 // Admin wallet address - 60% of rewards go here
 const ADMIN_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET || "";
+
+/**
+ * This modal is Base-only (useEnsureBaseNetwork) and offers no numeraire
+ * picker, so its deploy call omits `numeraire` and always pairs against the
+ * chain default. The summary line is derived from that same default rather
+ * than hard-coding "WETH", so it cannot drift if the default ever changes —
+ * it is not a free-standing claim about the pool, it IS the pool.
+ */
+const MODAL_POOL_SUMMARY = numeraireCopy(
+  defaultNumeraire(DEFAULT_CHAIN_ID),
+).poolSummary;
 
 export function ClankerTokenModal({ open, onClose }: Props) {
   const modalRef = useRef<HTMLDivElement>(null);
@@ -797,7 +811,7 @@ export function ClankerTokenModal({ open, onClose }: Props) {
                   <strong>Rewards:</strong> 40% creator / 60% platform
                 </li>
                 <li>
-                  <strong>Pool:</strong> WETH paired, ~10 ETH starting mcap
+                  <strong>Pool:</strong> {MODAL_POOL_SUMMARY}
                 </li>
                 <li>
                   <strong>Network:</strong> Base (Mainnet)

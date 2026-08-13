@@ -13,6 +13,8 @@ import { privateKeyToAccount } from "viem/accounts";
 import { getChain } from "@/lib/chains/registry";
 import { buildClankerRewardRecipients, type ClankerRewardRecipient } from "@/lib/launch/clankerRewards";
 import { buildClankerConfig } from "@/lib/launch/clankerConfig";
+import { getNumeraire, defaultNumeraire } from "@/lib/launch/numeraires";
+import { numeraireEthPerUnit } from "@/lib/launch/numerairePrice";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
 
 export interface GasWalletDeployParams {
@@ -26,6 +28,17 @@ export interface GasWalletDeployParams {
   platformWallet: Address;
   miniWallet: Address;
   vault?: { percentage: number; lockupDays: number; vestingDays?: number; recipient: Address };
+  /**
+   * The numeraire the creator chose, lower-case. Omitted/empty ⇒ buildClankerConfig
+   * applies the chain default (WETH), which is exactly the pre-numeraire behaviour.
+   *
+   * Without this the sponsored path always minted a WETH pool, so a creator who
+   * picked a non-WETH numeraire and qualified for a gasless launch was shown that
+   * numeraire's copy and handed
+   * a WETH coin. buildClankerConfig re-validates against the allow-list and throws
+   * on anything not admitted.
+   */
+  numeraire?: string;
 }
 
 export interface GasWalletDeployResult {
@@ -63,6 +76,27 @@ export async function deployClankerWithGasWallet(
     miniBuyback: params.miniWallet,
   });
 
+  // The starting tick is a raw price ratio, so a non-WETH numeraire must be
+  // repriced or the coin launches mispriced by that numeraire's price ratio (a
+  // mispriced launch opened at ~$0.000013 instead of ~$18.6K). WETH short-circuits to
+  // 1 with no RPC, so the existing fleet adds no calls and no failure mode.
+  const launchNumeraire = params.numeraire
+    ? getNumeraire(params.chainId, params.numeraire) ?? defaultNumeraire(params.chainId)
+    : defaultNumeraire(params.chainId);
+  let ethPerNumeraireUnit: number | undefined;
+  if (launchNumeraire.symbol !== "WETH") {
+    const priced = await numeraireEthPerUnit(launchNumeraire);
+    if (!priced) {
+      // Fail closed: deploying is irreversible, and defaulting the tick here is
+      // exactly the bug this guards against.
+      throw new Error(
+        `Cannot price ${launchNumeraire.symbol} right now, so the launch tick cannot be set. ` +
+          `Refusing to deploy rather than launch at a mispriced tick.`,
+      );
+    }
+    ethPerNumeraireUnit = priced.ethPerUnit;
+  }
+
   const config = buildClankerConfig({
     name: params.name.trim(),
     symbol: params.symbol.trim().toUpperCase(),
@@ -72,6 +106,9 @@ export async function deployClankerWithGasWallet(
     recipients: rewardRecipients,
     chainId: params.chainId,
     ...(params.vault ? { vault: params.vault } : {}),
+    // "" is the picker's initial state and means "not chosen", not "invalid".
+    ...(params.numeraire ? { numeraire: params.numeraire } : {}),
+    ...(ethPerNumeraireUnit !== undefined ? { ethPerNumeraireUnit } : {}),
     metadata: { description: params.description },
   });
 

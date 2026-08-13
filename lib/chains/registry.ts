@@ -98,7 +98,7 @@ export const CHAINS: Record<number, ChainConfig> = {
     clankerLocker: "0x63D2DfEA64b3433F4071A98665bcD7Ca14d93496",
     clankerVault: "0x8E845EAd15737bF71904A30BdDD3aEE76d6ADF6C",
     feeLocker: "0xF3622742b1E446D92e45E22923Ef11C2fcD55D68",
-    poolHook: "0xd60D6b218116cfd801e28f78d011a203d2b068cc", // dynamic-fee hook v2
+    poolHook: "0xd60D6B218116cFd801E28F78d011a203D2b068Cc", // dynamic-fee hook v2
     feeType: "dynamic",
     supportsAntiSniper: true, // mevModuleV2 present
     uniPoolManager: "0x498581fF718922c3f8e6a244956aF099B2652b2b",

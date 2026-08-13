@@ -29,8 +29,28 @@ import {
 } from "@/lib/launch/clankerConfig";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
 import { saveWithRetry } from "@/hooks/saveWithRetry";
+import {
+  assertAllowedNumeraire,
+  defaultNumeraire,
+  type Numeraire,
+} from "@/lib/launch/numeraires";
 
 const BASE_CHAIN_ID = 8453;
+
+/**
+ * Resolve the numeraire a launch is paired against.
+ *
+ * Omitted (or blank — the picker's initial state) means "not chosen" and falls
+ * back to the chain's WETH, so every caller that predates the numeraire picker
+ * keeps its exact behaviour. A non-allow-listed value throws BEFORE the deploy
+ * tx is built, but that is a UX guard only: /api/save-deployment re-runs the
+ * same allow-list server-side and is the actual gate.
+ */
+export function resolveLaunchNumeraire(chainId: number, numeraire?: string): Numeraire {
+  return numeraire === undefined || numeraire === null || numeraire === ""
+    ? defaultNumeraire(chainId)
+    : assertAllowedNumeraire(chainId, numeraire);
+}
 
 const PLATFORM_WALLET = process.env.NEXT_PUBLIC_ADMIN_WALLET as Address;
 const MINI_BUYBACK_WALLET = process.env.NEXT_PUBLIC_BUYBACK_WALLET as Address | undefined;
@@ -64,6 +84,11 @@ export interface ClankerDeployInput {
   symbol: string;
   /** Target chain (8453 Base | 4663 Robinhood). Defaults to Base. */
   chainId?: number;
+  /**
+   * The ERC20 the pool is paired against (lower-case, allow-listed — see
+   * lib/launch/numeraires.ts). Omit for the chain's WETH.
+   */
+  numeraire?: string;
   tokenURI: string; // IPFS image/metadata URI
   description?: string;
   /** Accepts raw URL strings or {platform,url}; normalized internally. */
@@ -144,6 +169,7 @@ export function useClankerDeployment() {
         // Target chain (defaults to Base). All addresses/RPC come from the registry.
         const chainId = input.chainId ?? BASE_CHAIN_ID;
         const chain = getChain(chainId);
+        const numeraire = resolveLaunchNumeraire(chainId, input.numeraire);
         const targetHex = `0x${chainId.toString(16)}`;
 
         // Ensure the wallet is on the target chain.
@@ -193,12 +219,38 @@ export function useClankerDeployment() {
           ...(hasReferral ? { referrer: input.referrerWallet as Address } : {}),
         });
 
+        // A non-WETH numeraire needs its price so the starting tick can be
+        // repriced; the SDK default is calibrated for WETH and would launch the
+        // coin mispriced by the numeraire's price ratio (~$0.000013 vs ~$18.6K
+        // for MINI, measured on Base). The browser cannot compute it — the TWAP
+        // needs archive reads — so the server answers. WETH skips this entirely,
+        // so the existing flow makes no extra request.
+        let ethPerNumeraireUnit: number | undefined;
+        if (numeraire.symbol !== "WETH") {
+          const res = await fetch(
+            `/api/numeraire-price?chainId=${chainId}&address=${numeraire.address}`,
+          );
+          if (!res.ok) {
+            // Fail closed. Launching at the default tick is the bug, not a fallback.
+            throw new Error(
+              `Cannot price ${numeraire.symbol} right now, so this launch would be mispriced. Please try again shortly.`,
+            );
+          }
+          const priced = (await res.json()) as { ethPerUnit?: number };
+          if (!priced?.ethPerUnit || !(priced.ethPerUnit > 0)) {
+            throw new Error(`Cannot price ${numeraire.symbol} right now. Please try again shortly.`);
+          }
+          ethPerNumeraireUnit = priced.ethPerUnit;
+        }
+
         const config = buildClankerConfig({
           name: input.name,
           symbol: input.symbol,
           chainId,
           tokenURI: input.tokenURI,
           image: input.imageUrl || input.tokenURI, // Clanker wants the image, not metadata JSON
+          numeraire: numeraire.address,
+          ...(ethPerNumeraireUnit !== undefined ? { ethPerNumeraireUnit } : {}),
           creator: account, // token admin = the signing wallet
           recipients,
           devBuyEth: input.devBuyEth,
@@ -237,7 +289,9 @@ export function useClankerDeployment() {
               socialMediaUrls: input.socialMediaUrls ?? null,
               poolHook: chain.poolHook,
               locker: chain.clankerLocker,
-              pairedToken: chain.weth,
+              // Allow-listed client-side for UX; the server re-verifies this
+              // against the same allow-list and 400s anything else.
+              pairedToken: numeraire.address,
               // Accurate per-chain fee RATE model (Base dynamic 1–3%, Robinhood static 1%).
               // The pool fee FLAG stays hook-controlled (0x800000) for both — trading
               // derives that from protocol, not feeType (see /api/pool-info, /api/pool-key).

@@ -1,22 +1,28 @@
 "use client";
 
 /**
- * Clanker "Claim Rewards" card — the connected wallet's claimable WETH (the
- * FeeLocker aggregates each recipient's fees across all their Clanker pools) plus
- * a claim button. Presentational: the shared useClankerAdmin state is passed in so
- * every Clanker admin card reads one source of truth.
+ * Clanker "Claim Rewards" card — what the connected wallet can claim, per
+ * numeraire (the FeeLocker aggregates each recipient's fees across all their
+ * Clanker pools, keyed by fee token) plus a claim button. Presentational: the
+ * shared useClankerAdmin state is passed in so every Clanker admin card reads one
+ * source of truth.
+ *
+ * Fees accrue in the pool's PAIRED token, so a MINI-paired coin pays out in MINI.
+ * This card must never label a figure "WETH" — the symbol comes from the balance.
  *
  * Uses the app's semantic color tokens (foreground / muted-foreground / primary)
  * so it reads correctly on the light admin surface — never hardcode text-white.
  */
-import { formatEther } from "viem";
 import type { ClankerAdmin } from "@/hooks/useClankerAdmin";
+import { formatClaimable } from "@/lib/launch/clankerClaimable";
 
 export default function ClankerAdminPanel({ clanker }: { clanker: ClankerAdmin }) {
-  const { address, claimableWei, totalClaimableWei, loading, busy, error, txHash, resultFor, refresh, claim } =
-    clanker;
-  const yourShare = Number(formatEther(claimableWei));
-  const total = Number(formatEther(totalClaimableWei));
+  const {
+    address, claimable, totalClaimable, nothingToClaim,
+    loading, busy, error, txHash, resultFor, refresh, claim,
+  } = clanker;
+  const totalText = formatClaimable(totalClaimable);
+  const yourShareText = formatClaimable(claimable);
   const mine = resultFor === "claim-fees"; // only surface feedback from this card's action
 
   return (
@@ -26,7 +32,8 @@ export default function ClankerAdminPanel({ clanker }: { clanker: ClankerAdmin }
           <h2 className="font-title font-bold text-2xl text-foreground">Claim Rewards</h2>
           <p className="text-xs text-muted-foreground mt-1">
             One click pays out every beneficiary of this token — platform, creator,
-            and MINI buyback each get their WETH share. Anyone can trigger it.
+            and MINI buyback each get their share, paid in this coin&apos;s paired
+            token. Anyone can trigger it.
           </p>
         </div>
         <button
@@ -59,20 +66,17 @@ export default function ClankerAdminPanel({ clanker }: { clanker: ClankerAdmin }
       ) : (
         <div className="bg-gray-50 border border-border rounded-xl p-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-2xl font-bold tabular-nums text-foreground">
-              {total.toFixed(6)}{" "}
-              <span className="text-base font-medium text-muted-foreground">WETH</span>
+            <div className="text-2xl font-bold tabular-nums text-foreground break-words">
+              {totalText}
             </div>
             <div className="text-[11px] text-muted-foreground mt-0.5">
               claimable across all beneficiaries
-              {claimableWei > BigInt(0) && (
-                <> · your share {yourShare.toFixed(6)} WETH</>
-              )}
+              {claimable.length > 0 && <> · your share {yourShareText}</>}
             </div>
           </div>
           <button
             onClick={() => void claim()}
-            disabled={totalClaimableWei === BigInt(0) || busy === "claim-fees"}
+            disabled={nothingToClaim || busy === "claim-fees"}
             className="shrink-0 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-muted-foreground disabled:cursor-not-allowed"
           >
             {busy === "claim-fees" ? "Claiming…" : "Claim for all"}

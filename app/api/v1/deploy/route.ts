@@ -5,6 +5,8 @@ import { buildClankerRewardRecipients } from "@/lib/launch/clankerRewards";
 import { buildClankerConfig } from "@/lib/launch/clankerConfig";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
 import { CLANKER_BASE } from "@/lib/launch/clankerFees";
+import { assertAllowedNumeraire, defaultNumeraire, type Numeraire } from "@/lib/launch/numeraires";
+import { numeraireEthPerUnit } from "@/lib/launch/numerairePrice";
 import { readClankerPoolId, readStartingMarketCapEth } from "@/lib/server/verifyClankerRecipients";
 import { sanitizeSocialUrls } from "@/lib/validation/appUrl";
 import { getVerifiedSocialsByWallet } from "@/lib/auth/verifyPrivyToken";
@@ -86,6 +88,13 @@ interface PublicDeployRequest {
   symbol: string;
   creatorWallet: string;
   tokenURI: string; // IPFS URI
+
+  /**
+   * Optional numeraire (the ERC20 the pool is paired against). Must be on the
+   * Base allow-list in lib/launch/numeraires.ts; anything else is a 400.
+   * Omitted => WETH, which is what every launch on this route used before.
+   */
+  numeraire?: string;
 
   // Optional metadata
   description?: string;
@@ -265,6 +274,30 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Token name must be 50 characters or less" }, { status: 400 });
     }
 
+    // ── Numeraire: SERVER-SIDE ALLOW-LIST, before anything irreversible ───
+    // This route mints from the platform gas wallet, so the check must land here
+    // — ahead of the RPC clients, the nonce wait and the deploy tx. A rejection
+    // after the mint would orphan a live coin paired against an unvetted token.
+    const DEPLOY_CHAIN_ID = 8453; // this route is Base-only
+    let numeraire: Numeraire;
+    if (body.numeraire === undefined || body.numeraire === null || body.numeraire === "") {
+      numeraire = defaultNumeraire(DEPLOY_CHAIN_ID);
+    } else {
+      try {
+        numeraire = assertAllowedNumeraire(DEPLOY_CHAIN_ID, body.numeraire);
+      } catch (numeraireError) {
+        return NextResponse.json(
+          {
+            error:
+              numeraireError instanceof Error
+                ? numeraireError.message
+                : "Numeraire is not allow-listed",
+          },
+          { status: 400 },
+        );
+      }
+    }
+
     // Create account from gas wallet private key
     const account = privateKeyToAccount(TOKENS_GAS_WALLET_PRIVATE_KEY);
 
@@ -406,6 +439,24 @@ export async function POST(request: NextRequest) {
       };
     }
 
+    // A non-WETH numeraire must be repriced: the SDK's starting tick is a raw
+    // price ratio calibrated for WETH, so applying it to MINI launches the coin
+    // at ~1/1.4bn of the intended market cap. WETH resolves to 1 with no RPC.
+    let ethPerNumeraireUnit: number | undefined;
+    if (numeraire.symbol !== "WETH") {
+      const priced = await numeraireEthPerUnit(numeraire);
+      if (!priced) {
+        // Before any mint, and fail-closed — a mispriced launch is unrecoverable.
+        return NextResponse.json(
+          {
+            error: `Cannot price ${numeraire.symbol} right now, so the launch tick cannot be set. Try again shortly.`,
+          },
+          { status: 503 },
+        );
+      }
+      ethPerNumeraireUnit = priced.ethPerUnit;
+    }
+
     const clankerConfig = buildClankerConfig({
       name: body.name.trim(),
       symbol: body.symbol.trim().toUpperCase(),
@@ -413,6 +464,8 @@ export async function POST(request: NextRequest) {
       image: body.imageUrl || body.tokenURI, // Clanker wants the image, not metadata JSON
       creator: body.creatorWallet as Address, // token admin + 40% reward recipient
       recipients: rewardRecipients,
+      numeraire: numeraire.address,
+      ...(ethPerNumeraireUnit !== undefined ? { ethPerNumeraireUnit } : {}),
       ...(clankerVault ? { vault: clankerVault } : {}),
       metadata: { description: body.description },
     });
@@ -475,7 +528,7 @@ export async function POST(request: NextRequest) {
     });
     // Launch-time market cap in ETH (display-only) from the pool's initial price.
     const startingMarketCapEth = poolId
-      ? await readStartingMarketCapEth(tokenAddress, poolId)
+      ? await readStartingMarketCapEth(tokenAddress, poolId, 8453, numeraire.address)
       : null;
     const hookAddress = CLANKER_BASE.dynamicHookV2;
     console.log("[API v1] Token deployed at:", tokenAddress, "tx:", transactionHash, "poolId:", poolId);
@@ -576,7 +629,7 @@ export async function POST(request: NextRequest) {
         poolId: poolId,
         poolHook: hookAddress,
         locker: CLANKER_BASE.lpLockerFeeConversion,
-        pairedToken: CLANKER_BASE.weth,
+        pairedToken: numeraire.address,
         feeType: "dynamic",
         feeConfig: FEE_CONFIGS.Dynamic3,
         // Vault/vesting — so the coin page's Tokenomics reflects the on-chain vault.

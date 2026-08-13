@@ -1,7 +1,23 @@
 import { ethers } from "ethers";
-import { Actions, V4Planner } from "@uniswap/v4-sdk";
-import { CommandType, RoutePlanner } from "@uniswap/universal-router-sdk";
 import { getChain } from "@/lib/chains/registry";
+import { computeMinAmountOut } from "./minAmountOut";
+import { routeMatchesTrade } from "./routeMatchesTrade";
+import {
+  bridgePoolKeyFor,
+  buildRoute,
+  buildSwapPlan,
+  clankerHookData,
+  exceedsPriceImpactLimit,
+  fallbackGasLimit,
+  noReferrerHookData,
+  poolIdFromKey,
+  priceImpactBps as computePriceImpactBps,
+  quoteRouteAtMidPrice,
+  MAX_PRICE_IMPACT_BPS,
+  NATIVE_CURRENCY,
+  type RouteHop,
+  type V4PoolKey,
+} from "./routePlan";
 
 /* -------------------------------------------------------------------------- */
 /*                      Uniswap V4 addresses (per chain)                       */
@@ -98,6 +114,41 @@ const QUOTER_ABI = [
     stateMutability: "nonpayable",
     type: "function",
   },
+  // Multi-hop sibling. v4-periphery IV4Quoter:
+  //   struct QuoteExactParams { Currency exactCurrency; PathKey[] path; uint128 exactAmount; }
+  //   function quoteExactInput(QuoteExactParams) returns (uint256 amountOut, uint256 gasEstimate)
+  // Used when a coin is paired against a non-WETH numeraire and the buyer's ETH
+  // has to travel ETH -> WETH -> numeraire -> coin.
+  {
+    inputs: [
+      {
+        components: [
+          { name: "exactCurrency", type: "address" },
+          {
+            components: [
+              { name: "intermediateCurrency", type: "address" },
+              { name: "fee", type: "uint24" },
+              { name: "tickSpacing", type: "int24" },
+              { name: "hooks", type: "address" },
+              { name: "hookData", type: "bytes" },
+            ],
+            name: "path",
+            type: "tuple[]",
+          },
+          { name: "exactAmount", type: "uint128" },
+        ],
+        name: "params",
+        type: "tuple",
+      },
+    ],
+    name: "quoteExactInput",
+    outputs: [
+      { name: "amountOut", type: "uint256" },
+      { name: "gasEstimate", type: "uint256" },
+    ],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -107,6 +158,40 @@ const QUOTER_ABI = [
 export type SwapResult =
   | { ok: true; txHash: string }
   | { ok: false; reason: string };
+
+export interface BaseQuote {
+  amountOut: string;
+  decimals: number;
+  poolId: string;
+  isDynamicFeePool?: boolean;
+  /** The COIN's own pool key (unchanged field — existing callers depend on it). */
+  poolKey?: any;
+  /**
+   * The hops the swap will actually take, in order. Length 1 for a WETH-paired
+   * coin; length 2 when the coin is paired against a numeraire and the trade has
+   * to route ETH/WETH -> numeraire -> coin (or the reverse on a sell).
+   */
+  route: RouteHop[];
+  /**
+   * ── THE FIELD THE UI SHOULD READ TO WARN OR BLOCK ──
+   *
+   * Total execution shortfall against the route's mid price, in basis points.
+   * It INCLUDES every hop's LP fee, because that is what the buyer actually
+   * gives up. A two-hop bridged route sits at a couple hundred bps even at
+   * trivial size; through COIN — the thinnest allow-listed bridge at ~$68K of
+   * active-tick depth (measured 2026-08-12) — it reaches ~730 bps at $5K and
+   * ~1470 bps at $10K. NVDA (~$305K) and TSLA (~$165K) are correspondingly deeper.
+   *
+   * NOTE for consumers: on a SINGLE-hop Clanker pool this number is dominated by
+   * the protocol's descending anti-sniper fee (80% decaying to a 5% floor over
+   * 120s), not by pool depth — which is why the warn/refuse rules are scoped to
+   * multi-hop routes.
+   *
+   * `null` means UNKNOWN (a pool price could not be read) — it does NOT mean
+   * zero, and must not be rendered as "0%".
+   */
+  priceImpactBps: number | null;
+}
 
 /* -------------------------------------------------------------------------- */
 /*                          Fetch Pool Info from API                           */
@@ -244,7 +329,7 @@ export async function getBaseQuote(
   tokenInDecimals: number = 18,
   poolId?: string,
   chainId: number = 8453
-): Promise<{ amountOut: string; decimals: number; poolId: string; isDynamicFeePool?: boolean; poolKey?: any } | null> {
+): Promise<BaseQuote | null> {
   try {
     if (!amountIn || Number(amountIn) <= 0) return null;
 
@@ -309,7 +394,7 @@ export async function getBaseQuote(
       return null;
     }
 
-    const discoveredPoolKey = {
+    const discoveredPoolKey: V4PoolKey = {
       currency0: apiPoolKey.currency0,
       currency1: apiPoolKey.currency1,
       fee: apiPoolKey.fee,
@@ -326,16 +411,169 @@ export async function getBaseQuote(
     console.log("Is WETH In:", isWethIn);
     console.log("Zero For One:", zeroForOne);
 
+    /* ── Route resolution ──────────────────────────────────────────────────
+     * The coin's pool is not necessarily paired against WETH. When it is paired
+     * against a numeraire (NVDA/TSLA/COIN on Robinhood), a buyer paying ETH has
+     * to travel ETH -> numeraire -> coin: ETH is not a currency in the coin's
+     * pool, so a single hop has nothing to hop into and reverts.
+     */
+    const numeraireAddress =
+      discoveredPoolKey.currency0.toLowerCase() === nonWethToken.toLowerCase()
+        ? discoveredPoolKey.currency1
+        : discoveredPoolKey.currency0;
+    const bridgePoolKey = bridgePoolKeyFor(chainId, numeraireAddress);
+
+    /* Native ETH is not always WETH.
+     *
+     * Uniswap v4 lets a pool hold NATIVE ETH (address(0)) rather than WETH, and
+     * Robinhood's bridge pools do exactly that. Mapping the caller's ETH to WETH
+     * before routing then asks for a currency the bridge does not contain, and
+     * buildRoute correctly finds nothing. Verified on-chain: the WETH-shaped plan
+     * reverted while eth_call on the same calldata succeeded.
+     *
+     * Only the ETH ends re-point; an ERC20 in/out is untouched, and a WETH-quoted
+     * bridge (Base) keeps mapping to WETH exactly as before.
+     */
+    const bridgeIsNative =
+      !!bridgePoolKey &&
+      (bridgePoolKey.currency0.toLowerCase() === NATIVE_CURRENCY ||
+        bridgePoolKey.currency1.toLowerCase() === NATIVE_CURRENCY);
+    const routeCurrencyIn =
+      bridgeIsNative && tokenInAddress === ethers.constants.AddressZero
+        ? NATIVE_CURRENCY
+        : actualTokenIn;
+    const routeCurrencyOut =
+      bridgeIsNative && tokenOutAddress === ethers.constants.AddressZero
+        ? NATIVE_CURRENCY
+        : actualTokenOut;
+
+    const routeHookData = clankerHookData(chainId);
+    const route = buildRoute({
+      currencyIn: routeCurrencyIn,
+      currencyOut: routeCurrencyOut,
+      coinPoolKey: discoveredPoolKey,
+      bridgePoolKey,
+      hookData: routeHookData,
+      // The bridge hop uses the encoding proven against that exact pool in
+      // production by lib/services/buybackService.ts, not the coin pool's.
+      bridgeHookData: noReferrerHookData(),
+    });
+
+    if (!route) {
+      console.error(
+        `No route from ${actualTokenIn} to ${actualTokenOut}: the coin is paired against ` +
+          `${numeraireAddress}, and no pool bridging that to the input is known on chain ${chainId}.`,
+      );
+      return null;
+    }
+
+    const isMultiHop = route.length > 1;
+    // Dynamic fees anywhere on the route mean the executed fee is not knowable
+    // ahead of time, so the wider slippage band applies to the whole route.
+    const isDynamicFeePool = route.some((hop) => hop.poolKey.fee === DYNAMIC_FEE_FLAG);
+    console.log(
+      "Route:",
+      route.map((h) => `${h.currencyIn} -> ${h.currencyOut} @ ${h.poolId}`),
+    );
+
+    /* ── Mid-price reference, for price impact ────────────────────────────
+     * `getPoolInfoFromApi` already read slot0 for the coin's pool, so reuse it
+     * and only pay for an extra getSlot0 on hops we do not already have (i.e.
+     * exactly one extra read on a bridged route, and ZERO extra reads on every
+     * WETH-paired coin, which is the entire live fleet).
+     */
+    const sqrtPriceByPoolId: Record<string, string> = {};
+    const coinPoolIdDerived = poolIdFromKey(discoveredPoolKey);
+    // Only reuse it if the id it was READ from is the id we will ROUTE through.
+    // `actualPoolId` can be a caller-supplied override, so comparing against that
+    // would risk attributing one pool's price to another.
+    if (poolInfo?.sqrtPriceX96 && poolInfo.poolId?.toLowerCase() === coinPoolIdDerived) {
+      sqrtPriceByPoolId[coinPoolIdDerived] = poolInfo.sqrtPriceX96;
+    } else if (poolInfo?.poolId) {
+      // The stored pool id and the stored pool key disagree. Routing follows the
+      // KEY (that is what the quoter prices and the router executes), so this is
+      // not silently wrong — but it means one of the two DB columns is stale and
+      // the fallback quote path would read the other pool. Loud, not fatal:
+      // hard-failing here would take the live fleet offline if the invariant
+      // turns out not to hold in production. Escalate to a hard assert once
+      // verified against real rows.
+      console.warn(
+        `[baseSwap] pool key/id mismatch: stored poolId=${poolInfo.poolId} but the stored ` +
+          `pool key hashes to ${coinPoolIdDerived}. Routing follows the key.`,
+      );
+    }
+    const stateViewForPrices = new ethers.Contract(STATE_VIEW, STATE_VIEW_ABI, provider);
+    const missingPriceHops = route.filter((hop) => !(hop.poolId in sqrtPriceByPoolId));
+    if (missingPriceHops.length > 0) {
+      const slots = await Promise.all(
+        missingPriceHops.map((hop) =>
+          stateViewForPrices.getSlot0(hop.poolId).catch(() => null),
+        ),
+      );
+      missingPriceHops.forEach((hop, i) => {
+        const s = slots[i];
+        if (s) sqrtPriceByPoolId[hop.poolId] = s.sqrtPriceX96.toString();
+      });
+    }
+
+    const midOut = quoteRouteAtMidPrice(route, sqrtPriceByPoolId, parsedAmount);
+
     // Hook data for quoter — Doppler hooks use empty hook data
     const hookDataFormats = ["0x", "0x00"];
     console.log("Hook:", discoveredPoolKey.hooks);
 
     // Use the V4 Quoter contract for accurate quote
     const quoter = new ethers.Contract(QUOTER, QUOTER_ABI, provider);
-    
-    let quoterSuccess = false;
+
     let lastQuoterError: any = null;
-    
+
+    /* ── Multi-hop quote ──────────────────────────────────────────────────
+     * `quoteExactInput` simulates the WHOLE route, so the returned amount
+     * already contains both hops' fees and both hops' depth-driven slippage.
+     * That matters: it means the existing slippage band still protects against
+     * price MOVEMENT between quote and execution and must not be widened to
+     * absorb price IMPACT, which is already priced in here.
+     */
+    if (isMultiHop) {
+      try {
+        const quoteResult = await quoter.callStatic.quoteExactInput({
+          exactCurrency: route[0].currencyIn,
+          path: route.map((hop) => ({
+            intermediateCurrency: hop.currencyOut,
+            fee: hop.poolKey.fee,
+            tickSpacing: hop.poolKey.tickSpacing,
+            hooks: hop.poolKey.hooks,
+            hookData: hop.hookData,
+          })),
+          exactAmount: parsedAmount.toString(),
+        });
+
+        const amountOutWei = ethers.BigNumber.from(quoteResult.amountOut);
+        const amountOut = ethers.utils.formatUnits(amountOutWei, tokenOutDecimals);
+        const impact = computePriceImpactBps(midOut, amountOutWei);
+        console.log("Multi-hop quote - Amount Out:", amountOut, "priceImpactBps:", impact);
+        console.log("=== END V4 QUOTE DEBUG ===");
+
+        return {
+          amountOut,
+          decimals: tokenOutDecimals,
+          poolId: actualPoolId,
+          isDynamicFeePool,
+          poolKey: discoveredPoolKey,
+          route,
+          priceImpactBps: impact,
+        };
+      } catch (multiHopError: any) {
+        // No mid-price fallback here. On a single hop the sqrtPrice estimate is a
+        // reasonable stand-in, but on a thin bridged route it ignores depth
+        // entirely and would understate the cost by double digits — quoting a
+        // number that optimistic on a real buy is worse than quoting nothing.
+        console.error("Multi-hop quoter failed:", multiHopError?.message);
+        console.log("=== END V4 QUOTE DEBUG ===");
+        return null;
+      }
+    }
+
     for (const hookData of hookDataFormats) {
       try {
         // Build the QuoteExactSingleParams struct
@@ -363,13 +601,14 @@ export async function getBaseQuote(
         console.log("Quoter Result - Amount Out:", amountOut);
         console.log("=== END V4 QUOTE DEBUG ===");
 
-        const isDynamicFeePool = discoveredPoolKey.fee === DYNAMIC_FEE_FLAG;
-        return { 
-          amountOut, 
-          decimals: tokenOutDecimals, 
-          poolId: actualPoolId, 
+        return {
+          amountOut,
+          decimals: tokenOutDecimals,
+          poolId: actualPoolId,
           isDynamicFeePool,
-          poolKey: discoveredPoolKey 
+          poolKey: discoveredPoolKey,
+          route,
+          priceImpactBps: computePriceImpactBps(midOut, amountOutWei),
         };
       } catch (quoterError: any) {
         // Store error and try next hook data format
@@ -412,7 +651,6 @@ export async function getBaseQuote(
     // Apply fee estimate based on pool type
     // For Clanker dynamic fee pools, the actual fee is stored in lpFee from slot0
     // lpFee is in hundredths of a bip (1 = 0.0001%), so 10000 = 1%
-    const isDynamicFeePool = discoveredPoolKey.fee === DYNAMIC_FEE_FLAG;
     // Use actual lpFee from pool state, fallback to 1% for dynamic pools
     const actualLpFee = slot0.lpFee || 0;
     const effectiveFee = isDynamicFeePool ? (actualLpFee > 0 ? actualLpFee : 10000) : (actualLpFee || 3000);
@@ -427,12 +665,17 @@ export async function getBaseQuote(
     console.log("Manual Quote - Amount Out:", amountOut);
     console.log("=== END V4 QUOTE DEBUG ===");
 
-    return { 
-      amountOut, 
-      decimals: tokenOutDecimals, 
-      poolId: effectivePoolId, 
+    return {
+      amountOut,
+      decimals: tokenOutDecimals,
+      poolId: effectivePoolId,
       isDynamicFeePool,
-      poolKey: discoveredPoolKey 
+      poolKey: discoveredPoolKey,
+      route,
+      // The fallback IS the mid-price model with a fee haircut, so it cannot
+      // measure its own depth error. Reporting a number here would be reporting
+      // the fee, dressed up as impact. Unknown is the honest answer.
+      priceImpactBps: null,
     };
   } catch (error: any) {
     console.error("=== V4 QUOTE ERROR ===");
@@ -453,7 +696,21 @@ export async function executeBaseSwap(
   amountIn: string,
   tokenInDecimals: number = 18,
   poolId?: string,
-  chainId: number = 8453
+  chainId: number = 8453,
+  opts: {
+    /**
+     * Refuse the swap above this quoted price impact. Defaults to
+     * MAX_PRICE_IMPACT_BPS. Pass 0 to disable (only after the user has been
+     * shown the number and explicitly accepted it).
+     */
+    maxPriceImpactBps?: number;
+    /**
+     * Raw output amount the user was shown and approved. The slippage floor is
+     * anchored to THIS, not to the re-quote below — otherwise the price can move
+     * any distance between display and signature and the swap still fills.
+     */
+    expectedAmountOutRaw?: string | null;
+  } = {},
 ): Promise<SwapResult> {
   try {
     const provider = signer.provider!;
@@ -530,12 +787,21 @@ export async function executeBaseSwap(
     
     // Dynamic fee pools have variable fees; use a wider slippage tolerance but still protect the user
     // Static fee pools use the standard slippage
-    let minAmountOut: ethers.BigNumber;
+    const slippageBps = quote.isDynamicFeePool ? DYNAMIC_FEE_SLIPPAGE_BPS : SLIPPAGE_BPS;
     if (quote.isDynamicFeePool) {
-      minAmountOut = amountOutWei.mul(10000 - DYNAMIC_FEE_SLIPPAGE_BPS).div(10000);
       console.log(`Dynamic fee pool detected - using ${DYNAMIC_FEE_SLIPPAGE_BPS / 100}% slippage protection`);
+    }
+    // Anchored to the user-approved figure when the caller supplies one; see
+    // ./minAmountOut.ts for why deriving it from `quote` alone is unsafe.
+    const minAmountOut = computeMinAmountOut({
+      freshQuoteRaw: amountOutWei,
+      userApprovedRaw: opts.expectedAmountOutRaw,
+      slippageBps,
+    });
+    if (opts.expectedAmountOutRaw) {
+      console.log("Min out anchored to user-approved:", opts.expectedAmountOutRaw);
     } else {
-      minAmountOut = amountOutWei.mul(10000 - SLIPPAGE_BPS).div(10000);
+      console.warn("[baseSwap] no user-approved amount supplied — slippage floor derived from an internal re-quote the user never saw");
     }
 
     console.log("Amount In (wei):", amountInWei.toString());
@@ -554,11 +820,46 @@ export async function executeBaseSwap(
       return { ok: false, reason: "Could not determine pool parameters." };
     }
 
-    const poolKey = quote.poolKey;
-    console.log("Using pool key from quote:", poolKey);
+    // The route the quote was actually priced against. Never re-derive it here:
+    // executing a different route than the one that produced `minAmountOut`
+    // would silently apply the wrong slippage floor.
+    const route = quote.route;
+    if (!route || route.length === 0) {
+      return { ok: false, reason: "Could not determine a swap route for this token." };
+    }
+    // Native ETH and WETH are the same asset to the user, and a native-quoted
+    // bridge routes the former. Comparing against WETH unconditionally rejected
+    // every non-WETH-numeraire trade. See ./routeMatchesTrade.ts.
+    const routeMismatch = routeMatchesTrade({
+      route,
+      actualTokenIn,
+      actualTokenOut,
+      isEthIn,
+      isEthOut: tokenOutAddress === ethers.constants.AddressZero,
+    });
+    if (routeMismatch) {
+      return { ok: false, reason: routeMismatch };
+    }
+    console.log("Using pool key from quote:", quote.poolKey);
+    console.log(
+      "Route:",
+      route.map((h) => `${h.currencyIn} -> ${h.currencyOut}`),
+      "priceImpactBps:",
+      quote.priceImpactBps,
+    );
 
-    // Determine swap direction based on pool key
-    const finalZeroForOne = actualTokenIn.toLowerCase() === poolKey.currency0.toLowerCase();
+    // A client-side warning is a UX hint and proves nothing. This is the last
+    // point before the transaction is signed, so the refusal lives here.
+    const maxImpactBps = opts.maxPriceImpactBps ?? MAX_PRICE_IMPACT_BPS;
+    if (exceedsPriceImpactLimit(quote.priceImpactBps, maxImpactBps, route.length)) {
+      const pct = ((quote.priceImpactBps as number) / 100).toFixed(1);
+      return {
+        ok: false,
+        reason:
+          `This trade would lose about ${pct}% of your input to price impact — the pool is too ` +
+          `thin for this size. Try a much smaller amount.`,
+      };
+    }
 
     // If not ETH, need to handle Permit2 approvals
     if (!isEthIn) {
@@ -594,98 +895,20 @@ export async function executeBaseSwap(
     // Set deadline (1 hour from now)
     const deadline = Math.floor(Date.now() / 1000) + 3600;
 
-    console.log("Final zeroForOne:", finalZeroForOne);
-
-    // Use the SDK to properly encode the swap
-    const v4Planner = new V4Planner();
-    const routePlanner = new RoutePlanner();
-
-    // Clanker hooks decode hookData as abi.encode(address referrer, bytes data).
-    // Base's dynamic hook tolerates empty "0x", but Robinhood's static hook reverts
-    // on it (require in the hook) — so pass the proper no-referrer encoding there.
-    // Verified on Robinhood mainnet: "0x" reverts, this encoding succeeds.
-    const hookData =
-      chainId === 8453
-        ? "0x"
-        : ethers.utils.defaultAbiCoder.encode(
-            ["address", "bytes"],
-            [ethers.constants.AddressZero, "0x"],
-          );
-
-    // Build the swap config object using pool key from quote
-    const swapConfig = {
-      poolKey: {
-        currency0: poolKey.currency0,
-        currency1: poolKey.currency1,
-        fee: poolKey.fee,
-        tickSpacing: poolKey.tickSpacing,
-        hooks: poolKey.hooks,
-      },
-      zeroForOne: finalZeroForOne,
-      amountIn: amountInWei.toString(),
-      amountOutMinimum: minAmountOut.toString(),
-      hookData: hookData,
-    };
-
-    console.log("Swap config:", JSON.stringify(swapConfig, null, 2));
-
-    // Add actions using the SDK
-    v4Planner.addAction(Actions.SWAP_EXACT_IN_SINGLE, [swapConfig]);
-    
-    // Determine the input and output currencies for settlement
-    const inputCurrency = finalZeroForOne ? poolKey.currency0 : poolKey.currency1;
-    const outputCurrency = finalZeroForOne ? poolKey.currency1 : poolKey.currency0;
-    
     // Check if output is ETH (need to unwrap WETH)
     const isEthOut = tokenOutAddress === ethers.constants.AddressZero;
-    
-    // Universal Router constants - define early for use in V4 planner
-    const ADDRESS_THIS = "0x0000000000000000000000000000000000000002"; // Router's ADDRESS_THIS
-    const MSG_SENDER = "0x0000000000000000000000000000000000000001"; // MSG_SENDER constant
-    
-    // SETTLE params: (Currency currency, uint256 amount, bool payerIsUser)
-    // For native ETH input: payerIsUser=false (router pays from wrapped WETH)
-    // For ERC20 input: payerIsUser=true (user pays via Permit2)
-    v4Planner.addAction(Actions.SETTLE, [
-      inputCurrency,
-      amountInWei.toString(),
-      !isEthIn, // payerIsUser: false for ETH, true for ERC20
-    ]);
-    
-    // For ETH output: use TAKE with ADDRESS_THIS (router) as recipient, then UNWRAP_WETH
-    // For token output: use TAKE_ALL to send directly to user
-    if (isEthOut) {
-      // TAKE params: (Currency currency, address recipient, uint256 amount)
-      // Use 0 for amount to take the full delta (all available)
-      v4Planner.addAction(Actions.TAKE, [
-        outputCurrency,
-        ADDRESS_THIS, // Router receives WETH
-        0, // FULL_DELTA_AMOUNT - take all available
-      ]);
-    } else {
-      v4Planner.addAction(Actions.TAKE_ALL, [
-        outputCurrency,
-        minAmountOut.toString(),
-      ]);
-    }
 
-    // Finalize the V4 planner to get encoded actions
-    const encodedV4Actions = v4Planner.finalize();
-    
-    // For native ETH input, we need to WRAP_ETH first before V4_SWAP
-    // WRAP_ETH params: (address recipient, uint256 amount)
-    if (isEthIn) {
-      routePlanner.addCommand(CommandType.WRAP_ETH, [ADDRESS_THIS, amountInWei.toString()]);
-    }
-    
-    // Add the V4_SWAP command
-    routePlanner.addCommand(CommandType.V4_SWAP, [encodedV4Actions]);
-    
-    // For native ETH output, unwrap WETH to ETH and send to user
-    // UNWRAP_WETH params: (address recipient, uint256 amountMinimum)
-    if (isEthOut) {
-      routePlanner.addCommand(CommandType.UNWRAP_WETH, [MSG_SENDER, minAmountOut.toString()]);
-    }
+    // Encode the plan. One hop encodes exactly as it always has (byte-identical,
+    // asserted in __tests__/routePlan.test.ts against a verbatim copy of the old
+    // encoder); more than one hop encodes as SWAP_EXACT_IN over a PathKey[].
+    const plan = buildSwapPlan({
+      hops: route,
+      amountInWei: amountInWei.toString(),
+      minAmountOutWei: minAmountOut.toString(),
+      isEthIn,
+      isEthOut,
+    });
+    const routePlanner = { commands: plan.commands, inputs: plan.inputs };
 
     console.log("Route commands:", routePlanner.commands);
     console.log("Route inputs:", routePlanner.inputs);
@@ -712,8 +935,9 @@ export async function executeBaseSwap(
       console.log("Estimated gas:", estimatedGas.toString(), "Using:", gasLimit);
     } catch (estimateError: any) {
       console.warn("Gas estimation failed, using default:", estimateError?.message);
-      // Use higher default gas limit for complex swaps
-      gasLimit = 800000;
+      // Scales with the route: a bridged buy runs a second pool swap and a
+      // second hook callback, which the old flat 800000 did not budget for.
+      gasLimit = fallbackGasLimit(route.length);
     }
     
     const tx = await router.execute(

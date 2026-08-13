@@ -24,6 +24,12 @@ import {
   type Hex,
 } from "viem";
 import { getChain } from "@/lib/chains/registry";
+import { defaultNumeraire, getNumeraire } from "@/lib/launch/numeraires";
+import {
+  numeraireEthPerUnit,
+  poolUnitPrice,
+  rawToWholeUnits,
+} from "@/lib/launch/numerairePrice";
 
 /** A Uniswap V4 PoolKey (as returned by the Clanker locker's tokenRewards). */
 export interface V4PoolKey {
@@ -273,22 +279,86 @@ const totalSupplyAbi = [
   },
 ] as const;
 
+/** Launched tokens are DERC20/Clanker ERC20s — always 18 decimals. */
+const LAUNCHED_TOKEN_DECIMALS = 18;
+
 /**
- * Launch-time market cap in ETH (WETH), read right after deploy from the pool's
- * initial price. mcap = (WETH per token) * total supply. The pool orders currencies
- * by address, so the token may be currency0 or currency1 relative to WETH — we
- * invert accordingly. Float math is fine here (display-only). Returns a string for
- * DB storage, or null on any read failure (chart/mcap just stays "—").
+ * Launch-time market cap from a pool's initial price, in BOTH the pool's own
+ * numeraire and in ETH.
+ *
+ * Two things used to be assumed here and both are wrong off a WETH pair:
+ *  1. currency ordering was decided against WETH's address, so a token that
+ *     sorts on the other side of the ACTUAL numeraire got the price inverted;
+ *  2. "both 18 decimals" — a 6-decimal numeraire is off by 1e12.
+ *
+ * `mcapEth` is the honest ETH figure (numeraire mcap x ETH per numeraire unit),
+ * which is what the `starting_market_cap` column and every reader of it mean.
+ * It fails closed: no numeraire price, no number.
+ */
+export function computeStartingMarketCap({
+  sqrtPriceX96,
+  tokenAddress,
+  totalSupplyRaw,
+  numeraireAddress,
+  numeraireDecimals,
+  numeraireEthPerUnit,
+  tokenDecimals = LAUNCHED_TOKEN_DECIMALS,
+}: {
+  sqrtPriceX96: bigint;
+  tokenAddress: string;
+  totalSupplyRaw: bigint;
+  numeraireAddress: string;
+  numeraireDecimals: number;
+  /** ETH per one whole numeraire unit; null when unknown (=> null result). */
+  numeraireEthPerUnit: number | null;
+  tokenDecimals?: number;
+}): { mcapNumeraire: number; mcapEth: number } | null {
+  if (numeraireEthPerUnit === null || !(numeraireEthPerUnit > 0)) return null;
+
+  const numerairePerToken = poolUnitPrice({
+    sqrtPriceX96,
+    baseAddress: tokenAddress,
+    baseDecimals: tokenDecimals,
+    quoteAddress: numeraireAddress,
+    quoteDecimals: numeraireDecimals,
+  });
+  if (numerairePerToken === null) return null;
+
+  const supplyTokens = rawToWholeUnits(totalSupplyRaw, tokenDecimals);
+  const mcapNumeraire = numerairePerToken * supplyTokens;
+  const mcapEth = mcapNumeraire * numeraireEthPerUnit;
+  if (!Number.isFinite(mcapNumeraire) || mcapNumeraire <= 0) return null;
+  if (!Number.isFinite(mcapEth) || mcapEth <= 0) return null;
+  return { mcapNumeraire, mcapEth };
+}
+
+/**
+ * Launch-time market cap in ETH, read right after deploy from the pool's initial
+ * price. Float math is fine here (display-only). Returns a string for DB storage,
+ * or null on any read failure (chart/mcap just stays "—").
+ *
+ * `numeraireAddress` defaults to the chain's WETH, so every existing caller keeps
+ * byte-identical behaviour and pays no extra RPC call. A non-WETH numeraire is
+ * priced through the registry (`priceSource`) and converted to ETH here, so the
+ * stored value is ALWAYS ETH — the `startingMarketCapEth` field never silently
+ * changes unit. A numeraire that is not allow-listed, or whose price cannot be
+ * established, returns null rather than a number in the wrong unit.
  */
 export async function readStartingMarketCapEth(
   tokenAddress: string,
   poolId: string,
   chainId: number = 8453,
+  numeraireAddress?: string | null,
 ): Promise<string | null> {
   try {
     const c = getChain(chainId);
+    const numeraire = numeraireAddress
+      ? getNumeraire(chainId, numeraireAddress)
+      : defaultNumeraire(chainId);
+    if (!numeraire) return null;
+
     const pc = client(chainId);
-    const [slot0, supply] = await Promise.all([
+    const [slot0, supply, ethPerUnit] = await Promise.all([
       pc.readContract({
         address: c.uniStateView,
         abi: slot0Abi,
@@ -300,17 +370,20 @@ export async function readStartingMarketCapEth(
         abi: totalSupplyAbi,
         functionName: "totalSupply",
       }) as Promise<bigint>,
+      // WETH short-circuits to 1 with no RPC; only a pool-priced numeraire costs
+      // a (cached) TWAP read.
+      numeraireEthPerUnit(numeraire),
     ]);
-    const sqrtPriceX96 = slot0[0];
-    if (sqrtPriceX96 === BigInt(0)) return null;
-    const sqrtP = Number(sqrtPriceX96) / 2 ** 96;
-    const rawPrice = sqrtP * sqrtP; // currency1 per currency0 (both 18 decimals)
-    const tokenIsCurrency0 = tokenAddress.toLowerCase() < c.weth.toLowerCase();
-    const wethPerToken = tokenIsCurrency0 ? rawPrice : 1 / rawPrice;
-    const supplyTokens = Number(supply) / 1e18;
-    const mcapEth = wethPerToken * supplyTokens;
-    if (!Number.isFinite(mcapEth) || mcapEth <= 0) return null;
-    return mcapEth.toString();
+
+    const result = computeStartingMarketCap({
+      sqrtPriceX96: slot0[0],
+      tokenAddress,
+      totalSupplyRaw: supply,
+      numeraireAddress: numeraire.address,
+      numeraireDecimals: numeraire.decimals,
+      numeraireEthPerUnit: ethPerUnit?.ethPerUnit ?? null,
+    });
+    return result ? result.mcapEth.toString() : null;
   } catch {
     return null;
   }

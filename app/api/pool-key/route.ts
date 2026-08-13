@@ -4,6 +4,7 @@ import { deployedTokens } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { ethers } from "ethers";
 import { getChain } from "@/lib/chains/registry";
+import { getNumeraire, listNumeraires } from "@/lib/launch/numeraires";
 
 // Public endpoint for DEX aggregators and external integrations
 // Returns the complete Uniswap V4 pool key needed to route swaps through Clanker pools
@@ -55,7 +56,31 @@ export async function GET(request: NextRequest) {
     }
 
     const chain = getChain(token.chainId ?? 8453);
-    const pairedToken = token.pairedToken || chain.weth;
+
+    // ── Numeraire allow-list gate ────────────────────────────────────────
+    // This response is documented as "pass this directly to the Universal
+    // Router", so the pool key below is what integrators actually swap
+    // through. `paired_token` is a stored column that predates the
+    // save-deployment allow-list, so re-check it here: an unvetted numeraire
+    // means an unvetted pool, and we refuse rather than route buyers into it.
+    // A missing column is the legacy default (the chain's WETH) and stays served.
+    const rowChainId = token.chainId ?? 8453;
+    const numeraire = token.pairedToken
+      ? getNumeraire(rowChainId, token.pairedToken)
+      : (listNumeraires(rowChainId).find((n) => n.symbol === "WETH") ?? null);
+    if (!numeraire) {
+      return NextResponse.json(
+        {
+          error:
+            "This token's paired numeraire is not on the allow-list for its chain; " +
+            "the pool key is not served.",
+          token: token.tokenAddress,
+          chainId: rowChainId,
+        },
+        { status: 409, headers: CORS_HEADERS },
+      );
+    }
+    const pairedToken = numeraire.address;
     // Every Clanker v4 pool is hook-controlled → uses the dynamic-fee flag (0x800000)
     // in the PoolKey, whether the fee RATE is static (Robinhood) or dynamic (Base).
     const isClankerHookPool = token.protocol === "clanker" || !!token.poolHook;

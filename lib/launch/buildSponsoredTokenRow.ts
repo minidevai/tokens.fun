@@ -10,6 +10,7 @@
 import { FEE_CONFIGS } from "clanker-sdk";
 import { nanoid } from "nanoid";
 import { getChain } from "@/lib/chains/registry";
+import { assertAllowedNumeraire, defaultNumeraire } from "./numeraires";
 
 export interface SponsoredRewardRecipient {
   recipient: string;
@@ -28,6 +29,13 @@ export interface SponsoredTokenRowParams {
   symbol: string;
   poolId: string | null;
   rewardRecipients: SponsoredRewardRecipient[];
+  /**
+   * The numeraire the pool was created against. MUST be on the per-chain
+   * allow-list (lib/launch/numeraires.ts) — anything else throws, because this
+   * value becomes the `paired_token` column that /api/pool-info and
+   * /api/pool-key rebuild the traded pool key from. Omit for the chain's WETH.
+   */
+  numeraire?: string;
   imageUrl?: string | null;
   description?: string | null;
   socialMediaUrls?: { platform: string; url: string }[] | null;
@@ -42,6 +50,12 @@ export interface SponsoredTokenRowParams {
 export function buildSponsoredTokenRow(p: SponsoredTokenRowParams) {
   const chain = getChain(p.chainId);
   const creator = p.creatorWallet.toLowerCase();
+  // Allow-listed, always lower-cased. Omitted => the chain's WETH (unchanged
+  // behaviour; every downstream comparison of paired_token already lower-cases).
+  const numeraire =
+    p.numeraire === undefined || p.numeraire === null
+      ? defaultNumeraire(p.chainId)
+      : assertAllowedNumeraire(p.chainId, p.numeraire);
 
   return {
     id: nanoid(),
@@ -68,7 +82,7 @@ export function buildSponsoredTokenRow(p: SponsoredTokenRowParams) {
     poolId: p.poolId,
     poolHook: chain.poolHook,
     locker: chain.clankerLocker,
-    pairedToken: chain.weth,
+    pairedToken: numeraire.address,
     feeType: chain.feeType,
     feeConfig: chain.feeType === "static" ? FEE_CONFIGS.StaticBasic : FEE_CONFIGS.Dynamic3,
 

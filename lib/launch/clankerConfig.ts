@@ -2,7 +2,8 @@
  * Pure mapping: a tokens.fun launch request → a Clanker v4 deploy config.
  *
  * Encodes the verified economics (see the migration spec):
- *   - Base (8453), WETH-paired, standard single-position liquidity
+ *   - Base (8453), paired against an allow-listed numeraire (WETH by default —
+ *     see lib/launch/numeraires.ts), standard single-position liquidity
  *   - fees = FEE_CONFIGS.Dynamic3 — the SDK preset that is field-for-field MINI's
  *     on-chain config (base 1% / max 3%), and auto-selects the V2 dynamic hook
  *     0xd60D…068Cc via the SDK's encodeFeeConfig.
@@ -27,6 +28,8 @@ const LAUNCH_POSITIONS = POOL_POSITIONS.Project;
 import type { Address } from "viem";
 import type { ClankerRewardRecipient } from "./clankerRewards";
 import { getChain } from "@/lib/chains/registry";
+import { assertAllowedNumeraire, defaultNumeraire } from "./numeraires";
+import { repriceForNumeraire, CLANKER_DEFAULT_START_TICK } from "./numeraireTick";
 
 export const BASE_CHAIN_ID = 8453;
 /** Clanker caps the vault (vesting) at 30% of supply, with a 7-day minimum lockup. */
@@ -94,6 +97,25 @@ export interface ClankerLaunchInput {
   /** Target chain (8453 Base | 4663 Robinhood). Defaults to Base. The SDK resolves
    *  WETH + the dynamic-fee hook per chain, so only this id needs to change. */
   chainId?: number;
+  /**
+   * The ERC20 the pool is paired against (the numeraire), lower-case. MUST be on
+   * the per-chain allow-list (lib/launch/numeraires.ts) — anything else throws.
+   * Omit for the chain's WETH, which is what every launch used before this
+   * existed, so existing callers are unaffected.
+   */
+  numeraire?: string;
+  /**
+   * How many ETH one whole unit of the numeraire is worth. REQUIRED whenever
+   * `numeraire` is not the chain's WETH, and ignored for WETH (which is 1 by
+   * definition, so the WETH config stays byte-identical).
+   *
+   * Without it the SDK's default starting tick applies, and that tick is a raw
+   * price ratio calibrated for a 1-ETH-per-unit numeraire. Against a numeraire
+   * priced far from ETH it
+   * launched a real Base coin at ~$0.000013 instead of ~$18.6K.
+   * See ./numeraireTick.ts.
+   */
+  ethPerNumeraireUnit?: number;
   /** Legacy field (Doppler tokenURI / IPFS metadata JSON). Kept for callers. */
   tokenURI: string;
   /**
@@ -134,6 +156,51 @@ export function buildClankerConfig(input: ClankerLaunchInput): ClankerTokenV4 {
   const feeType = getChain(chainId).feeType;
   const isStatic = feeType === "static";
 
+  // ── Numeraire (the paired token) ──────────────────────────────────────
+  // Allow-listed server-side. Omitted => that chain's WETH, byte-identical to
+  // the pre-numeraire behaviour. A non-allow-listed address throws here rather
+  // than reaching the deploy tx: this config IS the pool key.
+  const numeraire =
+    input.numeraire === undefined || input.numeraire === null
+      ? defaultNumeraire(chainId)
+      : assertAllowedNumeraire(chainId, input.numeraire);
+
+  // Decimals guard retained: the tick maths handles decimals, but no non-18
+  // numeraire has been exercised on-chain, so this stays fail-closed until one is.
+  if (numeraire.decimals !== 18) {
+    throw new Error(
+      `Numeraire ${numeraire.symbol} has ${numeraire.decimals} decimals; this launch path has only ` +
+        `been verified against 18 decimals. Verify the tick and curve on a fork before enabling it.`,
+    );
+  }
+
+  // ── Launch pricing ────────────────────────────────────────────────────
+  // The starting tick is a RAW price ratio, not a dollar amount. The SDK default
+  // (-230400) assumes a numeraire worth one ETH per unit. Applying it unchanged
+  // launched a real Base coin at ~$0.000013 instead of ~$18.6K. So a non-WETH
+  // numeraire must be repriced, and must refuse without a price rather than fall
+  // back to the default — that fallback IS the bug.
+  const isWeth = numeraire.symbol === "WETH";
+  if (!isWeth && !input.ethPerNumeraireUnit) {
+    throw new Error(
+      `Launching against ${numeraire.symbol} requires ethPerNumeraireUnit (how many ETH one ` +
+        `${numeraire.symbol} is worth) so the starting tick can be repriced. Without it the launch ` +
+        `would open at the WETH-calibrated tick and be mispriced by the numeraire's price ratio.`,
+    );
+  }
+  const priced = isWeth
+    ? { tickIfToken0IsClanker: CLANKER_DEFAULT_START_TICK, positions: LAUNCH_POSITIONS }
+    : repriceForNumeraire({
+        ethPerNumeraireUnit: input.ethPerNumeraireUnit as number,
+        positions: LAUNCH_POSITIONS,
+        numeraireDecimals: numeraire.decimals,
+      });
+
+  // Keep the SDK's "WETH" sugar for WETH so the emitted config is byte-identical
+  // to today's on every chain (the SDK resolves the literal per chain).
+  const pairedToken: "WETH" | `0x${string}` =
+    numeraire.symbol === "WETH" ? "WETH" : (numeraire.address as `0x${string}`);
+
   const config: ClankerTokenV4 = {
     name: input.name,
     symbol: input.symbol,
@@ -146,7 +213,16 @@ export function buildClankerConfig(input: ClankerLaunchInput): ClankerTokenV4 {
       auditUrls: [],
     },
     context: { interface: "tokens.fun", platform: "Crystals", messageId: "", id: "" },
-    pool: { pairedToken: "WETH", positions: LAUNCH_POSITIONS },
+    // WETH emits exactly what it emitted before this feature — no starting tick,
+    // unshifted positions — so the existing fleet's config is byte-identical and
+    // the SDK applies its own default. A repriced numeraire carries both.
+    pool: isWeth
+      ? { pairedToken, positions: LAUNCH_POSITIONS }
+      : {
+          pairedToken,
+          positions: priced.positions,
+          tickIfToken0IsClanker: priced.tickIfToken0IsClanker,
+        },
     fees: (isStatic ? FEE_CONFIGS.StaticBasic : FEE_CONFIGS.Dynamic3) as NonNullable<
       ClankerTokenV4["fees"]
     >,

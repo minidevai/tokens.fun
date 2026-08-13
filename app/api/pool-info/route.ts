@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { sql } from "drizzle-orm";
 import { keccak256, encodeAbiParameters, getAddress } from "viem";
+import { getNumeraire, listNumeraires } from "@/lib/launch/numeraires";
 
 /** Uniswap V4 PoolId = keccak256(abi.encode(currency0, currency1, fee, tickSpacing, hooks)). */
 function computePoolId(
@@ -55,8 +56,33 @@ export async function GET(request: NextRequest) {
     if (ourToken.length > 0) {
       const token = ourToken[0];
 
+      // ── Numeraire allow-list gate ──────────────────────────────────────
+      // This endpoint is public and CORS-open: aggregators trade against the
+      // pool key we hand back. `paired_token` is a stored column, and rows
+      // written before the save-deployment allow-list existed could carry a
+      // client-chosen value. Serving a key derived from an unvetted numeraire
+      // would point buyers at that pool, so refuse instead. A missing column is
+      // the legacy default (the chain's WETH) and stays served.
+      const rowChainId = token.chainId ?? 8453;
+      const numeraire = token.pairedToken
+        ? getNumeraire(rowChainId, token.pairedToken)
+        : // No stored numeraire = a legacy row: the chain's WETH. `null` when the
+          // stored chainId isn't one we configure (also refused, below).
+          (listNumeraires(rowChainId).find((n) => n.symbol === "WETH") ?? null);
+      if (!numeraire) {
+        return NextResponse.json(
+          {
+            error:
+              "This token's paired numeraire is not on the allow-list for its chain; " +
+              "the pool key is not served.",
+            contractAddress: token.tokenAddress,
+            chainId: rowChainId,
+          },
+          { status: 409, headers: CORS_HEADERS },
+        );
+      }
       // Reconstruct full pool key so external sites can find the correct pool
-      const pairedToken = token.pairedToken || "0x4200000000000000000000000000000000000006";
+      const pairedToken = numeraire.address;
       const feeConfig = token.feeConfig as any;
       // Rehype pools use dynamic fee flag (hook controls the fee)
       // Standard Multicurve uses static 10000
@@ -92,8 +118,8 @@ export async function GET(request: NextRequest) {
         contractAddress: token.tokenAddress,
         name: token.name,
         symbol: token.symbol,
-        pair: "WETH",
-        chainId: token.chainId ?? 8453,
+        pair: numeraire.symbol,
+        chainId: rowChainId,
         protocol: token.protocol ?? "doppler",
         // Full Uniswap V4 pool key — all fields needed to reconstruct the pool ID
         poolKey: {

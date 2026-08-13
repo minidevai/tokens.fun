@@ -83,6 +83,52 @@ describe("POST /api/launch/sponsored", () => {
     });
   });
 
+  describe("numeraire allow-list (server-side gate, before anything mints)", () => {
+    const MINI = "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec";
+    const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"; // real, deliberately not allow-listed
+
+    it("400s a numeraire that is not on the allow-list, and mints NOTHING", async () => {
+      const { POST } = await import("../route");
+      const res = await POST(makeReq({ numeraire: USDC }));
+      expect(res.status).toBe(400);
+      // The whole point of gating before the deploy: a post-mint rejection would
+      // orphan a live coin with no row pointing at it.
+      expect(mockDeploy).not.toHaveBeenCalled();
+    });
+
+    it("400s an arbitrary attacker address without minting", async () => {
+      const { POST } = await import("../route");
+      const res = await POST(makeReq({ numeraire: "0x" + "de".repeat(20) }));
+      expect(res.status).toBe(400);
+      expect(mockDeploy).not.toHaveBeenCalled();
+    });
+
+    it("400s Base MINI when the target chain is Arbitrum (per-chain scoping)", async () => {
+      const { POST } = await import("../route");
+      const res = await POST(makeReq({ chainId: 42161, numeraire: MINI }));
+      expect(res.status).toBe(400);
+      expect(mockDeploy).not.toHaveBeenCalled();
+    });
+
+    it("forwards an allow-listed NVDA to the deploy", async () => {
+      selectResults = [[{ total: 0 }], [{ total: 0 }], []];
+      const { POST } = await import("../route");
+      await POST(makeReq({ chainId: 4663, numeraire: MINI }));
+      expect(mockDeploy).toHaveBeenCalled();
+      expect(mockDeploy.mock.calls[0][0]).toMatchObject({ numeraire: MINI });
+    });
+
+    it("defaults to WETH when no numeraire is supplied, so existing clients are unchanged", async () => {
+      selectResults = [[{ total: 0 }], [{ total: 0 }], []];
+      const { POST } = await import("../route");
+      await POST(makeReq());
+      expect(mockDeploy).toHaveBeenCalled();
+      expect(mockDeploy.mock.calls[0][0]).toMatchObject({
+        numeraire: "0x4200000000000000000000000000000000000006",
+      });
+    });
+  });
+
   it("401 without a verified session", async () => {
     mockVerifyPrivyToken.mockResolvedValue(null);
     const { POST } = await import("../route");
