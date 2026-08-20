@@ -36,7 +36,12 @@ export function NumeraireField({ options, onSelect, disabled }: Props) {
         Pair against <span className="text-red-500">*</span>
       </legend>
 
-      <div className="grid grid-cols-2 gap-2">
+      {/* Robinhood now offers five pairings (WETH, three equities, USDG). Two
+          columns puts the fifth alone on its own row; auto-fit lets the row
+          break wherever the container allows instead of at a fixed count, so no
+          single card is ever stranded at full width. Cards stay >=8rem so the
+          symbol and its description never collide. */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-2">
         {options.map((o) => (
           <label
             key={o.address}

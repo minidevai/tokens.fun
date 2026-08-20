@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 import {
   NVDA_ROBINHOOD,
+  USDG_ROBINHOOD,
   WETH_ROBINHOOD,
   getNumeraire,
   defaultNumeraire,
@@ -13,6 +14,8 @@ import {
   clearNumeraireQuoteCache,
   geometricMean,
   numeraireEthPerUnit,
+  numeraireRawToWeiEquivalent,
+  priceNumeraireChecked,
   poolUnitPrice,
   quoteNumeraire,
   rawToWholeUnits,
@@ -360,3 +363,323 @@ describe("registry wiring", () => {
 
 // Silence unused-import lint for vi when not otherwise used.
 void vi;
+
+/* -------------------------------------------------------------------------- */
+/*                    Peg sanity bound (stablecoin numeraires)                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * USDG is the first numeraire with an INDEPENDENT price reference.
+ *
+ * For NVDA/TSLA/COIN the pool TWAP is the only thing we know, so a manipulated
+ * or stale read is undetectable and silently sets the launch tick of a real
+ * pool. USDG is pegged to a dollar, so a TWAP that disagrees with the peg is
+ * evidence the read is wrong, not evidence the price moved. Deploying is
+ * irreversible, so that evidence has to fail the launch, not decorate it.
+ *
+ * Band is +/-10% (1000 bps). Ordinary peg noise is a few tens of bps; this is
+ * aimed at a broken read, not at a real depeg.
+ *
+ * Pool geometry: native ETH (0x0) sorts before USDG (0x5fc5...), so currency0
+ * is native and the raw price is "USDG raw per ETH raw" = usdgPerEth * 1e-12.
+ */
+describe("numeraireEthPerUnit — peg sanity bound", () => {
+  const usdg = getNumeraire(4663, USDG_ROBINHOOD) as Numeraire;
+
+  /** Raw pool price for a given USD value of one USDG. */
+  const rawFor = (usdgUsd: number) => (ETH_USD / usdgUsd) * 1e-12;
+
+  it("accepts a TWAP that agrees with the dollar peg", async () => {
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(1.0)));
+    const value = await numeraireEthPerUnit(usdg, { reader, ethPriceUsd: ETH_USD });
+
+    expect(value).not.toBeNull();
+    expect(value!.ethPerUnit * ETH_USD).toBeCloseTo(1.0, 6);
+  });
+
+  it("accepts ordinary peg noise at $0.97 and $1.03", async () => {
+    for (const usd of [0.97, 1.03]) {
+      const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(usd)));
+      const value = await numeraireEthPerUnit(usdg, { reader, ethPriceUsd: ETH_USD });
+      expect(value, `expected $${usd} to be within the band`).not.toBeNull();
+    }
+  });
+
+  it("REFUSES a TWAP implying USDG is worth $0.80", async () => {
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(0.8)));
+    expect(await numeraireEthPerUnit(usdg, { reader, ethPriceUsd: ETH_USD })).toBeNull();
+  });
+
+  it("REFUSES a TWAP implying USDG is worth $1.40", async () => {
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(1.4)));
+    expect(await numeraireEthPerUnit(usdg, { reader, ethPriceUsd: ETH_USD })).toBeNull();
+  });
+
+  /**
+   * A wholly broken read (inverted price, wrong decimals, wrong pool) lands
+   * orders of magnitude away. This is the case the bound actually exists for.
+   */
+  it("REFUSES a read that is off by orders of magnitude", async () => {
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(1e-6)));
+    expect(await numeraireEthPerUnit(usdg, { reader, ethPriceUsd: ETH_USD })).toBeNull();
+  });
+
+  /**
+   * Fail closed: without an ETH/USD price the bound cannot be evaluated, and an
+   * unverifiable price on a pegged numeraire must not reach the launch tick.
+   */
+  it("REFUSES to price a pegged numeraire when ETH/USD is unavailable", async () => {
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(1.0)));
+    expect(await numeraireEthPerUnit(usdg, { reader })).toBeNull();
+  });
+
+  /** The equities have no peg, so nothing about their behaviour may change. */
+  it("leaves an unpegged numeraire completely unaffected", async () => {
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(NVDA_PER_ETH));
+    const value = await numeraireEthPerUnit(mini, { reader });
+
+    expect(value).not.toBeNull();
+    expect(value!.ethPerUnit).toBeCloseTo(EXPECTED_NVDA_ETH, 15);
+  });
+
+  /**
+   * Guards the ORDERING of the peg check against the cache write. If
+   * `ethPerUnitCache.set` were moved above the `withinPeg` guard, the rejected
+   * $0.50 price would be pinned for the whole TTL and the next call would serve
+   * it from cache — non-null, and catastrophically wrong.
+   *
+   * Asserting `not.toBeNull()` here would be worthless: a poisoned cache
+   * returns a non-null value. The assertion has to be on the VALUE.
+   */
+  it("does not cache a peg-rejected read", async () => {
+    const bad = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(0.5)));
+    expect(await numeraireEthPerUnit(usdg, { reader: bad.reader, ethPriceUsd: ETH_USD })).toBeNull();
+
+    const good = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(1.0)));
+    const value = await numeraireEthPerUnit(usdg, { reader: good.reader, ethPriceUsd: ETH_USD });
+    expect(value).not.toBeNull();
+    // The rejected $0.50 must not survive anywhere in the returned number.
+    expect(value!.ethPerUnit * ETH_USD).toBeCloseTo(1.0, 6);
+  });
+
+  /**
+   * The bound must survive a CACHE HIT, not just a cache miss.
+   *
+   * A cached ethPerUnit was in-band against the ETH/USD price at the time it was
+   * written. ETH/USD moves independently, so the same cached number can drift
+   * out of band inside the TTL. Returning it unchecked would honour the peg for
+   * the first read of every 5-minute window and ignore it for the rest.
+   */
+  it("re-checks the peg on a cached value, not only on a fresh read", async () => {
+    const { reader, seen } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(1.0)));
+    expect(await numeraireEthPerUnit(usdg, { reader, ethPriceUsd: ETH_USD })).not.toBeNull();
+    const readsAfterFirst = seen.length;
+
+    // Same cached ethPerUnit, but ETH/USD has since halved: the cached number
+    // now implies USDG is worth ~$0.50.
+    const value = await numeraireEthPerUnit(usdg, { reader, ethPriceUsd: ETH_USD / 2 });
+    expect(value).toBeNull();
+    // and it really was served from cache — no second round of pool reads.
+    expect(seen.length).toBe(readsAfterFirst);
+  });
+
+  it("still serves a cached value when it is still within the peg", async () => {
+    const { reader, seen } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(1.0)));
+    await numeraireEthPerUnit(usdg, { reader, ethPriceUsd: ETH_USD });
+    const readsAfterFirst = seen.length;
+
+    const value = await numeraireEthPerUnit(usdg, { reader, ethPriceUsd: ETH_USD });
+    expect(value).not.toBeNull();
+    expect(seen.length).toBe(readsAfterFirst);
+  });
+});
+
+describe("quoteNumeraire — USDG decimals", () => {
+  const usdg = getNumeraire(4663, USDG_ROBINHOOD) as Numeraire;
+
+  it("reports SIX decimals so raw fee amounts convert correctly", async () => {
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill((ETH_USD / 1.0) * 1e-12));
+    const quote = await quoteNumeraire(usdg, { reader, ethPriceUsd: ETH_USD });
+
+    expect(quote).not.toBeNull();
+    expect(quote!.decimals).toBe(6);
+    expect(quote!.usdPerUnit).toBeCloseTo(1.0, 6);
+  });
+
+  it("values one whole USDG of fees at about a dollar, not 10^12 dollars", async () => {
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill((ETH_USD / 1.0) * 1e-12));
+    const quote = await quoteNumeraire(usdg, { reader, ethPriceUsd: ETH_USD });
+
+    // 1_000_000 raw = one whole USDG at 6 decimals.
+    expect(valueRawUsd(BigInt(1_000_000), quote!.decimals, quote!.usdPerUnit)).toBeCloseTo(1, 6);
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/*                        priceNumeraireChecked                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The peg bound needs an ETH/USD price, but the launch paths that set a
+ * starting tick call `numeraireEthPerUnit` with no price at all. Left alone
+ * that combination fails closed on every USDG launch — safe, but it means the
+ * numeraire is admitted and unusable.
+ *
+ * This wrapper closes the gap in exactly one place, and only pays for it when a
+ * numeraire actually declares a peg. WETH and the three equities must add zero
+ * calls, because the cost of a launch path is a real product constraint here.
+ */
+describe("priceNumeraireChecked", () => {
+  const usdg = getNumeraire(4663, USDG_ROBINHOOD) as Numeraire;
+  const rawFor = (usdgUsd: number) => (ETH_USD / usdgUsd) * 1e-12;
+
+  it("prices a pegged numeraire by fetching ETH/USD itself", async () => {
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(1.0)));
+    const value = await priceNumeraireChecked(usdg, {
+      reader,
+      ethPriceUsdFetcher: async () => ETH_USD,
+    });
+
+    expect(value).not.toBeNull();
+    expect(value!.ethPerUnit * ETH_USD).toBeCloseTo(1.0, 6);
+  });
+
+  it("still applies the peg bound to what it fetched", async () => {
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(0.5)));
+    expect(
+      await priceNumeraireChecked(usdg, { reader, ethPriceUsdFetcher: async () => ETH_USD }),
+    ).toBeNull();
+  });
+
+  it("refuses when ETH/USD cannot be fetched, rather than skipping the bound", async () => {
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(1.0)));
+    expect(
+      await priceNumeraireChecked(usdg, { reader, ethPriceUsdFetcher: async () => 0 }),
+    ).toBeNull();
+  });
+
+  it("refuses when the ETH/USD fetch throws", async () => {
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(1.0)));
+    expect(
+      await priceNumeraireChecked(usdg, {
+        reader,
+        ethPriceUsdFetcher: async () => {
+          throw new Error("coingecko down");
+        },
+      }),
+    ).toBeNull();
+  });
+
+  it("prefers an ETH/USD price the caller already has over fetching again", async () => {
+    let fetched = 0;
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(rawFor(1.0)));
+    const value = await priceNumeraireChecked(usdg, {
+      reader,
+      ethPriceUsd: ETH_USD,
+      ethPriceUsdFetcher: async () => {
+        fetched += 1;
+        return ETH_USD;
+      },
+    });
+
+    expect(value).not.toBeNull();
+    expect(fetched).toBe(0);
+  });
+
+  /** The cost constraint: an unpegged numeraire must not pay for ETH/USD. */
+  it("does NOT fetch ETH/USD for an unpegged numeraire", async () => {
+    let fetched = 0;
+    const { reader } = fakeReader(Array(TWAP_SAMPLE_COUNT).fill(NVDA_PER_ETH));
+    const value = await priceNumeraireChecked(mini, {
+      reader,
+      ethPriceUsdFetcher: async () => {
+        fetched += 1;
+        return ETH_USD;
+      },
+    });
+
+    expect(value).not.toBeNull();
+    expect(value!.ethPerUnit).toBeCloseTo(EXPECTED_NVDA_ETH, 15);
+    expect(fetched).toBe(0);
+  });
+
+  it("does NOT fetch ETH/USD for WETH, and performs no reads at all", async () => {
+    let fetched = 0;
+    const value = await priceNumeraireChecked(weth, {
+      reader: forbiddenReader,
+      ethPriceUsdFetcher: async () => {
+        fetched += 1;
+        return ETH_USD;
+      },
+    });
+
+    expect(value).toEqual({ ethPerUnit: 1, method: "native-eth", samples: 0 });
+    expect(fetched).toBe(0);
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/*                      numeraireRawToWeiEquivalent                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * `deployed_tokens.lifetime_fees_weth` is WETH-DENOMINATED raw wei, not a
+ * WETH-token balance. A non-WETH harvest could therefore never be added to it
+ * directly (raw NVDA into a wei column is a silent units bug), so those
+ * harvests were dropped and merely counted as unattributed.
+ *
+ * Converting to the ETH equivalent is what the column already means, so it
+ * needs no schema change. Two things make it delicate:
+ *
+ *  - It must stay in BigInt. The naive float route (rawToWholeUnits * ratio *
+ *    1e18) overflows Number.MAX_SAFE_INTEGER well inside realistic fee sizes
+ *    and silently loses the low digits of a money value.
+ *  - It must fail CLOSED. A null price has to leave the ledger untouched, never
+ *    credit zero — a written zero is indistinguishable from "no fees earned".
+ */
+describe("numeraireRawToWeiEquivalent", () => {
+  it("converts one whole 6-decimal USDG at 1/1910 ETH into the right wei", () => {
+    // 1 USDG -> 1/1910.44 ETH -> ~5.2344e14 wei
+    const wei = numeraireRawToWeiEquivalent(BigInt(1_000_000), 6, 1 / 1910.44);
+    expect(wei).not.toBeNull();
+    expect(Number(wei) / 1e18).toBeCloseTo(1 / 1910.44, 12);
+  });
+
+  it("is exact for WETH — 18 decimals at a ratio of 1 is the identity", () => {
+    const raw = BigInt("1234567890123456789");
+    expect(numeraireRawToWeiEquivalent(raw, 18, 1)).toBe(raw);
+  });
+
+  /**
+   * The float route would lose precision here. 1e12 whole USDG is absurd as a
+   * fee, but the same overflow starts biting far lower, and this is a ledger.
+   */
+  it("keeps full precision on an amount that would overflow float maths", () => {
+    const raw = BigInt("1000000000000000000"); // 1e12 whole USDG at 6dp
+    const wei = numeraireRawToWeiEquivalent(raw, 6, 1) as bigint;
+    // 1e12 whole units at a 1:1 ratio is 1e12 ETH = 1e30 wei, exactly.
+    expect(wei).toBe(BigInt("1000000000000000000000000000000"));
+  });
+
+  it("returns 0 for a zero harvest without needing a price", () => {
+    expect(numeraireRawToWeiEquivalent(BigInt(0), 6, null)).toBe(BigInt(0));
+  });
+
+  it("returns null — never 0 — when the numeraire cannot be priced", () => {
+    expect(numeraireRawToWeiEquivalent(BigInt(1_000_000), 6, null)).toBeNull();
+  });
+
+  it("returns null on a non-finite or non-positive ratio", () => {
+    for (const bad of [0, -1, NaN, Infinity]) {
+      expect(numeraireRawToWeiEquivalent(BigInt(1_000_000), 6, bad)).toBeNull();
+    }
+  });
+
+  it("does not read a 6-decimal amount as if it were 18", () => {
+    const asSix = numeraireRawToWeiEquivalent(BigInt(1_000_000), 6, 1) as bigint;
+    const asEighteen = numeraireRawToWeiEquivalent(BigInt(1_000_000), 18, 1) as bigint;
+    expect(asSix).toBe(BigInt("1000000000000000000"));
+    expect(asEighteen).toBe(BigInt(1_000_000));
+    expect(asSix / asEighteen).toBe(BigInt(10) ** BigInt(12));
+  });
+});

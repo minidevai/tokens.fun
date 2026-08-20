@@ -20,7 +20,13 @@ import {
   quoteRouteAtMidPrice,
   type V4PoolKey,
 } from "@/app/lib/uniswap/routePlan";
-import { NVDA_ROBINHOOD, NVDA_ETH_POOL_ID, WETH_ROBINHOOD } from "@/lib/launch/numeraires";
+import {
+  NVDA_ROBINHOOD,
+  NVDA_ETH_POOL_ID,
+  WETH_ROBINHOOD,
+  USDG_ROBINHOOD,
+  USDG_ETH_POOL_ID,
+} from "@/lib/launch/numeraires";
 
 /* -------------------------------------------------------------------------- */
 /*                                  Fixtures                                   */
@@ -731,5 +737,122 @@ describe("midPriceOut / quoteRouteAtMidPrice / priceImpactBps", () => {
   it("priceImpactBps is null (unknown), not 0, when the mid price is unavailable", () => {
     expect(priceImpactBps(0, "1000000")).toBeNull();
     expect(priceImpactBps(null, "1000000")).toBeNull();
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/*                          USDG bridge (Robinhood)                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * USDG's real ETH bridge, recovered from the PoolManager Initialize event at
+ * 0x8366a39c... on Robinhood mainnet and confirmed by re-deriving the pool id:
+ * native-ETH quoted, fee 460 (0.046%), tickSpacing 9, NO hook. ~$2.17M reserve,
+ * roughly 7x the NVDA bridge. Measured 0.023% slippage on a 0.1 ETH buy.
+ *
+ * The whole point of assertPoolKeyMatches is that a wrong fee or tickSpacing
+ * silently names a DIFFERENT pool, which is empty at best and attacker-seeded
+ * at worst. These tests pin the exact parameters against the reviewed id.
+ */
+describe("USDG bridge on Robinhood", () => {
+  /**
+   * Asserting `poolIdFromKey(bridgePoolKeyFor(...)) === USDG_ETH_POOL_ID` would
+   * be tautological: bridgePoolKeyFor runs assertPoolKeyMatches internally and
+   * THROWS on mismatch, so that expectation can only ever pass. Build the key
+   * literally from the recorded parameters instead, so this checks that the
+   * registry's bridge params and its poolId genuinely agree — independently of
+   * the helper that is supposed to enforce it.
+   */
+  it("the recorded bridge parameters hash to the recorded pool id", () => {
+    const [c0, c1] =
+      NATIVE < USDG_ROBINHOOD ? [NATIVE, USDG_ROBINHOOD] : [USDG_ROBINHOOD, NATIVE];
+    const literal: V4PoolKey = {
+      currency0: c0,
+      currency1: c1,
+      fee: 460,
+      tickSpacing: 9,
+      hooks: NATIVE,
+    };
+    expect(poolIdFromKey(literal)).toBe(USDG_ETH_POOL_ID);
+  });
+
+  it("returns a key at all — i.e. the internal identity assertion did not throw", () => {
+    expect(bridgePoolKeyFor(4663, USDG_ROBINHOOD)).not.toBeNull();
+  });
+
+  /** The fail-closed behaviour itself: a wrong parameter must refuse to route. */
+  it("refuses to route when the key does not hash to the expected id", () => {
+    const key = bridgePoolKeyFor(4663, USDG_ROBINHOOD) as V4PoolKey;
+    expect(() =>
+      assertPoolKeyMatches({ ...key, fee: 500 }, USDG_ETH_POOL_ID, "USDG bridge"),
+    ).toThrow(/Refusing to route/i);
+    expect(() =>
+      assertPoolKeyMatches({ ...key, tickSpacing: 10 }, USDG_ETH_POOL_ID, "USDG bridge"),
+    ).toThrow(/Refusing to route/i);
+  });
+
+  it("uses native ETH as the counterparty, not the chain's WETH", () => {
+    const key = bridgePoolKeyFor(4663, USDG_ROBINHOOD) as V4PoolKey;
+    expect([key.currency0, key.currency1]).toContain(NATIVE);
+    expect([key.currency0, key.currency1]).not.toContain(WETH_ROBINHOOD.toLowerCase());
+  });
+
+  it("carries USDG's own fee and tickSpacing, not the equities'", () => {
+    const key = bridgePoolKeyFor(4663, USDG_ROBINHOOD) as V4PoolKey;
+    expect(key.fee).toBe(460);
+    expect(key.tickSpacing).toBe(9);
+    expect(key.hooks).toBe(NATIVE);
+  });
+
+  it("orders the currencies canonically", () => {
+    const key = bridgePoolKeyFor(4663, USDG_ROBINHOOD) as V4PoolKey;
+    expect(key.currency0.toLowerCase() < key.currency1.toLowerCase()).toBe(true);
+  });
+
+  /**
+   * The reason USDG is v4-twap and not fiat-peg. A fiat-peg source returns no
+   * bridge, so buildRoute finds no path and an ETH buyer simply cannot buy.
+   */
+  it("gives an ETH buyer a two-hop route into a USDG-paired coin", () => {
+    const coin = "0x00000000000000000000000000000000000000c0";
+    const bridge = bridgePoolKeyFor(4663, USDG_ROBINHOOD) as V4PoolKey;
+    const coinPool: V4PoolKey = {
+      currency0: coin < USDG_ROBINHOOD ? coin : USDG_ROBINHOOD,
+      currency1: coin < USDG_ROBINHOOD ? USDG_ROBINHOOD : coin,
+      fee: DYNAMIC_FEE_FLAG,
+      tickSpacing: 200,
+      hooks: "0x48b8f6ad3a1b4aa477314c9a23035b8f84dde8cc",
+    };
+    const route = buildRoute({
+      currencyIn: NATIVE,
+      currencyOut: coin,
+      coinPoolKey: coinPool,
+      bridgePoolKey: bridge,
+      hookData: "0x",
+    });
+    expect(route).toHaveLength(2);
+    expect(route?.[0].currencyOut.toLowerCase()).toBe(USDG_ROBINHOOD.toLowerCase());
+    expect(route?.[1].currencyOut.toLowerCase()).toBe(coin.toLowerCase());
+  });
+
+  it("gives a seller the reverse two-hop route back to ETH", () => {
+    const coin = "0x00000000000000000000000000000000000000c0";
+    const bridge = bridgePoolKeyFor(4663, USDG_ROBINHOOD) as V4PoolKey;
+    const coinPool: V4PoolKey = {
+      currency0: coin < USDG_ROBINHOOD ? coin : USDG_ROBINHOOD,
+      currency1: coin < USDG_ROBINHOOD ? USDG_ROBINHOOD : coin,
+      fee: DYNAMIC_FEE_FLAG,
+      tickSpacing: 200,
+      hooks: "0x48b8f6ad3a1b4aa477314c9a23035b8f84dde8cc",
+    };
+    const route = buildRoute({
+      currencyIn: coin,
+      currencyOut: NATIVE,
+      coinPoolKey: coinPool,
+      bridgePoolKey: bridge,
+      hookData: "0x",
+    });
+    expect(route).toHaveLength(2);
+    expect(route?.[1].currencyOut).toBe(NATIVE);
   });
 });

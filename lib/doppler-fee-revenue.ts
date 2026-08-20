@@ -7,6 +7,7 @@ import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 import { ensureRevenueLedger, upsertRevenueLedger, type LedgerEntry } from "@/lib/revenue-ledger";
 import { defaultNumeraire, getNumeraire } from "@/lib/launch/numeraires";
 import { quoteNumeraire, valueRawUsd } from "@/lib/launch/numerairePrice";
+import { getEthPriceUsd } from "@/lib/launch/ethPriceUsd";
 
 const WETH_ADDRESS = DOPPLER_CONTRACTS.WETH.toLowerCase();
 const COLLECT_EVENT_BATCH_SIZE = BigInt(500_000);
@@ -409,32 +410,12 @@ export async function getGrossPendingPoolFees({
 // spot fallback. Returning 0 here silently zeros the WETH side of EVERY token's
 // fee revenue (usually the larger side), so a fallback is essential and callers
 // must skip the write when this is 0.
-export async function getEthPriceUsdForRefresh(): Promise<number> {
-  try {
-    const res = await fetch(
-      "https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd",
-      { next: { revalidate: 300 } },
-    );
-    if (res.ok) {
-      const p = Number((await res.json())?.ethereum?.usd);
-      if (p > 0) return p;
-    }
-  } catch {
-    /* fall through to Coinbase */
-  }
-  try {
-    const res = await fetch("https://api.coinbase.com/v2/prices/ETH-USD/spot", {
-      next: { revalidate: 300 },
-    });
-    if (res.ok) {
-      const p = Number((await res.json())?.data?.amount);
-      if (p > 0) return p;
-    }
-  } catch {
-    /* give up */
-  }
-  return 0;
-}
+//
+// The implementation moved to lib/launch/ethPriceUsd.ts so the launch path can
+// use it without importing this module (and with it @/db and the whole revenue
+// ledger). Re-exported under the original name so every existing caller and
+// import site is unchanged.
+export const getEthPriceUsdForRefresh = getEthPriceUsd;
 
 // Live token prices (GeckoTerminal multi, 30/call). The token-side of fee
 // revenue is valued at the token's USD price; cached_price_usd is frequently

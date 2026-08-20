@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mockPrice = vi.fn();
 vi.mock("@/lib/launch/numerairePrice", () => ({
-  numeraireEthPerUnit: (...a: any[]) => mockPrice(...a),
+  // Route prices through priceNumeraireChecked (peg-bound aware wrapper).
+  priceNumeraireChecked: (...a: any[]) => mockPrice(...a),
 }));
 
 const MINI = "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec";

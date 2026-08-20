@@ -14,7 +14,7 @@ import { getChain } from "@/lib/chains/registry";
 import { buildClankerRewardRecipients, type ClankerRewardRecipient } from "@/lib/launch/clankerRewards";
 import { buildClankerConfig } from "@/lib/launch/clankerConfig";
 import { getNumeraire, defaultNumeraire } from "@/lib/launch/numeraires";
-import { numeraireEthPerUnit } from "@/lib/launch/numerairePrice";
+import { priceNumeraireChecked } from "@/lib/launch/numerairePrice";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
 
 export interface GasWalletDeployParams {
@@ -85,7 +85,7 @@ export async function deployClankerWithGasWallet(
     : defaultNumeraire(params.chainId);
   let ethPerNumeraireUnit: number | undefined;
   if (launchNumeraire.symbol !== "WETH") {
-    const priced = await numeraireEthPerUnit(launchNumeraire);
+    const priced = await priceNumeraireChecked(launchNumeraire);
     if (!priced) {
       // Fail closed: deploying is irreversible, and defaulting the tick here is
       // exactly the bug this guards against.

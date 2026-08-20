@@ -25,9 +25,16 @@
  * keeps the curve's shape — every position's width and liquidity weight — exactly
  * as the WETH launch has it; only where it starts moves.
  *
- * Everything is derived from a PRICE RATIO (ETH per numeraire unit), never from a
- * USD figure. WETH is 1 by definition, so it yields delta 0 and a byte-identical
- * launch. There is also no dependency on an ETH/USD feed at launch time.
+ * Everything here is derived from a PRICE RATIO (ETH per numeraire unit), never
+ * from a USD figure. WETH is 1 by definition, so it yields delta 0 and a
+ * byte-identical launch.
+ *
+ * NOTE: this module has no ETH/USD dependency, but the launch as a whole now
+ * does for a numeraire that declares a `peg` (USDG). `priceNumeraireChecked`
+ * in numerairePrice.ts fetches ETH/USD to evaluate the peg bound before the
+ * ratio ever reaches this file. WETH and the unpegged numeraires are unaffected
+ * and still cost no feed call. If both public price sources are down, a pegged
+ * launch fails closed before minting rather than opening at an unchecked tick.
  */
 
 /** Clanker's default starting tick — calibrated for a 1-ETH-per-unit numeraire. */

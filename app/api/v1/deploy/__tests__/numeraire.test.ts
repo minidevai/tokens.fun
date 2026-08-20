@@ -14,11 +14,17 @@ const TX = ("0x" + "c".repeat(64)) as `0x${string}`;
 const API_KEY = "test-deploy-key";
 
 const mockDeployClankerToken = vi.fn();
-// A non-WETH launch now prices the numeraire so the starting tick can be
-// repriced (a WETH-calibrated tick opened a real MINI coin at ~$0.000013).
-// The route refuses with 503 when the price is unavailable, so it must be stubbed.
+// A non-WETH launch prices the numeraire so the starting tick can be repriced
+// (a WETH-calibrated tick opened a real MINI coin at ~$0.000013). The route
+// refuses with 503 when the price is unavailable, so it must be stubbed.
+//
+// The export is `priceNumeraireChecked`, NOT `numeraireEthPerUnit`: the route
+// switched when the peg sanity bound landed, because a pegged numeraire has to
+// fetch ETH/USD to evaluate its own bound. Mocking the old name left this
+// module graph with `priceNumeraireChecked === undefined`, which no test here
+// noticed — see the note on coverage below.
 vi.mock("@/lib/launch/numerairePrice", () => ({
-  numeraireEthPerUnit: vi.fn(async () => ({
+  priceNumeraireChecked: vi.fn(async () => ({
     ethPerUnit: 1 / 1_446_967_679,
     method: "v4-twap",
     samples: 6,
@@ -105,6 +111,20 @@ async function post(body: any) {
   return POST(makeRequest(body) as any);
 }
 
+/**
+ * COVERAGE NOTE — why there is no "launches successfully against a non-WETH
+ * numeraire" case in this file.
+ *
+ * This endpoint pins chainId 8453, and Base is WETH-only by design, so every
+ * non-WETH numeraire is a 400 here and the pricing call is structurally
+ * unreachable. That is exactly why the stale mock above went unnoticed: nothing
+ * in this file ever touched it.
+ *
+ * The moment this route becomes multi-chain, that stops being true and the
+ * gas-wallet mint path needs a real non-WETH success case asserting the tick was
+ * repriced. `lib/launch/__tests__/gasWalletDeployNumeraire.test.ts` covers the
+ * equivalent path for the sponsored launch today.
+ */
 describe("POST /api/v1/deploy — numeraire allow-list", () => {
   beforeEach(() => {
     vi.resetModules();
@@ -143,10 +163,11 @@ describe("POST /api/v1/deploy — numeraire allow-list", () => {
     }
   });
 
-  it("400s a Robinhood numeraire — this endpoint is Base-only, and Base is WETH-only", async () => {
-    // /api/v1/deploy hardcodes chainId 8453. Non-WETH numeraires are admissible
-    // only on Robinhood, so there is no numeraire this endpoint can accept
-    // besides WETH — and it must say so rather than mint a WETH pool silently.
+  it("400s a Robinhood numeraire on a Base launch — Base is WETH-only", async () => {
+    // This request names no chainId, so it launches on Base. Non-WETH numeraires
+    // are admissible only on Robinhood, so it must be rejected rather than
+    // silently minting a WETH pool. (The endpoint itself is no longer Base-only:
+    // see chain.test.ts for the multi-chain contract.)
     const res = await post({ ...validBody, numeraire: NVDA_ROBINHOOD });
     expect(res.status).toBe(400);
     expect(mockDeployClankerToken).not.toHaveBeenCalled();

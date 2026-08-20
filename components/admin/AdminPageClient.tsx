@@ -10,6 +10,7 @@ import { FiGlobe } from "react-icons/fi";
 import { ethers } from "ethers";
 import AdminCard from "@/components/admin/AdminCard";
 import BuybackStatusCard from "@/components/admin/BuybackStatusCard";
+import { formatNumeraireFeeAmount } from "@/lib/launch/numeraireCopy";
 import { useDopplerAdmin } from "@/hooks/useDopplerAdmin";
 import { useClankerAdmin } from "@/hooks/useClankerAdmin";
 import ClankerAdminPanel from "@/components/admin/ClankerAdminPanel";
@@ -148,6 +149,17 @@ export default function AdminPageClient({
   const [checkingRevenue, setCheckingRevenue] = useState(false);
   const [revenueData, setRevenueData] = useState<{
     collectedSource: string;
+    // The snapshot has always shipped what the non-token side actually IS and
+    // how wide it is (revenue-snapshot.ts:217). This card ignored both and
+    // rendered `raw / 1e18` under a hardcoded "WETH" label, which is only right
+    // while every numeraire happens to be 18 decimals. USDG is 6.
+    prices?: {
+      numeraire?: {
+        symbol: string | null;
+        decimals: number | null;
+        priceUnavailable?: boolean;
+      } | null;
+    } | null;
     collected: {
       tokenFeesRaw: string;
       wethFeesRaw: string;
@@ -171,6 +183,11 @@ export default function AdminPageClient({
     };
   } | null>(null);
   const [revenueError, setRevenueError] = useState<string | null>(null);
+
+  // What the fee side of this pool actually is. Falls back to the label only —
+  // never to a decimals guess, because a wrong width prints a wrong number.
+  const numeraireSymbol = revenueData?.prices?.numeraire?.symbol ?? "WETH";
+  const numeraireDecimals = revenueData?.prices?.numeraire?.decimals ?? null;
 
   const shortAddress = formatAddress(tokenAddress);
   const { name, symbol, imageUrl } = tokenData;
@@ -502,13 +519,16 @@ export default function AdminPageClient({
                           <div className="flex justify-between text-xs text-muted-foreground">
                             <span>{tokenSymbol}</span>
                             <span>
-                              {(Number(BigInt(revenueData.collected.tokenFeesRaw)) / 1e18).toFixed(4)}
+                              {formatNumeraireFeeAmount(revenueData.collected.tokenFeesRaw, 18, 4)}
                             </span>
                           </div>
                           <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                            <span>WETH</span>
+                            <span>{numeraireSymbol}</span>
                             <span>
-                              {(Number(BigInt(revenueData.collected.wethFeesRaw)) / 1e18).toFixed(6)}
+                              {formatNumeraireFeeAmount(
+                                revenueData.collected.wethFeesRaw,
+                                numeraireDecimals,
+                              )}
                             </span>
                           </div>
                         </div>
@@ -523,13 +543,16 @@ export default function AdminPageClient({
                           <div className="flex justify-between text-xs text-muted-foreground">
                             <span>{tokenSymbol}</span>
                             <span>
-                              {(Number(BigInt(revenueData.pending.tokenFeesRaw)) / 1e18).toFixed(4)}
+                              {formatNumeraireFeeAmount(revenueData.pending.tokenFeesRaw, 18, 4)}
                             </span>
                           </div>
                           <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                            <span>WETH</span>
+                            <span>{numeraireSymbol}</span>
                             <span>
-                              {(Number(BigInt(revenueData.pending.wethFeesRaw)) / 1e18).toFixed(6)}
+                              {formatNumeraireFeeAmount(
+                                revenueData.pending.wethFeesRaw,
+                                numeraireDecimals,
+                              )}
                             </span>
                           </div>
                         </div>

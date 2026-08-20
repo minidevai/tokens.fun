@@ -44,6 +44,7 @@
 import { createPublicClient, http, type Hex } from "viem";
 
 import { getChain } from "@/lib/chains/registry";
+import { getEthPriceUsd } from "@/lib/launch/ethPriceUsd";
 import type { Numeraire } from "@/lib/launch/numeraires";
 
 /** Reads a v4 pool's sqrtPriceX96, optionally at a historical block. */
@@ -159,6 +160,48 @@ export function valueRawUsd(
   return rawToWholeUnits(value, decimals) * usdPerUnit;
 }
 
+/**
+ * A raw amount of `numeraire`, expressed as the equivalent raw wei of ETH.
+ *
+ * `deployed_tokens.lifetime_fees_weth` is WETH-DENOMINATED wei, not a WETH-token
+ * balance, so this is the conversion that lets a non-WETH harvest be credited to
+ * it without a schema change and without a units bug.
+ *
+ * Deliberately all-BigInt. The obvious float route —
+ * `rawToWholeUnits(raw, d) * ethPerUnit * 1e18` — passes through Number on its
+ * way to a wei-scale integer and starts shedding low-order digits well inside
+ * realistic fee sizes. That is fine for a display string and not fine for a
+ * ledger, so the ratio is scaled to an integer once and the rest stays exact.
+ *
+ * Returns null — never 0 — when the numeraire cannot be priced. A written 0 is
+ * indistinguishable from "earned nothing", and the caller must skip the write
+ * instead.
+ */
+export function numeraireRawToWeiEquivalent(
+  raw: bigint,
+  decimals: number,
+  ethPerUnit: number | null,
+): bigint | null {
+  if (raw === BigInt(0)) return BigInt(0);
+  if (ethPerUnit === null || !Number.isFinite(ethPerUnit) || ethPerUnit <= 0) return null;
+
+  // Identity for WETH: 18 decimals at a ratio of exactly 1 must return the input
+  // untouched rather than round-trip through the scaling below.
+  if (decimals === 18 && ethPerUnit === 1) return raw;
+
+  // Scale the ratio to an integer with generous headroom, then divide it back
+  // out. RATIO_SCALE is 1e18, matching wei, so tiny ratios keep their digits.
+  const RATIO_SCALE = BigInt(10) ** BigInt(18);
+  const scaledRatio = BigInt(Math.round(ethPerUnit * 1e18));
+  if (scaledRatio <= BigInt(0)) return null;
+
+  // wei = raw / 10^decimals * ethPerUnit * 10^18
+  //     = raw * scaledRatio * 10^18 / (10^decimals * RATIO_SCALE)
+  const numerator = raw * scaledRatio * RATIO_SCALE;
+  const denominator = BigInt(10) ** BigInt(decimals) * RATIO_SCALE;
+  return numerator / denominator;
+}
+
 // ── cache ────────────────────────────────────────────────────────────────────
 // Only the on-chain leg is cached (ETH/USD is fetched and cached elsewhere), so
 // a stale ETH price can never be pinned into a numeraire quote.
@@ -224,7 +267,11 @@ export function createOnChainPoolPriceReader(chainId: number): PoolPriceReader {
 
 export type NumerairePriceOptions = {
   reader?: PoolPriceReader;
-  /** Required only by fiat-pegged numeraires, to express the peg in ETH. */
+  /**
+   * Required by fiat-pegged numeraires, to express the peg in ETH, AND by any
+   * numeraire declaring a `peg` — without it the peg bound cannot be evaluated
+   * and the price is refused rather than passed through unchecked.
+   */
   ethPriceUsd?: number;
   ttlMs?: number;
   now?: number;
@@ -290,6 +337,37 @@ async function readV4Twap(
 }
 
 /**
+ * Whether a TWAP-derived price is consistent with the numeraire's declared peg.
+ *
+ * Numeraires without a `peg` are unaffected — there is nothing to check them
+ * against, which is the situation for NVDA/TSLA/COIN.
+ *
+ * For one that HAS a peg, the pool is no longer the only source of truth, and a
+ * TWAP that disagrees with the peg by more than the tolerance is far better
+ * explained by a bad read (wrong pool, inverted ordering, wrong decimals, a
+ * manipulated window) than by the dollar moving. Since this number sets the
+ * starting tick of a pool that cannot be un-created, disagreement fails.
+ *
+ * Fails closed when `ethPriceUsd` is missing: an unverifiable price on a pegged
+ * numeraire is exactly the case the bound exists for.
+ */
+function withinPeg(
+  numeraire: Numeraire,
+  ethPerUnit: number,
+  ethPriceUsd: number | undefined,
+): boolean {
+  const peg = numeraire.peg;
+  if (!peg) return true;
+  if (!(typeof ethPriceUsd === "number" && ethPriceUsd > 0)) return false;
+
+  const usdPerUnit = ethPerUnit * ethPriceUsd;
+  if (!Number.isFinite(usdPerUnit) || usdPerUnit <= 0) return false;
+
+  const tolerance = (peg.usd * peg.toleranceBps) / 10_000;
+  return Math.abs(usdPerUnit - peg.usd) <= tolerance;
+}
+
+/**
  * ETH per one whole unit of `numeraire`, or null if it cannot be established.
  * WETH short-circuits to 1 with no RPC, so every existing WETH-paired launch
  * keeps byte-identical behaviour and pays no extra call.
@@ -314,15 +392,70 @@ export async function numeraireEthPerUnit(
   const ttlMs = opts.ttlMs ?? QUOTE_CACHE_TTL_MS;
   const key = cacheKey(numeraire);
   const cached = ethPerUnitCache.get(key);
-  if (cached && cached.expiresAt > now) return cached.value;
+  if (cached && cached.expiresAt > now) {
+    // The peg is re-checked on the way OUT of the cache, not only on the way in.
+    // A cached ethPerUnit was in-band against the ETH/USD price at write time,
+    // but ETH/USD moves independently, so the same number can drift out of band
+    // inside the TTL. Checking only on a miss would honour the bound for the
+    // first read of each window and ignore it for every read after.
+    return withinPeg(numeraire, cached.value.ethPerUnit, opts.ethPriceUsd)
+      ? cached.value
+      : null;
+  }
 
   const reader = opts.reader ?? createOnChainPoolPriceReader(numeraire.chainId);
   const value = await readV4Twap(numeraire, source.poolId, reader);
   // A failure is never cached: a transient RPC outage must not pin "unavailable"
   // (or, worse, a stale price) for the whole TTL.
   if (value === null) return null;
+  // Likewise never cache a price the peg rejected — caching it would pin a
+  // known-bad number for the whole TTL, which is worse than the read itself.
+  if (!withinPeg(numeraire, value.ethPerUnit, opts.ethPriceUsd)) return null;
   ethPerUnitCache.set(key, { value, expiresAt: now + ttlMs });
   return value;
+}
+
+/**
+ * `numeraireEthPerUnit`, but able to satisfy the peg bound on its own.
+ *
+ * The bound needs an ETH/USD price. The launch paths that set a starting tick
+ * call this without one, so without this wrapper a pegged numeraire would be
+ * admitted to the registry and then refused at every launch — safe, and
+ * useless. The fee-harvest cron uses it for the same reason: it has a numeraire
+ * and no price, and it must not credit revenue from an unchecked one.
+ *
+ * This is the peg-enforcing entry point. Prefer it over `numeraireEthPerUnit`
+ * anywhere the price feeds money — a tick, a ledger write, a payout.
+ *
+ * Only a numeraire that actually declares a `peg` pays for the extra price
+ * lookup. WETH short-circuits before any of this, and NVDA/TSLA/COIN have no
+ * peg, so the existing fleet adds zero calls and zero new failure modes.
+ *
+ * Fails closed when the price is unavailable: an unverifiable price on a pegged
+ * numeraire is exactly the case the bound exists for, and a deploy cannot be
+ * undone.
+ */
+export async function priceNumeraireChecked(
+  numeraire: Numeraire,
+  opts: NumerairePriceOptions & {
+    /** Injectable for tests; defaults to the shared CoinGecko/Coinbase reader. */
+    ethPriceUsdFetcher?: () => Promise<number>;
+  } = {},
+): Promise<NumeraireEthPrice | null> {
+  if (!numeraire.peg) return numeraireEthPerUnit(numeraire, opts);
+  if (typeof opts.ethPriceUsd === "number" && opts.ethPriceUsd > 0) {
+    return numeraireEthPerUnit(numeraire, opts);
+  }
+
+  let ethPriceUsd: number;
+  try {
+    ethPriceUsd = await (opts.ethPriceUsdFetcher ?? getEthPriceUsd)();
+  } catch {
+    return null;
+  }
+  if (!(ethPriceUsd > 0)) return null;
+
+  return numeraireEthPerUnit(numeraire, { ...opts, ethPriceUsd });
 }
 
 /**

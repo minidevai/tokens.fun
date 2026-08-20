@@ -63,6 +63,18 @@ export interface Numeraire {
   chainId: number;
   status: NumeraireStatus;
   priceSource: PriceSource;
+  /**
+   * A declared fiat peg, for numeraires that have one.
+   *
+   * This is NOT the price source — USDG is still priced through its pool. It is
+   * an INDEPENDENT reference the TWAP can be checked against, and USDG is the
+   * only entry that has one. For NVDA/TSLA/COIN the pool is the only thing we
+   * know, so a manipulated or stale read is undetectable and silently sets the
+   * starting tick of a real, unrecoverable pool. A stablecoin whose TWAP
+   * disagrees with its peg by more than `toleranceBps` is evidence the READ is
+   * wrong, not that the price moved, so `numeraireEthPerUnit` refuses it.
+   */
+  peg?: { usd: number; toleranceBps: number };
 }
 
 export const WETH_BASE = "0x4200000000000000000000000000000000000006";
@@ -70,8 +82,9 @@ export const WETH_ARBITRUM = "0x82af49447d8a07e3bd95bd0d56f35241523fbab1";
 export const WETH_ROBINHOOD = "0x0bd7d308f8e1639fab988df18a8011f41eacad73";
 
 /**
- * Robinhood Chain tokenized equities. These are the ONLY non-WETH numeraires,
- * and they are admissible ONLY on chain 4663 — Base and Arbitrum stay WETH-only.
+ * Robinhood Chain tokenized equities. Along with USDG below, these are the only
+ * non-WETH numeraires, and they are admissible ONLY on chain 4663 — Base and
+ * Arbitrum stay WETH-only.
  *
  * Chosen because aggregators treat them as base assets (GeckoTerminal prices them
  * and indexes pools where they are the quote), which is what makes a coin paired
@@ -81,6 +94,32 @@ export const WETH_ROBINHOOD = "0x0bd7d308f8e1639fab988df18a8011f41eacad73";
 export const NVDA_ROBINHOOD = "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec";
 export const TSLA_ROBINHOOD = "0x322f0929c4625ed5bad873c95208d54e1c003b2d";
 export const COIN_ROBINHOOD = "0x6330d8c3178a418788df01a47479c0ce7ccf450b";
+
+/**
+ * USDG — Paxos's Global Dollar on Robinhood Chain. The chain's deepest asset
+ * and the quote side of most of its DEX volume.
+ *
+ * SIX DECIMALS. Every other numeraire here is 18, and the difference is not
+ * cosmetic: declaring USDG as 18 produces launch tick -155000 instead of
+ * -431200, a ~10^12x mispricing that is spacing-aligned, inside Uniswap's tick
+ * range, and completely silent. That is the failure documented at the top of
+ * numeraireTick.ts, and it is why `clankerConfig` gates on a VERIFIED set of
+ * decimal widths rather than trusting the field.
+ *
+ * Verified on chain 4663 (eth_chainId 0x1237): name() "Global Dollar",
+ * symbol() "USDG", decimals() 6, totalSupply() 366,379,351.381056.
+ * Cross-checked against CoinGecko's detail_platforms for `global-dollar`,
+ * which maps robinhood -> this address at 6 decimals.
+ *
+ * ISSUER RISK, accepted deliberately: an ERC-1967 UUPS proxy
+ * (implementation 0x68184c449e1a8f34fa18d289737129fd27b66f8f, owner
+ * 0xcfa0388f5ddf905fdc08c45c716c15dc10a14c6f) with a live `paused()` and a
+ * Paxos per-account `isFrozen(address)`. Both read false as of 2026-08-19.
+ * Same class as the equities' beacon proxies, different issuer, and it adds a
+ * per-account freeze the equities do not have. Production wants monitoring on
+ * `paused()`, `isFrozen()` and `implementation()`.
+ */
+export const USDG_ROBINHOOD = "0x5fc5360d0400a0fd4f2af552add042d716f1d168";
 
 /**
  * Their Uniswap v4 bridge pools, all quoted in NATIVE ETH with fee 50000 and
@@ -93,6 +132,24 @@ export const TSLA_ETH_POOL_ID =
   "0xb2a6d67bf3fc511d11cac788a531655f5a7b60cd31c8ff386f0476121741e751" as const;
 export const COIN_ETH_POOL_ID =
   "0xa31885709b0962366fee1e182ef1fbc81f39c150d8694965fdca2f4cd13ccc26" as const;
+
+/**
+ * USDG's ETH bridge. Native-ETH quoted like the equities', but its own fee and
+ * spacing: 460 (0.046%) / 9, no hook. ~$2.17M reserve, roughly 7x the NVDA
+ * bridge and the deepest hookless USDG/ETH pool on the chain.
+ *
+ * Recovered from the PoolManager (0x8366a39c...) `Initialize` event and
+ * confirmed by re-deriving the id from the key. A brute force over 408 plain
+ * fee/spacing combinations missed it, because the real fee is 460 and the real
+ * spacing is 9 — which is exactly why the key is recorded here rather than
+ * guessed at call time.
+ *
+ * Deliberately NOT the higher-volume 0x30dac716... pool ($21.7M/day): that one
+ * runs a hook (0x42554fa5...), and routing buyer funds through an unreviewed
+ * hook is a bigger risk than the depth is worth. Revisit as its own ticket.
+ */
+export const USDG_ETH_POOL_ID =
+  "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32" as const;
 
 /** Shared bridge key shape for all three (native-ETH quoted, 5%, spacing 1000). */
 const EQUITY_BRIDGE = Object.freeze({
@@ -176,6 +233,42 @@ const REGISTRY: Readonly<Record<number, readonly Numeraire[]>> = Object.freeze({
         quote: "native-eth",
         bridge: EQUITY_BRIDGE,
       },
+    } as const),
+    /**
+     * USDG. Priced and bridged through the SAME pool as everything else here,
+     * so the price the launch tick is computed from and the pool a buyer
+     * actually routes through cannot disagree.
+     *
+     * `fiat-peg` would be the obvious PriceSource for a dollar stablecoin and
+     * is WRONG: `bridgePoolKeyFor` returns null for anything that is not
+     * v4-twap, so a fiat-peg USDG coin would price perfectly and be unbuyable
+     * with ETH. The peg lives in `peg` instead, where it bounds the TWAP.
+     *
+     * Launch behaviour verified on an anvil fork of Robinhood mainnet at block
+     * 40310472: six Clanker deploys, both address orderings, opening at $18,800
+     * against a $18,858 target (-0.31% — tighter than NVDA's -0.60%). A 0.1 ETH
+     * buy through the bridge lost 0.023% to slippage.
+     */
+    Object.freeze({
+      address: USDG_ROBINHOOD,
+      symbol: "USDG",
+      decimals: 6,
+      chainId: 4663,
+      status: "live",
+      priceSource: {
+        kind: "v4-twap",
+        poolId: USDG_ETH_POOL_ID,
+        quote: "native-eth",
+        // NOT EQUITY_BRIDGE: USDG's pool is 460/9, the equities' is 50000/1000.
+        // Reusing theirs would hash to a pool that does not exist.
+        bridge: Object.freeze({
+          fee: 460,
+          tickSpacing: 9,
+          hooks: "0x0000000000000000000000000000000000000000",
+        } as const),
+      },
+      // +/-10%. Ordinary peg noise is tens of bps; this catches a broken read.
+      peg: Object.freeze({ usd: 1, toleranceBps: 1000 } as const),
     } as const),
   ]),
 

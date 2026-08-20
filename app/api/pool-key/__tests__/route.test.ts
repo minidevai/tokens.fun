@@ -6,7 +6,7 @@
  * allow-list — exactly like /api/pool-info.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { NVDA_ROBINHOOD, WETH_BASE } from "@/lib/launch/numeraires";
+import { NVDA_ROBINHOOD, USDG_ROBINHOOD, WETH_BASE, WETH_ROBINHOOD } from "@/lib/launch/numeraires";
 
 const mockDbSelect = vi.fn();
 
@@ -93,5 +93,91 @@ describe("GET /api/pool-key — numeraire allow-list", () => {
     mockDbSelect.mockResolvedValue([row({ chainId: 42161, pairedToken: NVDA_ROBINHOOD })]);
     const res = await get();
     expect(res.status).toBe(409);
+  });
+});
+
+/**
+ * The response is documented as "pass this directly to the Universal Router",
+ * it is unauthenticated with `Access-Control-Allow-Origin: *`, and it carries
+ * `token.decimals` for the launched side while naming the paired side by bare
+ * address only.
+ *
+ * Every numeraire that ever appeared in that field was 18 decimals, so an
+ * integrator has never been punished for assuming it — or for mirroring the
+ * `token.decimals` sitting right beside it. USDG is 6. An external site that
+ * assumes 18 and asks for `1e18` raw has just requested a TRILLION USDG.
+ *
+ * So the paired side must state its own decimals, and the bare `pairedToken`
+ * field must survive alongside it so existing consumers do not break.
+ */
+describe("GET /api/pool-key — paired token decimals", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("states USDG's SIX decimals for a USDG-paired coin", async () => {
+    mockDbSelect.mockResolvedValue([
+      row({ chainId: 4663, pairedToken: USDG_ROBINHOOD, poolHook: HOOK }),
+    ]);
+    const data = await (await get()).json();
+
+    expect(data.pairedTokenInfo).toEqual({
+      address: USDG_ROBINHOOD,
+      symbol: "USDG",
+      decimals: 6,
+    });
+  });
+
+  it("does NOT let an integrator infer the paired decimals from token.decimals", async () => {
+    mockDbSelect.mockResolvedValue([
+      row({ chainId: 4663, pairedToken: USDG_ROBINHOOD, poolHook: HOOK }),
+    ]);
+    const data = await (await get()).json();
+
+    // The launched coin is 18; the numeraire is 6. Reading across is the bug.
+    expect(data.token.decimals).toBe(18);
+    expect(data.pairedTokenInfo.decimals).toBe(6);
+  });
+
+  it("keeps the bare pairedToken field so existing consumers do not break", async () => {
+    mockDbSelect.mockResolvedValue([
+      row({ chainId: 4663, pairedToken: USDG_ROBINHOOD, poolHook: HOOK }),
+    ]);
+    const data = await (await get()).json();
+
+    expect(data.pairedToken).toBe(USDG_ROBINHOOD);
+    expect(data.pairedTokenInfo.address).toBe(data.pairedToken);
+  });
+
+  it("states 18 decimals for a WETH-paired coin", async () => {
+    mockDbSelect.mockResolvedValue([row()]);
+    const data = await (await get()).json();
+
+    expect(data.pairedTokenInfo).toEqual({
+      address: WETH_BASE,
+      symbol: "WETH",
+      decimals: 18,
+    });
+  });
+
+  it("states 18 for an equity-paired coin, so the field is not USDG-specific", async () => {
+    mockDbSelect.mockResolvedValue([
+      row({ chainId: 4663, pairedToken: NVDA_ROBINHOOD, poolHook: HOOK }),
+    ]);
+    const data = await (await get()).json();
+
+    expect(data.pairedTokenInfo).toEqual({
+      address: NVDA_ROBINHOOD,
+      symbol: "NVDA",
+      decimals: 18,
+    });
+  });
+
+  it("describes a legacy null paired_token as that chain's WETH", async () => {
+    mockDbSelect.mockResolvedValue([
+      row({ chainId: 4663, pairedToken: null, poolHook: HOOK }),
+    ]);
+    const data = await (await get()).json();
+
+    expect(data.pairedTokenInfo.address).toBe(WETH_ROBINHOOD.toLowerCase());
+    expect(data.pairedTokenInfo.decimals).toBe(18);
   });
 });

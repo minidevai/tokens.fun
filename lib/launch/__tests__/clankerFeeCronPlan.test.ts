@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { planFeeCollectionByChain } from "../clankerFeeCronPlan";
-import { COIN_ROBINHOOD, WETH_ROBINHOOD, WETH_BASE } from "../numeraires";
+import { creditForHarvest, planFeeCollectionByChain } from "../clankerFeeCronPlan";
+import {
+  COIN_ROBINHOOD,
+  NVDA_ROBINHOOD,
+  USDG_ROBINHOOD,
+  WETH_BASE,
+  WETH_ROBINHOOD,
+} from "../numeraires";
 
 /**
  * The fee cron ran every active Clanker token through Base's numeraire table:
@@ -144,5 +150,130 @@ describe("locker resolution across Clanker's migration", () => {
   it("returns null when no locker accepts the token, rather than guessing", async () => {
     // Guessing would send a real tx that reverts and burns gas every cron run.
     expect(await pickLocker(4663, "0xtok", async () => false)).toBeNull();
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/*                        creditForHarvest                                     */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * What a harvest is worth to `deployed_tokens.lifetime_fees_weth`.
+ *
+ * That column is WETH-DENOMINATED wei. Before this, any non-WETH harvest was
+ * dropped on the floor and merely counted as `harvestedNonWethUnattributed`,
+ * because adding raw NVDA (or raw USDG) to a wei column is a units bug. The
+ * consequence was that a non-WETH-paired coin reported $0 lifetime revenue
+ * forever — survivable while the only such pairings were three thin equities,
+ * not survivable now that USDG is admitted and is the chain's deepest asset.
+ *
+ * Converting to the ETH equivalent is what the column already means, so no
+ * schema change is needed. The rule that matters: an unpriceable harvest must
+ * return null so the caller SKIPS the write. Writing 0 would be worse than the
+ * bug it replaces — it is indistinguishable from "earned nothing".
+ */
+describe("creditForHarvest", () => {
+  const WETH_RH = WETH_ROBINHOOD.toLowerCase();
+
+  it("credits a WETH harvest at face value, with no price lookup", async () => {
+    const priced = await creditForHarvest({
+      chainId: ROBINHOOD,
+      feeToken: WETH_RH,
+      chainWethLc: WETH_RH,
+      realizedRaw: BigInt("5000000000000000"),
+      priceNumeraire: async () => {
+        throw new Error("must not price WETH");
+      },
+    });
+    expect(priced).toBe(BigInt("5000000000000000"));
+  });
+
+  it("converts a USDG harvest into its ETH equivalent", async () => {
+    const credit = await creditForHarvest({
+      chainId: ROBINHOOD,
+      feeToken: USDG_ROBINHOOD,
+      chainWethLc: WETH_RH,
+      // 1,234.56 USDG at 6 decimals
+      realizedRaw: BigInt("1234560000"),
+      priceNumeraire: async () => ({ ethPerUnit: 1 / 1910.44, method: "v4-twap", samples: 6 }),
+    });
+    expect(credit).not.toBeNull();
+    expect(Number(credit) / 1e18).toBeCloseTo(1234.56 / 1910.44, 9);
+  });
+
+  /** The 10^12 trap: USDG's raw amount must be read at 6 decimals, not 18. */
+  it("reads the USDG harvest at SIX decimals", async () => {
+    const credit = (await creditForHarvest({
+      chainId: ROBINHOOD,
+      feeToken: USDG_ROBINHOOD,
+      chainWethLc: WETH_RH,
+      realizedRaw: BigInt("1000000"), // one whole USDG
+      priceNumeraire: async () => ({ ethPerUnit: 1, method: "v4-twap", samples: 6 }),
+    })) as bigint;
+    // One whole unit at a 1:1 ratio is exactly 1e18 wei.
+    expect(credit).toBe(BigInt("1000000000000000000"));
+  });
+
+  it("credits an NVDA harvest too — this was never USDG-specific", async () => {
+    const credit = await creditForHarvest({
+      chainId: ROBINHOOD,
+      feeToken: NVDA_ROBINHOOD,
+      chainWethLc: WETH_RH,
+      realizedRaw: BigInt("1000000000000000000"),
+      priceNumeraire: async () => ({ ethPerUnit: 0.1, method: "v4-twap", samples: 6 }),
+    });
+    expect(Number(credit) / 1e18).toBeCloseTo(0.1, 12);
+  });
+
+  it("returns null — never 0 — when the numeraire cannot be priced", async () => {
+    expect(
+      await creditForHarvest({
+        chainId: ROBINHOOD,
+        feeToken: USDG_ROBINHOOD,
+        chainWethLc: WETH_RH,
+        realizedRaw: BigInt("1000000"),
+        priceNumeraire: async () => null,
+      }),
+    ).toBeNull();
+  });
+
+  it("returns null when the fee token is not on the allow-list at all", async () => {
+    expect(
+      await creditForHarvest({
+        chainId: ROBINHOOD,
+        feeToken: "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+        chainWethLc: WETH_RH,
+        realizedRaw: BigInt("1000000"),
+        priceNumeraire: async () => ({ ethPerUnit: 1, method: "v4-twap", samples: 6 }),
+      }),
+    ).toBeNull();
+  });
+
+  it("returns null when pricing throws, rather than letting the cron die", async () => {
+    expect(
+      await creditForHarvest({
+        chainId: ROBINHOOD,
+        feeToken: USDG_ROBINHOOD,
+        chainWethLc: WETH_RH,
+        realizedRaw: BigInt("1000000"),
+        priceNumeraire: async () => {
+          throw new Error("rpc down");
+        },
+      }),
+    ).toBeNull();
+  });
+
+  it("credits zero as zero without pricing anything", async () => {
+    expect(
+      await creditForHarvest({
+        chainId: ROBINHOOD,
+        feeToken: USDG_ROBINHOOD,
+        chainWethLc: WETH_RH,
+        realizedRaw: BigInt(0),
+        priceNumeraire: async () => {
+          throw new Error("must not price a zero harvest");
+        },
+      }),
+    ).toBe(BigInt(0));
   });
 });
