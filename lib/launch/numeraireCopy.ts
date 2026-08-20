@@ -140,3 +140,35 @@ export function deployNumeraireParam(
   if (!resolved || isDefaultNumeraire(resolved)) return undefined;
   return resolved.address;
 }
+
+/**
+ * A raw fee amount rendered in its numeraire's own units.
+ *
+ * The admin revenue card used to do `Number(BigInt(raw)) / 1e18` under a
+ * hardcoded "WETH" label. That field is denominated in whatever the pool pairs
+ * against, not in WETH, and the snapshot has always carried the right width
+ * beside it as `prices.numeraire.decimals`. Every numeraire being 18 decimals
+ * made the shortcut invisible; at USDG's 6 it renders a real balance as 10^-12
+ * of itself, so 1,234.56 USDG reads as 0.000000 — "no fees" — on a money screen.
+ *
+ * `decimals` is null in the snapshot exactly when the numeraire is not
+ * allow-listed, i.e. when its width is genuinely unknown. Falling back to 18
+ * there would be a guess printed as a number, so this returns an em dash and
+ * lets the reader see that we do not know.
+ */
+export function formatNumeraireFeeAmount(
+  raw: string | null | undefined,
+  decimals: number | null | undefined,
+  precision = 6,
+): string {
+  if (typeof decimals !== "number" || !Number.isFinite(decimals) || decimals < 0) return "—";
+  if (!raw) return (0).toFixed(precision);
+
+  let value: bigint;
+  try {
+    value = BigInt(raw);
+  } catch {
+    return "—";
+  }
+  return (Number(value) / 10 ** decimals).toFixed(precision);
+}

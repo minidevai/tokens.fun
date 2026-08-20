@@ -6,7 +6,7 @@ import { buildClankerConfig } from "@/lib/launch/clankerConfig";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
 import { CLANKER_BASE } from "@/lib/launch/clankerFees";
 import { assertAllowedNumeraire, defaultNumeraire, type Numeraire } from "@/lib/launch/numeraires";
-import { numeraireEthPerUnit } from "@/lib/launch/numerairePrice";
+import { priceNumeraireChecked } from "@/lib/launch/numerairePrice";
 import { readClankerPoolId, readStartingMarketCapEth } from "@/lib/server/verifyClankerRecipients";
 import { sanitizeSocialUrls } from "@/lib/validation/appUrl";
 import { getVerifiedSocialsByWallet } from "@/lib/auth/verifyPrivyToken";
@@ -444,7 +444,7 @@ export async function POST(request: NextRequest) {
     // at ~1/1.4bn of the intended market cap. WETH resolves to 1 with no RPC.
     let ethPerNumeraireUnit: number | undefined;
     if (numeraire.symbol !== "WETH") {
-      const priced = await numeraireEthPerUnit(numeraire);
+      const priced = await priceNumeraireChecked(numeraire);
       if (!priced) {
         // Before any mint, and fail-closed — a mispriced launch is unrecoverable.
         return NextResponse.json(

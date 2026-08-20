@@ -10,6 +10,7 @@ import {
 import {
   deployNumeraireParam,
   numeraireCopy,
+  formatNumeraireFeeAmount,
   numeraireOptions,
   resolveNumeraire,
 } from "@/lib/launch/numeraireCopy";
@@ -69,7 +70,7 @@ describe("numeraireCopy", () => {
 describe("numeraireOptions", () => {
   it("lists every allow-listed numeraire for the chain, default first", () => {
     const opts = numeraireOptions(BASE);
-    expect(opts.map((o) => o.symbol)).toEqual(["WETH", "NVDA", "TSLA", "COIN"]);
+    expect(opts.map((o) => o.symbol)).toEqual(["WETH", "NVDA", "TSLA", "COIN", "USDG"]);
     expect(opts.slice(0, 2).map((o) => o.address)).toEqual([WETH_ROBINHOOD, NVDA_ROBINHOOD]);
   });
 
@@ -150,5 +151,64 @@ describe("deployNumeraireParam", () => {
 
   it("omits the field on an unconfigured chain", () => {
     expect(deployNumeraireParam(999999, NVDA_ROBINHOOD)).toBeUndefined();
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/*                       formatNumeraireFeeAmount                              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The admin revenue card rendered `Number(BigInt(wethFeesRaw)) / 1e18` under a
+ * hardcoded "WETH" label. That field is NOT a WETH balance — it is denominated
+ * in whatever numeraire the pool actually pairs against
+ * (`revenue-snapshot.ts:232`), and the snapshot has always shipped the right
+ * decimals next to it in `prices.numeraire.decimals`.
+ *
+ * Every numeraire was 18 decimals, so the shortcut was invisible. With USDG at
+ * 6 it renders a real balance as 10^-12 of itself: 1,234.56 USDG shows as
+ * 0.000000, which reads as "no fees" on a money screen.
+ *
+ * Lives here rather than in the component because this repo's vitest is
+ * node-only and does not collect .tsx — so anything in a component is untested
+ * by construction, and this is money.
+ */
+describe("formatNumeraireFeeAmount", () => {
+  it("renders one whole USDG as 1, not 0.000000", () => {
+    expect(formatNumeraireFeeAmount("1000000", 6)).toBe("1.000000");
+  });
+
+  it("renders a realistic 1,234.56 USDG fee correctly", () => {
+    expect(formatNumeraireFeeAmount("1234560000", 6)).toBe("1234.560000");
+  });
+
+  it("is unchanged for an 18-decimal numeraire", () => {
+    expect(formatNumeraireFeeAmount("50000000000000000", 18)).toBe("0.050000");
+  });
+
+  /** The exact regression: reading a 6-decimal amount as 18 rounds to zero. */
+  it("does not read a 6-decimal amount as eighteen", () => {
+    expect(formatNumeraireFeeAmount("1000000", 6)).not.toBe(
+      formatNumeraireFeeAmount("1000000", 18),
+    );
+    expect(formatNumeraireFeeAmount("1000000", 18)).toBe("0.000000");
+  });
+
+  /**
+   * `decimals` is null in the snapshot whenever the numeraire is not
+   * allow-listed — which means its width is unknown. Falling back to 18 there
+   * would be a guess on a money figure, so say so instead.
+   */
+  it("refuses to guess when decimals are unknown", () => {
+    expect(formatNumeraireFeeAmount("1000000", null)).toBe("—");
+  });
+
+  it("handles a zero and a missing amount", () => {
+    expect(formatNumeraireFeeAmount("0", 6)).toBe("0.000000");
+    expect(formatNumeraireFeeAmount(null, 6)).toBe("0.000000");
+  });
+
+  it("respects a caller-chosen precision", () => {
+    expect(formatNumeraireFeeAmount("1234560000", 6, 2)).toBe("1234.56");
   });
 });

@@ -32,6 +32,15 @@ import { assertAllowedNumeraire, defaultNumeraire } from "./numeraires";
 import { repriceForNumeraire, CLANKER_DEFAULT_START_TICK } from "./numeraireTick";
 
 export const BASE_CHAIN_ID = 8453;
+
+/**
+ * Numeraire decimal widths whose launch tick and curve have been verified
+ * against a real fork. See the guard in `buildClankerConfig` for why this is an
+ * allow-list and not a `typeof` check.
+ */
+export const VERIFIED_NUMERAIRE_DECIMALS: ReadonlySet<number> = Object.freeze(
+  new Set([18, 6]),
+) as ReadonlySet<number>;
 /** Clanker caps the vault (vesting) at 30% of supply, with a 7-day minimum lockup. */
 export const CLANKER_VAULT_MAX_PCT = 30;
 export const CLANKER_VAULT_MIN_LOCKUP_DAYS = 7;
@@ -165,12 +174,33 @@ export function buildClankerConfig(input: ClankerLaunchInput): ClankerTokenV4 {
       ? defaultNumeraire(chainId)
       : assertAllowedNumeraire(chainId, input.numeraire);
 
-  // Decimals guard retained: the tick maths handles decimals, but no non-18
-  // numeraire has been exercised on-chain, so this stays fail-closed until one is.
-  if (numeraire.decimals !== 18) {
+  // Decimals guard, now an ALLOW-LIST rather than a single value.
+  //
+  // The tick maths in numeraireTick.ts is decimals-correct by construction, but
+  // "correct on paper" is not the bar here: a launch is irreversible, and the
+  // failure mode is silent. Declaring a 6-decimal numeraire as 18 yields tick
+  // -155000 instead of -431200 — a ~10^12x mispricing that is spacing-aligned
+  // and inside Uniswap's range, so nothing downstream rejects it. So a width
+  // only becomes admissible once it has been exercised against a real fork.
+  //
+  //   18 — every WETH launch, plus NVDA/TSLA/COIN on Robinhood.
+  //    6 — USDG. Verified on an anvil fork of Robinhood mainnet at block
+  //        40310472: six Clanker deploys, both token/numeraire address
+  //        orderings, each opening at $18,800 against a $18,858 target.
+  //
+  // Adding a width to this set means running that fork check first.
+  //
+  // Note what this line does and does not do: it checks that the DECLARED width
+  // has been exercised, not that the declaration matches the token on-chain.
+  // A registry typo saying USDG is 18 decimals passes here cleanly and produces
+  // exactly the mispricing described above. The guard against that is the
+  // registry test pinning `decimals` to 6 against the on-chain `decimals()`
+  // reading, not this check.
+  if (!VERIFIED_NUMERAIRE_DECIMALS.has(numeraire.decimals)) {
     throw new Error(
       `Numeraire ${numeraire.symbol} has ${numeraire.decimals} decimals; this launch path has only ` +
-        `been verified against 18 decimals. Verify the tick and curve on a fork before enabling it.`,
+        `been verified against ${[...VERIFIED_NUMERAIRE_DECIMALS].join(", ")} decimals. ` +
+        `Verify the tick and curve on a fork before enabling it.`,
     );
   }
 

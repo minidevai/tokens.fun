@@ -10,6 +10,8 @@ import {
   NVDA_ROBINHOOD,
   TSLA_ROBINHOOD,
   COIN_ROBINHOOD,
+  USDG_ROBINHOOD,
+  USDG_ETH_POOL_ID,
 } from "../numeraires";
 
 const BASE = 8453;
@@ -36,11 +38,12 @@ describe("numeraire allow-list", () => {
       expect(listNumeraires(ARBITRUM).map((n) => n.symbol)).toEqual(["WETH"]);
     });
 
-    it("offers WETH plus the three equities on Robinhood", () => {
+    it("offers WETH, the three equities and USDG on Robinhood", () => {
       expect(listNumeraires(ROBINHOOD).map((n) => n.symbol).sort()).toEqual([
         "COIN",
         "NVDA",
         "TSLA",
+        "USDG",
         "WETH",
       ]);
     });
@@ -210,7 +213,106 @@ describe("numeraire allow-list", () => {
     it("never lets a caller mutate the registry", () => {
       const first = listNumeraires(ROBINHOOD);
       first.pop();
-      expect(listNumeraires(ROBINHOOD)).toHaveLength(4);
+      expect(listNumeraires(ROBINHOOD)).toHaveLength(5);
     });
   });
+
+  /**
+   * USDG — Paxos's Global Dollar on Robinhood Chain.
+   *
+   * The first SIX-decimal numeraire and the first stablecoin. Everything that
+   * has ever been paired against was 18 decimals, so the decimals value here is
+   * not a detail: declaring USDG as 18 yields launch tick -155000 instead of
+   * -431200, which is a ~10^12x mispricing that passes every bounds check in
+   * the system and shows up only as a coin that opens at the wrong market cap.
+   * That is the same failure documented at the top of numeraireTick.ts.
+   *
+   * Verified on-chain at chain 4663: name() "Global Dollar", symbol() "USDG",
+   * decimals() 6, totalSupply() 366,379,351.381056. Cross-checked against
+   * CoinGecko detail_platforms (robinhood -> this address, dp 6).
+   */
+  describe("USDG on Robinhood", () => {
+    it("is admitted on Robinhood", () => {
+      expect(isAllowedNumeraire(ROBINHOOD, USDG_ROBINHOOD)).toBe(true);
+    });
+
+    it("carries SIX decimals, not eighteen", () => {
+      expect(getNumeraire(ROBINHOOD, USDG_ROBINHOOD)?.decimals).toBe(6);
+    });
+
+    it("resolves regardless of casing and surrounding whitespace", () => {
+      const upper = USDG_ROBINHOOD.toUpperCase().replace("0X", "0x");
+      expect(getNumeraire(ROBINHOOD, upper)?.symbol).toBe("USDG");
+      expect(getNumeraire(ROBINHOOD, `  ${USDG_ROBINHOOD}  `)?.symbol).toBe("USDG");
+    });
+
+    it("is stored lower-cased so it compares against DB columns and event args", () => {
+      expect(getNumeraire(ROBINHOOD, USDG_ROBINHOOD)?.address).toBe(USDG_ROBINHOOD.toLowerCase());
+    });
+
+    /**
+     * USDG is deployed on Ethereum, Ink, Solana and X Layer too, at DIFFERENT
+     * addresses. Admitting this address anywhere but 4663 would name a token
+     * that does not exist there.
+     */
+    it("is NOT admitted on Base or Arbitrum", () => {
+      expect(isAllowedNumeraire(BASE, USDG_ROBINHOOD)).toBe(false);
+      expect(isAllowedNumeraire(ARBITRUM, USDG_ROBINHOOD)).toBe(false);
+    });
+
+    it("throws server-side when used off Robinhood", () => {
+      expect(() => assertAllowedNumeraire(BASE, USDG_ROBINHOOD)).toThrow(/not allow-listed/i);
+      expect(() => assertAllowedNumeraire(ARBITRUM, USDG_ROBINHOOD)).toThrow(/not allow-listed/i);
+    });
+
+    it("does not become the default — WETH still is", () => {
+      expect(defaultNumeraire(ROBINHOOD).symbol).toBe("WETH");
+      expect(defaultNumeraire(ROBINHOOD).address).toBe(WETH_ROBINHOOD.toLowerCase());
+    });
+
+    /**
+     * The fiat-peg trap. USDG is a $1 stablecoin, so `fiat-peg` looks like the
+     * obvious PriceSource. It is wrong: routePlan.ts returns no bridge for any
+     * source that is not v4-twap, so a fiat-peg USDG coin would price correctly
+     * and be UNBUYABLE with ETH. v4-twap gives price and bridge from one pool.
+     */
+    it("prices through the v4 TWAP, NOT as a fiat peg", () => {
+      const source = getNumeraire(ROBINHOOD, USDG_ROBINHOOD)?.priceSource;
+      expect(source?.kind).toBe("v4-twap");
+    });
+
+    it("quotes against NATIVE ETH, matching the pool that actually exists", () => {
+      const source = getNumeraire(ROBINHOOD, USDG_ROBINHOOD)?.priceSource;
+      expect(source).toMatchObject({ quote: "native-eth", poolId: USDG_ETH_POOL_ID });
+    });
+
+    /**
+     * The equities share one frozen bridge shape (fee 50000 / spacing 1000).
+     * USDG's real pool is fee 460 / spacing 9 — recovered from the PoolManager
+     * Initialize event and confirmed by re-deriving the pool id. Reusing the
+     * equity shape would name a pool that does not exist.
+     */
+    it("has its own bridge parameters, not the equities' shared shape", () => {
+      const source = getNumeraire(ROBINHOOD, USDG_ROBINHOOD)?.priceSource;
+      expect(source).toMatchObject({ bridge: { fee: 460, tickSpacing: 9 } });
+
+      const nvda = getNumeraire(ROBINHOOD, NVDA_ROBINHOOD)?.priceSource;
+      expect(nvda).toMatchObject({ bridge: { fee: 50000, tickSpacing: 1000 } });
+    });
+
+    /** The peg is metadata for the sanity bound, not the price source. */
+    it("declares its dollar peg so the TWAP can be sanity-bounded", () => {
+      expect(getNumeraire(ROBINHOOD, USDG_ROBINHOOD)?.peg).toEqual({
+        usd: 1,
+        toleranceBps: 1000,
+      });
+    });
+
+    it("leaves the equities without a peg — they are not pegged to anything", () => {
+      expect(getNumeraire(ROBINHOOD, NVDA_ROBINHOOD)?.peg).toBeUndefined();
+      expect(getNumeraire(ROBINHOOD, TSLA_ROBINHOOD)?.peg).toBeUndefined();
+      expect(getNumeraire(ROBINHOOD, COIN_ROBINHOOD)?.peg).toBeUndefined();
+    });
+  });
+
 });

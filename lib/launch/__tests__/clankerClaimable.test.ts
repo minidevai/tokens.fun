@@ -6,7 +6,7 @@ import {
   totalClaimableIsZero,
   type ClaimableBalance,
 } from "../clankerClaimable";
-import { WETH_ROBINHOOD, NVDA_ROBINHOOD, getNumeraire } from "../numeraires";
+import { WETH_ROBINHOOD, NVDA_ROBINHOOD, USDG_ROBINHOOD, getNumeraire } from "../numeraires";
 
 const BASE = 4663; // Robinhood — the only chain with non-WETH numeraires
 const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
@@ -141,5 +141,52 @@ describe("totalClaimableIsZero — gates the claim button", () => {
     // is how NVDA fees would have become unclaimable from the UI.
     expect(totalClaimableIsZero([{ numeraire: mini, raw: BigInt(1) }])).toBe(false);
     expect(totalClaimableIsZero([{ numeraire: weth, raw: BigInt(1) }])).toBe(false);
+  });
+});
+
+/**
+ * USDG fees are the first money this system counts at a width other than 18.
+ *
+ * A launch mispriced by wrong decimals is loud eventually — the coin opens at an
+ * absurd market cap. Fee accounting is not: a USDG bucket read as 18 decimals
+ * reports a real balance as 10^-12 of itself, which renders as "no fees" and
+ * looks exactly like a quiet week. These pin the conversion at the seam that
+ * turns a raw on-chain amount into a number a person acts on.
+ */
+describe("claimable balances — USDG at SIX decimals", () => {
+  const usdg = getNumeraire(BASE, USDG_ROBINHOOD)!;
+
+  it("reads the USDG bucket for a USDG-paired coin", () => {
+    expect(claimFeeTokensFor(BASE, USDG_ROBINHOOD)).toEqual([
+      WETH_ROBINHOOD.toLowerCase(),
+      USDG_ROBINHOOD.toLowerCase(),
+    ]);
+  });
+
+  it("renders one whole USDG as 1.000000, not 0.000000", () => {
+    const balances = buildClaimableBalances(BASE, [USDG_ROBINHOOD], [BigInt(1_000_000)]);
+    expect(balances).toHaveLength(1);
+    expect(balances[0].numeraire.symbol).toBe("USDG");
+    expect(formatClaimable(balances)).toBe("1.000000 USDG");
+  });
+
+  it("renders a realistic 1,234.56 USDG fee bucket as 1,235", () => {
+    const balances = buildClaimableBalances(BASE, [USDG_ROBINHOOD], [BigInt(1_234_560_000)]);
+    expect(formatClaimable(balances)).toBe("1,235 USDG");
+  });
+
+  /**
+   * The exact bug this guards. Read at 18 decimals, one whole USDG becomes
+   * 1e-12 and the card prints "0.000000 USDG" — indistinguishable from a quiet
+   * week, on real money that is actually sitting there.
+   */
+  it("does NOT read the USDG amount at eighteen decimals", () => {
+    expect(usdg.decimals).toBe(6);
+    const balances = buildClaimableBalances(BASE, [USDG_ROBINHOOD], [BigInt(1_000_000)]);
+    expect(formatClaimable(balances)).not.toBe("0.000000 USDG");
+  });
+
+  it("still drops an empty USDG bucket rather than rendering a zero row", () => {
+    expect(buildClaimableBalances(BASE, [USDG_ROBINHOOD], [BigInt(0)])).toEqual([]);
   });
 });

@@ -15,7 +15,9 @@ import {
 import {
   planFeeCollectionByChain,
   pickLocker,
+  creditForHarvest,
 } from "@/lib/launch/clankerFeeCronPlan";
+import { priceNumeraireChecked } from "@/lib/launch/numerairePrice";
 import { getChain } from "@/lib/chains/registry";
 
 export const maxDuration = 60;
@@ -36,10 +38,12 @@ export const maxDuration = 60;
  *     drains each bucket to the recipient's wallet once. The MINI-buyback
  *     recipient's WETH then feeds the existing WETH→MINI→burn worker.
  *
- * `lifetimeFeesWeth` is WETH-denominated, so a non-WETH harvest is deliberately NOT
- * added to it (adding raw MINI to a WETH column is a silent units bug). Those
- * harvests are counted and reported as `harvestedNonWethUnattributed` until the
- * revenue schema carries a per-numeraire column.
+ * `lifetimeFeesWeth` is WETH-DENOMINATED wei. A non-WETH harvest is therefore
+ * converted to its ETH equivalent before being added (see `creditForHarvest`) —
+ * adding the raw amount would be a units bug, and dropping it, which is what
+ * used to happen, made every non-WETH-paired coin report $0 revenue forever.
+ * A harvest we cannot value safely is still skipped and reported as
+ * `harvestedNonWethUnattributed`, never written as 0.
  *
  * Doppler tokens are handled by /api/cron/collect-fees. Schedule: every 4 hours.
  */
@@ -201,16 +205,28 @@ export async function GET(request: NextRequest) {
           });
           const realizedThisHarvest = parseHarvestedFees(receipt, token, feeToken);
           harvested++;
-          if (realizedThisHarvest > BigInt(0) && feeToken.toLowerCase() !== chainWethLc) {
+          // `lifetimeFeesWeth` is WETH-DENOMINATED, so a non-WETH harvest is
+          // converted to its ETH equivalent rather than dropped. Dropping it is
+          // what made every non-WETH-paired coin report $0 revenue forever.
+          // null means "could not value this safely" — skip the write and stay
+          // counted as unattributed rather than record a wrong or zero number.
+          const creditWei = await creditForHarvest({
+            chainId: chainWork.chainId,
+            feeToken,
+            chainWethLc,
+            realizedRaw: realizedThisHarvest,
+            priceNumeraire: (n) => priceNumeraireChecked(n),
+          });
+          if (realizedThisHarvest > BigInt(0) && creditWei === null) {
             harvestedNonWethUnattributed++;
             console.log(
-              `[collect-clanker-fees] Harvested ${realizedThisHarvest} raw ${feeToken} for ${token} (not credited to lifetimeFeesWeth)`,
+              `[collect-clanker-fees] Harvested ${realizedThisHarvest} raw ${feeToken} for ${token} but could not value it (not credited to lifetimeFeesWeth)`,
             );
-          } else if (realizedThisHarvest > BigInt(0)) {
+          } else if (creditWei !== null && creditWei > BigInt(0)) {
             await db
               .update(deployedTokens)
               .set({
-                lifetimeFeesWeth: sql`(COALESCE(${deployedTokens.lifetimeFeesWeth}, '0')::numeric + ${realizedThisHarvest.toString()})::text`,
+                lifetimeFeesWeth: sql`(COALESCE(${deployedTokens.lifetimeFeesWeth}, '0')::numeric + ${creditWei.toString()})::text`,
               })
               .where(eq(deployedTokens.tokenAddress, t.tokenAddress));
             console.log(

@@ -139,7 +139,22 @@ export async function GET(request: NextRequest) {
         symbol: token.symbol,
         decimals: token.decimals,
       },
+      // Bare address, kept for the consumers that already read it.
       pairedToken,
+      // The paired side's own identity.
+      //
+      // `token.decimals` above is the LAUNCHED coin and is always 18. Until USDG
+      // every numeraire was 18 too, so an integrator reading across — or just
+      // assuming — was never punished for it. USDG is 6, and this response is
+      // documented as something you hand straight to the Universal Router, so a
+      // wrong assumption here is a 10^12x error in a real swap amount.
+      //
+      // Additive on purpose: `pairedToken` above is unchanged.
+      pairedTokenInfo: {
+        address: numeraire.address,
+        symbol: numeraire.symbol,
+        decimals: numeraire.decimals,
+      },
     }, { headers: CORS_HEADERS });
   } catch (error) {
     console.error("Error fetching pool key:", error);

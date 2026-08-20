@@ -26,7 +26,7 @@ import {
 import { getChain } from "@/lib/chains/registry";
 import { defaultNumeraire, getNumeraire } from "@/lib/launch/numeraires";
 import {
-  numeraireEthPerUnit,
+  priceNumeraireChecked,
   poolUnitPrice,
   rawToWholeUnits,
 } from "@/lib/launch/numerairePrice";
@@ -372,7 +372,7 @@ export async function readStartingMarketCapEth(
       }) as Promise<bigint>,
       // WETH short-circuits to 1 with no RPC; only a pool-priced numeraire costs
       // a (cached) TWAP read.
-      numeraireEthPerUnit(numeraire),
+      priceNumeraireChecked(numeraire),
     ]);
 
     const result = computeStartingMarketCap({

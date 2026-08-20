@@ -15,7 +15,7 @@
  */
 import { NextResponse } from "next/server";
 import { getNumeraire } from "@/lib/launch/numeraires";
-import { numeraireEthPerUnit } from "@/lib/launch/numerairePrice";
+import { priceNumeraireChecked } from "@/lib/launch/numerairePrice";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ ethPerUnit: 1, method: "native-eth", samples: 0 });
   }
 
-  const priced = await numeraireEthPerUnit(numeraire);
+  const priced = await priceNumeraireChecked(numeraire);
   if (!priced) {
     // 503, never a fallback: a guessed price becomes a mispriced pool on-chain,
     // which is unrecoverable. Retrying later is the correct behaviour.

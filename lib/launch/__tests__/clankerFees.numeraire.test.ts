@@ -21,7 +21,7 @@ import {
 } from "@/lib/launch/clankerFees";
 import { getChain } from "@/lib/chains/registry";
 import { WETH_BASE } from "@/lib/launch/numeraires";
-import { WETH_ROBINHOOD, NVDA_ROBINHOOD } from "@/lib/launch/numeraires";
+import { WETH_ROBINHOOD, NVDA_ROBINHOOD, USDG_ROBINHOOD } from "@/lib/launch/numeraires";
 
 /**
  * Clanker's fee-conversion locker converts a token's LP fees into the token's
@@ -512,5 +512,29 @@ describe("planClankerClaims", () => {
 
   it("returns an empty plan for an empty fleet", () => {
     expect(planClankerClaims([], CHAIN)).toEqual({ targets: [], unknownPairs: [] });
+  });
+});
+
+describe("USDG joins the fee-token set on Robinhood", () => {
+  it("is included in the buckets a fee sweep reads", () => {
+    const tokens = clankerFeeTokens(CHAIN).map((a) => a.toLowerCase());
+    expect(tokens).toContain(USDG_ROBINHOOD.toLowerCase());
+  });
+
+  it("keeps WETH first so the dominant bucket survives a truncated batch", () => {
+    expect(clankerFeeTokens(CHAIN)[0].toLowerCase()).toBe(WETH_ROBINHOOD.toLowerCase());
+  });
+
+  it("resolves a USDG-paired coin to the USDG bucket, not WETH", () => {
+    expect(resolveClankerFeeToken(CHAIN, USDG_ROBINHOOD)?.toLowerCase()).toBe(
+      USDG_ROBINHOOD.toLowerCase(),
+    );
+  });
+
+  it("does not admit USDG as a fee token on Base", () => {
+    expect(clankerFeeTokens(8453).map((a) => a.toLowerCase())).not.toContain(
+      USDG_ROBINHOOD.toLowerCase(),
+    );
+    expect(resolveClankerFeeToken(8453, USDG_ROBINHOOD)).toBeNull();
   });
 });
