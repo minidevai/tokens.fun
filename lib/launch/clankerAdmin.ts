@@ -151,11 +151,6 @@ export async function readClankerRewardPositions(
   const wanted = getAddress(token);
 
   for (const locker of lockerCandidates(chainId)) {
-    let info: {
-      rewardBps: readonly number[];
-      rewardAdmins: readonly string[];
-      rewardRecipients: readonly string[];
-    };
     // Deliberately NOT wrapped in a catch that continues.
     //
     // The first version of this loop swallowed any error and moved to the next
@@ -169,12 +164,16 @@ export async function readClankerRewardPositions(
     // page lets their admins be rewritten. Rendering a stale record from the
     // wrong contract, with no error, is worse than rendering nothing. Let it
     // throw: the caller already surfaces failure.
-    info = (await publicClient.readContract({
+    const info = (await publicClient.readContract({
       address: locker,
       abi: lpLockerAdminAbi,
       functionName: "tokenRewards",
       args: [wanted],
-    })) as typeof info;
+    })) as {
+      rewardBps: readonly number[];
+      rewardAdmins: readonly string[];
+      rewardRecipients: readonly string[];
+    };
 
     const recipients = info?.rewardRecipients ?? [];
     // An empty list is this locker saying "not mine", not a final answer. This
