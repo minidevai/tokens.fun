@@ -113,16 +113,94 @@ describe("readClankerRewardPositions — Robinhood locker migration", () => {
     expect(reads).toEqual([CURRENT, LEGACY]);
   });
 
-  /** A reverting locker must not abort the search — the next one may hold it. */
-  it("keeps searching when a locker reverts", async () => {
+  /* ---------------------------------------------------------------------- *
+   * Failing closed. Added after a security review flagged the first version  *
+   * of this function for fail-open state drift.                              *
+   * ---------------------------------------------------------------------- */
+
+  /**
+   * The original code swallowed ANY error and moved to the next locker, on the
+   * assumption that "a locker that reverts does not hold this token". That was
+   * a guess. On-chain the locker does NOT revert for a token it does not hold,
+   * it returns a zeroed struct — so that catch only ever fired for something
+   * else: a timeout, a rate limit, a bad gateway. (This RPC returns
+   * `Too Many Requests` under load; it is not hypothetical.)
+   *
+   * Swallowing that means a transient blip on the CURRENT locker silently
+   * promotes the LEGACY locker's record to authoritative, and the admin page
+   * renders stale recipients with no error at all. Reward positions decide who
+   * receives trading fees, so a stale answer is worse than no answer.
+   */
+  it("does NOT fall back to the legacy locker when the current read errors", async () => {
     const { publicClient } = clientServing({ [CURRENT]: "REVERT", [LEGACY]: POPULATED });
-    const pos = await readClankerRewardPositions(publicClient, TOKEN, ROBINHOOD);
-    expect(pos).toHaveLength(3);
+    await expect(
+      readClankerRewardPositions(publicClient, TOKEN, ROBINHOOD),
+    ).rejects.toThrow();
   });
 
-  it("returns [] rather than throwing when every locker reverts", async () => {
+  it("propagates the error rather than reporting an empty list", async () => {
     const { publicClient } = clientServing({ [CURRENT]: "REVERT", [LEGACY]: "REVERT" });
-    await expect(readClankerRewardPositions(publicClient, TOKEN, ROBINHOOD)).resolves.toEqual([]);
+    await expect(
+      readClankerRewardPositions(publicClient, TOKEN, ROBINHOOD),
+    ).rejects.toThrow();
+  });
+
+  it("stops at the first error instead of probing the rest", async () => {
+    const { publicClient, reads } = clientServing({ [CURRENT]: "REVERT", [LEGACY]: POPULATED });
+    await readClankerRewardPositions(publicClient, TOKEN, ROBINHOOD).catch(() => {});
+    expect(reads).toEqual([CURRENT]);
+  });
+
+  /* ---------------------------------------------------------------------- *
+   * Malformed records. The gate read `rewardRecipients.length` but the body  *
+   * indexed rewardAdmins/rewardBps without checking they agreed.             *
+   * ---------------------------------------------------------------------- */
+
+  /**
+   * A record whose parallel arrays disagree cannot be read positionally: entry
+   * i's admin is not necessarily entry i's admin. `isRewardAdmin(i)` compares
+   * the connected wallet against `positions[i].admin`, so a misaligned record
+   * misreports who controls a position. Padding with "" and 0 would present
+   * that as fact.
+   */
+  it("refuses a record whose admins array is shorter than its recipients", async () => {
+    const { publicClient } = clientServing({
+      [CURRENT]: { ...POPULATED, rewardAdmins: POPULATED.rewardAdmins.slice(0, 1) },
+      [LEGACY]: EMPTY,
+    });
+    await expect(
+      readClankerRewardPositions(publicClient, TOKEN, ROBINHOOD),
+    ).rejects.toThrow(/malformed|mismatch/i);
+  });
+
+  it("refuses a record whose bps array is shorter than its recipients", async () => {
+    const { publicClient } = clientServing({
+      [CURRENT]: { ...POPULATED, rewardBps: [5000, 4000] },
+      [LEGACY]: EMPTY,
+    });
+    await expect(
+      readClankerRewardPositions(publicClient, TOKEN, ROBINHOOD),
+    ).rejects.toThrow(/malformed|mismatch/i);
+  });
+
+  it("never emits a position with an empty admin or zero bps from padding", async () => {
+    const { publicClient } = clientServing({
+      [CURRENT]: { ...POPULATED, rewardAdmins: [] },
+      [LEGACY]: EMPTY,
+    });
+    await expect(
+      readClankerRewardPositions(publicClient, TOKEN, ROBINHOOD),
+    ).rejects.toThrow();
+  });
+
+  it("accepts a well-formed record whose arrays all agree", async () => {
+    const { publicClient } = clientServing({ [CURRENT]: POPULATED, [LEGACY]: EMPTY });
+    const pos = await readClankerRewardPositions(publicClient, TOKEN, ROBINHOOD);
+    expect(pos.map((p) => [p.recipient, p.admin, p.bps])).toEqual([
+      [POPULATED.rewardRecipients[0], POPULATED.rewardAdmins[0], 5000],
+      [POPULATED.rewardRecipients[1], POPULATED.rewardAdmins[1], 4000],
+      [POPULATED.rewardRecipients[2], POPULATED.rewardAdmins[2], 1000],
+    ]);
   });
 
   /**
