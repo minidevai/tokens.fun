@@ -13,6 +13,7 @@
  */
 import { getAddress, type Address, type Hex } from "viem";
 import { getChain } from "@/lib/chains/registry";
+import { lockerCandidates } from "@/lib/launch/clankerFeeCronPlan";
 
 // ── LP fee-conversion locker: reward positions + admin updates ──────────────
 const lpLockerAdminAbi = [
@@ -112,29 +113,76 @@ export interface ClankerRewardPosition {
   bps: number;
 }
 
-/** Read the token's reward positions (recipient + admin + bps per position). */
+/**
+ * Read the token's reward positions (recipient + admin + bps per position).
+ *
+ * Searches every locker `lockerCandidates` names, current first, and returns
+ * the first one that actually holds the token.
+ *
+ * WHY THE SEARCH
+ * --------------
+ * Clanker migrated its Robinhood LP locker at block 31083629. Coins launched
+ * before it keep their positions in the legacy locker; coins launched after are
+ * in the current one. Reading only `getChain().clankerLocker` made every
+ * pre-migration coin render "No reward positions found for this token" — while
+ * its positions sat intact one contract over. Verified on-chain 2026-08-24:
+ * $ELEVEN (0xc7C557b3…) is empty in the current locker and 5000/4000/1000 in
+ * the legacy one; a post-migration coin is the exact mirror.
+ *
+ * That was not a caught error. The locker does not revert for a token it does
+ * not hold — it returns a fully ZEROED struct, so the read succeeded and
+ * honestly reported nothing. Nothing was logged and no error ever surfaced.
+ *
+ * It also cost money rather than just display: `useClankerAdmin` derives the
+ * claim recipients FROM this list, so an empty result emptied "claimable" and
+ * disabled "Claim for all". Earned fees could not be claimed through the UI.
+ *
+ * `clankerFeeCronPlan.lockerCandidates()` is the single source of truth for
+ * which lockers exist per chain, deliberately reused here so the admin page and
+ * the fee cron can never disagree about where a coin's rewards live. Chains
+ * with no migration return one candidate, so they pay no extra call.
+ */
 export async function readClankerRewardPositions(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   publicClient: any,
   token: Address,
   chainId: number = 8453,
 ): Promise<ClankerRewardPosition[]> {
-  const info = (await publicClient.readContract({
-    address: getChain(chainId).clankerLocker,
-    abi: lpLockerAdminAbi,
-    functionName: "tokenRewards",
-    args: [getAddress(token)],
-  })) as {
-    rewardBps: readonly number[];
-    rewardAdmins: readonly string[];
-    rewardRecipients: readonly string[];
-  };
-  return info.rewardRecipients.map((recipient, index) => ({
-    index,
-    recipient,
-    admin: info.rewardAdmins[index] ?? "",
-    bps: Number(info.rewardBps[index] ?? 0),
-  }));
+  const wanted = getAddress(token);
+
+  for (const locker of lockerCandidates(chainId)) {
+    let info: {
+      rewardBps: readonly number[];
+      rewardAdmins: readonly string[];
+      rewardRecipients: readonly string[];
+    };
+    try {
+      info = (await publicClient.readContract({
+        address: locker,
+        abi: lpLockerAdminAbi,
+        functionName: "tokenRewards",
+        args: [wanted],
+      })) as typeof info;
+    } catch {
+      // A locker that reverts for this token simply does not hold it. Keep
+      // searching — aborting here would hide positions the next locker has.
+      continue;
+    }
+
+    const recipients = info?.rewardRecipients ?? [];
+    // An empty list is this locker saying "not mine", not a final answer.
+    if (recipients.length === 0) continue;
+
+    return recipients.map((recipient, index) => ({
+      index,
+      recipient,
+      admin: info.rewardAdmins[index] ?? "",
+      bps: Number(info.rewardBps[index] ?? 0),
+    }));
+  }
+
+  // Genuinely held by no locker we know about.
+  return [];
 }
 
 export interface ClankerVaultInfo {
