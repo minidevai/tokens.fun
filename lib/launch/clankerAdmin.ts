@@ -13,6 +13,7 @@
  */
 import { getAddress, type Address, type Hex } from "viem";
 import { getChain } from "@/lib/chains/registry";
+import { lockerCandidates } from "@/lib/launch/clankerFeeCronPlan";
 
 // ── LP fee-conversion locker: reward positions + admin updates ──────────────
 const lpLockerAdminAbi = [
@@ -112,29 +113,98 @@ export interface ClankerRewardPosition {
   bps: number;
 }
 
-/** Read the token's reward positions (recipient + admin + bps per position). */
+/**
+ * Read the token's reward positions (recipient + admin + bps per position).
+ *
+ * Searches every locker `lockerCandidates` names, current first, and returns
+ * the first one that actually holds the token.
+ *
+ * WHY THE SEARCH
+ * --------------
+ * Clanker migrated its Robinhood LP locker at block 31083629. Coins launched
+ * before it keep their positions in the legacy locker; coins launched after are
+ * in the current one. Reading only `getChain().clankerLocker` made every
+ * pre-migration coin render "No reward positions found for this token" — while
+ * its positions sat intact one contract over. Verified on-chain 2026-08-24:
+ * $ELEVEN (0xc7C557b3…) is empty in the current locker and 5000/4000/1000 in
+ * the legacy one; a post-migration coin is the exact mirror.
+ *
+ * That was not a caught error. The locker does not revert for a token it does
+ * not hold — it returns a fully ZEROED struct, so the read succeeded and
+ * honestly reported nothing. Nothing was logged and no error ever surfaced.
+ *
+ * It also cost money rather than just display: `useClankerAdmin` derives the
+ * claim recipients FROM this list, so an empty result emptied "claimable" and
+ * disabled "Claim for all". Earned fees could not be claimed through the UI.
+ *
+ * `clankerFeeCronPlan.lockerCandidates()` is the single source of truth for
+ * which lockers exist per chain, deliberately reused here so the admin page and
+ * the fee cron can never disagree about where a coin's rewards live. Chains
+ * with no migration return one candidate, so they pay no extra call.
+ */
 export async function readClankerRewardPositions(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   publicClient: any,
   token: Address,
   chainId: number = 8453,
 ): Promise<ClankerRewardPosition[]> {
-  const info = (await publicClient.readContract({
-    address: getChain(chainId).clankerLocker,
-    abi: lpLockerAdminAbi,
-    functionName: "tokenRewards",
-    args: [getAddress(token)],
-  })) as {
-    rewardBps: readonly number[];
-    rewardAdmins: readonly string[];
-    rewardRecipients: readonly string[];
-  };
-  return info.rewardRecipients.map((recipient, index) => ({
-    index,
-    recipient,
-    admin: info.rewardAdmins[index] ?? "",
-    bps: Number(info.rewardBps[index] ?? 0),
-  }));
+  const wanted = getAddress(token);
+
+  for (const locker of lockerCandidates(chainId)) {
+    // Deliberately NOT wrapped in a catch that continues.
+    //
+    // The first version of this loop swallowed any error and moved to the next
+    // locker, on the assumption that "a locker that reverts does not hold this
+    // token". That was a guess, and it was wrong: on-chain the locker does not
+    // revert for a token it does not hold, it returns a zeroed struct. So the
+    // catch only ever fired for something else — a timeout, a rate limit, a bad
+    // gateway — and silently promoted the NEXT locker's record to authoritative.
+    //
+    // These positions decide who receives a coin's trading fees, and the admin
+    // page lets their admins be rewritten. Rendering a stale record from the
+    // wrong contract, with no error, is worse than rendering nothing. Let it
+    // throw: the caller already surfaces failure.
+    const info = (await publicClient.readContract({
+      address: locker,
+      abi: lpLockerAdminAbi,
+      functionName: "tokenRewards",
+      args: [wanted],
+    })) as {
+      rewardBps: readonly number[];
+      rewardAdmins: readonly string[];
+      rewardRecipients: readonly string[];
+    };
+
+    const recipients = info?.rewardRecipients ?? [];
+    // An empty list is this locker saying "not mine", not a final answer. This
+    // is the observed shape for a token a locker does not hold.
+    if (recipients.length === 0) continue;
+
+    // The three arrays are parallel: entry i's recipient, admin and bps must
+    // line up. If they disagree the record cannot be read positionally, and
+    // padding the gaps with "" and 0 would present a guess as fact — including
+    // to `isRewardAdmin`, which decides whether the connected wallet is shown
+    // as controlling a position. Refuse it instead.
+    const admins = info?.rewardAdmins ?? [];
+    const bps = info?.rewardBps ?? [];
+    if (admins.length !== recipients.length || bps.length !== recipients.length) {
+      throw new Error(
+        `Malformed reward record for ${wanted} in locker ${locker}: ` +
+          `${recipients.length} recipients, ${admins.length} admins, ${bps.length} bps. ` +
+          `Refusing to report a mismatched split.`,
+      );
+    }
+
+    return recipients.map((recipient, index) => ({
+      index,
+      recipient,
+      admin: admins[index],
+      bps: Number(bps[index]),
+    }));
+  }
+
+  // Genuinely held by no locker we know about.
+  return [];
 }
 
 export interface ClankerVaultInfo {
