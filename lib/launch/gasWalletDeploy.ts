@@ -8,9 +8,10 @@
  * Isolated from the route so the route's auth/gate logic is unit-testable without a
  * real chain or the gas-wallet key (tests mock this module).
  */
-import { createWalletClient, createPublicClient, fallback, http, type Address, type Hex } from "viem";
+import { createWalletClient, createPublicClient, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { getChain } from "@/lib/chains/registry";
+import { chainTransport } from "@/lib/launch/chainRpc";
 import { buildClankerRewardRecipients, type ClankerRewardRecipient } from "@/lib/launch/clankerRewards";
 import { buildClankerConfig } from "@/lib/launch/clankerConfig";
 import { getNumeraire, defaultNumeraire } from "@/lib/launch/numeraires";
@@ -56,16 +57,6 @@ export interface GasWalletDeployResult {
   rewardRecipients: ClankerRewardRecipient[];
 }
 
-// Public RPC fallbacks per chain, in addition to the registry's primary RPC.
-const RPC_FALLBACKS: Record<number, string[]> = {
-  8453: ["https://mainnet.base.org", "https://base.publicnode.com", "https://base.llamarpc.com"],
-  // Robinhood primary is Alchemy (registry). Fall back to the official public RPC
-  // so a gas-wallet deploy still lands if Alchemy is briefly unavailable.
-  4663: ["https://rpc.mainnet.chain.robinhood.com"],
-  // Arbitrum primary is Alchemy (registry). Public Arbitrum RPCs as fallback.
-  42161: ["https://arb1.arbitrum.io/rpc", "https://arbitrum.publicnode.com"],
-};
-
 export async function deployClankerWithGasWallet(
   params: GasWalletDeployParams,
 ): Promise<GasWalletDeployResult> {
@@ -74,8 +65,8 @@ export async function deployClankerWithGasWallet(
 
   const chain = getChain(params.chainId);
   const account = privateKeyToAccount(key);
-  const rpcUrls = [chain.rpcUrl, ...(RPC_FALLBACKS[params.chainId] ?? [])];
-  const transport = fallback(rpcUrls.map((u) => http(u, { timeout: 60_000 })), { retryCount: 2 });
+  // Registry primary + public failovers, shared with /api/v1/deploy.
+  const transport = chainTransport(params.chainId);
   const publicClient = createPublicClient({ chain: chain.viemChain, transport });
   const walletClient = createWalletClient({ account, chain: chain.viemChain, transport });
 
