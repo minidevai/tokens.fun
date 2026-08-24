@@ -10,11 +10,27 @@ import { NVDA_ROBINHOOD, USDG_ROBINHOOD, WETH_BASE, WETH_ROBINHOOD } from "@/lib
 
 const mockDbSelect = vi.fn();
 
+/* Case-SENSITIVE, like the real column. A mock that ignores the predicate
+   cannot model this, and the assertions below would pass with the bug present. */
+const capturedLookup: unknown[] = [];
+vi.mock("drizzle-orm", async (orig) => {
+  const actual = (await orig()) as Record<string, unknown>;
+  return {
+    ...actual,
+    eq: (col: unknown, val: unknown) => {
+      capturedLookup.push(val);
+      return { col, val };
+    },
+  };
+});
+
 vi.mock("@/db", () => ({
   db: {
     select: () => ({
       from: () => ({
-        where: () => ({ limit: () => mockDbSelect() }),
+        where: (predicate: any) => ({
+          limit: () => mockDbSelect(predicate?.val),
+        }),
       }),
     }),
   },
@@ -179,5 +195,83 @@ describe("GET /api/pool-key — paired token decimals", () => {
 
     expect(data.pairedTokenInfo.address).toBe(WETH_ROBINHOOD.toLowerCase());
     expect(data.pairedTokenInfo.decimals).toBe(18);
+  });
+});
+
+/**
+ * Addresses must resolve regardless of casing.
+ *
+ * The row is stored lower-cased, and the lookup passed the client's raw
+ * `?token=` straight into `eq(...)`. Every explorer, every wallet, and viem's
+ * own `getAddress()` emit the EIP-55 checksummed form — so the obvious call
+ * returned `{"error":"Token not found"}` while the same address lower-cased
+ * worked. Reproduced against production.
+ *
+ * This is the public integrator endpoint whose own comments describe it as
+ * "pass this directly to the Universal Router", so a 404 on the standard
+ * address form is the difference between an integration working and not.
+ *
+ * Its sibling /api/pool-info already got this right with LOWER() = LOWER().
+ */
+describe("GET /api/pool-key — address casing", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    capturedLookup.length = 0;
+  });
+
+  it("resolves a CHECKSUMMED address, the form every wallet emits", async () => {
+    mockDbSelect.mockImplementation((queried: string) =>
+      queried === TOKEN.toLowerCase() ? [row()] : [],
+    );
+    const { GET } = await import("../route");
+    const { NextRequest } = await import("next/server");
+    const checksummed = "0xA" + TOKEN.slice(3); // force a non-lowercase char
+    const res = await GET(
+      new NextRequest(`https://tokens.fun/api/pool-key?token=${checksummed}`) as any,
+    );
+    expect(res.status).toBe(200);
+  });
+
+  it("queries the table with a lower-cased address", async () => {
+    mockDbSelect.mockImplementation((queried: string) =>
+      queried === TOKEN.toLowerCase() ? [row()] : [],
+    );
+    const { GET } = await import("../route");
+    const { NextRequest } = await import("next/server");
+    await GET(new NextRequest(`https://tokens.fun/api/pool-key?token=${TOKEN.toUpperCase().replace("0X", "0x")}`) as any);
+    expect(capturedLookup).toContain(TOKEN.toLowerCase());
+  });
+
+  it("still resolves an already-lower-case address", async () => {
+    mockDbSelect.mockImplementation((queried: string) =>
+      queried === TOKEN.toLowerCase() ? [row()] : [],
+    );
+    const { GET } = await import("../route");
+    const { NextRequest } = await import("next/server");
+    const res = await GET(new NextRequest(`https://tokens.fun/api/pool-key?token=${TOKEN.toLowerCase()}`) as any);
+    expect(res.status).toBe(200);
+  });
+
+  /** The returned key must be canonical, not an echo of however the caller typed it. */
+  it("returns the stored address in the pool key, not the caller's casing", async () => {
+    mockDbSelect.mockImplementation((queried: string) =>
+      queried === TOKEN.toLowerCase() ? [row()] : [],
+    );
+    const { GET } = await import("../route");
+    const { NextRequest } = await import("next/server");
+    const checksummed = "0xA" + TOKEN.slice(3);
+    const data = await (
+      await GET(new NextRequest(`https://tokens.fun/api/pool-key?token=${checksummed}`) as any)
+    ).json();
+    const currencies = [data.poolKey.currency0, data.poolKey.currency1];
+    expect(currencies.every((c: string) => c === c.toLowerCase())).toBe(true);
+  });
+
+  it("still 404s an address that genuinely is not stored", async () => {
+    mockDbSelect.mockImplementation(() => []);
+    const { GET } = await import("../route");
+    const { NextRequest } = await import("next/server");
+    const res = await GET(new NextRequest(`https://tokens.fun/api/pool-key?token=0x${"9".repeat(40)}`) as any);
+    expect(res.status).toBe(404);
   });
 });
