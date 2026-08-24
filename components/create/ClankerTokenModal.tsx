@@ -72,7 +72,9 @@ const initialFormData: TokenFormData = {
   contextMessageId: "",
   contextUserId: "",
   enableDevBuy: false,
-  devBuyEthAmount: "0.1",
+  // 0, not a pre-filled amount: enabling the control must not itself commit
+  // the creator to spending ETH they did not choose to spend.
+  devBuyEthAmount: "0",
   enableCreatorVault: false,
   vaultAmount: "10",
   lockupDays: "7",
@@ -308,8 +310,21 @@ export function ClankerTokenModal({ open, onClose }: Props) {
       tokenURI: formData.tokenURI || "",
       description: formData.description || undefined,
       socialMediaUrls: formData.socialMediaUrls.filter((url) => url.trim()),
-      referrerWallet: referrerWallet || undefined,
-      referralCode: referralCode || undefined,
+      // Self-referral guard, mirroring CreateSection. The server blocks it for the
+      // DB row, but the on-chain 500 bps split is built HERE in the browser — so
+      // without this a creator could route themselves 5% of their own fees, and
+      // that split is immutable once minted.
+      ...(() => {
+        const connected = wallets[0]?.address || formData.userWalletAddress || "";
+        const isSelf =
+          !!referrerWallet &&
+          !!connected &&
+          referrerWallet.toLowerCase() === connected.toLowerCase();
+        return {
+          referrerWallet: !isSelf ? referrerWallet || undefined : undefined,
+          referralCode: !isSelf ? referralCode || undefined : undefined,
+        };
+      })(),
       devBuyEth: formData.enableDevBuy ? parseFloat(formData.devBuyEthAmount) : undefined,
       vault: formData.enableCreatorVault
         ? {

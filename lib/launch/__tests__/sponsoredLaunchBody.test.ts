@@ -95,3 +95,43 @@ describe("buildSponsoredLaunchBody", () => {
     expect(body.website).toBeUndefined();
   });
 });
+
+/**
+ * The same seam, a second time.
+ *
+ * `/api/launch/sponsored` now resolves a referral server-side and pays the
+ * referrer 500 bps out of the platform slice. That is worth nothing if the only
+ * client never sends the code — which is exactly how the `numeraire` bug above
+ * shipped green. The body is the seam; cover it here.
+ */
+describe("buildSponsoredLaunchBody — referral code", () => {
+  it("carries the referral code so the server can resolve it", () => {
+    const body = buildSponsoredLaunchBody({ ...REQUIRED, referralCode: "mycode" } as never);
+    expect(body.referralCode).toBe("mycode");
+  });
+
+  it("omits the field entirely when there is no referral", () => {
+    const body = buildSponsoredLaunchBody({ ...REQUIRED } as never);
+    expect(body.referralCode).toBeUndefined();
+  });
+
+  it("treats a blank or whitespace code as no referral", () => {
+    for (const blank of ["", "   "]) {
+      const body = buildSponsoredLaunchBody({ ...REQUIRED, referralCode: blank } as never);
+      expect(body.referralCode, JSON.stringify(blank)).toBeUndefined();
+    }
+  });
+
+  /**
+   * A CODE, never a wallet. The route resolves the code against the DB; accepting
+   * an address here would let a caller redirect 5% of a coin's fees to anyone.
+   */
+  it("sends no referrer wallet field at all", () => {
+    const body = buildSponsoredLaunchBody({
+      ...REQUIRED,
+      referralCode: "mycode",
+      referrerWallet: "0x" + "9".repeat(40),
+    } as never);
+    expect(body).not.toHaveProperty("referrerWallet");
+  });
+});

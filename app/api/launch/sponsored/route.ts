@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { db } from "@/db";
-import { deployedTokens, users } from "@/db/schema";
-import { sql } from "drizzle-orm";
+import { deployedTokens, users, referralCodes } from "@/db/schema";
+import { sql, eq } from "drizzle-orm";
 import { isAddress, type Address } from "viem";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
 import { isSupportedChain } from "@/lib/chains/registry";
@@ -119,6 +119,39 @@ export async function POST(request: NextRequest) {
       userId = created[0].id;
     }
 
+    // ── Resolve the referral SERVER-SIDE ─────────────────────────────────
+    //
+    // The client sends a CODE, never a wallet. This decides who receives 500 bps
+    // of every future trade on the coin, and the on-chain split is immutable
+    // after the mint — so a client-supplied address would be a standing invitation
+    // to redirect 5% of anyone's fees.
+    //
+    // Lower-cased before the query: codes are stored lower-cased by
+    // /api/referral/create, and a raw-cased lookup here is exactly the bug that
+    // silently dropped referrals on the user-signed path.
+    let referrerWallet: string | null = null;
+    let referralCode: string | null = null;
+    if (typeof body.referralCode === "string" && body.referralCode.trim()) {
+      const normalized = body.referralCode.trim().toLowerCase();
+      const found = await db
+        .select({ code: referralCodes.code, walletAddress: referralCodes.walletAddress })
+        .from(referralCodes)
+        .where(eq(referralCodes.code, normalized))
+        .limit(1);
+      if (found.length > 0) {
+        // Self-referral: a creator cannot pay themselves an extra 5% out of the
+        // platform's slice. Compared against the PRIVY-VERIFIED wallet, not the body.
+        if (found[0].walletAddress.toLowerCase() === creatorWallet) {
+          console.warn("[launch/sponsored] Self-referral blocked for", creatorWallet);
+        } else {
+          referralCode = found[0].code;
+          referrerWallet = found[0].walletAddress;
+        }
+      } else {
+        console.warn("[launch/sponsored] Unknown referral code, ignoring:", normalized);
+      }
+    }
+
     // ── Deploy from the gas wallet (chain-aware) ──────────────────────────
     let deployResult: Awaited<ReturnType<typeof deployClankerWithGasWallet>>;
     try {
@@ -132,6 +165,7 @@ export async function POST(request: NextRequest) {
         creatorWallet: creatorWallet as Address, // reward recipient + token admin
         platformWallet,
         miniWallet,
+        referrerWallet,
         numeraire: numeraire.address,
       });
     } catch (err) {

@@ -14,6 +14,8 @@
 import { deployNumeraireParam } from "./numeraireCopy";
 
 export interface SponsoredLaunchBodyParams {
+  /** Referral code from the ?ref= link, if any. */
+  referralCode?: string;
   name: string;
   symbol: string;
   tokenURI: string;
@@ -29,6 +31,8 @@ export interface SponsoredLaunchBodyParams {
 }
 
 export interface SponsoredLaunchBody {
+  /** Referral CODE, resolved server-side. Absent when there is no referral. */
+  referralCode?: string;
   name: string;
   symbol: string;
   tokenURI: string;
@@ -64,5 +68,9 @@ export function buildSponsoredLaunchBody(p: SponsoredLaunchBodyParams): Sponsore
     // Same resolution the user-signed path uses, so the two launch routes cannot
     // disagree about what "the selected numeraire" means.
     numeraire: deployNumeraireParam(p.chainId, p.numeraireAddress),
+    // A CODE, never a wallet. The route resolves it against the referral table
+    // and blocks self-referral there; accepting an address from the client would
+    // let a caller redirect 500 bps of a coin's fees to anyone.
+    referralCode: blankToUndefined(p.referralCode),
   };
 }

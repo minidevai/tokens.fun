@@ -19,6 +19,10 @@ export interface SponsoredRewardRecipient {
 }
 
 export interface SponsoredTokenRowParams {
+  /** Referral code the route resolved, or absent when there was none. */
+  referralCode?: string | null;
+  /** The wallet that code resolved to. Never taken from a client body. */
+  referrerWallet?: string | null;
   chainId: number;
   userId: string;
   tokenAddress: string;
@@ -58,6 +62,12 @@ export function buildSponsoredTokenRow(p: SponsoredTokenRowParams) {
       : assertAllowedNumeraire(p.chainId, p.numeraire);
 
   return {
+    // Recorded so /api/referral/earnings — which reads referrer_wallet — can pay
+    // the referrer whose 500 bps position this launch just minted on-chain.
+    // null, not undefined: the column is nullable, and undefined would drop the
+    // field from the insert entirely.
+    referralCode: p.referralCode ?? null,
+    referrerWallet: p.referrerWallet ?? null,
     id: nanoid(),
     userId: p.userId,
     tokenAddress: p.tokenAddress.toLowerCase(),
