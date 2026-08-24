@@ -39,7 +39,11 @@ export async function GET(request: NextRequest) {
     const result = await db
       .select()
       .from(deployedTokens)
-      .where(eq(deployedTokens.tokenAddress, tokenAddress))
+      // Lower-cased: the column stores lower-case, but every explorer, every
+      // wallet and viem's own getAddress() emit the EIP-55 CHECKSUMMED form, so
+      // the obvious call used to return "Token not found". /api/pool-info
+      // already got this right with LOWER() = LOWER().
+      .where(eq(deployedTokens.tokenAddress, tokenAddress.toLowerCase()))
       .limit(1);
 
     if (result.length === 0) {
@@ -90,8 +94,12 @@ export async function GET(request: NextRequest) {
     const isDynamicFee = fee === DYNAMIC_FEE_FLAG;
 
     // Uniswap V4 currency ordering: lower address (lexicographic) = currency0
-    const currency0 = tokenAddress.toLowerCase() < pairedToken.toLowerCase() ? tokenAddress : pairedToken;
-    const currency1 = tokenAddress.toLowerCase() < pairedToken.toLowerCase() ? pairedToken : tokenAddress;
+    // Built from the STORED address, never the caller's. Echoing back whatever
+    // casing arrived would emit a pool key whose two currencies disagree in
+    // form — canonical lower-case on one side, checksummed on the other.
+    const canonicalToken = token.tokenAddress.toLowerCase();
+    const currency0 = canonicalToken < pairedToken.toLowerCase() ? canonicalToken : pairedToken;
+    const currency1 = canonicalToken < pairedToken.toLowerCase() ? pairedToken : canonicalToken;
 
     // Verify computed pool ID matches stored pool ID
     const computedPoolId = ethers.utils.keccak256(

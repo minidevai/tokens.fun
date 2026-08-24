@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     const tokens = await db
       .select({ minidevIdeaId: deployedTokens.minidevIdeaId })
       .from(deployedTokens)
-      .where(eq(deployedTokens.tokenAddress, contractAddress))
+      .where(eq(deployedTokens.tokenAddress, contractAddress.toLowerCase()))
       .limit(1);
 
     if (tokens.length === 0 || !tokens[0].minidevIdeaId) {
@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
       try {
         await db.update(deployedTokens)
           .set({ appUrl: normalised.appUrl })
-          .where(eq(deployedTokens.tokenAddress, contractAddress));
+          .where(eq(deployedTokens.tokenAddress, contractAddress.toLowerCase()));
       } catch (dbErr) {
         console.error("Failed to save appUrl to DB:", dbErr);
       }
