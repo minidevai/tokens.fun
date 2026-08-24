@@ -124,11 +124,6 @@ async function getOurTokens(
               label: "24h Change",
               value: `${change > 0 ? "+" : ""}${change.toFixed(2)}%`,
             },
-            {
-              id: "revenue",
-              label: "Fees",
-              value: revenue > 0 ? formatMoney(revenue) : "$0",
-            },
           ],
           creatorFarcasterUsername:
             row.token.creatorFarcasterUsername || undefined,
@@ -514,11 +509,6 @@ async function getHomeData(chainId: number | undefined, totalPlatformRevenue: nu
         authorHandle: displayHandle,
         authorAvatar: creatorAvatar,
         stats: [
-          {
-            id: "revenue",
-            label: "Fees",
-            value: revenue > 0 ? formatMoney(revenue) : "$0",
-          },
           { id: "mktcap", label: "Market Cap", value: formatMoney(mcap) },
           { id: "24h", label: "Volume", value: formatMoney(vol) },
           {
