@@ -642,10 +642,23 @@ export async function POST(request: NextRequest) {
     let verifiedReferrerWallet: string | null = null;
 
     if (body.referralCode) {
+      // Lower-case before querying. Codes are STORED lower-cased (see
+      // /api/referral/create) and /api/referral/lookup normalises before its
+      // query, but this path did not — and creation accepts [a-zA-Z0-9]{3,20},
+      // so a code can reach us retyped, autocapitalised, or shared in mixed case.
+      //
+      // The mismatch failed one-sidedly and silently: lookup resolved the code,
+      // the create form rendered the referred split (Platform 45% + a Referrer
+      // 5% row), the client built on-chain recipients INCLUDING the referrer at
+      // 500 bps — and then this query missed, so referrer_wallet was persisted
+      // as null. /api/referral/earnings reads exactly that column, so the
+      // referrer held a real on-chain position while their earnings page showed
+      // nothing.
+      const normalizedReferralCode = String(body.referralCode).toLowerCase();
       const referral = await db
         .select({ code: referralCodes.code, walletAddress: referralCodes.walletAddress })
         .from(referralCodes)
-        .where(eq(referralCodes.code, body.referralCode))
+        .where(eq(referralCodes.code, normalizedReferralCode))
         .limit(1);
 
       if (referral.length > 0) {
@@ -658,7 +671,7 @@ export async function POST(request: NextRequest) {
           console.log(`[save-deployment] Referral verified: code=${verifiedReferralCode}, wallet=${verifiedReferrerWallet}`);
         }
       } else {
-        console.warn(`[save-deployment] Invalid referral code: ${body.referralCode}. Ignoring.`);
+        console.warn(`[save-deployment] Invalid referral code: ${normalizedReferralCode}. Ignoring.`);
       }
     }
 
