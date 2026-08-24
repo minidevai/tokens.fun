@@ -4,27 +4,25 @@ import { FEE_CONFIGS } from "clanker-sdk";
 import { buildClankerRewardRecipients } from "@/lib/launch/clankerRewards";
 import { buildClankerConfig } from "@/lib/launch/clankerConfig";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
-import { CLANKER_BASE } from "@/lib/launch/clankerFees";
 import { assertAllowedNumeraire, defaultNumeraire, type Numeraire } from "@/lib/launch/numeraires";
 import { priceNumeraireChecked } from "@/lib/launch/numerairePrice";
 import { readClankerPoolId, readStartingMarketCapEth } from "@/lib/server/verifyClankerRecipients";
+import { getChain, isSupportedChain, SUPPORTED_CHAIN_IDS, DEFAULT_CHAIN_ID } from "@/lib/chains/registry";
+import { chainTransport } from "@/lib/launch/chainRpc";
 import { sanitizeSocialUrls } from "@/lib/validation/appUrl";
 import { getVerifiedSocialsByWallet } from "@/lib/auth/verifyPrivyToken";
 import {
   createWalletClient,
   createPublicClient,
-  fallback,
-  http,
   isAddress,
   type Hex,
   type Address,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { base } from "viem/chains";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { nanoid } from "nanoid";
-import { eq, and, gte, count, sql } from "drizzle-orm";
+import { eq, and, or, gte, count, sql, inArray, desc } from "drizzle-orm";
 import {
   checkRateLimit,
   getClientIp,
@@ -35,7 +33,8 @@ import {
 /**
  * Public Token Deployment API (Doppler Protocol)
  *
- * Deploys tokens via Doppler Multicurve on Base.
+ * Deploys tokens via Doppler Multicurve on any supported chain — Base (default),
+ * Robinhood, or Arbitrum — selected with the optional `chainId` field.
  * Uses a gas wallet to pay for deployment gas fees.
  * Fee distribution via StreamableFeesLockerV2 (per-beneficiary self-service updates).
  *
@@ -90,9 +89,16 @@ interface PublicDeployRequest {
   tokenURI: string; // IPFS URI
 
   /**
+   * Chain to launch on. Must be one of SUPPORTED_CHAIN_IDS (Base 8453,
+   * Robinhood 4663, Arbitrum 42161); anything else is a 400.
+   * Omitted => Base, which is what every launch on this route did before.
+   */
+  chainId?: number;
+
+  /**
    * Optional numeraire (the ERC20 the pool is paired against). Must be on the
-   * Base allow-list in lib/launch/numeraires.ts; anything else is a 400.
-   * Omitted => WETH, which is what every launch on this route used before.
+   * launch chain's allow-list in lib/launch/numeraires.ts; anything else is a 400.
+   * Omitted => that chain's default (WETH).
    */
   numeraire?: string;
 
@@ -223,6 +229,7 @@ export async function POST(request: NextRequest) {
     // or anything else holding the deploy key. Scoped to bot launches only;
     // website deploys are the user acting directly with their own wallet and may
     // legitimately have no linked X.
+    let botTwitterUserId: string | null = null;
     if ((body as any).source === "x-bot") {
       if (!walletLower) {
         return NextResponse.json(
@@ -231,11 +238,18 @@ export async function POST(request: NextRequest) {
         );
       }
       const botUser = await db
-        .select({ revoked: users.botLaunchRevoked, handle: users.twitterHandle })
+        .select({
+          revoked: users.botLaunchRevoked,
+          handle: users.twitterHandle,
+          // Server-resolved X identity — the duplicate guard keys on THIS, not on
+          // the caller-supplied body.sourceUserId (never trust the client).
+          twitterUserId: users.twitterUserId,
+        })
         .from(users)
         .where(sql`lower(${users.walletAddress}) = ${walletLower}`)
         .limit(1);
       const linked = botUser[0];
+      botTwitterUserId = linked?.twitterUserId ?? null;
       if (!linked || linked.revoked || !linked.handle) {
         console.warn("[API v1] Blocked x-bot deploy (not linked / revoked):", {
           walletLower,
@@ -274,11 +288,103 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Token name must be 50 characters or less" }, { status: 400 });
     }
 
+    // ── Chain: SERVER-SIDE ALLOW-LIST, before anything irreversible ──────
+    // The caller names the chain (the X-bot passes through what the user asked
+    // for in their tweet). Only the registry's chains are admissible, and the
+    // check lands here — ahead of the RPC clients, the nonce wait and the deploy
+    // tx — because a rejection after the mint orphans a live coin.
+    // Non-integer / unknown / spoofed values are rejected, never coerced.
+    const DEPLOY_CHAIN_ID: number = body.chainId === undefined || body.chainId === null
+      ? DEFAULT_CHAIN_ID
+      : (body.chainId as number);
+    if (
+      typeof DEPLOY_CHAIN_ID !== "number" ||
+      !Number.isInteger(DEPLOY_CHAIN_ID) ||
+      !isSupportedChain(DEPLOY_CHAIN_ID)
+    ) {
+      return NextResponse.json(
+        {
+          error: "Unsupported chainId",
+          message: `chainId must be one of: ${SUPPORTED_CHAIN_IDS.join(", ")}.`,
+        },
+        { status: 400 },
+      );
+    }
+    const launchChain = getChain(DEPLOY_CHAIN_ID);
+
+    // ── Duplicate-launch guard (X-BOT LAUNCHES ONLY) ─────────────────────
+    // An "announcement" tweet ("just launched $CTT, it's live at …") reads a lot
+    // like an ask, and the LLM parser can misread it. This is the deterministic
+    // backstop: one ticker per X author, GLOBALLY across chains (decision
+    // 2026-08-18) — a re-ask, an announcement, or a cross-chain "launch it on
+    // arbitrum too" all return the coin that already exists instead of minting a
+    // second one.
+    //
+    // Scoped strictly to `source === "x-bot"`. `sourceUserId` is a PER-PLATFORM
+    // namespace: minidev-backend sends a minidev user id and minidev-farcaster
+    // sends a Farcaster FID, so keying on its presence would (a) permanently
+    // block those users from relaunching a ticker and (b) compare an FID against
+    // Twitter ids, where a numeric collision is a false 409.
+    //
+    // Identity comes from the SERVER-resolved users.twitterUserId (looked up by
+    // wallet in the revoke guard above), not from body.sourceUserId — the guard
+    // defends against the caller's own misparse, so the caller must not be able
+    // to void it by sending a wrong or absent id. The client value is used only
+    // as a secondary match so rows written before this change are still caught.
+    //
+    // Best-effort by design: it cannot see a mint whose DB insert failed (see
+    // dbPersisted below), and the read-then-mint window is not serialized, so it
+    // is a backstop, not a guarantee. See TODOS.md for the unique-index ticket.
+    const isBotLaunch = (body as any).source === "x-bot";
+    const claimedAuthorId = typeof body.sourceUserId === "string" ? body.sourceUserId.trim() : "";
+    const dupeAuthorIds = [...new Set([botTwitterUserId, claimedAuthorId].filter((v): v is string => !!v))];
+    if (isBotLaunch && dupeAuthorIds.length > 0 && body.symbol && typeof body.symbol === "string") {
+      const wantedSymbol = body.symbol.trim().toUpperCase();
+      const priorLaunch = await db
+        .select({
+          tokenAddress: deployedTokens.tokenAddress,
+          symbol: deployedTokens.symbol,
+          chainId: deployedTokens.chainId,
+        })
+        .from(deployedTokens)
+        .where(
+          and(
+            sql`upper(${deployedTokens.symbol}) = ${wantedSymbol}`,
+            or(
+              inArray(deployedTokens.sourceUserId, dupeAuthorIds),
+              inArray(deployedTokens.creatorTwitterUserId, dupeAuthorIds),
+            ),
+            // A deactivated coin should not block the ticker forever.
+            eq(deployedTokens.isActive, true),
+          ),
+        )
+        // Newest first: if several exist, point at the most recent one.
+        .orderBy(desc(deployedTokens.createdAt))
+        .limit(1);
+      const existing = priorLaunch[0];
+      if (existing) {
+        console.warn("[API v1] Duplicate launch blocked:", {
+          authorIds: dupeAuthorIds,
+          serverResolvedTwitterId: botTwitterUserId,
+          symbol: wantedSymbol,
+          existing: existing.tokenAddress,
+          existingChainId: existing.chainId,
+          requestedChainId: DEPLOY_CHAIN_ID,
+        });
+        return NextResponse.json(
+          {
+            error: "already_launched",
+            message: `$${wantedSymbol} has already been launched for this account.`,
+            tokenAddress: existing.tokenAddress,
+            tokenUrl: `https://tokens.fun/coin/${existing.tokenAddress}`,
+            chainId: existing.chainId ?? DEFAULT_CHAIN_ID,
+          },
+          { status: 409 },
+        );
+      }
+    }
+
     // ── Numeraire: SERVER-SIDE ALLOW-LIST, before anything irreversible ───
-    // This route mints from the platform gas wallet, so the check must land here
-    // — ahead of the RPC clients, the nonce wait and the deploy tx. A rejection
-    // after the mint would orphan a live coin paired against an unvetted token.
-    const DEPLOY_CHAIN_ID = 8453; // this route is Base-only
     let numeraire: Numeraire;
     if (body.numeraire === undefined || body.numeraire === null || body.numeraire === "") {
       numeraire = defaultNumeraire(DEPLOY_CHAIN_ID);
@@ -301,31 +407,14 @@ export async function POST(request: NextRequest) {
     // Create account from gas wallet private key
     const account = privateKeyToAccount(TOKENS_GAS_WALLET_PRIVATE_KEY);
 
-    // Reliable Base RPC: a configured provider (BASE_RPC_URL) as primary, plus
-    // public endpoints for automatic failover via viem's fallback transport.
-    // No Alchemy dependency — set BASE_RPC_URL to any provider you trust.
-    const BASE_RPC_FALLBACKS = [
-      "https://mainnet.base.org",
-      "https://base.publicnode.com",
-      "https://base.llamarpc.com",
-      "https://base.drpc.org",
-    ];
-    const rpcUrls = [
-      ...(process.env.BASE_RPC_URL ? [process.env.BASE_RPC_URL] : []),
-      ...BASE_RPC_FALLBACKS,
-    ];
-    const transport = fallback(
-      rpcUrls.map((url) => http(url, { timeout: 60_000 })),
-      { retryCount: 2 },
-    );
+    // Per-chain RPC: the registry's primary provider plus public failovers,
+    // shared with the sponsored launch path (lib/launch/chainRpc.ts).
+    const transport = chainTransport(DEPLOY_CHAIN_ID);
+    console.log(`[API v1] RPC: ${launchChain.label} (${DEPLOY_CHAIN_ID}) primary + public fallbacks`);
 
-    console.log(
-      `[API v1] RPC: ${process.env.BASE_RPC_URL ? "custom primary + " : ""}${BASE_RPC_FALLBACKS.length} public fallbacks`,
-    );
+    const publicClient = createPublicClient({ chain: launchChain.viemChain, transport });
 
-    const publicClient = createPublicClient({ chain: base, transport });
-
-    const walletClient = createWalletClient({ account, chain: base, transport });
+    const walletClient = createWalletClient({ account, chain: launchChain.viemChain, transport });
 
     // Check for pending transactions
     const [confirmedNonce, pendingNonce] = await Promise.all([
@@ -464,6 +553,8 @@ export async function POST(request: NextRequest) {
       image: body.imageUrl || body.tokenURI, // Clanker wants the image, not metadata JSON
       creator: body.creatorWallet as Address, // token admin + 40% reward recipient
       recipients: rewardRecipients,
+      // Drives the per-chain fee model + hook + addresses (never hardcoded here).
+      chainId: DEPLOY_CHAIN_ID,
       numeraire: numeraire.address,
       ...(ethPerNumeraireUnit !== undefined ? { ethPerNumeraireUnit } : {}),
       ...(clankerVault ? { vault: clankerVault } : {}),
@@ -475,19 +566,17 @@ export async function POST(request: NextRequest) {
       console.log(`[API v1] Vesting: ${clankerVault.percentage}% supply, ${clankerVault.lockupDays}d cliff, ${clankerVault.vestingDays || 0}d vesting`);
     }
 
-    // Deploy via Clanker with retry (the server gas wallet signs + pays).
-    const MAX_RETRIES = 3;
-    let lastError: unknown = null;
-    let deployResult: { tokenAddress: Address; txHash: Hex } | null = null;
-
-    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    // SINGLE attempt — deploying is NOT idempotent (each call mints a NEW token),
+    // so there is no retry here. The previous `for` loop was unreachable past the
+    // first iteration anyway: every catch branch returns or rethrows.
+    let deployResult: { tokenAddress: Address; txHash: Hex };
+    {
       try {
-        console.log(`[API v1] Attempt ${attempt}/${MAX_RETRIES}`);
+        console.log(`[API v1] Deploying on ${launchChain.label} (${DEPLOY_CHAIN_ID})`);
         deployResult = await deployClankerToken(clankerConfig, {
           walletClient,
           publicClient,
         });
-        break;
       } catch (err) {
         const errorStr = String(err);
         if (errorStr.includes("reverted") || errorStr.includes("execution reverted")) {
@@ -512,31 +601,27 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (!deployResult) {
-      console.error("[API v1] All attempts failed:", lastError);
-      return NextResponse.json({ error: "Deployment failed after retries", message: String(lastError) }, { status: 500 });
-    }
-
     const { tokenAddress, txHash: transactionHash } = deployResult;
     // Fee claims are keyed by token, not poolId — but the coin page's chart embed
     // needs the V4 pool id, so derive it on-chain from the deployed pool. Best-effort:
     // a null (RPC hiccup) just leaves the chart unavailable, never blocks the deploy.
     // Retry through propagation lag so a just-deployed token's chart resolves.
-    const poolId: string | null = await readClankerPoolId(tokenAddress, 8453, {
+    const poolId: string | null = await readClankerPoolId(tokenAddress, DEPLOY_CHAIN_ID, {
       retries: 6,
       retryDelayMs: 1500,
     });
     // Launch-time market cap in ETH (display-only) from the pool's initial price.
     const startingMarketCapEth = poolId
-      ? await readStartingMarketCapEth(tokenAddress, poolId, 8453, numeraire.address)
+      ? await readStartingMarketCapEth(tokenAddress, poolId, DEPLOY_CHAIN_ID, numeraire.address)
       : null;
-    const hookAddress = CLANKER_BASE.dynamicHookV2;
+    // The hook actually enabled on this chain's Clanker factory.
+    const hookAddress = launchChain.poolHook;
     console.log("[API v1] Token deployed at:", tokenAddress, "tx:", transactionHash, "poolId:", poolId);
 
     // Per-token buyback activation (Turnkey Phase 2) removed on Clanker.
 
     // Verify name/symbol on-chain (don't trust body)
-    const publicClientForVerify = createPublicClient({ chain: base, transport });
+    const publicClientForVerify = createPublicClient({ chain: launchChain.viemChain, transport });
     const ERC20_READ_ABI = [
       { name: "name", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "string" }] },
       { name: "symbol", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "string" }] },
@@ -625,13 +710,16 @@ export async function POST(request: NextRequest) {
           ...(body.farcaster ? [{ platform: "farcaster", url: body.farcaster }] : []),
         ]),
         protocol: "clanker",
-        chainId: 8453,
+        chainId: DEPLOY_CHAIN_ID,
         poolId: poolId,
         poolHook: hookAddress,
-        locker: CLANKER_BASE.lpLockerFeeConversion,
+        locker: launchChain.clankerLocker,
         pairedToken: numeraire.address,
-        feeType: "dynamic",
-        feeConfig: FEE_CONFIGS.Dynamic3,
+        // Chain-determined, never client-supplied: Robinhood runs the static-fee
+        // hook, Base and Arbitrum the dynamic one. A wrong value here misreports
+        // the coin's fees and breaks fee-claim reads.
+        feeType: launchChain.feeType,
+        feeConfig: launchChain.feeType === "static" ? FEE_CONFIGS.StaticBasic : FEE_CONFIGS.Dynamic3,
         // Vault/vesting — so the coin page's Tokenomics reflects the on-chain vault.
         vaultAddress: clankerVault?.recipient || null,
         vaultPercentage: clankerVault?.percentage ?? null,
@@ -646,7 +734,9 @@ export async function POST(request: NextRequest) {
         contextInterface: "tokens.fun",
         contextPlatform: "api",
         source: body.source || "api",
-        sourceUserId: body.sourceUserId || null,
+        // Trimmed to match the duplicate guard's read (a padded id would never
+        // match the row it wrote).
+        sourceUserId: typeof body.sourceUserId === "string" ? body.sourceUserId.trim() || null : body.sourceUserId || null,
         isVerified: false,
         isActive: true,
         isAgentToken: body.isAgentToken || false,
@@ -688,9 +778,21 @@ export async function POST(request: NextRequest) {
       tokenAddress,
       txHash: transactionHash,
       poolId,
+      // Echoed so a caller can verify the mint landed on the chain it asked for.
+      // A version-skewed caller (new bot, old route) sees this missing and must
+      // fail closed rather than announce a launch on the wrong chain.
+      chainId: DEPLOY_CHAIN_ID,
+      chain: launchChain.key,
       urls: {
         tokensfun: `https://tokens.fun/coin/${tokenAddress}`,
-        basescan: `https://basescan.org/address/${tokenAddress}`,
+        // Per-chain explorer (new, correct for every chain).
+        explorer: launchChain.explorerTokenUrl(tokenAddress as string),
+        // `basescan` is part of the published contract and is read as a literal
+        // field by minidev-web / minidev-farcaster publish modals. Keep emitting
+        // it — dropping it turned their post-launch explorer link into
+        // href={undefined}. On non-Base chains it carries that chain's explorer
+        // so the link still works; prefer `explorer` in new callers.
+        basescan: launchChain.explorerTokenUrl(tokenAddress as string),
       },
       miniBuyback: { configured: true, wallet: BUYBACK_WALLET, percent: effectiveMiniPct },
       feeSplit: {
@@ -724,7 +826,8 @@ export async function GET(request: NextRequest) {
     status: "operational",
     documentation: {
       endpoint: "POST /api/v1/deploy",
-      description: "Deploy a new token on Base via Doppler Multicurve",
+      description:
+        "Deploy a new token via Doppler Multicurve on Base (default), Robinhood, or Arbitrum",
       authentication: { type: "Bearer Token", header: "Authorization: Bearer YOUR_DEPLOY_API_KEY" },
       requiredFields: {
         name: "Token name (string, max 50 chars)",
@@ -733,12 +836,27 @@ export async function GET(request: NextRequest) {
         tokenURI: "IPFS URI for token metadata (ipfs://...)",
       },
       optionalFields: {
+        chainId: `Chain to launch on: ${SUPPORTED_CHAIN_IDS.join(" | ")}. Omitted or null => ${DEFAULT_CHAIN_ID} (Base). Any other value is rejected with 400.`,
+        numeraire:
+          "ERC20 the pool is paired against. Must be allow-listed for the launch chain; omitted => that chain's default (WETH).",
         description: "Token description",
         imageUrl: "Display image URL",
         website: "Website URL",
         twitter: "Twitter/X URL",
         telegram: "Telegram URL",
         farcaster: "Farcaster URL",
+      },
+      responseFields: {
+        chainId: "The chain the token was actually minted on — verify it matches what you requested.",
+        "urls.explorer": "Block explorer link for the launch chain (prefer this).",
+        "urls.basescan": "Legacy alias of urls.explorer, kept for existing callers.",
+      },
+      errorStatuses: {
+        400: "Validation failure (includes an unsupported chainId or a non-allow-listed numeraire). No token is minted.",
+        403: "Bot launch for a wallet with no linked X account, or access revoked. No token is minted.",
+        409: "already_launched — this X author already has a token with this symbol (any chain). Response carries tokenAddress + tokenUrl. No token is minted.",
+        429: "Daily launch limit reached.",
+        502: "Deploy timed out awaiting confirmation; it MAY have succeeded. Verify on-chain before retrying — do not resubmit blindly.",
       },
     },
   });
