@@ -142,23 +142,6 @@ export default function LeaderboardClient({
     </span>
   );
 
-  const formatRevenue = (n: number) => {
-    let formattedValue: string;
-
-    if (n >= 1e6) {
-      formattedValue = `$${(n / 1e6).toFixed(1)}m`;
-    } else if (n >= 1e3) {
-      formattedValue = `$${(n / 1e3).toFixed(1)}k`;
-    } else {
-      formattedValue = `$${n.toFixed(0)}`;
-    }
-
-    return (
-      <span className="bg-gradient-to-br from-green-400 via-green-500 to-green-700 bg-clip-text text-transparent font-bold">
-        {formattedValue}
-      </span>
-    );
-  };
 
   const formatMoney = (n: number) => {
     if (n >= 1e6) return `$${(n / 1e6).toFixed(1)}m`;
@@ -240,9 +223,8 @@ export default function LeaderboardClient({
             <thead>
               <tr className="text-xs uppercase border-b border-border text-subtle-foreground font-semibold tracking-wider">
                 <th className="py-4 w-[6%] text-center">#</th>
-                <th className="py-4 w-[24%]">Agents</th>
-                <th className="py-4 w-[18%]">Builder</th>
-                <th className="py-4 w-[12%] text-right">Fees</th>
+                <th className="py-4 w-[30%]">Agents</th>
+                <th className="py-4 w-[24%]">Builder</th>
                 <th className="py-4 w-[10%] text-right">24h</th>
                 <th className="py-4 w-[11%] text-right">Volume</th>
                 <th className="py-4 w-[11%] text-right">MCap</th>
@@ -406,9 +388,6 @@ export default function LeaderboardClient({
                           </span>
                         </div>
                       )}
-                    </td>
-                    <td className="py-4 text-right text-sm font-semibold text-foreground">
-                      {formatRevenue(token.revenue)}
                     </td>
                     <td className="py-4 text-right text-sm">
                       {formatPercent(token.priceChange.h24)}
