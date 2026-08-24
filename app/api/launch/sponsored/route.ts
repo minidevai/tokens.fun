@@ -194,6 +194,13 @@ export async function POST(request: NextRequest) {
 
     const row = buildSponsoredTokenRow({
       chainId,
+      // Both halves or neither. The deploy above already minted the referrer's
+      // 500 bps position on-chain; if the row does not carry the referral,
+      // /api/referral/earnings — which reads referrer_wallet — pays nothing, and
+      // the referrer holds a real position they are never shown. That split
+      // between chain state and accounting is the whole bug this change fixes.
+      referralCode,
+      referrerWallet,
       numeraire: numeraire.address,
       userId,
       tokenAddress: deployResult.tokenAddress,

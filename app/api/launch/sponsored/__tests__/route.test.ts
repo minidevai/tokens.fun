@@ -47,7 +47,7 @@ vi.mock("@/db", () => ({
     }),
   },
 }));
-vi.mock("@/db/schema", () => ({ deployedTokens: {}, users: {} }));
+vi.mock("@/db/schema", () => ({ deployedTokens: {}, users: {}, referralCodes: {} }));
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
 
 const SESSION_WALLET = "0x" + "a".repeat(40);
@@ -242,5 +242,71 @@ describe("POST /api/launch/sponsored", () => {
     const { POST } = await import("../route");
     await POST(makeReq({ creatorWallet: GAS_WALLET }));
     expect(mockDeploy.mock.calls[0][0].creatorWallet).toBe(SESSION_WALLET.toLowerCase());
+  });
+});
+
+/**
+ * THE SEAM, not the halves.
+ *
+ * The referral was resolved in the route and handed to the DEPLOY, so the
+ * on-chain 500 bps position was created correctly — but it was never handed to
+ * `buildSponsoredTokenRow`, so the persisted row kept `referrer_wallet = null`.
+ * `/api/referral/earnings` reads exactly that column, so the referrer would hold
+ * a real on-chain position and be shown nothing. That is the same split-brain
+ * that #89 fixed on the user-signed path, reintroduced through another door.
+ *
+ * Unit tests on `buildSponsoredTokenRow` could not catch it: they proved the
+ * builder RECORDS the fields, never that the route PASSES them. This file
+ * asserts the row that actually gets inserted.
+ */
+describe("POST /api/launch/sponsored — referral reaches BOTH the split and the row", () => {
+  const REFERRER = "0x" + "d".repeat(40);
+
+  // This block sits outside the harness's outer describe, so it needs the same
+  // setup — otherwise every request 401s and the assertions never run.
+  beforeEach(() => {
+    vi.clearAllMocks();
+    selectResults = [];
+    process.env.SPONSORED_LAUNCH_ENABLED = "true";
+    process.env.TWITTER_BEARER_TOKEN = "test-token";
+    process.env.ADMIN_WALLET_ADDRESS = "0x" + "1".repeat(40);
+    process.env.NEXT_PUBLIC_BUYBACK_WALLET = "0x" + "2".repeat(40);
+    mockVerifyPrivyToken.mockResolvedValue({
+      privyUserId: "did:privy:1",
+      walletAddress: SESSION_WALLET,
+      linkedTwitter: TWITTER,
+    });
+    mockCheckEligibility.mockResolvedValue({ eligible: true, checks: {} });
+    mockDeploy.mockResolvedValue({
+      tokenAddress: "0x" + "b".repeat(40),
+      txHash: "0x" + "c".repeat(64),
+      rewardRecipients: [{ recipient: SESSION_WALLET, admin: SESSION_WALLET, bps: 4000 }],
+    });
+  });
+
+  function insertedRow() {
+    return mockDbInsert.mock.calls.map(([v]: any[]) => v).find((v: any) => v && "tokenAddress" in v);
+  }
+
+  it("persists the referral it resolved, not just the on-chain split", async () => {
+    // users lookup, caps, then the referral row
+    selectResults = [[{ total: 0 }], [{ total: 0 }], [{ id: "u1" }], [{ code: "mycode", walletAddress: REFERRER }]];
+    const { POST } = await import("../route");
+    const res = await POST(makeReq({ referralCode: "mycode" }));
+    expect(res.status).toBe(200);
+
+    // on-chain side
+    expect(mockDeploy.mock.calls[0][0].referrerWallet).toBe(REFERRER);
+    // accounting side — the half that was missing
+    expect(insertedRow()?.referrerWallet).toBe(REFERRER);
+    expect(insertedRow()?.referralCode).toBe("mycode");
+  });
+
+  it("leaves both null when no code is sent", async () => {
+    selectResults = [[{ total: 0 }], [{ total: 0 }], [{ id: "u1" }]];
+    const { POST } = await import("../route");
+    await POST(makeReq());
+    expect(insertedRow()?.referrerWallet).toBeNull();
+    expect(insertedRow()?.referralCode).toBeNull();
   });
 });
