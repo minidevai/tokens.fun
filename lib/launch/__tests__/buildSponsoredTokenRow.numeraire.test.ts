@@ -39,8 +39,15 @@ describe("buildSponsoredTokenRow — numeraire allow-list", () => {
 
   it("regression: a default (WETH) Base launch is byte-identical to today's row", () => {
     // Every field except the nanoid `id` must be unchanged by the numeraire work.
+    //
+    // The two referral columns were added when the sponsored path was taught to
+    // honour a referral. A launch WITHOUT one must still produce exactly today's
+    // row, with both fields explicitly null — never absent, because the insert
+    // would then omit the columns entirely.
     const { id: _a, ...row } = buildSponsoredTokenRow(baseParams(8453));
     expect(row).toEqual({
+      referralCode: null,
+      referrerWallet: null,
       userId: "user-1",
       tokenAddress: TOKEN.toLowerCase(),
       name: "Test",
@@ -108,5 +115,29 @@ describe("buildSponsoredTokenRow — numeraire allow-list", () => {
 
   it("still defaults to the chain's own WETH on Robinhood", () => {
     expect(buildSponsoredTokenRow(baseParams(4663)).pairedToken).toBe(WETH_ROBINHOOD);
+  });
+});
+
+/**
+ * The sponsored row must record the referral, or /api/referral/earnings — which
+ * reads deployed_tokens.referrer_wallet — will never pay the referrer even when
+ * their 500 bps position exists on-chain. That split is exactly the bug the
+ * user-signed path had, and it is silent from both ends.
+ */
+describe("buildSponsoredTokenRow — referral", () => {
+  it("records the resolved referrer and code", () => {
+    const row = buildSponsoredTokenRow({
+      ...baseParams(8453),
+      referralCode: "mycode",
+      referrerWallet: "0x" + "d".repeat(40),
+    } as never);
+    expect(row.referralCode).toBe("mycode");
+    expect(row.referrerWallet).toBe("0x" + "d".repeat(40));
+  });
+
+  it("writes null, not undefined, when there is no referral", () => {
+    const row = buildSponsoredTokenRow(baseParams(8453) as never);
+    expect(row.referralCode).toBeNull();
+    expect(row.referrerWallet).toBeNull();
   });
 });

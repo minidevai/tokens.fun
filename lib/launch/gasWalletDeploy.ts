@@ -29,6 +29,15 @@ export interface GasWalletDeployParams {
   miniWallet: Address;
   vault?: { percentage: number; lockupDays: number; vestingDays?: number; recipient: Address };
   /**
+   * The referrer's wallet, ALREADY RESOLVED FROM A CODE SERVER-SIDE by the
+   * caller. Never accept this straight from a client body: it decides who
+   * receives 500 bps of every future trade, and the on-chain split cannot be
+   * changed after the mint.
+   *
+   * Omitted ⇒ the launch takes the 50/40/10 split, byte-identical to today.
+   */
+  referrerWallet?: string | null;
+  /**
    * The numeraire the creator chose, lower-case. Omitted/empty ⇒ buildClankerConfig
    * applies the chain default (WETH), which is exactly the pre-numeraire behaviour.
    *
@@ -70,10 +79,28 @@ export async function deployClankerWithGasWallet(
   const publicClient = createPublicClient({ chain: chain.viemChain, transport });
   const walletClient = createWalletClient({ account, chain: chain.viemChain, transport });
 
+  // A referral draws 5% out of the PLATFORM slice (50 -> 45); the creator's 40%
+  // and the MINI buyback's 10% are untouched.
+  //
+  // Validated here even though the route already resolved it, because this is
+  // the last thing that runs before an immutable on-chain write. A malformed
+  // address would mint a permanent 500 bps position pointing nowhere, and a
+  // self-referral would let a creator route themselves an extra 5%.
+  //
+  // The key is OMITTED, never set to undefined: buildClankerRewardRecipients
+  // branches on the key's PRESENCE, so `referrer: undefined` would take the
+  // withReferral branch and then throw on the bps sum.
+  const referrer = params.referrerWallet;
+  const referrerIsUsable =
+    typeof referrer === "string" &&
+    /^0x[0-9a-fA-F]{40}$/.test(referrer) &&
+    referrer.toLowerCase() !== params.creatorWallet.toLowerCase();
+
   const rewardRecipients = buildClankerRewardRecipients({
     platform: params.platformWallet,
     creator: params.creatorWallet,
     miniBuyback: params.miniWallet,
+    ...(referrerIsUsable ? { referrer: referrer as Address } : {}),
   });
 
   // The starting tick is a raw price ratio, so a non-WETH numeraire must be

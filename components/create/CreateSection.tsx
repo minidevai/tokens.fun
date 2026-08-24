@@ -367,7 +367,9 @@ export default function CreateSection({
   // Social/Metadata State
   const [showMetadata, setShowMetadata] = useState(false);
   const [showInitialBuy, setShowInitialBuy] = useState(false);
-  const [devBuyAmount, setDevBuyAmount] = useState("0.01");
+  // Defaults to 0: a pre-filled amount is money the creator did not ask to
+  // spend. Toggling the control on must never itself commit them to a buy.
+  const [devBuyAmount, setDevBuyAmount] = useState("0");
   const [showVesting, setShowVesting] = useState(false);
   const [showRewards, setShowRewards] = useState(true);
 
@@ -1181,6 +1183,10 @@ export default function CreateSection({
         setLaunchStatus("Launching — gas sponsored, no signature needed...");
         const s = await launchSponsored(
           buildSponsoredLaunchBody({
+            // The sponsored route resolves this CODE server-side and pays the
+            // referrer 500 bps. Without it a gas-sponsored launch silently drops
+            // the referral, and the banner above still claims it applied.
+            referralCode: effectiveReferrer ? (referralCode ?? undefined) : undefined,
             name: appName,
             symbol: tokenSymbol,
             tokenURI: tokenURI as string,
