@@ -3,8 +3,6 @@ export interface Tokenomics {
   vaulted: string;
   unlockDate: string;
   fullyVested: string;
-  holders: number;
-  top10Holders: string;
   warnings: {
     status: "ok" | "warning";
     label: string;

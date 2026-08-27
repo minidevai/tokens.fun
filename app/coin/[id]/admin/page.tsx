@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { IoArrowBack } from "react-icons/io5";
-import { LuRefreshCw } from "react-icons/lu";
+import { LuRefreshCw, LuExternalLink } from "react-icons/lu";
+import {
+  clankerTokenUrl,
+  hasClankerAdmin,
+} from "@/lib/clanker/clankerTokenUrl";
 import Navbar from "@/components/layout/NavBar";
 import { notFound } from "next/navigation";
 import Footer from "@/components/layout/Footer";
@@ -198,6 +202,36 @@ export default async function AdminPage({ params }: Props) {
 
         {/* "Apps on this coin" section hidden per product decision. */}
         {/* <ManageAppsSection tokenAddress={id} /> */}
+
+        {/* Escape hatch to Clanker's own admin. This page stays the primary
+            surface; the link is here so an owner can still claim fees and
+            manage reward positions if anything here misbehaves.
+
+            Clanker-only: of 58 deployed tokens, 49 are indexed on
+            clanker.world (every Robinhood and Arbitrum token included), and
+            the ones missing are the agent tokens launched on the Doppler
+            hook — so linking those out would be a dead link. */}
+        {hasClankerAdmin(token.protocol) && (
+          <div className="w-full max-w-3xl mx-auto mt-6 px-4">
+            <a
+              href={clankerTokenUrl(id)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-background px-5 py-4 hover:border-border-hover transition-colors"
+            >
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-foreground">
+                  View on Clanker
+                </span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  Claim fees and manage reward positions on clanker.world if
+                  something here isn&apos;t working.
+                </span>
+              </span>
+              <LuExternalLink className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+            </a>
+          </div>
+        )}
       </>
 
       <footer className="mt-5">

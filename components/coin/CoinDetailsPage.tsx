@@ -3,14 +3,9 @@
 import { chainLabel } from "@/lib/chains/chainLabel";
 
 import { CardData } from "@/types/card";
-import { getChain } from "@/lib/chains/registry";
 import ChainBadge from "@/components/ChainBadge";
 import { useState } from "react";
-import {
-  useTokenData,
-  type HolderData,
-  type DevBuyData,
-} from "@/hooks/useTokenData";
+import { useTokenData } from "@/hooks/useTokenData";
 import CTAButton from "../ui/CTAButton";
 import clsx from "clsx";
 import { changeColorClass } from "@/lib/format/changeColor";
@@ -18,13 +13,11 @@ import { IoGlobeOutline, IoCheckmarkOutline } from "react-icons/io5";
 import { FiCopy } from "react-icons/fi";
 import { FaDiscord, FaXTwitter, FaTelegram } from "react-icons/fa6";
 import { SiFarcaster } from "react-icons/si";
-import ActivitiesList from "./ActivitiesList";
-import HoldersList from "./HoldersList";
 import DetailsList from "./DetailsList";
 import TokenomicsList from "./TokenomicsList";
 import CreatorProfileChip, { type CreatorProfile } from "./CreatorProfileChip";
+import { buildTokenomics } from "@/lib/coin/buildTokenomics";
 import type { Details } from "@/types/details";
-import type { Tokenomics } from "@/types/tokenomics";
 
 export interface TokenDetails {
   contractAddress: string;
@@ -112,190 +105,6 @@ function buildDetailsFromToken(token: TokenDetails): Details {
   };
 }
 
-// Helper to build Tokenomics from token data
-function buildTokenomicsFromToken(
-  token: TokenDetails,
-  dexData?: {
-    liquidity?: { usd?: number };
-    fdv?: number;
-    marketCap?: number;
-  } | null,
-  vaultData?: {
-    hasVault: boolean;
-    vaultedPercentage?: string;
-    isLocked?: boolean;
-    isVesting?: boolean;
-    isFullyVested?: boolean;
-    lockupEnd?: number;
-    vestingEnd?: number;
-    remainingLocked?: string;
-    totalAmount?: string;
-    decimals?: number;
-  } | null,
-  holderData?: HolderData | null,
-  devBuyData?: DevBuyData | null,
-): Tokenomics {
-  const startingMcap = token.startingMarketCap
-    ? `${token.startingMarketCap.toFixed(2)} ETH`
-    : "—";
-
-  // devBuy: First check our database, then API-fetched devBuy, then show 0 if we have data but it's 0
-  let devBuyDisplay = "—";
-  if (token.devBuyEthAmount) {
-    devBuyDisplay = `${parseFloat(token.devBuyEthAmount).toFixed(4)} ETH`;
-  } else if (
-    devBuyData?.devBuyEth !== null &&
-    devBuyData?.devBuyEth !== undefined
-  ) {
-    devBuyDisplay =
-      devBuyData.devBuyEth > 0 ? `${devBuyData.devBuyEth.toFixed(4)} ETH` : "0";
-  }
-
-  let vaultDisplay = "0%";
-  let unlockDateDisplay = "N/A";
-  let fullyVestedDisplay = "N/A";
-  let warningLabel = "No vault";
-
-  // First check on-chain data from Moralis (most accurate for current state)
-  if (holderData?.hasVault && holderData.vaultPercentage > 0) {
-    vaultDisplay = `${holderData.vaultPercentage.toFixed(2)}%`;
-
-    if (vaultData?.hasVault) {
-      if (vaultData.lockupEnd) {
-        const lockupDate = new Date(vaultData.lockupEnd * 1000);
-        unlockDateDisplay = lockupDate.toLocaleDateString("en-US", {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-        });
-      }
-
-      if (vaultData.vestingEnd) {
-        const vestingDate = new Date(vaultData.vestingEnd * 1000);
-        fullyVestedDisplay = vestingDate.toLocaleDateString("en-US", {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-        });
-      }
-
-      if (vaultData.isLocked) {
-        warningLabel = "Creator vault locked";
-      } else if (vaultData.isVesting) {
-        warningLabel = "Vesting in progress";
-      } else if (vaultData.isFullyVested) {
-        warningLabel =
-          holderData.vaultPercentage > 0
-            ? "Fully vested, unclaimed"
-            : "Fully claimed";
-      }
-    } else {
-      // Fallback: calculate unlock date from database if vault-info API fails
-      if (token.vaultLockupDays && token.deployedAt) {
-        const deployDate = new Date(token.deployedAt);
-        const lockupMs = parseInt(token.vaultLockupDays) * 24 * 60 * 60 * 1000;
-        const lockupDate = new Date(deployDate.getTime() + lockupMs);
-        const now = Date.now();
-
-        unlockDateDisplay = lockupDate.toLocaleDateString("en-US", {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-        });
-
-        if (now < lockupDate.getTime()) {
-          warningLabel = "Creator vault locked";
-        } else {
-          warningLabel = "Vault active";
-        }
-      } else {
-        warningLabel = "Vault active";
-      }
-    }
-  } else if (vaultData?.hasVault && vaultData.vaultedPercentage) {
-    // Fallback to on-chain vault contract data
-    const vaultedPct = parseFloat(vaultData.vaultedPercentage);
-    vaultDisplay = `${vaultedPct.toFixed(2)}%`;
-
-    if (vaultData.lockupEnd) {
-      const lockupDate = new Date(vaultData.lockupEnd * 1000);
-      unlockDateDisplay = lockupDate.toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      });
-    }
-
-    if (vaultData.vestingEnd) {
-      const vestingDate = new Date(vaultData.vestingEnd * 1000);
-      fullyVestedDisplay = vestingDate.toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      });
-    }
-
-    if (vaultData.isLocked) {
-      warningLabel = "Creator vault locked";
-    } else if (vaultData.isVesting) {
-      warningLabel = "Vesting in progress";
-    } else if (vaultData.isFullyVested) {
-      warningLabel =
-        vaultedPct > 0 ? "Fully vested, unclaimed" : "Fully claimed";
-    }
-  } else if (token.clankerVaultPercentage) {
-    // Fallback to Clanker API vault data (initial config, not current state)
-    vaultDisplay = `${token.clankerVaultPercentage}%`;
-    warningLabel = "Vault configured";
-
-    if (token.clankerLockupEnd) {
-      const lockupDate = new Date(token.clankerLockupEnd * 1000);
-      const now = Date.now();
-      unlockDateDisplay = lockupDate.toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      });
-
-      if (now < token.clankerLockupEnd * 1000) {
-        warningLabel = "Creator vault locked";
-      } else if (
-        token.clankerVestingEnd &&
-        now < token.clankerVestingEnd * 1000
-      ) {
-        warningLabel = "Vesting in progress";
-      } else {
-        warningLabel = "Fully vested";
-      }
-    }
-
-    if (token.clankerVestingEnd) {
-      const vestingDate = new Date(token.clankerVestingEnd * 1000);
-      fullyVestedDisplay = vestingDate.toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      });
-    }
-  }
-
-  const holdersCount = holderData?.totalHolders || 0;
-  const top10Pct = holderData?.top10HoldersPercentage || "—";
-
-  return {
-    devBuy: devBuyDisplay,
-    vaulted: vaultDisplay,
-    unlockDate: unlockDateDisplay,
-    fullyVested: fullyVestedDisplay,
-    holders: holdersCount,
-    top10Holders: top10Pct !== "—" ? `${top10Pct}%` : "—",
-    warnings: {
-      status: "ok",
-      label: warningLabel,
-    },
-    startingMarketCap: startingMcap,
-  };
-}
 
 function AppCategoryPill({ label }: { label: string }) {
   return (
@@ -421,18 +230,11 @@ export default function CoinDetailsPage({
   data,
   tokenDetails,
 }: CoinDetailsPageProps) {
-  const [activeTab, setActiveTab] = useState<
-    "activity" | "holders" | "details" | "tokenomics"
-  >("activity");
+  const [activeTab, setActiveTab] = useState<"details" | "tokenomics">(
+    "details",
+  );
 
-  const {
-    activities,
-    dexData,
-    vaultData,
-    holderData,
-    devBuyData,
-    loading: activitiesLoading,
-  } = useTokenData(
+  const { vaultData, devBuyData, loading } = useTokenData(
     tokenDetails.contractAddress,
     tokenDetails.poolAddress,
     tokenDetails.chainId,
@@ -818,16 +620,10 @@ export default function CoinDetailsPage({
           <div className="mb-3">
             <nav className="flex gap-2 overflow-x-auto whitespace-nowrap border-b border-border/60 pb-3 scrollbar-hide">
               {[
-                { key: "activity", label: "Trades" },
-                { key: "holders", label: "Holders" },
                 { key: "details", label: "Details" },
                 { key: "tokenomics", label: "Tokenomics" },
               ].map((t) => {
-                const k = t.key as
-                  | "activity"
-                  | "holders"
-                  | "details"
-                  | "tokenomics";
+                const k = t.key as "details" | "tokenomics";
 
                 const active = activeTab === k;
 
@@ -852,135 +648,28 @@ export default function CoinDetailsPage({
 
           {/* Tab Content */}
           <div className="flex-1 overflow-auto pr-2 text-sm text-muted-foreground break-words">
-            {activeTab === "activity" &&
-              (activitiesLoading ? (
-                <div className="flex justify-center py-8">
-                  <div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full" />
-                </div>
-              ) : activities.length > 0 ? (
-                <ActivitiesList items={activities} />
-              ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  <p className="mb-2">Activity data not available yet</p>
-                  <p className="text-xs">
-                    This token may be too new or not indexed by data providers.
-                  </p>
-                  <p className="text-xs mt-3">
-                    View transactions on{" "}
-                    <a
-                      href={getChain(tokenDetails.chainId ?? 8453).explorerTokenUrl(tokenDetails.contractAddress)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary underline"
-                    >
-                      {getChain(tokenDetails.chainId ?? 8453).viemChain.blockExplorers?.default?.name ?? "Explorer"}
-                    </a>
-                  </p>
-                </div>
-              ))}
-
-            {activeTab === "holders" &&
-              (holderData && holderData.holders.length > 0 ? (
-                <div className="space-y-2">
-                  <div className="text-xs text-muted-foreground mb-3">
-                    {holderData.totalHolders} holders • Top 10:{" "}
-                    {holderData.top10HoldersPercentage}%
-                  </div>
-                  {holderData.holders.map((holder, idx) => (
-                    <div
-                      key={holder.address}
-                      className="flex items-center justify-between py-2 border-b border-bg-tertiary last:border-0"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-xs text-muted-foreground w-5">
-                          {idx + 1}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <a
-                              href={getChain(tokenDetails.chainId ?? 8453).explorerAddressUrl(holder.address)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-sm text-primary hover:underline truncate max-w-[120px]"
-                            >
-                              {holder.label ||
-                                `${holder.address.slice(
-                                  0,
-                                  6,
-                                )}...${holder.address.slice(-4)}`}
-                            </a>
-                            {holder.isVault && (
-                              <span className="px-1.5 py-0.5 bg-yellow-500/20 text-yellow-400 text-[10px] rounded-full">
-                                Vault
-                              </span>
-                            )}
-                            {holder.isContract && !holder.isVault && (
-                              <span className="px-1.5 py-0.5 bg-blue-500/20 text-blue-400 text-[10px] rounded-full">
-                                Contract
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-sm font-medium">
-                          {holder.percentage.toFixed(2)}%
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                  <p className="text-xs text-muted-foreground mt-4 text-center">
-                    View all on{" "}
-                    <a
-                      href={`${getChain(tokenDetails.chainId ?? 8453).explorerTokenUrl(tokenDetails.contractAddress)}#balances`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary underline"
-                    >
-                      {getChain(tokenDetails.chainId ?? 8453).viemChain.blockExplorers?.default?.name ?? "Explorer"}
-                    </a>
-                  </p>
-                </div>
-              ) : activitiesLoading ? (
-                <div className="flex justify-center py-8">
-                  <div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full" />
-                </div>
-              ) : (
-                <div className="text-center py-8 text-muted-foreground">
-                  <p>No holder data available</p>
-                  <p className="text-xs mt-2">
-                    View on{" "}
-                    <a
-                      href={`${getChain(tokenDetails.chainId ?? 8453).explorerTokenUrl(tokenDetails.contractAddress)}#balances`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary underline"
-                    >
-                      {getChain(tokenDetails.chainId ?? 8453).viemChain.blockExplorers?.default?.name ?? "Explorer"}
-                    </a>
-                  </p>
-                </div>
-              ))}
-
             {activeTab === "details" && (
               <div className="min-w-0">
                 <DetailsList details={buildDetailsFromToken(tokenDetails)} />
               </div>
             )}
 
-            {activeTab === "tokenomics" && (
-              <div className="min-w-0">
-                <TokenomicsList
-                  tokenomics={buildTokenomicsFromToken(
-                    tokenDetails,
-                    dexData,
-                    vaultData,
-                    holderData,
-                    devBuyData,
-                  )}
-                />
-              </div>
-            )}
+            {activeTab === "tokenomics" &&
+              (loading ? (
+                <div className="flex justify-center py-8">
+                  <div className="animate-spin h-6 w-6 border-2 border-primary border-t-transparent rounded-full" />
+                </div>
+              ) : (
+                <div className="min-w-0">
+                  <TokenomicsList
+                    tokenomics={buildTokenomics(
+                      tokenDetails,
+                      vaultData,
+                      devBuyData,
+                    )}
+                  />
+                </div>
+              ))}
 
             <div className="h-20" />
           </div>
