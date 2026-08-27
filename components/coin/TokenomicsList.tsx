@@ -28,11 +28,6 @@ export default function TokenomicsList({ tokenomics }: TokenomicsListProps) {
       <TokenomicsRow label="Vaulted" value={tokenomics.vaulted} />
       <TokenomicsRow label="Unlock Date" value={tokenomics.unlockDate} />
       <TokenomicsRow label="Fully vested" value={tokenomics.fullyVested} />
-      <TokenomicsRow
-        label="Holders"
-        value={tokenomics.holders.toLocaleString()}
-      />
-      <TokenomicsRow label="Top 10 Holders" value={tokenomics.top10Holders} />
 
       {/* Warnings row with status */}
       <TokenomicsRow
