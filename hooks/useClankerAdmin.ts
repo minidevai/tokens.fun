@@ -16,6 +16,7 @@ import { useWallets } from "@privy-io/react-auth";
 import { createPublicClient, createWalletClient, http, custom, getAddress, isAddress, type Address } from "viem";
 import { getChain } from "@/lib/chains/registry";
 import { ensureWalletChain } from "@/lib/chains/ensureWalletChain";
+import { toUserFacingError } from "@/lib/errors/userFacingError";
 import {
   availableClankerFees,
   claimAllClankerRecipients,
@@ -123,7 +124,10 @@ export function useClankerAdmin(
       );
       setTotalClaimable(buildClaimableBalances(chainId, feeTokens, perFeeToken));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // Same rule as the write path: a failed read must not paste an RPC dump
+      // into the card either.
+      console.error("[clanker-admin] refresh failed", e);
+      setError(toUserFacingError(e));
     } finally {
       setLoading(false);
     }
@@ -162,7 +166,13 @@ export function useClankerAdmin(
         await publicClient(chainId).waitForTransactionReceipt({ hash, timeout: 90_000 });
         await refresh();
       } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
+        // NEVER setError(e.message) here. viem's message is shortMessage +
+        // "Request Arguments:" with the FULL calldata, and this path batches
+        // through Multicall3 aggregate3 — kilobytes of hex rendered into the
+        // Claim card. The raw error belongs in the console; the user gets a
+        // sentence they can act on.
+        console.error(`[clanker-admin] ${label} failed`, e);
+        setError(toUserFacingError(e));
         setResultFor(label);
       } finally {
         setBusy(null);
