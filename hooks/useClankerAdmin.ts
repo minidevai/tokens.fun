@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useWallets } from "@privy-io/react-auth";
 import { createPublicClient, createWalletClient, http, custom, getAddress, isAddress, type Address } from "viem";
 import { getChain } from "@/lib/chains/registry";
+import { ensureWalletChain } from "@/lib/chains/ensureWalletChain";
 import {
   availableClankerFees,
   claimAllClankerRecipients,
@@ -150,6 +151,10 @@ export function useClankerAdmin(
         const provider = await wallet.getEthereumProvider();
         const accounts = (await provider.request({ method: "eth_requestAccounts" })) as string[];
         const acct = getAddress(accounts[0]);
+        // The wallet must actually BE on the token's chain, not just be told about
+        // it below. Without this, a Robinhood coin's claim dies inside viem with
+        // ChainMismatchError (wallet 8453 vs target 4663) and nothing is signed.
+        await ensureWalletChain(provider, chainId);
         const walletClient = createWalletClient({ account: acct, chain: getChain(chainId).viemChain, transport: custom(provider) });
         const hash = await fn(walletClient, acct);
         setTxHash(hash);
