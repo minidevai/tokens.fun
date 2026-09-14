@@ -4,7 +4,9 @@ import {
   getNumeraire,
   assertAllowedNumeraire,
   listNumeraires,
+  listLiveNumeraires,
   defaultNumeraire,
+  NVDAC_BASE,
   WETH_BASE,
   WETH_ROBINHOOD,
   NVDA_ROBINHOOD,
@@ -25,13 +27,20 @@ const ATTACKER = "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
 
 describe("numeraire allow-list", () => {
   /**
-   * The product decision: a launch may pair against something other than WETH
-   * ONLY on Robinhood Chain. Every other chain is WETH-only, so this is the
-   * invariant the whole feature rests on.
+   * The product decision: the create-form picker offers a non-WETH numeraire ONLY
+   * on Robinhood Chain. Base now carries an EXPERIMENTAL NVDAc entry — admitted by
+   * the server gate for controlled testing, but hidden from the picker until it
+   * passes the SUPPORTED checklist. Arbitrum stays strictly WETH-only.
    */
-  describe("non-WETH numeraires are Robinhood-only", () => {
-    it("offers exactly WETH on Base", () => {
-      expect(listNumeraires(BASE).map((n) => n.symbol)).toEqual(["WETH"]);
+  describe("the create-form picker offers non-WETH only on Robinhood", () => {
+    it("the LIVE (picker) list is exactly WETH on Base", () => {
+      // Base admits an experimental NVDAc, but the picker offers only live entries.
+      expect(listLiveNumeraires(BASE).map((n) => n.symbol)).toEqual(["WETH"]);
+    });
+
+    it("Base's full admissible list is WETH plus the experimental NVDAc", () => {
+      expect(listNumeraires(BASE).map((n) => n.symbol).sort()).toEqual(["NVDAc", "WETH"]);
+      expect(getNumeraire(BASE, NVDAC_BASE)!.status).toBe("experimental");
     });
 
     it("offers exactly WETH on Arbitrum", () => {
@@ -48,13 +57,15 @@ describe("numeraire allow-list", () => {
       ]);
     });
 
-    it("admits no non-WETH numeraire on any chain except Robinhood", () => {
-      // Guards against someone re-adding one to Base later without noticing.
+    it("admits no non-WETH LIVE numeraire on any chain except Robinhood", () => {
+      // Guards against someone flipping a Base/Arbitrum entry to "live" without
+      // the full SUPPORTED checklist. Base's only non-WETH entry is experimental.
       for (const chainId of [BASE, ARBITRUM]) {
-        for (const n of listNumeraires(chainId)) {
+        for (const n of listLiveNumeraires(chainId)) {
           expect(n.symbol).toBe("WETH");
         }
       }
+      expect(listNumeraires(ARBITRUM).map((n) => n.symbol)).toEqual(["WETH"]);
     });
 
     it("rejects MINI on Base — it is no longer admissible anywhere", () => {

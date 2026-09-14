@@ -183,6 +183,32 @@ const EQUITY_BRIDGE = Object.freeze({
   hooks: "0x0000000000000000000000000000000000000000",
 } as const);
 
+/**
+ * Coinbase's tokenized NVIDIA stock on Base. EIGHT DECIMALS (not 18/6) — verified
+ * on chain 8453: name() "NVIDIA Corporation", symbol() "NVDAc", decimals() 8, and
+ * an 8-dp Clanker deploy was fork-verified against real Base state. An unusual
+ * non-standard construct (codesize reads as 1) that responds to ERC-20 calls and
+ * trades permissionlessly — the pool below did 10 buys / 48 sells / ~$15.6K in 24h.
+ *
+ * Base's tokenized-stock liquidity is quoted in USDC, not ETH, so this is priced
+ * AND bridged through a stock/USDC pool.
+ *
+ * ISSUER RISK: no owner()/paused() (unlike the Robinhood beacon equities), but it
+ * is a compliance-issued asset. A Basescan source review of its transfer logic is
+ * REQUIRED before flipping status to "live".
+ */
+export const NVDAC_BASE = "0xb20000000000000000000078ee7ce2fe4908108c";
+
+/**
+ * NVDAc's Uniswap v4 price/bridge pool: HOOKLESS NVDAc/USDC, fee 9900 (0.99%),
+ * tickSpacing 99. Recovered from the PoolManager Initialize event and re-derived
+ * from the key (matches). ~$139K reserve — the deepest hookless v4 pool for NVDAc.
+ * The deeper NVDAc/ETH pool runs an unreviewed hook and is rejected, same policy
+ * as USDG's alternative pool above.
+ */
+export const NVDAC_USDC_POOL_ID =
+  "0xb21769526e3a0814752628ec6c6e08efc883a025a18c64ee3ad376aa67728a18" as const;
+
 const REGISTRY: Readonly<Record<number, readonly Numeraire[]>> = Object.freeze({
   // ── Base ────────────────────────────────────────────────────────────────
   8453: Object.freeze([
@@ -193,6 +219,27 @@ const REGISTRY: Readonly<Record<number, readonly Numeraire[]>> = Object.freeze({
       chainId: 8453,
       status: "live",
       priceSource: { kind: "native-eth" },
+    } as const),
+    /**
+     * NVDAc — EXPERIMENTAL. Hidden from the create-form picker (listLiveNumeraires)
+     * until the Basescan source review and a gated mainnet canary pass;
+     * assertAllowedNumeraire still admits it so a server-forced/flagged launch can
+     * exercise it. No `peg`: an equity floats. `display: "twap-usd"` because
+     * DexScreener cannot value a stock-quoted pool in USD (see the market-data cron).
+     */
+    Object.freeze({
+      address: NVDAC_BASE,
+      symbol: "NVDAc",
+      decimals: 8,
+      chainId: 8453,
+      status: "experimental",
+      priceSource: {
+        kind: "v4-twap",
+        poolId: NVDAC_USDC_POOL_ID,
+        quote: "usdc",
+        bridge: { fee: 9900, tickSpacing: 99, hooks: "0x0000000000000000000000000000000000000000" },
+      },
+      display: "twap-usd",
     } as const),
   ]),
 
