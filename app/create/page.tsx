@@ -22,15 +22,23 @@ export const metadata: Metadata = {
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ ref?: string; mode?: string }>;
+  searchParams: Promise<{ ref?: string; mode?: string; preview?: string }>;
 }) {
   const params = await searchParams;
+  // QA affordance: /create?preview=1 reveals experimental numeraires in the picker.
+  // The server still gates every launch via assertAllowedNumeraire, so this only
+  // changes what's OFFERED, never what's admissible.
+  const previewNumeraires = params.preview === "1";
 
   return (
     <div className="">
       <NavBar authMode="context" />
       <main className="mb-32">
-        <CreateSection referralCode={params.ref} mode={params.mode} />
+        <CreateSection
+          referralCode={params.ref}
+          mode={params.mode}
+          previewNumeraires={previewNumeraires}
+        />
       </main>
       <Footer />
     </div>

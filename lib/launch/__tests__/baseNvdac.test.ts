@@ -34,6 +34,15 @@ describe("NVDAc on Base (experimental)", () => {
     expect(listNumeraires(8453).map((n) => n.symbol).sort()).toEqual(["NVDAc", "WETH"]);
   });
 
+  it("appears in the picker only in preview mode (includeExperimental)", () => {
+    expect(numeraireOptions(8453, undefined, { includeExperimental: true }).map((o) => o.symbol).sort()).toEqual([
+      "NVDAc",
+      "WETH",
+    ]);
+    // Default (no preview) still hides it.
+    expect(numeraireOptions(8453).map((o) => o.symbol)).toEqual(["WETH"]);
+  });
+
   it("does not change the default Base numeraire (still WETH)", () => {
     expect(defaultNumeraire(8453).symbol).toBe("WETH");
   });
