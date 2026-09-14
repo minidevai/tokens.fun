@@ -107,6 +107,29 @@ export function usdcAddressFor(chainId: number): string | null {
 }
 
 /**
+ * The hookless native-ETH/USDC v4 pool that on-ramps a buyer's ETH into USDC for a
+ * USDC-quoted numeraire (ETH→USDC→stock→coin) and off-ramps it on sell. Verified on
+ * Base: currency0 = native ETH (address(0)), currency1 = USDC, fee 3000 (0.3%),
+ * tickSpacing 60, NO hook, ~$6.7M reserve. The id was re-derived from the key and
+ * matched — a wrong param fails closed in `ethUsdcOnRampPoolKey`, never routes blind.
+ */
+export const ETH_USDC_ONRAMP_BY_CHAIN: Readonly<
+  Record<number, { poolId: `0x${string}`; fee: number; tickSpacing: number; hooks: string }>
+> = Object.freeze({
+  8453: Object.freeze({
+    poolId: "0xe070797535b13431808f8fc81fdbe7b41362960ed0b55bc2b6117c49c51b7eb9",
+    fee: 3000,
+    tickSpacing: 60,
+    hooks: "0x0000000000000000000000000000000000000000",
+  }),
+});
+
+/** The ETH/USDC on-ramp pool parameters for a chain, or null if none configured. */
+export function ethUsdcOnRampFor(chainId: number) {
+  return ETH_USDC_ONRAMP_BY_CHAIN[chainId] ?? null;
+}
+
+/**
  * Robinhood Chain tokenized equities. Along with USDG below, these are the only
  * non-WETH numeraires, and they are admissible ONLY on chain 4663 — Base and
  * Arbitrum stay WETH-only.

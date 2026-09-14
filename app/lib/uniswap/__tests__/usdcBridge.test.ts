@@ -1,11 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { bridgePoolKeyFor, buildRoute, DYNAMIC_FEE_FLAG } from "../routePlan";
+import { bridgePoolKeyFor, buildRoute, ethUsdcOnRampPoolKey, DYNAMIC_FEE_FLAG } from "../routePlan";
 import { NVDAC_BASE, USDC_BASE } from "@/lib/launch/numeraires";
 
 const NVDAc = NVDAC_BASE;
 const USDC = USDC_BASE;
 const COIN = "0xcccccccccccccccccccccccccccccccccccccccc";
 const ZERO = "0x0000000000000000000000000000000000000000";
+const NATIVE = "0x0000000000000000000000000000000000000000";
 
 // The launched coin's own pool: coin ↔ NVDAc (dynamic-fee Clanker pool).
 const coinPoolKey = {
@@ -55,5 +56,48 @@ describe("USDC-quoted numeraire bridge routing", () => {
     expect(route!).toHaveLength(1);
     expect(route![0].currencyIn).toBe(NVDAc);
     expect(route![0].currencyOut).toBe(COIN);
+  });
+});
+
+describe("USDC-quoted numeraire — 3-hop ETH on-ramp", () => {
+  it("resolves the ETH/USDC on-ramp to the hookless native-ETH pool", () => {
+    const onRamp = ethUsdcOnRampPoolKey(8453);
+    expect(onRamp).not.toBeNull();
+    expect(onRamp!.currency0).toBe(NATIVE); // native ETH sorts first
+    expect(onRamp!.currency1).toBe(USDC);
+    expect(onRamp!.fee).toBe(3000);
+    expect(onRamp!.tickSpacing).toBe(60);
+    expect(onRamp!.hooks).toBe(ZERO);
+  });
+
+  it("buys with ETH via 3 hops: ETH → USDC → NVDAc → coin", () => {
+    const bridge = bridgePoolKeyFor(8453, NVDAc)!;
+    const onRamp = ethUsdcOnRampPoolKey(8453)!;
+    const route = buildRoute({ currencyIn: NATIVE, currencyOut: COIN, coinPoolKey, bridgePoolKey: bridge, onRampPoolKey: onRamp, hookData: "0x" });
+    expect(route).not.toBeNull();
+    expect(route!.map((h) => [h.currencyIn, h.currencyOut])).toEqual([
+      [NATIVE, USDC],
+      [USDC, NVDAc],
+      [NVDAc, COIN],
+    ]);
+  });
+
+  it("sells to ETH via 3 hops: coin → NVDAc → USDC → ETH", () => {
+    const bridge = bridgePoolKeyFor(8453, NVDAc)!;
+    const onRamp = ethUsdcOnRampPoolKey(8453)!;
+    const route = buildRoute({ currencyIn: COIN, currencyOut: NATIVE, coinPoolKey, bridgePoolKey: bridge, onRampPoolKey: onRamp, hookData: "0x" });
+    expect(route).not.toBeNull();
+    expect(route!.map((h) => [h.currencyIn, h.currencyOut])).toEqual([
+      [COIN, NVDAc],
+      [NVDAc, USDC],
+      [USDC, NATIVE],
+    ]);
+  });
+
+  it("still uses the 2-hop when paying USDC directly (on-ramp present but unused)", () => {
+    const bridge = bridgePoolKeyFor(8453, NVDAc)!;
+    const onRamp = ethUsdcOnRampPoolKey(8453)!;
+    const route = buildRoute({ currencyIn: USDC, currencyOut: COIN, coinPoolKey, bridgePoolKey: bridge, onRampPoolKey: onRamp, hookData: "0x" });
+    expect(route!).toHaveLength(2);
   });
 });

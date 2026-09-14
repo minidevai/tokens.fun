@@ -25,7 +25,7 @@ import { Actions, V4Planner } from "@uniswap/v4-sdk";
 import { CommandType, RoutePlanner } from "@uniswap/universal-router-sdk";
 
 import { getChain } from "@/lib/chains/registry";
-import { getNumeraire, usdcAddressFor } from "@/lib/launch/numeraires";
+import { getNumeraire, usdcAddressFor, ethUsdcOnRampFor } from "@/lib/launch/numeraires";
 
 /* -------------------------------------------------------------------------- */
 /*                                  Constants                                  */
@@ -172,6 +172,29 @@ export function bridgePoolKeyFor(chainId: number, numeraireAddress: string): V4P
   return key;
 }
 
+/**
+ * The native-ETH ↔ USDC on-ramp pool key for a chain, or null if none is
+ * configured. Used to prepend ETH→USDC (and append USDC→ETH on sell) around a
+ * USDC-quoted numeraire's bridge, so an ETH buyer can reach a stock-paired coin:
+ * ETH → USDC → stock → coin. Fails closed if the params don't hash to the pinned
+ * pool id — never routes buyer funds through an unidentified pool.
+ */
+export function ethUsdcOnRampPoolKey(chainId: number): V4PoolKey | null {
+  const p = ethUsdcOnRampFor(chainId);
+  const usdc = usdcAddressFor(chainId);
+  if (!p || !usdc) return null;
+  // Native ETH (address(0)) sorts before USDC, so it is currency0.
+  const key: V4PoolKey = {
+    currency0: NATIVE_CURRENCY,
+    currency1: lc(usdc),
+    fee: p.fee,
+    tickSpacing: p.tickSpacing,
+    hooks: p.hooks,
+  };
+  assertPoolKeyMatches(key, p.poolId, `ETH/USDC on-ramp on chain ${chainId}`);
+  return key;
+}
+
 /* -------------------------------------------------------------------------- */
 /*                                 Hook data                                   */
 /* -------------------------------------------------------------------------- */
@@ -247,15 +270,20 @@ export function buildRoute(params: {
   currencyOut: string;
   /** The launched coin's own pool (from the DB via /api/pool-info). */
   coinPoolKey: V4PoolKey;
-  /** numeraire<->WETH pool, or null for a WETH-paired coin. */
+  /** numeraire<->WETH/USDC pool, or null for a WETH-paired coin. */
   bridgePoolKey?: V4PoolKey | null;
+  /** ETH<->USDC on-ramp, for a USDC-quoted numeraire so ETH can reach the coin. */
+  onRampPoolKey?: V4PoolKey | null;
   /** hookData for the COIN's own pool. */
   hookData: string;
   /** hookData for the bridge pool. Defaults to `hookData`. See `noReferrerHookData`. */
   bridgeHookData?: string;
+  /** hookData for the on-ramp pool. Defaults to "0x" (the on-ramp is hookless). */
+  onRampHookData?: string;
 }): RouteHop[] | null {
-  const { currencyIn, currencyOut, coinPoolKey, bridgePoolKey, hookData } = params;
+  const { currencyIn, currencyOut, coinPoolKey, bridgePoolKey, onRampPoolKey, hookData } = params;
   const bridgeHookData = params.bridgeHookData ?? hookData;
+  const onRampHookData = params.onRampHookData ?? "0x";
   if (lc(currencyIn) === lc(currencyOut)) return null;
 
   // Direct: both sides live in the coin's own pool (every WETH-paired coin, and
@@ -266,18 +294,48 @@ export function buildRoute(params: {
 
   if (!bridgePoolKey) return null;
 
-  // Sell: coin -> numeraire (coin pool) -> WETH (bridge pool).
+  // Sell: coin -> numeraire (coin pool) -> WETH/USDC (bridge pool).
   if (poolHas(coinPoolKey, currencyIn) && poolHas(bridgePoolKey, currencyOut)) {
     const intermediate = otherSide(coinPoolKey, currencyIn);
     if (!poolHas(bridgePoolKey, intermediate)) return null;
     return [makeHop(coinPoolKey, currencyIn, hookData), makeHop(bridgePoolKey, intermediate, bridgeHookData)];
   }
 
-  // Buy: WETH -> numeraire (bridge pool) -> coin (coin pool).
+  // Buy: WETH/USDC -> numeraire (bridge pool) -> coin (coin pool).
   if (poolHas(bridgePoolKey, currencyIn) && poolHas(coinPoolKey, currencyOut)) {
     const intermediate = otherSide(bridgePoolKey, currencyIn);
     if (!poolHas(coinPoolKey, intermediate)) return null;
     return [makeHop(bridgePoolKey, currencyIn, bridgeHookData), makeHop(coinPoolKey, intermediate, hookData)];
+  }
+
+  // ── 3-hop, USDC-quoted numeraire: bridge the ETH end through the ETH/USDC pool ──
+  // Only when the 2-hop above found nothing, i.e. the caller's currency is not a
+  // side of the bridge (an ETH buyer whose bridge is USDC-quoted).
+  if (onRampPoolKey) {
+    // Buy: ETH -> USDC (on-ramp) -> numeraire (bridge) -> coin (coin pool).
+    if (poolHas(onRampPoolKey, currencyIn) && poolHas(coinPoolKey, currencyOut)) {
+      const usdc = otherSide(onRampPoolKey, currencyIn); // USDC
+      const numeraire = poolHas(bridgePoolKey, usdc) ? otherSide(bridgePoolKey, usdc) : null;
+      if (numeraire && poolHas(coinPoolKey, numeraire)) {
+        return [
+          makeHop(onRampPoolKey, currencyIn, onRampHookData),
+          makeHop(bridgePoolKey, usdc, bridgeHookData),
+          makeHop(coinPoolKey, numeraire, hookData),
+        ];
+      }
+    }
+    // Sell: coin -> numeraire (coin pool) -> USDC (bridge) -> ETH (on-ramp).
+    if (poolHas(coinPoolKey, currencyIn) && poolHas(onRampPoolKey, currencyOut)) {
+      const numeraire = otherSide(coinPoolKey, currencyIn);
+      const usdc = poolHas(bridgePoolKey, numeraire) ? otherSide(bridgePoolKey, numeraire) : null;
+      if (usdc && poolHas(onRampPoolKey, usdc)) {
+        return [
+          makeHop(coinPoolKey, currencyIn, hookData),
+          makeHop(bridgePoolKey, numeraire, bridgeHookData),
+          makeHop(onRampPoolKey, usdc, onRampHookData),
+        ];
+      }
+    }
   }
 
   return null;
