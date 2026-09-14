@@ -36,12 +36,16 @@ export type PriceSource =
       kind: "v4-twap";
       poolId: `0x${string}`;
       /**
-       * Which currency the pool quotes against. "native-eth" means the pool's
-       * counterparty is address(0), not the chain's WETH — Robinhood's v4 pools
-       * are native-quoted, and assuming WETH there both mis-orders the price
-       * calculation and builds a bridge key for a pool that does not exist.
+       * Which currency the pool quotes against.
+       *   - "native-eth": counterparty is address(0), not WETH (Robinhood's v4 pools).
+       *   - "weth": counterparty is the chain's WETH (18-dp).
+       *   - "usdc": counterparty is the chain's USDC (6-dp). Used on Base, where a
+       *     tokenized stock's only hookless v4 liquidity is quoted in USDC, not ETH.
+       *     The reader must take the quote token's REAL decimals (6), not assume 18.
+       * Assuming the wrong counterparty both mis-orders the price calculation and
+       * builds a bridge key for a pool that does not exist.
        */
-      quote: "weth" | "native-eth";
+      quote: "weth" | "native-eth" | "usdc";
       /** The bridge pool's remaining key fields, so route + price agree by construction. */
       bridge: { fee: number; tickSpacing: number; hooks: string };
     }
@@ -75,11 +79,55 @@ export interface Numeraire {
    * wrong, not that the price moved, so `numeraireEthPerUnit` refuses it.
    */
   peg?: { usd: number; toleranceBps: number };
+  /**
+   * How the market-data cron should derive this numeraire's USD for a coin paired
+   * against it. Defaults to "dex" (trust DexScreener/GeckoTerminal). "twap-usd"
+   * tells the cron to fall back to the on-chain TWAP USD when the aggregator
+   * cannot value a pool quoted in this asset — a Base stock quote returns $0 from
+   * DexScreener, which would otherwise zero out every price/mcap/volume screen.
+   */
+  display?: "dex" | "twap-usd";
 }
 
 export const WETH_BASE = "0x4200000000000000000000000000000000000006";
 export const WETH_ARBITRUM = "0x82af49447d8a07e3bd95bd0d56f35241523fbab1";
 export const WETH_ROBINHOOD = "0x0bd7d308f8e1639fab988df18a8011f41eacad73";
+
+/**
+ * USDC — the quote asset for USDC-quoted numeraires (Base tokenized stocks, whose
+ * only hookless Uniswap v4 liquidity is a stock/USDC pool). 6 decimals.
+ */
+export const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+export const USDC_DECIMALS = 6;
+const USDC_BY_CHAIN: Readonly<Record<number, string>> = Object.freeze({ 8453: USDC_BASE });
+
+/** The chain's USDC address (lower-cased), or null where USDC-quoting isn't set up. */
+export function usdcAddressFor(chainId: number): string | null {
+  return USDC_BY_CHAIN[chainId] ?? null;
+}
+
+/**
+ * The hookless native-ETH/USDC v4 pool that on-ramps a buyer's ETH into USDC for a
+ * USDC-quoted numeraire (ETH→USDC→stock→coin) and off-ramps it on sell. Verified on
+ * Base: currency0 = native ETH (address(0)), currency1 = USDC, fee 3000 (0.3%),
+ * tickSpacing 60, NO hook, ~$6.7M reserve. The id was re-derived from the key and
+ * matched — a wrong param fails closed in `ethUsdcOnRampPoolKey`, never routes blind.
+ */
+export const ETH_USDC_ONRAMP_BY_CHAIN: Readonly<
+  Record<number, { poolId: `0x${string}`; fee: number; tickSpacing: number; hooks: string }>
+> = Object.freeze({
+  8453: Object.freeze({
+    poolId: "0xe070797535b13431808f8fc81fdbe7b41362960ed0b55bc2b6117c49c51b7eb9",
+    fee: 3000,
+    tickSpacing: 60,
+    hooks: "0x0000000000000000000000000000000000000000",
+  }),
+});
+
+/** The ETH/USDC on-ramp pool parameters for a chain, or null if none configured. */
+export function ethUsdcOnRampFor(chainId: number) {
+  return ETH_USDC_ONRAMP_BY_CHAIN[chainId] ?? null;
+}
 
 /**
  * Robinhood Chain tokenized equities. Along with USDG below, these are the only
@@ -158,6 +206,32 @@ const EQUITY_BRIDGE = Object.freeze({
   hooks: "0x0000000000000000000000000000000000000000",
 } as const);
 
+/**
+ * Coinbase's tokenized NVIDIA stock on Base. EIGHT DECIMALS (not 18/6) — verified
+ * on chain 8453: name() "NVIDIA Corporation", symbol() "NVDAc", decimals() 8, and
+ * an 8-dp Clanker deploy was fork-verified against real Base state. An unusual
+ * non-standard construct (codesize reads as 1) that responds to ERC-20 calls and
+ * trades permissionlessly — the pool below did 10 buys / 48 sells / ~$15.6K in 24h.
+ *
+ * Base's tokenized-stock liquidity is quoted in USDC, not ETH, so this is priced
+ * AND bridged through a stock/USDC pool.
+ *
+ * ISSUER RISK: no owner()/paused() (unlike the Robinhood beacon equities), but it
+ * is a compliance-issued asset. A Basescan source review of its transfer logic is
+ * REQUIRED before flipping status to "live".
+ */
+export const NVDAC_BASE = "0xb20000000000000000000078ee7ce2fe4908108c";
+
+/**
+ * NVDAc's Uniswap v4 price/bridge pool: HOOKLESS NVDAc/USDC, fee 9900 (0.99%),
+ * tickSpacing 99. Recovered from the PoolManager Initialize event and re-derived
+ * from the key (matches). ~$139K reserve — the deepest hookless v4 pool for NVDAc.
+ * The deeper NVDAc/ETH pool runs an unreviewed hook and is rejected, same policy
+ * as USDG's alternative pool above.
+ */
+export const NVDAC_USDC_POOL_ID =
+  "0xb21769526e3a0814752628ec6c6e08efc883a025a18c64ee3ad376aa67728a18" as const;
+
 const REGISTRY: Readonly<Record<number, readonly Numeraire[]>> = Object.freeze({
   // ── Base ────────────────────────────────────────────────────────────────
   8453: Object.freeze([
@@ -168,6 +242,27 @@ const REGISTRY: Readonly<Record<number, readonly Numeraire[]>> = Object.freeze({
       chainId: 8453,
       status: "live",
       priceSource: { kind: "native-eth" },
+    } as const),
+    /**
+     * NVDAc — EXPERIMENTAL. Hidden from the create-form picker (listLiveNumeraires)
+     * until the Basescan source review and a gated mainnet canary pass;
+     * assertAllowedNumeraire still admits it so a server-forced/flagged launch can
+     * exercise it. No `peg`: an equity floats. `display: "twap-usd"` because
+     * DexScreener cannot value a stock-quoted pool in USD (see the market-data cron).
+     */
+    Object.freeze({
+      address: NVDAC_BASE,
+      symbol: "NVDAc",
+      decimals: 8,
+      chainId: 8453,
+      status: "experimental",
+      priceSource: {
+        kind: "v4-twap",
+        poolId: NVDAC_USDC_POOL_ID,
+        quote: "usdc",
+        bridge: { fee: 9900, tickSpacing: 99, hooks: "0x0000000000000000000000000000000000000000" },
+      },
+      display: "twap-usd",
     } as const),
   ]),
 
@@ -296,6 +391,16 @@ function normaliseAddress(value: unknown): string | null {
 /** Every numeraire admissible on `chainId`. Safe to mutate — it's a fresh array. */
 export function listNumeraires(chainId: number): Numeraire[] {
   return [...(REGISTRY[chainId] ?? [])];
+}
+
+/**
+ * Only the `status: "live"` numeraires on `chainId` — what the create-form picker
+ * offers. An "experimental" entry is admitted by `assertAllowedNumeraire` (so a
+ * server-forced or feature-flagged launch can exercise it) but is hidden here
+ * until it has passed the full SUPPORTED checklist on mainnet.
+ */
+export function listLiveNumeraires(chainId: number): Numeraire[] {
+  return (REGISTRY[chainId] ?? []).filter((n) => n.status === "live");
 }
 
 /**

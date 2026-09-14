@@ -8,6 +8,7 @@ import {
   buildRoute,
   buildSwapPlan,
   clankerHookData,
+  ethUsdcOnRampPoolKey,
   exceedsPriceImpactLimit,
   fallbackGasLimit,
   noReferrerHookData,
@@ -19,6 +20,7 @@ import {
   type RouteHop,
   type V4PoolKey,
 } from "./routePlan";
+import { usdcAddressFor } from "@/lib/launch/numeraires";
 
 /* -------------------------------------------------------------------------- */
 /*                      Uniswap V4 addresses (per chain)                       */
@@ -439,12 +441,29 @@ export async function getBaseQuote(
       !!bridgePoolKey &&
       (bridgePoolKey.currency0.toLowerCase() === NATIVE_CURRENCY ||
         bridgePoolKey.currency1.toLowerCase() === NATIVE_CURRENCY);
+
+    /* USDC-quoted numeraire (Base tokenized stocks): the bridge is stock<->USDC,
+     * which has no ETH side, so an ETH buyer needs a third hop through the native
+     * ETH<->USDC on-ramp (ETH -> USDC -> stock -> coin, and reverse on sell). The
+     * on-ramp is native-quoted, so the ETH end of the route is native ETH, exactly
+     * like a Robinhood bridge — buildSwapPlan then skips the WRAP/UNWRAP. */
+    const usdc = usdcAddressFor(chainId);
+    const bridgeUsesUsdc =
+      !!bridgePoolKey &&
+      !!usdc &&
+      (bridgePoolKey.currency0.toLowerCase() === usdc ||
+        bridgePoolKey.currency1.toLowerCase() === usdc);
+    const onRampPoolKey = bridgeUsesUsdc ? ethUsdcOnRampPoolKey(chainId) : null;
+
+    // The ETH end is native when the route touches a native-quoted pool — either
+    // the bridge (Robinhood) or the ETH/USDC on-ramp (Base USDC-quoted numeraires).
+    const routeUsesNativeEth = bridgeIsNative || !!onRampPoolKey;
     const routeCurrencyIn =
-      bridgeIsNative && tokenInAddress === ethers.constants.AddressZero
+      routeUsesNativeEth && tokenInAddress === ethers.constants.AddressZero
         ? NATIVE_CURRENCY
         : actualTokenIn;
     const routeCurrencyOut =
-      bridgeIsNative && tokenOutAddress === ethers.constants.AddressZero
+      routeUsesNativeEth && tokenOutAddress === ethers.constants.AddressZero
         ? NATIVE_CURRENCY
         : actualTokenOut;
 
@@ -454,10 +473,13 @@ export async function getBaseQuote(
       currencyOut: routeCurrencyOut,
       coinPoolKey: discoveredPoolKey,
       bridgePoolKey,
+      onRampPoolKey,
       hookData: routeHookData,
       // The bridge hop uses the encoding proven against that exact pool in
       // production by lib/services/buybackService.ts, not the coin pool's.
       bridgeHookData: noReferrerHookData(),
+      // The on-ramp is hookless, so empty hookData is correct (and ignored on-chain).
+      onRampHookData: "0x",
     });
 
     if (!route) {

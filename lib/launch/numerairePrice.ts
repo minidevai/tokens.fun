@@ -45,7 +45,38 @@ import { createPublicClient, http, type Hex } from "viem";
 
 import { getChain } from "@/lib/chains/registry";
 import { getEthPriceUsd } from "@/lib/launch/ethPriceUsd";
-import type { Numeraire } from "@/lib/launch/numeraires";
+import {
+  usdcAddressFor,
+  USDC_DECIMALS,
+  type Numeraire,
+} from "@/lib/launch/numeraires";
+
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+
+/**
+ * The token a v4-twap numeraire is priced against — address + REAL decimals.
+ *   - native-eth: address(0), 18-dp
+ *   - weth: the chain's WETH, 18-dp
+ *   - usdc: the chain's USDC, 6-dp   ← a Base stock's only hookless v4 quote
+ * Returns null when USDC-quoting is requested on a chain without USDC configured.
+ */
+function quoteTokenFor(numeraire: Numeraire): { address: string; decimals: number } | null {
+  const q = numeraire.priceSource.kind === "v4-twap" ? numeraire.priceSource.quote : "weth";
+  if (q === "native-eth") return { address: ZERO_ADDRESS, decimals: 18 };
+  if (q === "usdc") {
+    const usdc = usdcAddressFor(numeraire.chainId);
+    return usdc ? { address: usdc, decimals: USDC_DECIMALS } : null;
+  }
+  return { address: getChain(numeraire.chainId).weth, decimals: 18 };
+}
+
+/** Whether pricing this numeraire requires an ETH/USD price to finish. */
+export function numeraireNeedsEthPrice(numeraire: Numeraire): boolean {
+  return (
+    !!numeraire.peg ||
+    (numeraire.priceSource.kind === "v4-twap" && numeraire.priceSource.quote === "usdc")
+  );
+}
 
 /** Reads a v4 pool's sqrtPriceX96, optionally at a historical block. */
 export interface PoolPriceReader {
@@ -281,21 +312,23 @@ async function readV4Twap(
   numeraire: Numeraire,
   poolId: `0x${string}`,
   reader: PoolPriceReader,
+  /** ETH/USD, required only for a USDC-quoted pool (to convert USD→ETH). */
+  ethPriceUsd?: number,
 ): Promise<NumeraireEthPrice | null> {
-  const chain = getChain(numeraire.chainId);
-  /* Price against the currency the pool ACTUALLY holds.
+  /* Price against the currency the pool ACTUALLY holds, with its REAL decimals.
    *
-   * Uniswap v4 pools may hold NATIVE ETH (address(0)) rather than WETH, and the
+   * Uniswap v4 pools may hold NATIVE ETH (address(0)), WETH, or USDC, and the
    * registry says which via `priceSource.quote`. `bridgePoolKeyFor` honours it;
-   * this did not, and used the chain's WETH unconditionally. Since currency
-   * ordering is by ascending address, a numeraire sorting between address(0) and
-   * the chain's WETH would have its price INVERTED — and that number sets the
-   * starting tick of a real pool, which is unrecoverable.
+   * this used to assume WETH (18-dp) unconditionally. Two ways that bites: currency
+   * ordering is by ascending address, so a numeraire sorting between the quote and
+   * address(0) would have its price INVERTED; and a USDC pool's quote is 6-dp, so
+   * reading it as 18-dp mis-scales the price by 10^12. Either sets the starting
+   * tick of a real pool, which is unrecoverable.
    */
-  const quoteAddress =
-    numeraire.priceSource.kind === "v4-twap" && numeraire.priceSource.quote === "native-eth"
-      ? "0x0000000000000000000000000000000000000000"
-      : chain.weth;
+  const quote = quoteTokenFor(numeraire);
+  if (!quote) return null;
+  const quoteAddress = quote.address;
+  const quoteDecimals = quote.decimals;
   const blockSeconds = CHAIN_BLOCK_SECONDS[numeraire.chainId] ?? DEFAULT_BLOCK_SECONDS;
   const step = BigInt(
     Math.max(1, Math.round(TWAP_WINDOW_SECONDS / TWAP_SAMPLE_COUNT / blockSeconds)),
@@ -324,16 +357,25 @@ async function readV4Twap(
       baseAddress: numeraire.address,
       baseDecimals: numeraire.decimals,
       quoteAddress,
-      quoteDecimals: 18,
+      quoteDecimals,
     });
     if (price !== null) prices.push(price);
   }
 
   // Fail closed rather than quietly degrade to a spot (or near-spot) read.
   if (prices.length < TWAP_MIN_SAMPLES) return null;
-  const ethPerUnit = geometricMean(prices);
-  if (ethPerUnit === null) return null;
-  return { ethPerUnit, method: "v4-twap", samples: prices.length };
+  const quotePerUnit = geometricMean(prices);
+  if (quotePerUnit === null) return null;
+
+  // For a WETH/native-ETH pool `quotePerUnit` IS ethPerUnit. For a USDC pool it is
+  // the numeraire's price in USDC (~USD), so convert via ETH/USD. USDC is treated
+  // as exactly $1 (a depeg is out of scope here; a registry `peg` can bound it).
+  // Fail closed without an ETH/USD price rather than emit a USD figure as if ETH.
+  if (numeraire.priceSource.kind === "v4-twap" && numeraire.priceSource.quote === "usdc") {
+    if (!(ethPriceUsd && ethPriceUsd > 0)) return null;
+    return { ethPerUnit: quotePerUnit / ethPriceUsd, method: "v4-twap", samples: prices.length };
+  }
+  return { ethPerUnit: quotePerUnit, method: "v4-twap", samples: prices.length };
 }
 
 /**
@@ -404,7 +446,7 @@ export async function numeraireEthPerUnit(
   }
 
   const reader = opts.reader ?? createOnChainPoolPriceReader(numeraire.chainId);
-  const value = await readV4Twap(numeraire, source.poolId, reader);
+  const value = await readV4Twap(numeraire, source.poolId, reader, opts.ethPriceUsd);
   // A failure is never cached: a transient RPC outage must not pin "unavailable"
   // (or, worse, a stale price) for the whole TTL.
   if (value === null) return null;
@@ -442,7 +484,9 @@ export async function priceNumeraireChecked(
     ethPriceUsdFetcher?: () => Promise<number>;
   } = {},
 ): Promise<NumeraireEthPrice | null> {
-  if (!numeraire.peg) return numeraireEthPerUnit(numeraire, opts);
+  // Pegged numeraires need ETH/USD for the bound; USDC-quoted ones need it to
+  // convert their USD price to ETH. Everything else prices without it.
+  if (!numeraireNeedsEthPrice(numeraire)) return numeraireEthPerUnit(numeraire, opts);
   if (typeof opts.ethPriceUsd === "number" && opts.ethPriceUsd > 0) {
     return numeraireEthPerUnit(numeraire, opts);
   }

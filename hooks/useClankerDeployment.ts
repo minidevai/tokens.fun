@@ -28,6 +28,7 @@ import {
   type SniperFees,
 } from "@/lib/launch/clankerConfig";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
+import { assertNumeraireUsable } from "@/lib/launch/numeraireEligibility";
 import { saveWithRetry } from "@/hooks/saveWithRetry";
 import {
   assertAllowedNumeraire,
@@ -227,6 +228,9 @@ export function useClankerDeployment() {
         // so the existing flow makes no extra request.
         let ethPerNumeraireUnit: number | undefined;
         if (numeraire.symbol !== "WETH") {
+          // Preflight the numeraire on-chain (decimals still match, not paused,
+          // pool initialized) before pricing/deploying. Throws a clear message.
+          await assertNumeraireUsable(chainId, numeraire.address);
           const res = await fetch(
             `/api/numeraire-price?chainId=${chainId}&address=${numeraire.address}`,
           );
