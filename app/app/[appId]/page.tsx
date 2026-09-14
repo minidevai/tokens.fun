@@ -366,6 +366,7 @@ export default async function AppFocusPage({ params }: Props) {
             poolAddress={token.poolId || null}
             chainId={8453}
             contractAddress={token.tokenAddress}
+            pairedToken={token.pairedToken}
             appUrl={app.url || undefined}
             // minidevIdeaId is DELIBERATELY undefined on /app/[appId]:
             // TokenViewSection's internal /api/our-token polling is

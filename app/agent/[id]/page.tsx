@@ -501,6 +501,7 @@ export default async function AgentPage({ params }: Props) {
               poolAddress={token.poolId || null}
               chainId={token.chainId}
               contractAddress={token.tokenAddress}
+              pairedToken={token.pairedToken}
               appUrl={heroAppUrl}
               minidevIdeaId={token.minidevIdeaId || undefined}
               minidevBuildStatus={heroBuildStatus}

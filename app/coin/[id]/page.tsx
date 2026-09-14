@@ -306,6 +306,7 @@ export default async function CoinPage({ params }: Props) {
             poolAddress={token.poolId || null}
             chainId={token.chainId ?? 8453}
             contractAddress={token.tokenAddress}
+            pairedToken={token.pairedToken}
             appUrl={heroAppUrl}
             minidevIdeaId={token.minidevIdeaId || undefined}
             minidevBuildStatus={heroBuildStatus}
