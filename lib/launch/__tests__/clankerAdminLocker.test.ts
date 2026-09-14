@@ -31,7 +31,11 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { readClankerRewardPositions } from "../clankerAdmin";
-import { lockerCandidates, CLANKER_LOCKER_ROBINHOOD_LEGACY } from "../clankerFeeCronPlan";
+import {
+  lockerCandidates,
+  CLANKER_LOCKER_ROBINHOOD_LEGACY,
+  CLANKER_LOCKER_BASE_LEGACY,
+} from "../clankerFeeCronPlan";
 import { getChain } from "@/lib/chains/registry";
 
 const ROBINHOOD = 4663;
@@ -204,16 +208,39 @@ describe("readClankerRewardPositions — Robinhood locker migration", () => {
   });
 
   /**
-   * Base and Arbitrum have no migration, so they must stay single-locker. A
-   * speculative fallback there would spend a metered eth_call per token for
+   * Base went through the same kind of migration as Robinhood: clanker-sdk 4.2.19
+   * (PR #97) moved the deploy target to 0xffA37784…, stranding the pre-bump August
+   * fleet on 0x63D2…3496. So Base now carries exactly one legacy fallback, and a
+   * pre-migration coin must resolve through it — current-first, legacy-second.
+   */
+  it("resolves a pre-migration Base coin through the Base legacy locker", async () => {
+    const baseCurrent = getChain(BASE).clankerLocker.toLowerCase();
+    const baseLegacy = CLANKER_LOCKER_BASE_LEGACY.toLowerCase();
+    const { publicClient, reads } = clientServing({
+      [baseCurrent]: EMPTY,
+      [baseLegacy]: POPULATED,
+    });
+    const pos = await readClankerRewardPositions(publicClient, TOKEN, BASE);
+    expect(pos.map((p) => p.bps)).toEqual([5000, 4000, 1000]);
+    expect(reads).toEqual([baseCurrent, baseLegacy]);
+    expect(lockerCandidates(BASE).map((a) => a.toLowerCase())).toEqual([
+      baseCurrent,
+      baseLegacy,
+    ]);
+  });
+
+  /**
+   * Arbitrum has no migration we have evidence for, so it must stay single-locker.
+   * A speculative fallback there would spend a metered eth_call per token for
    * nothing — the same reasoning lockerCandidates() already encodes.
    */
   it("never adds a second read on a chain with no legacy locker", async () => {
-    const baseLocker = getChain(BASE).clankerLocker.toLowerCase();
-    const { publicClient, reads } = clientServing({ [baseLocker]: EMPTY });
-    expect(await readClankerRewardPositions(publicClient, TOKEN, BASE)).toEqual([]);
-    expect(reads).toEqual([baseLocker]);
-    expect(lockerCandidates(BASE)).toHaveLength(1);
+    const ARBITRUM = 42161;
+    const arbLocker = getChain(ARBITRUM).clankerLocker.toLowerCase();
+    const { publicClient, reads } = clientServing({ [arbLocker]: EMPTY });
+    expect(await readClankerRewardPositions(publicClient, TOKEN, ARBITRUM)).toEqual([]);
+    expect(reads).toEqual([arbLocker]);
+    expect(lockerCandidates(ARBITRUM)).toHaveLength(1);
   });
 
   it("tries exactly the lockers lockerCandidates() names, in that order", async () => {

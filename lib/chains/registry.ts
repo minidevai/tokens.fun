@@ -95,7 +95,13 @@ export const CHAINS: Record<number, ChainConfig> = {
     explorerTokenUrl: (a) => `https://basescan.org/token/${a}`,
     explorerAddressUrl: (a) => `https://basescan.org/address/${a}`,
     weth: "0x4200000000000000000000000000000000000006",
-    clankerLocker: "0x63D2DfEA64b3433F4071A98665bcD7Ca14d93496",
+    // LP locker — the current Clanker v4 DEPLOY target on Base (== clanker-sdk
+    // ClankerDeployments[8453].clanker_v4.related.locker). clanker-sdk 4.2.19
+    // (PR #97) moved this from the previous 0x63D2…3496 to the address below, so
+    // every coin launched after that bump registers its reward positions here.
+    // The old locker still holds pre-bump coins (SENTRA/JIG/TERM/…) and is kept
+    // as a read/claim fallback in clankerFeeCronPlan.LEGACY_LOCKERS[8453].
+    clankerLocker: "0xffA37784D619F228D8B379d287a4D7282e500762",
     clankerVault: "0x8E845EAd15737bF71904A30BdDD3aEE76d6ADF6C",
     feeLocker: "0xF3622742b1E446D92e45E22923Ef11C2fcD55D68",
     poolHook: "0xd60D6B218116cFd801E28F78d011a203D2b068Cc", // dynamic-fee hook v2
