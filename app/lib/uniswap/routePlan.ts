@@ -25,7 +25,7 @@ import { Actions, V4Planner } from "@uniswap/v4-sdk";
 import { CommandType, RoutePlanner } from "@uniswap/universal-router-sdk";
 
 import { getChain } from "@/lib/chains/registry";
-import { getNumeraire } from "@/lib/launch/numeraires";
+import { getNumeraire, usdcAddressFor } from "@/lib/launch/numeraires";
 
 /* -------------------------------------------------------------------------- */
 /*                                  Constants                                  */
@@ -152,9 +152,16 @@ export function bridgePoolKeyFor(chainId: number, numeraireAddress: string): V4P
   if (source.kind !== "v4-twap") return null; // WETH / fiat-peg need no bridge
 
   // The counterparty is whatever the pool actually holds. Robinhood's v4 pools
-  // are quoted in NATIVE ETH (address(0)); assuming the chain's WETH there builds
-  // a key that hashes to a pool which does not exist.
-  const quote = source.quote === "native-eth" ? NATIVE_CURRENCY : getChain(chainId).weth;
+  // are quoted in NATIVE ETH (address(0)); Base's tokenized stocks are quoted in
+  // USDC. Assuming WETH for either builds a key that hashes to a pool which does
+  // not exist.
+  const quote =
+    source.quote === "native-eth"
+      ? NATIVE_CURRENCY
+      : source.quote === "usdc"
+        ? usdcAddressFor(chainId)
+        : getChain(chainId).weth;
+  if (!quote) return null; // usdc-quoted but no USDC configured on this chain
 
   const [currency0, currency1] =
     lc(quote) < lc(numeraire.address) ? [quote, numeraire.address] : [numeraire.address, quote];
