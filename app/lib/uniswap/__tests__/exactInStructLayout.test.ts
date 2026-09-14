@@ -97,6 +97,7 @@ const twoHopPlan = () =>
     minAmountOutWei: MIN_OUT,
     isEthIn: true,
     isEthOut: false,
+    chainId: 4663, // Robinhood router: the hand-rolled 5-field SWAP_EXACT_IN struct
   });
 
 describe("SWAP_EXACT_IN struct layout (multi-hop)", () => {
@@ -129,6 +130,25 @@ describe("SWAP_EXACT_IN struct layout (multi-hop)", () => {
     // unchanged keeps this diff to the encoding alone.
     const { actionBytes } = decodePlan(twoHopPlan().actions);
     expect(actionBytes.slice(0, 4)).toBe("0x07");
+  });
+
+  it("uses the SDK 4-field struct on Base (chainId 8453), not the 5-field Robinhood layout", () => {
+    // Base's deployed Universal Router decodes the STANDARD 4-field SWAP_EXACT_IN;
+    // the 5-field struct makes a hop read a zero amount → SwapAmountCannotBeZero().
+    // Verified via eth_call on Base's router. (Robinhood is the inverse — see above.)
+    const base = buildSwapPlan({
+      hops: [hop(NATIVE, NVDA, bridgeKey), hop(NVDA, COIN, coinKey)],
+      amountInWei: AMOUNT_IN,
+      minAmountOutWei: MIN_OUT,
+      isEthIn: true,
+      isEthOut: false,
+      chainId: 8453,
+    });
+    const { params } = decodePlan(base.actions);
+    const word = (i: number) => params[0].slice(2 + i * 64, 2 + (i + 1) * 64);
+    // 0x80 = four head words (SDK); 0xa0 would be the five-word Robinhood layout.
+    expect(parseInt(word(2), 16)).toBe(0x80);
+    expect(params[0]).not.toBe(VERIFIED_EXACT_IN_PARAM);
   });
 });
 
