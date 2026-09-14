@@ -39,8 +39,11 @@ export const BASE_CHAIN_ID = 8453;
  * allow-list and not a `typeof` check.
  */
 export const VERIFIED_NUMERAIRE_DECIMALS: ReadonlySet<number> = Object.freeze(
-  new Set([18, 6]),
+  new Set([18, 6, 8]),
 ) as ReadonlySet<number>;
+// 18: Robinhood equities + WETH. 6: USDG. 8: Coinbase tokenized stocks on Base
+// (e.g. NVDAc). 8-dp was fork-verified on Base — repriceForNumeraire produced an
+// in-range tick and a Clanker deploy eth_call succeeded against real Base state.
 /** Clanker caps the vault (vesting) at 30% of supply, with a 7-day minimum lockup. */
 export const CLANKER_VAULT_MAX_PCT = 30;
 export const CLANKER_VAULT_MIN_LOCKUP_DAYS = 7;

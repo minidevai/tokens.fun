@@ -25,6 +25,7 @@
 import {
   defaultNumeraire,
   getNumeraire,
+  listLiveNumeraires,
   listNumeraires,
   type Numeraire,
   type NumeraireStatus,
@@ -94,7 +95,8 @@ export function numeraireOptions(
   chainId: number,
   selectedAddress?: unknown,
 ): NumeraireOption[] {
-  const all = listNumeraires(chainId);
+  // Picker shows only LIVE numeraires; experimental entries stay hidden until vetted.
+  const all = listLiveNumeraires(chainId);
   const selected = resolveNumeraire(chainId, selectedAddress);
   return all.map((n) => {
     const isDefault = isDefaultNumeraire(n);

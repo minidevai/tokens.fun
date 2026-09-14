@@ -36,12 +36,16 @@ export type PriceSource =
       kind: "v4-twap";
       poolId: `0x${string}`;
       /**
-       * Which currency the pool quotes against. "native-eth" means the pool's
-       * counterparty is address(0), not the chain's WETH — Robinhood's v4 pools
-       * are native-quoted, and assuming WETH there both mis-orders the price
-       * calculation and builds a bridge key for a pool that does not exist.
+       * Which currency the pool quotes against.
+       *   - "native-eth": counterparty is address(0), not WETH (Robinhood's v4 pools).
+       *   - "weth": counterparty is the chain's WETH (18-dp).
+       *   - "usdc": counterparty is the chain's USDC (6-dp). Used on Base, where a
+       *     tokenized stock's only hookless v4 liquidity is quoted in USDC, not ETH.
+       *     The reader must take the quote token's REAL decimals (6), not assume 18.
+       * Assuming the wrong counterparty both mis-orders the price calculation and
+       * builds a bridge key for a pool that does not exist.
        */
-      quote: "weth" | "native-eth";
+      quote: "weth" | "native-eth" | "usdc";
       /** The bridge pool's remaining key fields, so route + price agree by construction. */
       bridge: { fee: number; tickSpacing: number; hooks: string };
     }
@@ -75,6 +79,14 @@ export interface Numeraire {
    * wrong, not that the price moved, so `numeraireEthPerUnit` refuses it.
    */
   peg?: { usd: number; toleranceBps: number };
+  /**
+   * How the market-data cron should derive this numeraire's USD for a coin paired
+   * against it. Defaults to "dex" (trust DexScreener/GeckoTerminal). "twap-usd"
+   * tells the cron to fall back to the on-chain TWAP USD when the aggregator
+   * cannot value a pool quoted in this asset — a Base stock quote returns $0 from
+   * DexScreener, which would otherwise zero out every price/mcap/volume screen.
+   */
+  display?: "dex" | "twap-usd";
 }
 
 export const WETH_BASE = "0x4200000000000000000000000000000000000006";
@@ -296,6 +308,16 @@ function normaliseAddress(value: unknown): string | null {
 /** Every numeraire admissible on `chainId`. Safe to mutate — it's a fresh array. */
 export function listNumeraires(chainId: number): Numeraire[] {
   return [...(REGISTRY[chainId] ?? [])];
+}
+
+/**
+ * Only the `status: "live"` numeraires on `chainId` — what the create-form picker
+ * offers. An "experimental" entry is admitted by `assertAllowedNumeraire` (so a
+ * server-forced or feature-flagged launch can exercise it) but is hidden here
+ * until it has passed the full SUPPORTED checklist on mainnet.
+ */
+export function listLiveNumeraires(chainId: number): Numeraire[] {
+  return (REGISTRY[chainId] ?? []).filter((n) => n.status === "live");
 }
 
 /**

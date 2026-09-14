@@ -135,24 +135,27 @@ describe("buildClankerConfig — unverified numeraire decimals", () => {
   afterEach(() => vi.doUnmock("../numeraires"));
 
   it("refuses an unverified decimals width instead of launching at a wrong tick", async () => {
-    const eight = {
+    // 12 is a width no fork has exercised (18/6/8 are the verified set), so the
+    // guard must fail closed. (8 is now verified — see the Base Coinbase-stock work.)
+    const twelve = {
       address: USDC_BASE,
-      symbol: "FAKE8",
-      decimals: 8,
+      symbol: "FAKE12",
+      decimals: 12,
       chainId: 4663,
       status: "experimental" as const,
       priceSource: { kind: "fiat-peg" as const, usd: 1 },
     };
     vi.doMock("../numeraires", () => ({
-      assertAllowedNumeraire: () => eight,
-      defaultNumeraire: () => eight,
-      getNumeraire: () => eight,
+      assertAllowedNumeraire: () => twelve,
+      defaultNumeraire: () => twelve,
+      getNumeraire: () => twelve,
       isAllowedNumeraire: () => true,
-      listNumeraires: () => [eight],
+      listNumeraires: () => [twelve],
+      listLiveNumeraires: () => [twelve],
     }));
     const { buildClankerConfig: build } = await import("../clankerConfig");
     expect(() => build(baseInput({ numeraire: USDC_BASE }))).toThrow(
-      /8 decimals.*only been verified/i,
+      /12 decimals.*only been verified/i,
     );
   });
 });
