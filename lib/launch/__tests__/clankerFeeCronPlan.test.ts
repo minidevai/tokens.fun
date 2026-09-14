@@ -108,7 +108,12 @@ describe("planFeeCollectionByChain", () => {
  * So a single `getChain(chainId).clankerLocker` cannot serve a fleet that spans
  * Clanker's migration, and most of ours predates it.
  */
-import { lockerCandidates, pickLocker, CLANKER_LOCKER_ROBINHOOD_LEGACY } from "../clankerFeeCronPlan";
+import {
+  lockerCandidates,
+  pickLocker,
+  CLANKER_LOCKER_ROBINHOOD_LEGACY,
+  CLANKER_LOCKER_BASE_LEGACY,
+} from "../clankerFeeCronPlan";
 import { getChain } from "@/lib/chains/registry";
 
 describe("locker resolution across Clanker's migration", () => {
@@ -119,8 +124,17 @@ describe("locker resolution across Clanker's migration", () => {
     expect(c).toHaveLength(2);
   });
 
+  it("offers both Base lockers, current one first", () => {
+    // clanker-sdk 4.2.19 (PR #97) moved Base's deploy target; the pre-bump August
+    // fleet still lives on the legacy locker, so both must be tried, current-first.
+    const c = lockerCandidates(8453).map((a) => a.toLowerCase());
+    expect(c[0]).toBe(getChain(8453).clankerLocker.toLowerCase());
+    expect(c).toContain(CLANKER_LOCKER_BASE_LEGACY.toLowerCase());
+    expect(c).toHaveLength(2);
+  });
+
   it("leaves chains without a known migration on a single locker", () => {
-    for (const id of [8453, 42161]) {
+    for (const id of [42161]) {
       expect(lockerCandidates(id).map((a) => a.toLowerCase())).toEqual([
         getChain(id).clankerLocker.toLowerCase(),
       ]);

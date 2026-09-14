@@ -93,16 +93,30 @@ export function feeTokenResolves(token: ChainScopedToken): boolean {
 export const CLANKER_LOCKER_ROBINHOOD_LEGACY =
   "0x290F735F63824BB5836cDe24a35F5103A5B5Bc99" as const;
 
+/**
+ * Base's pre-migration LpLocker. clanker-sdk 4.2.19 (PR #97) moved Base's deploy
+ * target to 0xffA37784… (now `getChain(8453).clankerLocker`), but every coin
+ * launched before that bump — SENTRA/JIG/TERM/PRO/QUT and the rest of the August
+ * fleet — still holds its reward positions here. `collectRewards`/`tokenRewards`
+ * only answer for the locker that actually holds the token, so this stays a
+ * read/claim fallback. Verified on-chain: post-bump coins resolve on the new
+ * locker with 0 positions on this one, and vice-versa.
+ */
+export const CLANKER_LOCKER_BASE_LEGACY =
+  "0x63D2DfEA64b3433F4071A98665bcD7Ca14d93496" as const;
+
 const LEGACY_LOCKERS: Record<number, readonly string[]> = {
   4663: [CLANKER_LOCKER_ROBINHOOD_LEGACY],
+  8453: [CLANKER_LOCKER_BASE_LEGACY],
 };
 
 /**
  * Lockers to try for a token on `chainId`, current first.
  *
- * Only Robinhood has a migration we have evidence for; Base and Arbitrum stay
- * single-locker rather than gaining a speculative fallback that would spend a
- * metered `eth_call` per token per run for nothing.
+ * Base and Robinhood each went through one Clanker locker migration we have
+ * on-chain evidence for, so both carry exactly one legacy fallback. Arbitrum
+ * stays single-locker rather than gaining a speculative fallback that would spend
+ * a metered `eth_call` per token per run for nothing.
  */
 export function lockerCandidates(chainId: number): string[] {
   return [getChain(chainId).clankerLocker, ...(LEGACY_LOCKERS[chainId] ?? [])];
