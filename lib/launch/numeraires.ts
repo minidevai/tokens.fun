@@ -94,6 +94,19 @@ export const WETH_ARBITRUM = "0x82af49447d8a07e3bd95bd0d56f35241523fbab1";
 export const WETH_ROBINHOOD = "0x0bd7d308f8e1639fab988df18a8011f41eacad73";
 
 /**
+ * USDC — the quote asset for USDC-quoted numeraires (Base tokenized stocks, whose
+ * only hookless Uniswap v4 liquidity is a stock/USDC pool). 6 decimals.
+ */
+export const USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+export const USDC_DECIMALS = 6;
+const USDC_BY_CHAIN: Readonly<Record<number, string>> = Object.freeze({ 8453: USDC_BASE });
+
+/** The chain's USDC address (lower-cased), or null where USDC-quoting isn't set up. */
+export function usdcAddressFor(chainId: number): string | null {
+  return USDC_BY_CHAIN[chainId] ?? null;
+}
+
+/**
  * Robinhood Chain tokenized equities. Along with USDG below, these are the only
  * non-WETH numeraires, and they are admissible ONLY on chain 4663 — Base and
  * Arbitrum stay WETH-only.
