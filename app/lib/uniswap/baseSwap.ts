@@ -947,6 +947,7 @@ export async function executeBaseSwap(
       minAmountOutWei: minAmountOut.toString(),
       isEthIn,
       isEthOut,
+      chainId, // per-router multi-hop encoding (Robinhood 5-field vs Base SDK 4-field)
     });
     const routePlanner = { commands: plan.commands, inputs: plan.inputs };
 

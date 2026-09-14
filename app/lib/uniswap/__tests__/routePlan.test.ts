@@ -492,7 +492,7 @@ describe("buildSwapPlan — multi-hop (NVDA-paired coin)", () => {
       minAmountOutWei,
       isEthIn: true,
       isEthOut: false,
-    });
+      chainId: 4663,    });
     const { actions } = decodeV4Actions(plan.actions);
     expect(actions).toEqual([Actions.SWAP_EXACT_IN, Actions.SETTLE, Actions.TAKE_ALL]);
   });
@@ -504,7 +504,7 @@ describe("buildSwapPlan — multi-hop (NVDA-paired coin)", () => {
       minAmountOutWei,
       isEthIn: true,
       isEthOut: false,
-    });
+      chainId: 4663,    });
     const { params } = decodeV4Actions(plan.actions);
     const [decoded] = ethers.utils.defaultAbiCoder.decode([SWAP_EXACT_IN_STRUCT], params[0]);
 
@@ -533,7 +533,7 @@ describe("buildSwapPlan — multi-hop (NVDA-paired coin)", () => {
       minAmountOutWei,
       isEthIn: true,
       isEthOut: false,
-    });
+      chainId: 4663,    });
     const { params } = decodeV4Actions(plan.actions);
     const settle = ethers.utils.defaultAbiCoder.decode(["address", "uint256", "bool"], params[1]);
     expect(lc(settle[0])).toBe(lc(NATIVE));
@@ -552,7 +552,7 @@ describe("buildSwapPlan — multi-hop (NVDA-paired coin)", () => {
       minAmountOutWei,
       isEthIn: true,
       isEthOut: false,
-    });
+      chainId: 4663,    });
     // WRAP_ETH would produce WETH, which this pool does not hold. A real tx
     // reverted this way while eth_call on the same calldata succeeded.
     const expected = new RoutePlanner();
@@ -574,7 +574,7 @@ describe("buildSwapPlan — multi-hop (NVDA-paired coin)", () => {
       minAmountOutWei,
       isEthIn: false,
       isEthOut: true,
-    });
+      chainId: 4663,    });
 
     const { actions, params } = decodeV4Actions(plan.actions);
     // TAKE_ALL, not TAKE: with native output the proceeds go straight to the
@@ -618,7 +618,7 @@ describe("buildSwapPlan — multi-hop (NVDA-paired coin)", () => {
       minAmountOutWei,
       isEthIn: true,
       isEthOut: false,
-    });
+      chainId: 4663,    });
     const { params } = decodeV4Actions(plan.actions);
     const [decoded] = ethers.utils.defaultAbiCoder.decode([SWAP_EXACT_IN_STRUCT], params[0]);
     expect(decoded.path[0].hookData).toBe(rhHookData);

@@ -475,6 +475,14 @@ export function buildSwapPlan(params: {
   minAmountOutWei: string;
   isEthIn: boolean;
   isEthOut: boolean;
+  /**
+   * Which chain's Universal Router this plan is for. Multi-hop SWAP_EXACT_IN is
+   * encoded per-router: Robinhood's deployed router reads the hand-rolled 5-field
+   * struct (see encodeExactInParams); Base/Arbitrum's routers use the SDK's
+   * standard 4-field encoding. Single-hop is identical on all. Defaults to the
+   * SDK encoding when unset.
+   */
+  chainId?: number;
 }): EncodedPlan {
   const { hops, amountInWei, minAmountOutWei, isEthIn, isEthOut } = params;
   if (hops.length === 0) {
@@ -505,25 +513,36 @@ export function buildSwapPlan(params: {
       },
     ]);
   } else {
-    // Encoded by hand rather than through `v4Planner.addAction`: the SDK emits a
-    // four-field struct that the deployed router rejects. See `encodeExactInParams`.
-    v4Planner.params.push(
-      encodeExactInParams({
-        currencyIn: inputCurrency,
-        path: hops.map((hop) => ({
-          intermediateCurrency: hop.currencyOut,
-          fee: hop.poolKey.fee,
-          tickSpacing: hop.poolKey.tickSpacing,
-          hooks: hop.poolKey.hooks,
-          hookData: hop.hookData,
-        })),
-        amountIn: amountInWei,
-        amountOutMinimum: minAmountOutWei,
-      }),
-    );
-    v4Planner.actions = v4Planner.actions.concat(
-      Actions.SWAP_EXACT_IN.toString(16).padStart(2, "0"),
-    );
+    const path = hops.map((hop) => ({
+      intermediateCurrency: hop.currencyOut,
+      fee: hop.poolKey.fee,
+      tickSpacing: hop.poolKey.tickSpacing,
+      hooks: hop.poolKey.hooks,
+      hookData: hop.hookData,
+    }));
+    // Robinhood's deployed Universal Router reads a 5-field SWAP_EXACT_IN struct,
+    // so it needs the hand-rolled encoding (the SDK's 4-field layout reverts there
+    // with a bare revert(0,0)). Base/Arbitrum's routers use the SDK's standard
+    // 4-field encoding, and REJECT the 5-field one (a hop reads a zero amount and
+    // the pool aborts with SwapAmountCannotBeZero). Verified via eth_call on both
+    // routers. Single-hop is identical on all chains and untouched.
+    if (params.chainId === 4663) {
+      v4Planner.params.push(
+        encodeExactInParams({
+          currencyIn: inputCurrency,
+          path,
+          amountIn: amountInWei,
+          amountOutMinimum: minAmountOutWei,
+        }),
+      );
+      v4Planner.actions = v4Planner.actions.concat(
+        Actions.SWAP_EXACT_IN.toString(16).padStart(2, "0"),
+      );
+    } else {
+      v4Planner.addAction(Actions.SWAP_EXACT_IN, [
+        { currencyIn: inputCurrency, path, amountIn: amountInWei, amountOutMinimum: minAmountOutWei },
+      ]);
+    }
   }
 
   // Whether the first hop's pool holds native ETH rather than WETH. When it does,
