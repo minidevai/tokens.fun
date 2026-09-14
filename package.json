@@ -19,8 +19,7 @@
     "cron:collect-fees": "npx tsx scripts/trigger-cron.ts /api/cron/collect-fees",
     "cron:collect-clanker-fees": "npx tsx scripts/trigger-cron.ts /api/cron/collect-clanker-fees",
     "cron:sweep-fees": "npx tsx scripts/trigger-cron.ts /api/cron/sweep-fees",
-    "cron:fee-pipeline": "npx tsx scripts/collect-and-sweep.ts",
-    "postinstall": "node scripts/patchClankerLocker.mjs"
+    "cron:fee-pipeline": "npx tsx scripts/collect-and-sweep.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
@@ -37,7 +36,7 @@
     "@uniswap/v4-sdk": "^1.23.0",
     "@uniswap/widgets": "^2.59.0",
     "@whetstone-research/doppler-sdk": "^1.0.4",
-    "clanker-sdk": "^4.2.18",
+    "clanker-sdk": "^4.2.19",
     "cloudinary": "^2.8.0",
     "dotenv": "^17.2.3",
     "drizzle-kit": "^0.31.8",
