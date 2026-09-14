@@ -16,6 +16,7 @@ import { buildClankerRewardRecipients, type ClankerRewardRecipient } from "@/lib
 import { buildClankerConfig } from "@/lib/launch/clankerConfig";
 import { getNumeraire, defaultNumeraire } from "@/lib/launch/numeraires";
 import { priceNumeraireChecked } from "@/lib/launch/numerairePrice";
+import { assertNumeraireUsable } from "@/lib/launch/numeraireEligibility";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
 
 export interface GasWalletDeployParams {
@@ -101,6 +102,9 @@ export async function deployClankerWithGasWallet(
   const launchNumeraire = params.numeraire
     ? getNumeraire(params.chainId, params.numeraire) ?? defaultNumeraire(params.chainId)
     : defaultNumeraire(params.chainId);
+  // Preflight the numeraire on-chain before the (irreversible) deploy: decimals
+  // still match, not paused, pool initialized. WETH short-circuits with no reads.
+  await assertNumeraireUsable(params.chainId, launchNumeraire.address);
   let ethPerNumeraireUnit: number | undefined;
   if (launchNumeraire.symbol !== "WETH") {
     const priced = await priceNumeraireChecked(launchNumeraire);
