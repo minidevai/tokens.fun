@@ -16,11 +16,20 @@ import DashboardPanel, {
   type AgentDashboardData,
 } from "@/components/coin/DashboardPanel";
 import { Ipad } from "../ui/ipad";
+import { getNumeraire } from "@/lib/launch/numeraires";
 
 const panelLoadingClass =
   "h-[70vh] flex items-center justify-center rounded-[2.25rem] border border-border bg-background text-sm text-muted-foreground ";
 
 const GeckoTerminal = dynamic(() => import("@/components/coin/GeckoTerminal"), {
+  ssr: false,
+  loading: () => <div className={panelLoadingClass}>Loading chart...</div>,
+});
+
+// Stock-paired coins (Base tokenized-stock numeraires) have no GeckoTerminal pool
+// to embed, so they render a native on-chain price chart instead. See
+// NativePriceChart / /api/coin/[id]/price-series.
+const NativePriceChart = dynamic(() => import("@/components/coin/NativePriceChart"), {
   ssr: false,
   loading: () => <div className={panelLoadingClass}>Loading chart...</div>,
 });
@@ -34,6 +43,10 @@ interface TokenViewSectionProps {
   poolAddress: string | null;
   chainId: number;
   contractAddress: string;
+  // The coin's paired numeraire (deployed_tokens.paired_token). When it is a
+  // display:"twap-usd" numeraire (a Base tokenized stock), GeckoTerminal has no
+  // pool to embed, so the chart tab renders NativePriceChart instead.
+  pairedToken?: string | null;
   appUrl?: string;
   minidevIdeaId?: string;
   minidevBuildStatus?: string;
@@ -77,6 +90,7 @@ export default function TokenViewSection({
   poolAddress,
   chainId,
   contractAddress,
+  pairedToken,
   appUrl,
   minidevIdeaId,
   minidevBuildStatus,
@@ -93,6 +107,10 @@ export default function TokenViewSection({
   showAppPreview = true,
 }: TokenViewSectionProps) {
   const isAgent = variant === "agent";
+  // A coin paired against a display:"twap-usd" numeraire (Base tokenized stock)
+  // has no GeckoTerminal pool, so the chart tab uses the native chart instead.
+  const isStockPaired =
+    getNumeraire(chainId, pairedToken)?.display === "twap-usd";
   const hasMultipleApps = (apps?.length ?? 0) >= 2;
   // The chip bar drives which app's iframe is shown. Default to primary
   // (apps are server-sorted with isPrimary first) so the hero matches the
@@ -471,8 +489,11 @@ export default function TokenViewSection({
           /* ── Public buyback history (agent page) ── */
           <BuybacksHistory contractAddress={contractAddress} />
         ) : activeTab === "gecko" || (!hasAppPreview && !isAgent) ? (
-          /* ── GeckoTerminal chart ── */
-          poolAddress ? (
+          /* ── Chart ── */
+          isStockPaired ? (
+            // Stock-paired: GeckoTerminal has no pool, use the native on-chain chart.
+            <NativePriceChart contractAddress={contractAddress} />
+          ) : poolAddress ? (
             <GeckoTerminal poolAddress={poolAddress} chainId={chainId} />
           ) : (
             <div className="h-[70vh] flex items-center justify-center bg-gray-50 rounded-[2.25rem] text-gray-400 italic border border-border">
