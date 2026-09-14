@@ -4,6 +4,7 @@ import { getNumeraire } from "@/lib/launch/numeraires";
 import { createOnChainPoolPriceReader } from "@/lib/launch/numerairePrice";
 import { getEthPriceUsd } from "@/lib/launch/ethPriceUsd";
 import { coinUsdSeriesViaNumeraire } from "@/lib/launch/numeraireCoinSeries";
+import { resolveTokenPoolId } from "@/lib/launch/poolId";
 
 /**
  * GET /api/coin/[id]/price-series
@@ -44,7 +45,11 @@ export async function GET(_request: NextRequest, context: RouteContext) {
   if (!numeraire || numeraire.display !== "twap-usd") {
     return NextResponse.json({ error: "not a stock-paired coin", useGecko: true }, { status: 409 });
   }
-  if (!token.poolId) {
+  // Clanker pools frequently don't persist a poolId (the NVDAc launches saved
+  // poolHook + pairedToken but not poolId), so derive it from the pool key —
+  // the same resolution /api/pool-info uses.
+  const coinPoolId = resolveTokenPoolId(token, numeraire.address);
+  if (!coinPoolId) {
     return NextResponse.json({ error: "No pool for this token" }, { status: 404 });
   }
 
@@ -58,7 +63,7 @@ export async function GET(_request: NextRequest, context: RouteContext) {
     coinAddress: token.tokenAddress,
     coinDecimals: token.decimals ?? 18,
     numeraire,
-    coinPoolId: token.poolId as `0x${string}`,
+    coinPoolId: coinPoolId as `0x${string}`,
     reader,
     ethPriceUsd,
   });
