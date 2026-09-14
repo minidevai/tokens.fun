@@ -142,9 +142,12 @@ function friendlyLaunchError(raw?: string | null): string {
 export default function CreateSection({
   referralCode,
   mode,
+  previewNumeraires,
 }: {
   referralCode?: string;
   mode?: string;
+  /** QA-only: reveal experimental numeraires in the picker (URL-gated, ?preview=1). */
+  previewNumeraires?: boolean;
 }) {
   const {
     authenticated,
@@ -385,8 +388,8 @@ export default function CreateSection({
   // `resolveNumeraire` simply resolves back to that chain's WETH.
   const [numeraireAddress, setNumeraireAddress] = useState("");
   const numeraireChoices = useMemo(
-    () => numeraireOptions(activeChainId, numeraireAddress),
-    [activeChainId, numeraireAddress],
+    () => numeraireOptions(activeChainId, numeraireAddress, { includeExperimental: previewNumeraires }),
+    [activeChainId, numeraireAddress, previewNumeraires],
   );
   const selectedNumeraire = useMemo(
     () => resolveNumeraire(activeChainId, numeraireAddress),

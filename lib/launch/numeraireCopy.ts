@@ -94,9 +94,13 @@ export interface NumeraireOption {
 export function numeraireOptions(
   chainId: number,
   selectedAddress?: unknown,
+  opts?: { includeExperimental?: boolean },
 ): NumeraireOption[] {
-  // Picker shows only LIVE numeraires; experimental entries stay hidden until vetted.
-  const all = listLiveNumeraires(chainId);
+  // Picker shows only LIVE numeraires; experimental entries stay hidden until
+  // vetted, except in preview mode (a URL-gated QA affordance) which reveals them.
+  // Either way the server re-checks with assertAllowedNumeraire, which admits
+  // experimental, so preview changes what's OFFERED, never what's ADMISSIBLE.
+  const all = opts?.includeExperimental ? listNumeraires(chainId) : listLiveNumeraires(chainId);
   const selected = resolveNumeraire(chainId, selectedAddress);
   return all.map((n) => {
     const isDefault = isDefaultNumeraire(n);
