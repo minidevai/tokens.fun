@@ -7,6 +7,10 @@ import { withDbRetry } from "@/lib/db-retry";
 import { getPlatformSwapFeeRevenue } from "@/lib/platform-swap-fees";
 import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
 import { getChain, isSupportedChain } from "@/lib/chains/registry";
+import { getNumeraire } from "@/lib/launch/numeraires";
+import { coinUsdViaNumeraire } from "@/lib/launch/numeraireCoinUsd";
+import { createOnChainPoolPriceReader, type PoolPriceReader } from "@/lib/launch/numerairePrice";
+import { getEthPriceUsd } from "@/lib/launch/ethPriceUsd";
 
 // MINI is excluded from the platform aggregates (it's the platform's own token).
 const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
@@ -145,6 +149,10 @@ export async function GET(request: NextRequest) {
           id: deployedTokens.id,
           tokenAddress: deployedTokens.tokenAddress,
           chainId: deployedTokens.chainId,
+          pairedToken: deployedTokens.pairedToken,
+          poolId: deployedTokens.poolId,
+          decimals: deployedTokens.decimals,
+          totalSupply: deployedTokens.totalSupply,
         })
         .from(deployedTokens)
         .where(eq(deployedTokens.isActive, true)),
@@ -167,6 +175,26 @@ export async function GET(request: NextRequest) {
 
     let updated = 0;
     const batchSize = 30;
+
+    // Coins paired against a display:"twap-usd" numeraire (Base tokenized stocks)
+    // are unpriceable by DexScreener/GeckoTerminal, so derive their USD on-chain.
+    // One ETH/USD fetch + a lazily-created pool reader per chain, so a WETH-only
+    // fleet pays nothing here.
+    let ethPriceUsd = 0;
+    try {
+      ethPriceUsd = await getEthPriceUsd();
+    } catch {
+      ethPriceUsd = 0;
+    }
+    const readers = new Map<number, PoolPriceReader>();
+    const readerFor = (cid: number): PoolPriceReader => {
+      let r = readers.get(cid);
+      if (!r) {
+        r = createOnChainPoolPriceReader(cid);
+        readers.set(cid, r);
+      }
+      return r;
+    };
 
     for (const [chainId, chainTokens] of byChain) {
       const gtSlug = getChain(chainId).geckoTerminalSlug;
@@ -213,25 +241,56 @@ export async function GET(request: NextRequest) {
             const addr = token.tokenAddress.toLowerCase();
             const pair = pairMap.get(addr);
             const gt = gtMap.get(addr);
-            if (!pair && !gt) continue;
 
-            const set = pair
-              ? {
-                  cachedPriceUsd: pair.priceUsd || "0",
-                  cachedMarketCap: String(pair.marketCap || 0),
-                  cachedVolume24h: String(pair.volume?.h24 || 0),
-                  cachedPriceChange24h: String(pair.priceChange?.h24 || 0),
-                  cachedLiquidityUsd: String(pair.liquidity?.usd || 0),
-                  marketDataUpdatedAt: new Date(),
-                }
-              : {
-                  // GeckoTerminal: price/mcap/volume only. Leave
-                  // priceChange/liquidity untouched (no reliable source here).
-                  cachedPriceUsd: String(gt.price || 0),
-                  cachedMarketCap: String(gt.marketCap || 0),
-                  cachedVolume24h: String(gt.volume24h || 0),
-                  marketDataUpdatedAt: new Date(),
-                };
+            // On-chain USD fallback when the aggregators can't price the pool — a
+            // coin quoted in a display:"twap-usd" numeraire would otherwise cache $0.
+            const aggPrice = pair ? Number(pair.priceUsd || 0) : gt ? Number(gt.price || 0) : 0;
+            const numeraire = token.pairedToken ? getNumeraire(chainId, token.pairedToken) : null;
+            let twapUsd: number | null = null;
+            if (aggPrice <= 0 && numeraire?.display === "twap-usd" && token.poolId && ethPriceUsd > 0) {
+              const out = await coinUsdViaNumeraire({
+                coinAddress: token.tokenAddress,
+                coinDecimals: token.decimals ?? 18,
+                numeraire,
+                coinPoolId: token.poolId as `0x${string}`,
+                reader: readerFor(chainId),
+                ethPriceUsd,
+              });
+              twapUsd = out?.priceUsd ?? null;
+            }
+
+            if (!pair && !gt && twapUsd === null) continue; // nothing to write
+
+            let set: Record<string, string | Date>;
+            if (twapUsd !== null) {
+              const supply = Number(token.totalSupply || "1e29") / 10 ** (token.decimals ?? 18);
+              set = {
+                cachedPriceUsd: String(twapUsd),
+                cachedMarketCap: String(Number.isFinite(supply) && supply > 0 ? twapUsd * supply : 0),
+                // Volume still comes from the aggregator if it reported one (it may
+                // know the pool's trades even when it can't value the quote in USD).
+                cachedVolume24h: String(pair?.volume?.h24 ?? gt?.volume24h ?? 0),
+                marketDataUpdatedAt: new Date(),
+              };
+            } else if (pair) {
+              set = {
+                cachedPriceUsd: pair.priceUsd || "0",
+                cachedMarketCap: String(pair.marketCap || 0),
+                cachedVolume24h: String(pair.volume?.h24 || 0),
+                cachedPriceChange24h: String(pair.priceChange?.h24 || 0),
+                cachedLiquidityUsd: String(pair.liquidity?.usd || 0),
+                marketDataUpdatedAt: new Date(),
+              };
+            } else {
+              // GeckoTerminal: price/mcap/volume only. Leave priceChange/liquidity
+              // untouched (no reliable source here).
+              set = {
+                cachedPriceUsd: String(gt.price || 0),
+                cachedMarketCap: String(gt.marketCap || 0),
+                cachedVolume24h: String(gt.volume24h || 0),
+                marketDataUpdatedAt: new Date(),
+              };
+            }
 
             await withDbRetry(() =>
               db.update(deployedTokens).set(set).where(eq(deployedTokens.id, token.id)),
