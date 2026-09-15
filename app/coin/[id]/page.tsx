@@ -9,6 +9,7 @@ import { type TokenAppSummary } from "@/components/TokenAppsGallery";
 import type { TokenDetails } from "@/components/coin/CoinDetailsPage";
 import { Metadata } from "next";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
+import { chartPoolIdFor } from "@/lib/launch/poolId";
 import { getSocialProfileByIds, pickCreatorAvatar } from "@/lib/social-profile";
 import {
   getCachedMarketSnapshot,
@@ -303,10 +304,9 @@ export default async function CoinPage({ params }: Props) {
 
         <section className="order-2 lg:order-1 h-fit lg:h-full lg:overflow-y-auto pr-2 scrollbar-hide">
           <TokenViewSection
-            poolAddress={token.poolId || null}
+            poolAddress={chartPoolIdFor(token, token.chainId ?? 8453)}
             chainId={token.chainId ?? 8453}
             contractAddress={token.tokenAddress}
-            pairedToken={token.pairedToken}
             appUrl={heroAppUrl}
             minidevIdeaId={token.minidevIdeaId || undefined}
             minidevBuildStatus={heroBuildStatus}
