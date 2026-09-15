@@ -73,7 +73,7 @@ export default function Footer() {
             reserved.
           </span>
           <span className="text-xs text-subtle-foreground/70">
-            Incorporated in the British Virgin Islands · Company No. 2204956
+            Incorporated in the British Virgin Islands
           </span>
         </div>
       </div>

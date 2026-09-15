@@ -1625,7 +1625,7 @@ export default function CreateSection({
                 <p className="text-xs text-muted-foreground/60">
                   {twitterAccount
                     ? `@${twitterAccount.username}`
-                    : "Optional — connect for a free, gas-sponsored launch"}
+                    : "Required to launch — also unlocks a free launch"}
                 </p>
               </div>
             </div>
@@ -2068,6 +2068,15 @@ export default function CreateSection({
             </div>
           )}
 
+          {!twitterAccount && (
+            <div className="flex items-center gap-2 p-3 bg-warning-50 border border-warning-100 rounded-2xl">
+              <IoInformationCircle className="w-5 h-5 shrink-0 text-warning-700" />
+              <p className="text-sm text-warning-700">
+                Connect your X account to launch your token.
+              </p>
+            </div>
+          )}
+
           {(launchError || deployError) && (
             <div className="p-4 bg-error-50 border truncate border-error-100 rounded-2xl">
               <p className="text-sm text-error-700">
@@ -2148,13 +2157,13 @@ export default function CreateSection({
           <button
             onClick={handleLaunch}
             disabled={
-              // Only the truly-required gates remain: a name, ticker, one-line
+              // Required gates: a connected X account, a name, ticker, one-line
               // description, the agreement, and being on the right network with
               // valid content. The old eligibility bar (X follower/age + daily
-              // cap) and the X-connect requirement were pure friction on launches
-              // that are safe to make, so they no longer block — connect X for a
-              // free launch, or just launch and pay the gas.
+              // cap) was pure friction on launches that are safe to make, so it
+              // no longer blocks — but an X connection is still required.
               launching ||
+              !twitterAccount ||
               !tokenSymbol ||
               !network ||
               !isCorrectNetwork ||

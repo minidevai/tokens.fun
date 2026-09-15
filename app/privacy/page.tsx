@@ -42,9 +42,9 @@ export default function PrivacyPage() {
             <span className="text-foreground font-semibold">Policy</span>&quot;)
             explains how{" "}
             <strong className="text-foreground font-semibold">
-              TokenFi Inc.
+              Tokenfi Limited
             </strong>
-            , a Delaware corporation (&quot;
+            , a British Virgin Islands company (&quot;
             <span className="text-foreground font-semibold">TokenFi</span>
             ,&quot; &quot;
             <span className="text-foreground font-semibold">we</span>,&quot;
@@ -609,7 +609,7 @@ export default function PrivacyPage() {
             5.4 Business Transfers
           </h3>
           <p className="text-muted-foreground leading-relaxed">
-            If TokenFi Inc. is involved in a merger, acquisition,
+            If Tokenfi Limited is involved in a merger, acquisition,
             reorganization, or asset sale, information may be transferred as
             part of that transaction.
           </p>
@@ -972,7 +972,7 @@ export default function PrivacyPage() {
             <p className="text-muted-foreground mb-3">
               If you have questions or concerns about this Policy, contact:
             </p>
-            <p className="text-foreground font-semibold mb-1">TokenFi Inc.</p>
+            <p className="text-foreground font-semibold mb-1">Tokenfi Limited</p>
             <p className="text-muted-foreground mb-1">
               Email:{" "}
               <a
@@ -998,7 +998,7 @@ export default function PrivacyPage() {
           <ul className="space-y-2 mb-3">
             <li className="flex items-start text-muted-foreground">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
-              <span>TokenFi Inc. Terms & Conditions</span>
+              <span>Tokenfi Limited Terms & Conditions</span>
             </li>
             <li className="flex items-start text-muted-foreground">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary mt-2 mr-3 flex-shrink-0"></span>
@@ -1027,7 +1027,7 @@ export default function PrivacyPage() {
         {/* Footer Note */}
         <section className="mb-10 pb-8 border-t border-border pt-8">
           <p className="text-muted-foreground italic">
-            TokenFi Inc. - Delaware, USA
+            Tokenfi Limited - British Virgin Islands
           </p>
         </section>
       </main>

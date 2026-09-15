@@ -28,7 +28,7 @@ export default function TermsPage() {
         {/* Header Section */}
         <div className="mb-12">
           <h1 className="text-4xl whitespace-nowrap md:text-5xl font-bold mb-3 font-title">
-            TOKENFI INC. – TERMS & CONDITIONS
+            TOKENFI LIMITED – TERMS & CONDITIONS
           </h1>
           <p className="text-subtle-foreground text-md">
             Last Updated: January 29, 2026
@@ -45,9 +45,9 @@ export default function TermsPage() {
             &quot;) govern your access to and use of all products and services
             operated by{" "}
             <strong className="text-foreground font-semibold">
-              TokenFi Inc.
+              Tokenfi Limited
             </strong>
-            , a Delaware corporation (&quot;
+            , a British Virgin Islands company (&quot;
             <span className="text-foreground font-semibold">TokenFi</span>
             ,&quot; &quot;
             <span className="text-foreground font-semibold">we</span>,&quot;
@@ -1300,7 +1300,7 @@ export default function TermsPage() {
 
         {/* Contact Section */}
         <section className="mb-10 pb-8 border-t border-border italic pt-8">
-          <p className="text-muted-foreground">TokenFi Inc. - Delaware, USA</p>
+          <p className="text-muted-foreground">Tokenfi Limited - British Virgin Islands</p>
           <p className="text-muted-foreground">
             Contact:{" "}
             <a

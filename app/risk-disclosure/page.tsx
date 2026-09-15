@@ -38,7 +38,7 @@ export default function RiskDisclosurePage() {
         <div className="mb-12 pb-8 border-b border-border">
           <p className="text-muted-foreground leading-relaxed mb-4">
             This Risk Disclosure is provided by{" "}
-            <span className="font-semibold text-foreground">TokenFi Inc.</span>{" "}
+            <span className="font-semibold text-foreground">Tokenfi Limited</span>{" "}
             ("we," "our," or "us") to inform users of the material risks
             associated with using tokens.fun, Minidev, and related services (the
             "Platforms"). By accessing or using the Platforms, you acknowledge
@@ -992,7 +992,7 @@ export default function RiskDisclosurePage() {
 
         {/* Company Info */}
         <section className="mb-10 pb-8 border-t border-border italic pt-8">
-          <p className="text-muted-foreground">TokenFi Inc. - Delaware, USA</p>
+          <p className="text-muted-foreground">Tokenfi Limited - British Virgin Islands</p>
           <p className="text-muted-foreground">
             Contact:{" "}
             <a
