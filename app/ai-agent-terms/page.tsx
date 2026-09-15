@@ -26,8 +26,8 @@ export default function AIAgentTermsPage() {
             and between:
           </p>
           <p className="text-muted-foreground leading-relaxed mb-4">
-            <span className="font-semibold text-foreground">TokenFi Inc.</span>,
-            a Delaware corporation, operating Minidev (collectively, "TokenFi,"
+            <span className="font-semibold text-foreground">Tokenfi Limited</span>,
+            a British Virgin Islands company, operating Minidev (collectively, "TokenFi,"
             "we," "us"), and
           </p>
           <p className="text-muted-foreground leading-relaxed mb-4">
@@ -36,7 +36,7 @@ export default function AIAgentTermsPage() {
             "you").
           </p>
           <p className="text-muted-foreground leading-relaxed mb-6">
-            This Addendum supplements and forms part of the TokenFi Inc. Terms &
+            This Addendum supplements and forms part of the Tokenfi Limited Terms &
             Conditions ("Master Terms"). In the event of any conflict, this
             Addendum shall prevail with respect to AI agent deployment.
           </p>
@@ -789,7 +789,7 @@ export default function AIAgentTermsPage() {
 
         {/* Company Info */}
         <section className="mb-10 pb-8 border-t border-border italic pt-8">
-          <p className="text-muted-foreground">TokenFi Inc. - Delaware, USA</p>
+          <p className="text-muted-foreground">Tokenfi Limited - British Virgin Islands</p>
           <p className="text-muted-foreground">
             Contact:{" "}
             <a

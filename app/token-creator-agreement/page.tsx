@@ -41,8 +41,8 @@ export default function TokenCreatorAgreementPage() {
             between:
           </p>
           <p className="text-muted-foreground leading-relaxed mb-4">
-            <span className="font-semibold text-foreground">TokenFi Inc.</span>,
-            a Delaware corporation, together with its products tokens.fun and
+            <span className="font-semibold text-foreground">Tokenfi Limited</span>,
+            a British Virgin Islands company, together with its products tokens.fun and
             Minidev (collectively, "TokenFi," "we," "us"), and
           </p>
           <p className="text-muted-foreground leading-relaxed mb-4">
@@ -51,7 +51,7 @@ export default function TokenCreatorAgreementPage() {
             using the tokens.fun platform ("Creator," "you").
           </p>
           <p className="text-muted-foreground leading-relaxed mb-6">
-            This Agreement supplements and forms part of the TokenFi Inc. Terms
+            This Agreement supplements and forms part of the Tokenfi Limited Terms
             & Conditions ("Master Terms"). In the event of any conflict, this
             Agreement shall prevail with respect to token creation and creator
             obligations.
@@ -538,7 +538,7 @@ export default function TokenCreatorAgreementPage() {
           </p>
           <ul className="space-y-3 mb-6">
             {[
-              "TokenFi Inc.",
+              "Tokenfi Limited",
               "tokens.fun",
               "Minidev",
               "Clanker",
@@ -766,7 +766,7 @@ export default function TokenCreatorAgreementPage() {
 
         {/* Company Info */}
         <section className="mb-10 pb-8 border-t border-border italic pt-8">
-          <p className="text-muted-foreground">TokenFi Inc. - Delaware, USA</p>
+          <p className="text-muted-foreground">Tokenfi Limited - British Virgin Islands</p>
           <p className="text-muted-foreground">
             Contact:{" "}
             <a
