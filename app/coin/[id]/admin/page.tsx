@@ -1,6 +1,6 @@
 import { redirect, notFound } from "next/navigation";
 import { getTokenWithUserByAddress } from "@/lib/server/token-read-model";
-import { clankerTokenUrl, hasClankerAdmin } from "@/lib/clanker/clankerTokenUrl";
+import { clankerAdminUrl, hasClankerAdmin } from "@/lib/clanker/clankerTokenUrl";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -22,7 +22,7 @@ export default async function CoinAdminRedirect({ params }: Props) {
   if (!row) notFound();
 
   if (hasClankerAdmin(row.token.protocol)) {
-    redirect(clankerTokenUrl(id));
+    redirect(clankerAdminUrl(id));
   }
   redirect(`/coin/${id}`);
 }
