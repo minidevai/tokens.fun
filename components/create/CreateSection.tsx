@@ -420,6 +420,16 @@ export default function CreateSection({
     };
   } | null>(null);
   const [eligibilityLoading, setEligibilityLoading] = useState(false);
+  // Gas-sponsorship (free launch) decision, surfaced so a creator can see WHY a
+  // launch isn't free instead of the flow silently falling back to a self-signed
+  // (pay-your-own-gas) launch. This is SEPARATE from content eligibility above:
+  // it's the numeraire-independent SponsorDecision (disabled / gas-wallet-low /
+  // per-twitter-cap / global-cap / twitter-bar).
+  const [sponsorInfo, setSponsorInfo] = useState<{
+    eligible: boolean;
+    reason?: string;
+    remaining?: number;
+  } | null>(null);
 
   // ---- localStorage persistence for form draft ----
   const DRAFT_KEY = "crystals_create_draft";
@@ -687,8 +697,18 @@ export default function CreateSection({
         if (!cancelled) setEligibilityLoading(false);
       }
     });
+    // Proactively resolve the gas-sponsorship decision too, so the launch button
+    // can show whether this launch is free (and if not, exactly why) rather than
+    // silently self-signing. Best-effort — a failure just leaves it unknown.
+    checkSponsorEligibility(activeChainId)
+      .then((d) => {
+        if (!cancelled) setSponsorInfo(d);
+      })
+      .catch(() => {
+        if (!cancelled) setSponsorInfo(null);
+      });
     return () => { cancelled = true; };
-  }, [farcasterAccount, twitterAccount, activeSection, getAccessToken]);
+  }, [farcasterAccount, twitterAccount, activeSection, getAccessToken, activeChainId, checkSponsorEligibility]);
 
   const [imageUploading, setImageUploading] = useState(false);
 
@@ -3562,6 +3582,39 @@ export default function CreateSection({
                           entire investment.
                         </label>
                       </div>
+
+                      {/* Gas-sponsorship status — shows whether this launch is
+                          free (and if not, exactly why) instead of silently
+                          falling back to a self-signed launch. Numeraire-agnostic:
+                          the pairing (WETH/MINI/NVDAc) never affects this. */}
+                      {sponsorInfo &&
+                        !(appType === "Import my app" && (importTarget === "existing" || importTarget === "external")) && (
+                          <div
+                            className={`mb-2 rounded-2xl border px-4 py-2.5 text-xs ${
+                              sponsorInfo.eligible
+                                ? "border-primary/40 bg-primary/10 text-primary"
+                                : "border-border bg-secondary text-muted-foreground"
+                            }`}
+                          >
+                            {sponsorInfo.eligible
+                              ? "⚡ Gas-sponsored — this launch is free, no signature needed."
+                              : `You'll pay the gas for this launch (~$0.10) — ${
+                                  sponsorInfo.reason === "disabled"
+                                    ? "free launches are turned off right now"
+                                    : sponsorInfo.reason === "gas-wallet-low"
+                                      ? "the sponsorship wallet is low right now"
+                                      : sponsorInfo.reason === "no-twitter"
+                                        ? "link an X account to qualify for a free launch"
+                                        : sponsorInfo.reason === "twitter-bar"
+                                          ? "your X account doesn't meet the follower/age bar"
+                                          : sponsorInfo.reason === "per-twitter-cap"
+                                            ? "you've used all your free launches"
+                                            : sponsorInfo.reason === "global-cap"
+                                              ? "today's free-launch limit is reached (resets tomorrow)"
+                                              : "not eligible for a sponsored launch right now"
+                                }.`}
+                          </div>
+                        )}
 
                       <button
                         onClick={handleLaunch}
