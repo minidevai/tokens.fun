@@ -36,9 +36,10 @@ describe("numeraire allow-list", () => {
       expect(listLiveNumeraires(BASE).map((n) => n.symbol).sort()).toEqual(["NVDAc", "WETH"]);
     });
 
-    it("NVDAc is live on Base", () => {
-      expect(listNumeraires(BASE).map((n) => n.symbol).sort()).toEqual(["NVDAc", "WETH"]);
+    it("NVDAc is live on Base; MINI is admissible but experimental", () => {
+      expect(listNumeraires(BASE).map((n) => n.symbol).sort()).toEqual(["MINI", "NVDAc", "WETH"]);
       expect(getNumeraire(BASE, NVDAC_BASE)!.status).toBe("live");
+      expect(getNumeraire(BASE, MINI_BASE)!.status).toBe("experimental");
     });
 
     it("offers exactly WETH on Arbitrum", () => {
@@ -64,8 +65,11 @@ describe("numeraire allow-list", () => {
       expect(listNumeraires(ARBITRUM).map((n) => n.symbol)).toEqual(["WETH"]);
     });
 
-    it("rejects MINI on Base — it is no longer admissible anywhere", () => {
-      for (const chainId of [BASE, ROBINHOOD, ARBITRUM]) {
+    it("admits MINI on Base (experimental) but nowhere else", () => {
+      // MINI is registered on Base as an experimental numeraire (server-admitted,
+      // hidden from the live picker). It remains inadmissible on Robinhood/Arbitrum.
+      expect(isAllowedNumeraire(BASE, MINI_BASE)).toBe(true);
+      for (const chainId of [ROBINHOOD, ARBITRUM]) {
         expect(isAllowedNumeraire(chainId, MINI_BASE)).toBe(false);
       }
     });
