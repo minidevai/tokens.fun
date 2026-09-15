@@ -10,7 +10,6 @@ import CreateButton from "../navbar/CreateButton";
 import AboutButton from "../navbar/AboutButton";
 // Founders flow disabled — founders.tokens.fun links removed from the nav.
 // import FoundersButton from "../navbar/FoundersButton";
-import BotButton from "../navbar/BotButton";
 import { ReferButton } from "../navbar/ReferButton";
 
 const SearchBar = dynamic(() => import("../navbar/SearchBar"), { ssr: false });
@@ -74,7 +73,6 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
           </div>
 
           <div className="hidden flex-1 items-center justify-end gap-2 lg:flex lg:gap-2.5">
-            <BotButton />
             <NavAuthControls authMode={authMode} />
             <CreateButton />
             <NavConnectWalletButton authMode={authMode} />
@@ -143,9 +141,6 @@ export default function Navbar({ authMode = "isolated" }: NavbarProps) {
             </div>
             <div onClick={closeMenu} className="flex justify-center">
               <AboutButton />
-            </div>
-            <div onClick={closeMenu} className="flex justify-center">
-              <BotButton />
             </div>
             <NavAuthControls authMode={authMode} mobile />
           </div>

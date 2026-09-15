@@ -78,11 +78,6 @@ export function NumeraireField({ options, onSelect, disabled }: Props) {
                     {o.symbol}
                   </span>
                 </div>
-                {o.badge ? (
-                  <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shrink-0 border border-border text-muted-foreground">
-                    {o.badge}
-                  </span>
-                ) : null}
               </div>
               <p
                 id={`numeraire-desc-${o.address}`}

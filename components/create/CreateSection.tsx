@@ -1625,7 +1625,7 @@ export default function CreateSection({
                 <p className="text-xs text-muted-foreground/60">
                   {twitterAccount
                     ? `@${twitterAccount.username}`
-                    : "Required to launch — unlocks a free launch"}
+                    : "Optional — connect for a free, gas-sponsored launch"}
                 </p>
               </div>
             </div>
@@ -2068,16 +2068,6 @@ export default function CreateSection({
             </div>
           )}
 
-          {/* Connect-X gate */}
-          {!twitterAccount && (
-            <div className="flex items-center gap-2 p-3 bg-warning-50 border border-warning-100 rounded-2xl">
-              <IoInformationCircle className="w-5 h-5 shrink-0 text-warning-700" />
-              <p className="text-sm text-warning-700">
-                Connect your X account to launch your token.
-              </p>
-            </div>
-          )}
-
           {(launchError || deployError) && (
             <div className="p-4 bg-error-50 border truncate border-error-100 rounded-2xl">
               <p className="text-sm text-error-700">
@@ -2092,54 +2082,6 @@ export default function CreateSection({
               <p className="text-sm text-foreground">{launchStatus}</p>
             </div>
           )}
-
-          {/* Readiness (subtle) */}
-          {twitterAccount && eligibilityLoading && (
-            <p className="text-xs text-muted-foreground">
-              Checking eligibility…
-            </p>
-          )}
-          {twitterAccount &&
-            !eligibilityLoading &&
-            eligibilityStatus &&
-            (() => {
-              const contentIssues =
-                appName && tokenSymbol ? contentValidation.errors : [];
-              const allClear =
-                eligibilityStatus.eligible && contentIssues.length === 0;
-
-              return (
-                <div
-                  className={`rounded-xl px-3 py-2 text-xs border space-y-1 ${allClear ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}
-                >
-                  {allClear ? (
-                    <span>✓ Ready to launch</span>
-                  ) : (
-                    <>
-                      <p className="font-semibold">Fix before launching:</p>
-                      {Object.entries(eligibilityStatus.checks)
-                        .filter(([, c]) => !c.passed && c.reason)
-                        .map(([platform, c]) => (
-                          <p key={platform}>
-                            ✗{" "}
-                            {platform === "twitter"
-                              ? "X account"
-                              : platform === "dailyLimit"
-                                ? "Daily limit"
-                                : platform === "onchain"
-                                  ? "Wallet"
-                                  : "Account"}
-                            : {c.reason}
-                          </p>
-                        ))}
-                      {contentIssues.map((e) => (
-                        <p key={e}>✗ {e}</p>
-                      ))}
-                    </>
-                  )}
-                </div>
-              );
-            })()}
 
           {/* Agreement — subtle one-liner */}
           <label
@@ -2206,18 +2148,20 @@ export default function CreateSection({
           <button
             onClick={handleLaunch}
             disabled={
+              // Only the truly-required gates remain: a name, ticker, one-line
+              // description, the agreement, and being on the right network with
+              // valid content. The old eligibility bar (X follower/age + daily
+              // cap) and the X-connect requirement were pure friction on launches
+              // that are safe to make, so they no longer block — connect X for a
+              // free launch, or just launch and pay the gas.
               launching ||
-              eligibilityLoading ||
-              eligibilityStatus === null ||
-              !eligibilityStatus.eligible ||
               !tokenSymbol ||
               !network ||
               !isCorrectNetwork ||
               (!!appName && !!tokenSymbol && !contentValidation.valid) ||
               !appName ||
               !appIdea ||
-              !agreedToTerms ||
-              !twitterAccount
+              !agreedToTerms
             }
             className="w-full py-4 text-xl bg-primary text-primary-foreground rounded-full font-bold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
           >
@@ -2225,9 +2169,7 @@ export default function CreateSection({
               ? deployTxHash
                 ? "Confirming..."
                 : "Deploying..."
-              : eligibilityLoading
-                ? "Checking..."
-                : "Launch"}
+              : "Launch"}
           </button>
 
           <p className="text-center text-[11px] text-muted-foreground/60">

@@ -210,9 +210,16 @@ export default React.memo(function Card({
 
         <hr className="border-border mb-5" />
 
-        {/* Stats and Builder Section */}
-        <div className="grid grid-cols-5 gap-3 mb-7">
-          {/* The 4 Stats Columns */}
+        {/* Stats and Builder Section — column count follows the stats present
+            (stats + one Builder column) so the labels get real width instead of
+            being squeezed into a fixed 5-up grid and truncating. */}
+        <div
+          className="grid gap-3 mb-7"
+          style={{
+            gridTemplateColumns: `repeat(${stats.length + 1}, minmax(0, 1fr))`,
+          }}
+        >
+          {/* The Stats Columns */}
           {stats.map((stat) => (
             <div key={stat.id} className="flex flex-col min-w-0">
               {/* Label - Fixed height for alignment */}

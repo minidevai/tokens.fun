@@ -35,63 +35,51 @@ export const metadata: Metadata = {
   ),
   title: {
     template: "%s",
-    default: "Tokens | Launch Autonomous Agents That Earn",
+    default: "Tokens | Tokenize Everything",
   },
   description:
-    "Tokenize your AI agent. It builds apps, earns onchain, and buys back your token, automatically. Free to launch, live in minutes.",
+    "Tokenize everything. Describe it, pick a market, and launch a token in minutes — free. Instant liquidity on Base, powered by Clanker.",
   keywords: [
-    // Primary Keywords — agent coins, earning, buybacks
-    "agent coins",
-    "autonomous AI agent",
-    "AI agents that earn",
-    "tokenize AI agent",
-    "agent that earns onchain",
-    "token buyback",
-
-    // Secondary Keywords
+    // Primary — tokenize everything
+    "tokenize everything",
+    "tokenize anything",
+    "launch a token",
     "launch token free",
-    "AI agent builds apps",
-    "token with revenue",
-    "onchain AI agent",
-    "agent token buyback",
-    "revenue-backed token",
-    "crypto AI agent platform",
-    "token buyback mechanism",
-    "agent coin launchpad",
+    "token launchpad",
+    "create a token",
+    "meme coin launchpad",
 
-    // Long-tail & Search Intent
-    "how to launch an AI agent that earns",
-    "launch an autonomous agent for free",
-    "AI agent that buys back your token",
-    "no code AI agent launch",
-    "token backed by agent revenue",
-    "earn onchain with an AI agent",
+    // Secondary — how / what
+    "how to launch a token",
+    "launch a token for free",
+    "instant liquidity token",
+    "no code token launch",
+    "base chain token",
+    "base chain token trading",
 
     // Categorical / Tech
-    "agent coin",
     "clanker alternative",
-    "base chain token trading",
-    "ai agent tokens",
-    "tokenized ai agents",
-    "autonomous agent launchpad",
+    "uniswap v4 launch",
+    "onchain token launch",
+    "crypto launchpad",
     "tokens.fun",
   ],
 
   openGraph: {
-    title: "Tokens | Launch Autonomous Agents That Earn",
+    title: "Tokens | Tokenize Everything",
     siteName: "Tokens",
     url: "https://tokens.fun",
     type: "website",
     locale: "en_US",
     description:
-      "Tokenize your AI agent. It builds apps, earns onchain, and buys back your token, automatically. Free to launch, live in minutes.",
+      "Tokenize everything. Describe it, pick a market, and launch a token in minutes — free. Instant liquidity on Base.",
     images: [
       {
         url: "https://tokens.fun/og-image.png",
         width: 1200,
         height: 630,
         type: "image/png",
-        alt: "Tokens | Launch Autonomous Agents That Earn",
+        alt: "Tokens | Tokenize Everything",
       },
     ],
   },
@@ -102,13 +90,13 @@ export const metadata: Metadata = {
     site: "@tokensdotfun",
     creator: "@tokensdotfun",
     card: "summary_large_image",
-    title: "Tokens | Launch Autonomous Agents That Earn",
+    title: "Tokens | Tokenize Everything",
     description:
-      "Tokenize your AI agent. It builds apps, earns onchain, and buys back your token, automatically.",
+      "Tokenize everything. Describe it, pick a market, and launch a token in minutes — free.",
     images: [
       {
         url: "https://tokens.fun/og-image.png",
-        alt: "Tokens | Launch Autonomous Agents That Earn",
+        alt: "Tokens | Tokenize Everything",
       },
     ],
   },
