@@ -11,13 +11,13 @@ import {
 import { numeraireOptions } from "../numeraireCopy";
 import { bridgePoolKeyFor, poolIdFromKey } from "@/app/lib/uniswap/routePlan";
 
-describe("MINI on Base (experimental numeraire)", () => {
+describe("MINI on Base (live numeraire)", () => {
   it("is registered with the verified MINI/WETH pool constants", () => {
     const n = getNumeraire(8453, MINI_BASE);
     expect(n).not.toBeNull();
     expect(n!.symbol).toBe("MINI");
     expect(n!.decimals).toBe(18);
-    expect(n!.status).toBe("experimental");
+    expect(n!.status).toBe("live");
     expect(n!.display).toBe("twap-usd");
     expect(n!.peg).toBeUndefined();
     // WETH-quoted bridge (unlike the USDC-quoted stocks) through MINI's own
@@ -37,15 +37,11 @@ describe("MINI on Base (experimental numeraire)", () => {
     expect(poolIdFromKey(key!).toLowerCase()).toBe(MINI_WETH_POOL_ID.toLowerCase());
   });
 
-  it("is admitted by the server gate but hidden from the live picker", () => {
+  it("is admitted by the server gate AND shown in the live picker", () => {
     expect(assertAllowedNumeraire(8453, MINI_BASE).symbol).toBe("MINI");
-    // experimental → not in the live list / picker …
-    expect(listLiveNumeraires(8453).map((n) => n.symbol)).not.toContain("MINI");
-    expect(numeraireOptions(8453).map((o) => o.symbol)).not.toContain("MINI");
-    // … but revealed in preview mode, and always in the full admissible list.
-    expect(
-      numeraireOptions(8453, undefined, { includeExperimental: true }).map((o) => o.symbol),
-    ).toContain("MINI");
+    // live → in the live list, the picker, and the full admissible list.
+    expect(listLiveNumeraires(8453).map((n) => n.symbol)).toContain("MINI");
+    expect(numeraireOptions(8453).map((o) => o.symbol)).toContain("MINI");
     expect(listNumeraires(8453).map((n) => n.symbol)).toContain("MINI");
   });
 

@@ -32,14 +32,14 @@ describe("numeraire allow-list", () => {
    * strictly WETH-only.
    */
   describe("the create-form picker offers non-WETH on Robinhood and NVDAc on Base", () => {
-    it("the LIVE (picker) list on Base is WETH + NVDAc", () => {
-      expect(listLiveNumeraires(BASE).map((n) => n.symbol).sort()).toEqual(["NVDAc", "WETH"]);
+    it("the LIVE (picker) list on Base is WETH + NVDAc + MINI", () => {
+      expect(listLiveNumeraires(BASE).map((n) => n.symbol).sort()).toEqual(["MINI", "NVDAc", "WETH"]);
     });
 
-    it("NVDAc is live on Base; MINI is admissible but experimental", () => {
+    it("NVDAc and MINI are both live on Base", () => {
       expect(listNumeraires(BASE).map((n) => n.symbol).sort()).toEqual(["MINI", "NVDAc", "WETH"]);
       expect(getNumeraire(BASE, NVDAC_BASE)!.status).toBe("live");
-      expect(getNumeraire(BASE, MINI_BASE)!.status).toBe("experimental");
+      expect(getNumeraire(BASE, MINI_BASE)!.status).toBe("live");
     });
 
     it("offers exactly WETH on Arbitrum", () => {
