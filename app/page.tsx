@@ -359,7 +359,10 @@ async function getLeaderboardTokens(
   }
 }
 
-// Build one chain's home payload (featured cards + 3 leaderboards). Called once
+// How many auto-selected Trending cards the home page shows.
+const TRENDING_COUNT = 3;
+
+// Build one chain's home payload (trending cards + 3 leaderboards). Called once
 // per supported chain so the toggle can swap between identical UIs, just filtered.
 async function getHomeData(chainId: number | undefined, totalPlatformRevenue: number) {
   const miniAddress = "0x534b7aAD1Cdb6F02eC48CAbe428f0D9131E40B07";
@@ -386,22 +389,24 @@ async function getHomeData(chainId: number | undefined, totalPlatformRevenue: nu
   const tokensByMarketCap = applyMiniOverride(rowsByMarketCap);
   const tokensByRevenue = applyMiniOverride(rowsByRevenue);
 
-  // ----- Featured section (social fetches only for these ~8 tokens) ----------
-  // Fetch featured rows from DB, then enrich with social profiles.
-  // This is intentionally separate and can afford the extra latency since
-  // featured is a curated small set.
-  // Post multi-app: we fan out each featured token into one card per attached
-  // app. A token with 2+ apps produces 2+ featured cards; tokens without any
-  // token_apps rows fall back to a single synthetic card so they still show.
+  // ----- Trending section ----------------------------------------------------
+  // The tokens bringing the most 24h volume right now — auto-selected, no manual
+  // curation, so the section keeps updating on its own. Ordered by cached 24h
+  // volume (as numeric), positive volume only, and capped at TRENDING_COUNT rows
+  // so we make just a handful of social fetches. The app fan-out + social
+  // enrichment below are unchanged; we take one card per token afterwards.
+  const trendingVolume = sql`COALESCE(${deployedTokens.cachedVolume24h}::numeric, 0)`;
   const featuredRows = await db
     .select({ token: deployedTokens, user: users })
     .from(deployedTokens)
     .leftJoin(users, eq(deployedTokens.userId, users.id))
     .where(
       chainId != null
-        ? and(eq(deployedTokens.isFeatured, true), eq(deployedTokens.chainId, chainId))
-        : eq(deployedTokens.isFeatured, true),
-    );
+        ? and(sql`${trendingVolume} > 0`, eq(deployedTokens.chainId, chainId))
+        : sql`${trendingVolume} > 0`,
+    )
+    .orderBy(desc(trendingVolume))
+    .limit(TRENDING_COUNT);
 
   // Batch-load token_apps for all featured tokens. Done once up front so we
   // don't N+1 per token.
@@ -573,18 +578,15 @@ async function getHomeData(chainId: number | undefined, totalPlatformRevenue: nu
       }));
     }),
   );
-  const featuredCards: CardData[] = featuredCardsNested.flat();
+  // One representative card per trending token (its primary app / token card),
+  // preserving the volume ordering from the query. No MINI pin — Trending is
+  // purely volume-driven, so MINI shows only if its own volume ranks that high.
+  const trendingTokens: CardData[] = featuredCardsNested
+    .map((cards) => cards[0])
+    .filter((c): c is CardData => Boolean(c))
+    .slice(0, TRENDING_COUNT);
 
-  // Pin MINI's apps first (preserving their relative order), then the rest.
-  const miniCards = featuredCards.filter(
-    (c) => c.tokenAddress?.toLowerCase() === miniAddress.toLowerCase(),
-  );
-  const otherCards = featuredCards.filter(
-    (c) => c.tokenAddress?.toLowerCase() !== miniAddress.toLowerCase(),
-  );
-  const featuredTokens = [...miniCards, ...otherCards];
-
-  return { featuredTokens, tokensByVolume, tokensByMarketCap, tokensByRevenue };
+  return { trendingTokens, tokensByVolume, tokensByMarketCap, tokensByRevenue };
 }
 
 export default async function Home() {
