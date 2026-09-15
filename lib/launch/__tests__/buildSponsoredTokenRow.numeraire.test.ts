@@ -8,6 +8,8 @@
 import { describe, it, expect } from "vitest";
 import { buildSponsoredTokenRow } from "../buildSponsoredTokenRow";
 import { NVDA_ROBINHOOD, WETH_BASE, WETH_ROBINHOOD } from "../numeraires";
+import { computePoolId, DYNAMIC_FEE_FLAG, DEFAULT_TICK_SPACING } from "../poolId";
+import { getChain } from "@/lib/chains/registry";
 
 const CREATOR = ("0x" + "a".repeat(40)) as `0x${string}`;
 const TOKEN = ("0x" + "b".repeat(40)) as `0x${string}`;
@@ -111,6 +113,30 @@ describe("buildSponsoredTokenRow — numeraire allow-list", () => {
 
   it("rejects a Robinhood numeraire on Base (per-chain scoping)", () => {
     expect(() => buildSponsoredTokenRow(baseParams(8453, NVDA_ROBINHOOD))).toThrow(/not allow-listed/i);
+  });
+
+  it("derives poolId from the pool key when the route passes null (RPC lag)", () => {
+    // The on-chain read can lag right after the mint; the column must still be
+    // populated so charts/pool lookups resolve. Derivation must match the pool
+    // the coin actually trades in: dynamic-fee flag (hook-controlled), 200 spacing,
+    // sorted currencies, the chain's Clanker hook.
+    const params = { ...baseParams(8453), poolId: null };
+    const row = buildSponsoredTokenRow(params as never);
+    const [c0, c1] =
+      TOKEN.toLowerCase() < WETH_BASE.toLowerCase() ? [TOKEN, WETH_BASE] : [WETH_BASE, TOKEN];
+    const expected = computePoolId(
+      c0,
+      c1,
+      DYNAMIC_FEE_FLAG,
+      DEFAULT_TICK_SPACING,
+      getChain(8453).poolHook,
+    );
+    expect(row.poolId).toBe(expected);
+  });
+
+  it("keeps the route-supplied poolId verbatim when present (read stays authoritative)", () => {
+    const row = buildSponsoredTokenRow(baseParams(8453));
+    expect(row.poolId).toBe("0x" + "d".repeat(64));
   });
 
   it("still defaults to the chain's own WETH on Robinhood", () => {

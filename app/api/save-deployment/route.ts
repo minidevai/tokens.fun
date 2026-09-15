@@ -16,6 +16,7 @@ import { validateTokenContent } from "@/lib/validation/tokenContent";
 import { checkCreatorEligibility } from "@/lib/validation/creatorEligibility";
 import { isBlockedAppUrl, isSafeHttpUrl, sanitizeSocialUrls } from "@/lib/validation/appUrl";
 import { assertAllowedNumeraire, defaultNumeraire } from "@/lib/launch/numeraires";
+import { resolveTokenPoolId } from "@/lib/launch/poolId";
 
 interface SaveDeploymentRequest {
   // Core token info
@@ -608,6 +609,25 @@ export async function POST(request: NextRequest) {
           { status: 403 },
         );
       }
+    }
+
+    // If the locker read couldn't hand us a poolId (RPC lag, or the fail-open
+    // branch above), derive it deterministically from the pool key so the column
+    // is never NULL for a Clanker launch — charts and pool lookups key off it, and
+    // Clanker launches otherwise persist poolHook + pairedToken but no poolId. The
+    // on-chain value stays authoritative when present (it reflects the true
+    // tickSpacing); this only fills the gap for the standard 200-spacing config.
+    if (!verifiedPoolId && verifiedProtocol === "clanker") {
+      verifiedPoolId = resolveTokenPoolId(
+        {
+          tokenAddress: verifiedTokenAddress,
+          poolHook: verifiedPoolHookFromChain || verifiedPoolHook,
+          protocol: verifiedProtocol,
+          feeType: body.feeType,
+          feeConfig: body.feeConfig,
+        },
+        verifiedPairedToken,
+      );
     }
 
     // Launch-time market cap in ETH (display-only), read from the pool's initial

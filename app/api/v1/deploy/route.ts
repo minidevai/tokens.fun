@@ -7,6 +7,7 @@ import { deployClankerToken } from "@/lib/launch/clankerDeploy";
 import { assertAllowedNumeraire, defaultNumeraire, type Numeraire } from "@/lib/launch/numeraires";
 import { priceNumeraireChecked } from "@/lib/launch/numerairePrice";
 import { readClankerPoolId, readStartingMarketCapEth } from "@/lib/server/verifyClankerRecipients";
+import { resolveTokenPoolId } from "@/lib/launch/poolId";
 import { getChain, isSupportedChain, SUPPORTED_CHAIN_IDS, DEFAULT_CHAIN_ID } from "@/lib/chains/registry";
 import { chainTransport } from "@/lib/launch/chainRpc";
 import { sanitizeSocialUrls } from "@/lib/validation/appUrl";
@@ -606,10 +607,24 @@ export async function POST(request: NextRequest) {
     // needs the V4 pool id, so derive it on-chain from the deployed pool. Best-effort:
     // a null (RPC hiccup) just leaves the chart unavailable, never blocks the deploy.
     // Retry through propagation lag so a just-deployed token's chart resolves.
-    const poolId: string | null = await readClankerPoolId(tokenAddress, DEPLOY_CHAIN_ID, {
+    let poolId: string | null = await readClankerPoolId(tokenAddress, DEPLOY_CHAIN_ID, {
       retries: 6,
       retryDelayMs: 1500,
     });
+    // Fall back to the deterministic pool-key derivation so the column is never
+    // NULL for a Clanker launch when the on-chain read lags (charts/pool lookups
+    // key off it). The read stays authoritative when it succeeds.
+    if (!poolId) {
+      poolId = resolveTokenPoolId(
+        {
+          tokenAddress,
+          poolHook: launchChain.poolHook,
+          protocol: "clanker",
+          feeType: launchChain.feeType,
+        },
+        numeraire.address,
+      );
+    }
     // Launch-time market cap in ETH (display-only) from the pool's initial price.
     const startingMarketCapEth = poolId
       ? await readStartingMarketCapEth(tokenAddress, poolId, DEPLOY_CHAIN_ID, numeraire.address)

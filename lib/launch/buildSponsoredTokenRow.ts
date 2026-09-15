@@ -11,6 +11,7 @@ import { FEE_CONFIGS } from "clanker-sdk";
 import { nanoid } from "nanoid";
 import { getChain } from "@/lib/chains/registry";
 import { assertAllowedNumeraire, defaultNumeraire } from "./numeraires";
+import { resolveTokenPoolId } from "./poolId";
 
 export interface SponsoredRewardRecipient {
   recipient: string;
@@ -89,7 +90,15 @@ export function buildSponsoredTokenRow(p: SponsoredTokenRowParams) {
     // ── Launch protocol + chain (registry-driven, works on Base and Robinhood).
     protocol: "clanker" as const,
     chainId: p.chainId,
-    poolId: p.poolId,
+    // Prefer the on-chain-read poolId the route passes; fall back to the
+    // deterministic derivation so the column is never NULL when that read lags
+    // (Clanker launches otherwise store poolHook + pairedToken but no poolId).
+    poolId:
+      p.poolId ??
+      resolveTokenPoolId(
+        { tokenAddress: p.tokenAddress, poolHook: chain.poolHook, protocol: "clanker", feeType: chain.feeType },
+        numeraire.address,
+      ),
     poolHook: chain.poolHook,
     locker: chain.clankerLocker,
     pairedToken: numeraire.address,

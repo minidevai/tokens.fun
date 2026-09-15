@@ -13,8 +13,9 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { useWallets } from "@privy-io/react-auth";
-import { createPublicClient, createWalletClient, http, custom, getAddress, isAddress, type Address } from "viem";
+import { createPublicClient, createWalletClient, custom, getAddress, isAddress, type Address } from "viem";
 import { getChain } from "@/lib/chains/registry";
+import { chainTransport } from "@/lib/launch/chainRpc";
 import { ensureWalletChain } from "@/lib/chains/ensureWalletChain";
 import { toUserFacingError } from "@/lib/errors/userFacingError";
 import {
@@ -39,7 +40,15 @@ import {
 
 function publicClient(chainId: number) {
   const c = getChain(chainId);
-  return createPublicClient({ chain: c.viemChain, transport: http(c.rpcUrl) });
+  // Fallback transport across several CORS-friendly endpoints, not a single
+  // http(rpcUrl). In the browser rpcUrl resolves to the public, rate-limited
+  // mainnet.base.org, which intermittently fails the LARGE `tokenRewards` struct
+  // read (readClankerRewardPositions) while simpler reads on the same client
+  // survive — the "your share shows, total is —, Claim disabled" bug. chainTransport
+  // degrades gracefully client-side (server-only RPC envs are undefined and dropped;
+  // browser-403 endpoints are skipped by viem's fallback), giving real endpoint
+  // diversity so one saturated node no longer empties the read.
+  return createPublicClient({ chain: c.viemChain, transport: chainTransport(chainId) });
 }
 
 export type ClankerAdmin = ReturnType<typeof useClankerAdmin>;
