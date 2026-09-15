@@ -10,13 +10,13 @@ import {
 } from "../numeraires";
 import { numeraireOptions } from "../numeraireCopy";
 
-describe("NVDAc on Base (experimental)", () => {
+describe("NVDAc on Base (live)", () => {
   it("is registered with the Phase-0-verified constants", () => {
     const n = getNumeraire(8453, NVDAC_BASE);
     expect(n).not.toBeNull();
     expect(n!.symbol).toBe("NVDAc");
     expect(n!.decimals).toBe(8);
-    expect(n!.status).toBe("experimental");
+    expect(n!.status).toBe("live");
     expect(n!.display).toBe("twap-usd");
     expect(n!.peg).toBeUndefined(); // an equity floats — no peg
     expect(n!.priceSource).toMatchObject({
@@ -27,20 +27,11 @@ describe("NVDAc on Base (experimental)", () => {
     });
   });
 
-  it("is admitted by the server gate but hidden from the picker", () => {
+  it("is admitted by the server gate AND shown in the picker", () => {
     expect(assertAllowedNumeraire(8453, NVDAC_BASE).symbol).toBe("NVDAc");
-    expect(listLiveNumeraires(8453).map((n) => n.symbol)).toEqual(["WETH"]);
-    expect(numeraireOptions(8453).map((o) => o.symbol)).toEqual(["WETH"]);
+    expect(listLiveNumeraires(8453).map((n) => n.symbol).sort()).toEqual(["NVDAc", "WETH"]);
+    expect(numeraireOptions(8453).map((o) => o.symbol).sort()).toEqual(["NVDAc", "WETH"]);
     expect(listNumeraires(8453).map((n) => n.symbol).sort()).toEqual(["NVDAc", "WETH"]);
-  });
-
-  it("appears in the picker only in preview mode (includeExperimental)", () => {
-    expect(numeraireOptions(8453, undefined, { includeExperimental: true }).map((o) => o.symbol).sort()).toEqual([
-      "NVDAc",
-      "WETH",
-    ]);
-    // Default (no preview) still hides it.
-    expect(numeraireOptions(8453).map((o) => o.symbol)).toEqual(["WETH"]);
   });
 
   it("does not change the default Base numeraire (still WETH)", () => {

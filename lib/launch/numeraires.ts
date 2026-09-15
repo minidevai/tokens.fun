@@ -244,18 +244,26 @@ const REGISTRY: Readonly<Record<number, readonly Numeraire[]>> = Object.freeze({
       priceSource: { kind: "native-eth" },
     } as const),
     /**
-     * NVDAc — EXPERIMENTAL. Hidden from the create-form picker (listLiveNumeraires)
-     * until the Basescan source review and a gated mainnet canary pass;
-     * assertAllowedNumeraire still admits it so a server-forced/flagged launch can
-     * exercise it. No `peg`: an equity floats. `display: "twap-usd"` because
-     * DexScreener cannot value a stock-quoted pool in USD (see the market-data cron).
+     * NVDAc — LIVE. Base's first tokenized-stock numeraire, shown in the
+     * create-form picker. Promoted from experimental after a mainnet canary
+     * (launch → buy → sell → claim → chart, all verified) and a fee-sweep path
+     * that converts NVDAc-denominated fees back to WETH for the buyback.
+     *
+     * CAVEAT (deliberate): NVDAc's on-chain code is a single non-standard byte
+     * (0xef) — a system/issuer-controlled construct that cannot be audited by
+     * source review. It trades with real liquidity and standard ERC-20 semantics,
+     * but launching against it is an issuer-trust decision (pause/seize/re-mint
+     * risk lives with the issuer). Kept behind `assertAllowedNumeraire` so only
+     * this reviewed entry is ever admitted. No `peg`: an equity floats.
+     * `display: "twap-usd"` because DexScreener cannot value a stock-quoted pool
+     * in USD (see the market-data cron).
      */
     Object.freeze({
       address: NVDAC_BASE,
       symbol: "NVDAc",
       decimals: 8,
       chainId: 8453,
-      status: "experimental",
+      status: "live",
       priceSource: {
         kind: "v4-twap",
         poolId: NVDAC_USDC_POOL_ID,

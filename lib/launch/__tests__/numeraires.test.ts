@@ -27,20 +27,18 @@ const ATTACKER = "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef";
 
 describe("numeraire allow-list", () => {
   /**
-   * The product decision: the create-form picker offers a non-WETH numeraire ONLY
-   * on Robinhood Chain. Base now carries an EXPERIMENTAL NVDAc entry — admitted by
-   * the server gate for controlled testing, but hidden from the picker until it
-   * passes the SUPPORTED checklist. Arbitrum stays strictly WETH-only.
+   * The product decision: the create-form picker offers non-WETH numeraires on
+   * Robinhood Chain AND (as of the NVDAc go-live) NVDAc on Base. Arbitrum stays
+   * strictly WETH-only.
    */
-  describe("the create-form picker offers non-WETH only on Robinhood", () => {
-    it("the LIVE (picker) list is exactly WETH on Base", () => {
-      // Base admits an experimental NVDAc, but the picker offers only live entries.
-      expect(listLiveNumeraires(BASE).map((n) => n.symbol)).toEqual(["WETH"]);
+  describe("the create-form picker offers non-WETH on Robinhood and NVDAc on Base", () => {
+    it("the LIVE (picker) list on Base is WETH + NVDAc", () => {
+      expect(listLiveNumeraires(BASE).map((n) => n.symbol).sort()).toEqual(["NVDAc", "WETH"]);
     });
 
-    it("Base's full admissible list is WETH plus the experimental NVDAc", () => {
+    it("NVDAc is live on Base", () => {
       expect(listNumeraires(BASE).map((n) => n.symbol).sort()).toEqual(["NVDAc", "WETH"]);
-      expect(getNumeraire(BASE, NVDAC_BASE)!.status).toBe("experimental");
+      expect(getNumeraire(BASE, NVDAC_BASE)!.status).toBe("live");
     });
 
     it("offers exactly WETH on Arbitrum", () => {
@@ -57,13 +55,11 @@ describe("numeraire allow-list", () => {
       ]);
     });
 
-    it("admits no non-WETH LIVE numeraire on any chain except Robinhood", () => {
-      // Guards against someone flipping a Base/Arbitrum entry to "live" without
-      // the full SUPPORTED checklist. Base's only non-WETH entry is experimental.
-      for (const chainId of [BASE, ARBITRUM]) {
-        for (const n of listLiveNumeraires(chainId)) {
-          expect(n.symbol).toBe("WETH");
-        }
+    it("Arbitrum stays strictly WETH-only (no non-WETH live numeraire)", () => {
+      // Guards against someone flipping the Arbitrum entry to a non-WETH numeraire
+      // without a reviewed pool. Base intentionally now carries live NVDAc.
+      for (const n of listLiveNumeraires(ARBITRUM)) {
+        expect(n.symbol).toBe("WETH");
       }
       expect(listNumeraires(ARBITRUM).map((n) => n.symbol)).toEqual(["WETH"]);
     });
