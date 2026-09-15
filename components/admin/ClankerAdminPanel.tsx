@@ -32,62 +32,55 @@ export default function ClankerAdminPanel({ clanker }: { clanker: ClankerAdmin }
   const mine = resultFor === "claim-fees"; // only surface feedback from this card's action
 
   return (
-    <div className="flex-1 flex flex-col justify-center">
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-title font-bold text-2xl text-foreground">Claim Rewards</h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            One click pays out every beneficiary — platform, creator, and MINI
-            buyback. Fees accrue in each pool&apos;s paired token, and Clanker&apos;s
-            locker holds a recipient&apos;s balance per token across ALL their coins,
-            so these figures are their totals, not this coin&apos;s alone. Anyone can
-            trigger it.
-          </p>
-        </div>
+    <div className="flex-1 flex flex-col">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="font-title font-semibold text-sm text-foreground">
+          Trading fees
+        </h3>
         <button
           onClick={() => void refresh()}
-          className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground hover:bg-gray-50 disabled:opacity-50"
+          className="shrink-0 text-[11px] text-muted-foreground hover:text-foreground disabled:opacity-50"
           disabled={loading}
         >
-          {loading ? "Refreshing…" : "Refresh"}
+          {loading ? "…" : "Refresh"}
         </button>
       </div>
 
-      {mine && error && <p className="mb-3 text-xs text-red-500 break-words">{error}</p>}
+      {mine && error && (
+        <p className="mb-2 text-[11px] text-red-500 break-words">{error}</p>
+      )}
       {mine && txHash && (
         <a
           href={getChain(clanker.chainId).explorerTxUrl(txHash)}
           target="_blank"
           rel="noopener noreferrer"
-          className="mb-3 block text-xs text-primary hover:underline break-all"
+          className="mb-2 block text-[11px] text-primary hover:underline break-all"
         >
           Claim submitted: {txHash.slice(0, 14)}… ↗
         </a>
       )}
 
       {!address ? (
-        <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 text-center">
-          <p className="text-sm text-muted-foreground">
-            Connect your wallet to see and claim your fees.
-          </p>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          Connect your wallet to claim your share of trading fees.
+        </p>
       ) : (
-        <div className="bg-gray-50 border border-border rounded-xl p-4 flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-2xl font-bold tabular-nums text-foreground break-words">
+            <div className="text-lg font-bold tabular-nums text-foreground break-words">
               {totalText}
             </div>
-            <div className="text-[11px] text-muted-foreground mt-0.5">
-              claimable across all beneficiaries · all their coins, not just this one
+            <div className="text-[10px] text-muted-foreground/70">
+              claimable across all your coins, not just this one
               {claimable.length > 0 && <> · your share {yourShareText}</>}
             </div>
           </div>
           <button
             onClick={() => void claim()}
             disabled={nothingToClaim || busy === "claim-fees"}
-            className="shrink-0 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-muted-foreground disabled:cursor-not-allowed"
+            className="shrink-0 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-green-700 transition-colors disabled:bg-gray-300 disabled:text-muted-foreground disabled:cursor-not-allowed"
           >
-            {busy === "claim-fees" ? "Claiming…" : "Claim for all"}
+            {busy === "claim-fees" ? "Claiming…" : "Claim"}
           </button>
         </div>
       )}

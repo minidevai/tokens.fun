@@ -65,6 +65,29 @@ export function numeraireCopy(numeraire: Numeraire): NumeraireCopy {
 
 /* ── Picker ────────────────────────────────────────────────────────────── */
 
+/**
+ * Official token logos for the pairing picker, keyed by numeraire symbol. These
+ * are the same CoinGecko-hosted images used across GeckoTerminal, DexScreener and
+ * wallets — i.e. the logos already recognised on other sites — so a pairing card
+ * shows the market's real face. A symbol with no entry falls back to a lettered
+ * badge in the card, so the picker never renders a broken image.
+ */
+const NUMERAIRE_LOGOS: Record<string, string> = {
+  WETH: "https://coin-images.coingecko.com/coins/images/39810/large/weth.png?1724139790",
+  MINI: "https://coin-images.coingecko.com/coins/images/70699/large/nsfeo2c1g87vtwel7h8gsio6qvcm.?1763156245",
+  NVDAc:
+    "https://coin-images.coingecko.com/coins/images/102175596/large/nvda_200x200.png?1787068801",
+  NVDA: "https://coin-images.coingecko.com/coins/images/102175596/large/nvda_200x200.png?1787068801",
+  TSLA: "https://coin-images.coingecko.com/coins/images/55638/large/Ticker_TSLA__Company_Name_Tesla_Inc.__size_200x200_2x.png?1746863299",
+  COIN: "https://coin-images.coingecko.com/coins/images/55602/large/Ticker_COIN__Company_Name_Coinbase__size_200x200_2x.png?1746858187",
+  USDG: "https://coin-images.coingecko.com/coins/images/51281/large/GDN_USDG_Token_200x200.png?1730484111",
+};
+
+/** The official logo for a numeraire symbol, or null to fall back to a badge. */
+export function numeraireLogo(symbol: string): string | null {
+  return NUMERAIRE_LOGOS[symbol] ?? null;
+}
+
 export interface NumeraireOption {
   /** Lower-cased allow-listed address — the value the picker sets. */
   address: string;
@@ -77,6 +100,8 @@ export interface NumeraireOption {
   badge: string | null;
   /** One line under the symbol: what picking this actually means. */
   description: string;
+  /** Official token logo URL, or null → the card shows a lettered badge. */
+  logo: string | null;
 }
 
 /**
@@ -112,6 +137,7 @@ export function numeraireOptions(
       selected: n.address === selected?.address,
       badge: isDefault ? "Default" : null,
       description: `Fees paid in ${n.symbol}.`,
+      logo: numeraireLogo(n.symbol),
     };
   });
 }

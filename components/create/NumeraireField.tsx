@@ -58,7 +58,26 @@ export function NumeraireField({ options, onSelect, disabled }: Props) {
             />
             <div className="h-full flex flex-col gap-1.5 p-4 rounded-2xl border transition-all bg-secondary border-border text-muted-foreground peer-checked:bg-[#34C759]/10 peer-checked:border-primary peer-checked:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2 peer-disabled:opacity-50">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-sm font-medium">{o.symbol}</span>
+                <div className="flex items-center gap-2 min-w-0">
+                  {o.logo ? (
+                    // Official token logo (CoinGecko-hosted). eslint-disable
+                    // because next/image can't be used inside this sr-only radio
+                    // card without layout gymnastics, and these are tiny icons.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={o.logo}
+                      alt=""
+                      className="w-5 h-5 rounded-full object-cover shrink-0 bg-background"
+                    />
+                  ) : (
+                    <span className="w-5 h-5 rounded-full bg-border/60 text-[10px] font-bold uppercase text-muted-foreground flex items-center justify-center shrink-0">
+                      {o.symbol.slice(0, 1)}
+                    </span>
+                  )}
+                  <span className="text-sm font-medium truncate">
+                    {o.symbol}
+                  </span>
+                </div>
                 {o.badge ? (
                   <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full shrink-0 border border-border text-muted-foreground">
                     {o.badge}

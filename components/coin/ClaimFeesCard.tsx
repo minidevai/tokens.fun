@@ -43,7 +43,7 @@ export default function ClaimFeesCard({
   if (!isClanker) return null;
 
   return (
-    <div className="mt-4 rounded-[2.5rem] border border-border bg-background p-6">
+    <div className="mt-4 rounded-[2.5rem] border border-border bg-background px-6 py-4">
       <ClankerAdminPanel clanker={clanker} />
     </div>
   );

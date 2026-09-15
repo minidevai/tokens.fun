@@ -8,7 +8,7 @@ import { isBlockedAppUrl } from "@/lib/validation/appUrl";
 import { X402_SPLIT } from "@/lib/config/x402SplitConfig";
 import { IoIosWarning } from "react-icons/io";
 import { FieldLabel, SectionHeader } from "../ui/FieldBits";
-import { IoCheckmarkOutline, IoInformationCircle } from "react-icons/io5";
+import { IoInformationCircle } from "react-icons/io5";
 import { useClankerDeployment } from "@/hooks/useClankerDeployment";
 import { useSponsoredLaunch } from "@/hooks/useSponsoredLaunch";
 import {
@@ -29,81 +29,7 @@ import { useActiveChain } from "@/app/providers/ChainProvider";
 import { getChain, CHAINS, SUPPORTED_CHAIN_IDS } from "@/lib/chains/registry";
 
 import { ToastContainer } from "../ui/ToastContainer";
-import { TiArrowRightThick } from "react-icons/ti";
-import { FaDiscord } from "react-icons/fa";
 import ConnectWalletButton from "../ConnectWallet";
-
-const SECTIONS = [
-  {
-    id: "app",
-    name: "AGENT",
-    subtitle:
-      "Give your agent a name, a face, and a description, connect its socials, and name its token.",
-  },
-  {
-    id: "socials",
-    name: "SOCIALS",
-    subtitle: "Connect your agent's X and any other channels.",
-  },
-  {
-    id: "token",
-    name: "TOKEN",
-    subtitle: "Review and go live. Your token launches with liquidity instantly.",
-  },
-];
-
-const THEME_DETAILS: Record<string, { colors: any; font: string }> = {
-  "minidev-sunset": {
-    colors: {
-      bg: "oklch(1 0 0)",
-      fg: "oklch(0.21 0.006 285.885)",
-      primary: "oklch(0.7024 0.1972 44.56)",
-      secondary: "oklch(0.442 0.017 285.786)",
-      border: "oklch(0 0 0 / 10%)",
-    },
-    font: "Funnel Display",
-  },
-  "cyberpunk-neon": {
-    colors: {
-      bg: "oklch(0.1 0.04 160)",
-      fg: "oklch(0.98 0.02 160)",
-      primary: "oklch(0.85 0.28 145)",
-      secondary: "oklch(0.6 0.08 150)",
-      border: "oklch(0.4 0.15 150)",
-    },
-    font: "JetBrains Mono",
-  },
-  "minimalist-modern": {
-    colors: {
-      bg: "oklch(0.96 0.003 80)",
-      fg: "oklch(0.32 0.005 80)",
-      primary: "oklch(0.28 0.005 80)",
-      secondary: "oklch(0.58 0.005 80)",
-      border: "oklch(0.89 0.003 80)",
-    },
-    font: "Inter",
-  },
-  "trusted-blue": {
-    colors: {
-      bg: "oklch(1 0 0)",
-      fg: "oklch(0.18 0.01 0)",
-      primary: "oklch(0.55 0.25 260)",
-      secondary: "oklch(0.52 0.01 0)",
-      border: "oklch(0.93 0 0)",
-    },
-    font: "Inter",
-  },
-  "neo-brutalism": {
-    colors: {
-      bg: "#ffffff",
-      fg: "#000000",
-      primary: "#a370f7",
-      secondary: "#555555",
-      border: "#000000",
-    },
-    font: "Space Grotesk",
-  },
-};
 
 /**
  * Map a raw deploy/launch error (wallet rejections, config errors, RPC hiccups,
@@ -153,9 +79,7 @@ export default function CreateSection({
     authenticated,
     login,
     user,
-    linkFarcaster,
     linkTwitter,
-    unlinkFarcaster,
     unlinkTwitter,
     getAccessToken,
   } = usePrivy();
@@ -375,6 +299,10 @@ export default function CreateSection({
   const [devBuyAmount, setDevBuyAmount] = useState("0");
   const [showVesting, setShowVesting] = useState(false);
   const [showRewards, setShowRewards] = useState(true);
+  // Master "Advanced" disclosure — hides every optional group (links, initial
+  // buy, vesting, rewards/fees, creator wallet) behind one toggle, closed by
+  // default so the launch form stays a short, toy-like single screen.
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [tokenWebsite, setTokenWebsite] = useState("");
   const [tokenTwitter, setTokenTwitter] = useState("");
@@ -577,18 +505,6 @@ export default function CreateSection({
   }, [customSlug]);
 
   // Derive connected social accounts from Privy user
-  const farcasterAccount = user?.linkedAccounts?.find(
-    (account: any) => account.type === "farcaster",
-  ) as
-    | {
-        type: string;
-        username?: string;
-        displayName?: string;
-        pfp?: string;
-        fid?: number;
-      }
-    | undefined;
-
   const twitterAccount = user?.linkedAccounts?.find(
     (account: any) => account.type === "twitter_oauth",
   ) as
@@ -674,7 +590,7 @@ export default function CreateSection({
 
   // Run eligibility check when social accounts change OR when entering the token section
   useEffect(() => {
-    if (!farcasterAccount && !twitterAccount) {
+    if (!twitterAccount) {
       setEligibilityStatus(null);
       return;
     }
@@ -708,7 +624,7 @@ export default function CreateSection({
         if (!cancelled) setSponsorInfo(null);
       });
     return () => { cancelled = true; };
-  }, [farcasterAccount, twitterAccount, activeSection, getAccessToken, activeChainId, checkSponsorEligibility]);
+  }, [twitterAccount, activeSection, getAccessToken, activeChainId, checkSponsorEligibility]);
 
   const [imageUploading, setImageUploading] = useState(false);
 
@@ -861,28 +777,6 @@ export default function CreateSection({
     } else if (activeSection === "token") {
       if (checkAndFocus("field-tokenSymbol", !tokenSymbol)) return;
       if (checkAndFocus("field-agreedToTerms", !agreedToTerms)) return;
-    }
-  };
-
-  const handleNext = () => {
-    if (!canProceed()) {
-      focusFirstEmptyField();
-      return;
-    }
-    const currentIndex = SECTIONS.findIndex((s) => s.id === activeSection);
-    if (currentIndex < SECTIONS.length - 1) {
-      setActiveSection(SECTIONS[currentIndex + 1].id as any);
-    }
-  };
-
-  const handleBack = () => {
-    const currentIndex = SECTIONS.findIndex((s) => s.id === activeSection);
-    if (currentIndex > 0) {
-      setActiveSection(SECTIONS[currentIndex - 1].id as any);
-    } else {
-      // No card-selection screen anymore ("Build it for me" disabled) — back
-      // from the first section returns home.
-      router.push("/");
     }
   };
 
@@ -1378,7 +1272,6 @@ export default function CreateSection({
             slug: customSlug.trim() || undefined,
             creatorName:
               twitterAccount?.username ||
-              farcasterAccount?.username ||
               creatorEmail?.split("@")[0] ||
               undefined,
             immediateGeneration: isImmediateGeneration || undefined,
@@ -1531,2192 +1424,816 @@ export default function CreateSection({
 
   return (
     <header className="flex-1 flex flex-col items-center bg-background overflow-y-auto custom-scrollbar relative">
-      <div className="w-full justify-center">
-        {activeSection === "none" ? (
-          <div className="w-full flex flex-col items-center pb-20">
-            <div className="relative overflow-hidden backdrop-blur-lg h-[30vh] w-full flex justify-center items-center">
-              <div
-                className="absolute inset-0"
-                style={{
-                  backgroundImage: `
-                linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 1) 90%),
-                radial-gradient(circle, #d1d5db 1px, transparent 1px)
-                `,
-                  backgroundSize: "100% 100%, 15px 15px",
-                }}
+      <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 py-10 md:py-14">
+        {/* Hero */}
+        <div className="text-center mb-8">
+          <h1 className="font-instrument-serif text-4xl sm:text-5xl text-foreground">
+            Tokenize anything
+          </h1>
+          <p className="mt-3 text-sm md:text-base text-muted-foreground">
+            Name it, pick a market, launch. Takes a minute.
+          </p>
+        </div>
+
+        {referralCode &&
+          referrerWallet &&
+          !(
+            creatorWallet &&
+            referrerWallet.toLowerCase() === creatorWallet.toLowerCase()
+          ) && (
+            <div className="flex items-center gap-3 p-3 mb-6 bg-primary/5 border border-primary/20 rounded-2xl">
+              <div className="w-2 h-2 bg-primary rounded-full shrink-0" />
+              <p className="text-sm text-foreground">
+                Referred by:{" "}
+                <span className="font-medium text-primary">{referralCode}</span>
+              </p>
+            </div>
+          )}
+
+        <div className="space-y-5 bg-background md:border md:border-border md:rounded-[2.5rem] md:p-8 md:shadow-sm">
+          {/* Identity: image + name + ticker */}
+          <div className="flex items-start gap-4">
+            <div className="shrink-0 flex flex-col items-center gap-1">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                className="hidden"
+                id="token-image-upload"
               />
-              <div className="relative z-10 mt-10 w-full text-center">
-                <h1 className="font-instrument-serif text-4xl sm:text-5xl md:text-6xl text-foreground">
-                  Launch your agent
-                </h1>
-                <p className="my-5 md:my-6 px-1 text-sm md:text-lg text-muted-foreground">
-                  Set up your agent, connect its socials, choose how it earns,
-                  and create its token.
+              <label
+                htmlFor="token-image-upload"
+                className="relative block w-[72px] h-[72px] rounded-2xl overflow-hidden border border-border cursor-pointer group"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={
+                    !useGeneratedImage && appIconPreview
+                      ? appIconPreview
+                      : generatedImageUrl
+                  }
+                  alt="Token image"
+                  className="w-full h-full object-cover"
+                />
+                <span className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/40 text-white text-[10px] font-bold opacity-0 group-hover:opacity-100 transition">
+                  Change
+                </span>
+              </label>
+              {appIconPreview && (
+                <button
+                  type="button"
+                  onClick={() => setUseGeneratedImage(!useGeneratedImage)}
+                  className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {useGeneratedImage ? "Use yours" : "Use auto"}
+                </button>
+              )}
+            </div>
+
+            <div className="flex-1 min-w-0 space-y-3">
+              <div className="space-y-1.5">
+                <input
+                  id="field-appName"
+                  type="text"
+                  placeholder="Name (e.g., My Coin)"
+                  value={appName}
+                  onChange={(e) => setAppName(e.target.value)}
+                  className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
+                />
+                {nameErrors.length > 0 && (
+                  <ul className="mt-1 space-y-0.5">
+                    {nameErrors.map((e) => (
+                      <li
+                        key={e}
+                        className="text-xs text-red-600 flex items-center gap-1"
+                      >
+                        <span>⚠</span> {e}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <input
+                  id="field-tokenSymbol"
+                  type="text"
+                  placeholder="Ticker (e.g., MYC)"
+                  value={tokenSymbol}
+                  onChange={(e) => setTokenSymbol(e.target.value.toUpperCase())}
+                  className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
+                />
+                {symbolErrors.length > 0 && (
+                  <ul className="mt-1 space-y-0.5">
+                    {symbolErrors.map((e) => (
+                      <li
+                        key={e}
+                        className="text-xs text-red-600 flex items-center gap-1"
+                      >
+                        <span>⚠</span> {e}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Description */}
+          <div className="space-y-1.5">
+            <div className="flex justify-between items-center">
+              <FieldLabel label="Describe it" />
+              <span
+                className={`text-[10px] font-bold ${getWordCount(appIdea) > 25 ? "text-destructive" : "text-muted-foreground"}`}
+              >
+                {getWordCount(appIdea)}/25
+              </span>
+            </div>
+            <textarea
+              id="field-appIdea"
+              placeholder="What is it? One line is plenty."
+              value={appIdea}
+              onChange={(e) => setAppIdea(e.target.value)}
+              rows={2}
+              className="w-full px-4 py-3 bg-secondary border border-border focus:ring-1 focus:ring-primary rounded-2xl text-sm outline-none resize-none"
+            />
+            {descriptionErrors.length > 0 && (
+              <ul className="mt-1 space-y-0.5">
+                {descriptionErrors.map((e) => (
+                  <li
+                    key={e}
+                    className="text-xs text-red-600 flex items-center gap-1"
+                  >
+                    <span>⚠</span> {e}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Pick a market: network + pair-against */}
+          <div className="space-y-2">
+            <FieldLabel label="Pick a market" />
+            {SUPPORTED_CHAIN_IDS.length > 1 && (
+              <div className="flex flex-wrap gap-2">
+                {SUPPORTED_CHAIN_IDS.map((id) => {
+                  const c = CHAINS[id];
+                  const selected = id === activeChainId;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setChainId(id)}
+                      className={`flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-full border transition-all ${
+                        selected
+                          ? "bg-[#34C759]/10 border-primary text-primary"
+                          : "bg-secondary border-border text-muted-foreground"
+                      }`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={c.logo}
+                        alt=""
+                        className="w-4 h-4 rounded-full object-contain"
+                      />
+                      {c.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <NumeraireField
+              options={numeraireChoices}
+              onSelect={setNumeraireAddress}
+              disabled={launching}
+            />
+          </div>
+
+          {/* Connect X */}
+          <div className="flex items-center justify-between p-3 bg-secondary/40 rounded-2xl border border-border-light">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full flex items-center justify-center">
+                <svg
+                  className="w-4 h-4 text-foreground"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                </svg>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-foreground">Connect X</p>
+                <p className="text-xs text-muted-foreground/60">
+                  {twitterAccount
+                    ? `@${twitterAccount.username}`
+                    : "Required to launch — unlocks a free launch"}
                 </p>
               </div>
             </div>
-
-            <div className="w-full max-w-4xl mx-auto px-4 md:px-8 mt-4 relative md:z-20">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* "Build it for me" / Founders card removed — that flow is
-                    disabled and the founders.tokens.fun link is gone. The
-                    agent form is now the only path and renders directly (this
-                    card-selection screen is no longer reached). */}
-
-                <button
-                  onClick={() => {
-                    setAppType("Import my app");
-                    setActiveSection("app");
-                  }}
-                  className="group relative flex flex-col items-center text-center gap-4 pt-10 pb-8 rounded-[3rem] select-none border border-border bg-secondary hover:border-border-hover transition-all duration-300"
-                >
-                  <div className="w-16 h-16 flex items-center justify-center rounded-3xl bg-background border border-border">
-                    <img
-                      src="/images/import_icon.png"
-                      alt="Bring my own agent"
-                      className="w-8 h-8"
-                    />
-                  </div>
-                  <div className="max-w-[280px]">
-                    <h4 className="font-bold text-xl text-foreground">
-                      + Bring my own agent
-                    </h4>
-                    <p className="text-sm text-muted-foreground mt-3 leading-relaxed">
-                      Already have an agent? Connect it and turn it into an agent
-                      coin.
-                    </p>
-                  </div>
-                </button>
-              </div>
-            </div>
+            {twitterAccount ? (
+              <button
+                onClick={() =>
+                  twitterAccount.subject && unlinkTwitter(twitterAccount.subject)
+                }
+                className="px-4 py-2 text-red-400 text-xs font-bold rounded-full hover:bg-red-400/10 transition-colors cursor-pointer"
+              >
+                Disconnect
+              </button>
+            ) : (
+              <button
+                onClick={() => {
+                  localStorage.setItem("privy_oauth_return", "/create");
+                  localStorage.setItem(
+                    "privy_oauth_return_section",
+                    activeSection,
+                  );
+                  linkTwitter();
+                }}
+                className="px-4 py-2 text-foreground text-xs font-bold rounded-full hover:bg-black/10 transition-colors cursor-pointer"
+              >
+                Connect
+              </button>
+            )}
           </div>
-        ) : (
-          <div className="w-full max-w-6xl mx-auto flex flex-col md:flex-row gap-8 lg:gap-16 px-4 sm:px-8 py-12 items-start">
-            {/* Vertical Progress Sidebar */}
-            <aside className="hidden md:flex flex-col w-56 shrink-0 pt-4 relative">
-              {SECTIONS.map((sec, i) => {
-                const isActive = activeSection === sec.id;
-                const isCompleted =
-                  SECTIONS.findIndex((s) => s.id === activeSection) > i;
 
-                return (
-                  <div
-                    key={sec.id}
-                    className="relative flex items-start gap-4 pb-12 last:pb-0"
-                  >
-                    {i !== SECTIONS.length - 1 && (
-                      <div className="absolute left-[11px] top-[24px] bottom-0 w-[2px] bg-border group-last:hidden"></div>
-                    )}
-                    <div className="relative z-10 flex-shrink-0 flex items-center justify-center w-[24px] h-[24px] rounded-full bg-background border-2 border-border mt-[2px] overflow-hidden">
-                      {isCompleted ? (
-                        <div className="w-full h-full bg-border flex items-center justify-center">
-                          <IoCheckmarkOutline className="w-3.5 h-3.5 text-muted-foreground" />
-                        </div>
-                      ) : isActive ? (
-                        <div className="w-[8px] h-[8px] rounded-full bg-muted-foreground" />
-                      ) : null}
-                    </div>
-                    <div className="flex flex-col mt-[4px]">
-                      <span
-                        className={`text-[12px] font-bold tracking-widest uppercase ${
-                          isActive
-                            ? "text-foreground"
-                            : isCompleted
-                              ? "text-muted-foreground"
-                              : "text-muted-foreground/50"
-                        }`}
-                      >
-                        {sec.name}
-                      </span>
-                      <span
-                        className={`mt-1 text-[11px] leading-snug ${
-                          isActive
-                            ? "text-muted-foreground"
-                            : "text-muted-foreground/40"
-                        }`}
-                      >
-                        {sec.subtitle}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </aside>
-
-            {/* Main Form Content */}
-            <main className="flex-1 max-w-3xl bg-background md:bg-background md:border md:border-border rounded-[4rem] md:p-10 w-full md:shadow-sm">
-              {referralCode &&
-                referrerWallet &&
-                !(
-                  creatorWallet &&
-                  referrerWallet.toLowerCase() === creatorWallet.toLowerCase()
-                ) && (
-                  <div className="flex items-center gap-3 p-3 mb-6 bg-primary/5 border border-primary/20 rounded-2xl">
-                    <div className="w-2 h-2 bg-primary rounded-full shrink-0" />
-                    <p className="text-sm text-foreground">
-                      Referred by:{" "}
-                      <span className="font-medium text-primary">
-                        {referralCode}
-                      </span>
-                    </p>
-                  </div>
-                )}
-              {activeSection === "app" && (
-                <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                  <div className="mb-8">
-                    <h2 className="text-3xl font-bold mb-2 text-foreground">
-                      Your agent
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Give your agent a name, a face, and a description, connect
-                      its socials, and name its token.
-                    </p>
-                  </div>
-
-                  {appType === "Build it for me" && (
-                    <div className="space-y-4 mb-8">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <button
-                          onClick={() => setBuildMethod("prompt")}
-                          className={`group relative h-[180px] flex flex-col items-center text-center gap-4 pt-8 pb-6 rounded-[2rem] select-none border-2 transition-all duration-300 ${
-                            buildMethod === "prompt"
-                              ? "border-[#34C759]/60 bg-[#34C759]/10"
-                              : "border-border bg-secondary hover:border-border-hover"
-                          }`}
-                        >
-                          <div className="w-12 h-12 flex items-center justify-center rounded-2xl bg-background border border-border">
-                            <img
-                              src="/images/start_from_a_prompt.png"
-                              alt="Prompt"
-                              className="w-6"
-                            />
-                          </div>
-                          <div className="max-w-[220px]">
-                            <h4 className="font-bold text-lg text-foreground">
-                              Start from a prompt
-                            </h4>
-                          </div>
-                        </button>
-                        <button
-                          onClick={() => setBuildMethod("template")}
-                          className={`group relative h-[180px] flex flex-col items-center text-center gap-4 pt-8 pb-6 rounded-[2rem] select-none border-2 transition-all duration-300 ${
-                            buildMethod === "template"
-                              ? "border-[#34C759]/60 bg-[#34C759]/10"
-                              : "border-border bg-secondary hover:border-border-hover"
-                          }`}
-                        >
-                          <div className="w-12 h-12 flex items-center justify-center rounded-2xl bg-background border border-border">
-                            <img
-                              src="/images/start_from_a_template.png"
-                              alt="Template"
-                              className="w-6"
-                            />
-                          </div>
-                          <div className="max-w-[220px]">
-                            <h4 className="font-bold text-lg text-foreground">
-                              Start from a template
-                            </h4>
-                          </div>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {!(appType === "Build it for me" && buildMethod === "") && (
-                    <>
-                      <div className="space-y-1.5">
-                        <FieldLabel label="Agent Name" required />
-                        <input
-                          id="field-appName"
-                          type="text"
-                          placeholder="e.g., My Agent"
-                          value={appName}
-                          onChange={(e) => setAppName(e.target.value)}
-                          className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
-                        />
-                        <p className="text-xs text-muted-foreground/50 mt-1">
-                          Your agent&apos;s public name, this will also be the
-                          name of your token.
-                        </p>
-                        {nameErrors.length > 0 && (
-                          <ul className="mt-1 space-y-0.5">
-                            {nameErrors.map((e) => (
-                              <li key={e} className="text-xs text-red-600 flex items-center gap-1">
-                                <span>⚠</span> {e}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex justify-between">
-                          <FieldLabel label="Description" required />
-                          <span
-                            className={`text-[10px] font-bold ${getWordCount(appIdea) > 25 ? "text-destructive" : "text-muted-foreground"}`}
-                          >
-                            {getWordCount(appIdea)}/25 words
-                          </span>
-                        </div>
-                        <textarea
-                          id="field-appIdea"
-                          placeholder={"Describe your agent"}
-                          value={appIdea}
-                          onChange={(e) => setAppIdea(e.target.value)}
-                          rows={2}
-                          className="w-full px-4 py-3 bg-secondary border border-border focus:ring-1 focus:ring-primary rounded-2xl text-sm outline-none resize-none"
-                        />
-                        <p className="text-xs text-muted-foreground/50 mt-1">
-                          A short description shown on your token page. Tells
-                          visitors what your agent does.
-                        </p>
-                        {descriptionErrors.length > 0 && (
-                          <ul className="mt-1 space-y-0.5">
-                            {descriptionErrors.map((e) => (
-                              <li key={e} className="text-xs text-red-600 flex items-center gap-1">
-                                <span>⚠</span> {e}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
-
-                      {appType === "Build it for me" &&
-                        buildMethod === "prompt" && (
-                          <div
-                            className="space-y-1.5 relative"
-                            id="field-category"
-                            tabIndex={-1}
-                          >
-                            <FieldLabel label="Category" required />
-                            <div
-                              onClick={() => setIsCategoryOpen(!isCategoryOpen)}
-                              className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl cursor-pointer flex justify-between items-center text-sm focus-within:ring-1 focus-within:ring-primary transition-all"
-                            >
-                              <span
-                                className={
-                                  category
-                                    ? "text-foreground"
-                                    : "text-muted-foreground"
-                                }
-                              >
-                                {category || "Select a category"}
-                              </span>
-                              <svg
-                                className={`w-4 h-4 text-foreground transition-transform ${isCategoryOpen ? "rotate-180" : ""}`}
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M19 9l-7 7-7-7"
-                                />
-                              </svg>
-                            </div>
-                            {isCategoryOpen && (
-                              <div className="absolute top-full mt-2 w-full bg-background border border-border rounded-2xl shadow-lg z-50 overflow-hidden max-h-60 overflow-y-auto">
-                                {[
-                                  "crypto x AI",
-                                  "Launchpad",
-                                  "Prediction Market",
-                                  "DeFi",
-                                  "Stablecoin & Payments",
-                                  "Utility",
-                                  "SocialFi",
-                                ].map((cat) => (
-                                  <div
-                                    key={cat}
-                                    onClick={() => {
-                                      setCategory(cat);
-                                      setIsCategoryOpen(false);
-                                    }}
-                                    className="px-4 py-3 hover:bg-secondary cursor-pointer text-sm text-foreground"
-                                  >
-                                    {cat}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                      {appType === "Build it for me" &&
-                        buildMethod === "prompt" && (
-                          <>
-                            <div className="space-y-1.5">
-                              <FieldLabel label="App Prompt" required />
-                              <textarea
-                                id="field-appPrompt-describe"
-                                placeholder="Describe the app you want to build in detail."
-                                value={appPrompt}
-                                onChange={(e) => setAppPrompt(e.target.value)}
-                                rows={6}
-                                className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground resize-none"
-                              />
-                              <p className="text-xs text-muted-foreground/50 mt-1">
-                                Describe your app in detail without complicated
-                                features. The more specific, the better your app
-                                will be.
-                              </p>
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <FieldLabel label="Custom Slug" optional />
-                              <div className="relative">
-                                <input
-                                  type="text"
-                                  placeholder="my-app"
-                                  value={customSlug}
-                                  onChange={(e) => {
-                                    setSlugAvailable(null);
-                                    setCustomSlug(
-                                      e.target.value
-                                        .toLowerCase()
-                                        .replace(/[^a-z0-9-]/g, ""),
-                                    );
-                                  }}
-                                  maxLength={30}
-                                  className={`w-full px-4 py-3 bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all pr-10 ${
-                                    customSlug.trim() && slugAvailable === false
-                                      ? "border-red-400"
-                                      : customSlug.trim() &&
-                                          slugAvailable === true
-                                        ? "border-green-400"
-                                        : "border-border"
-                                  }`}
-                                />
-                                {slugChecking && (
-                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
-                                    …
-                                  </span>
-                                )}
-                                {!slugChecking &&
-                                  customSlug.trim() &&
-                                  slugAvailable === true && (
-                                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-green-400 text-xs">
-                                      ✓
-                                    </span>
-                                  )}
-                              </div>
-                              {customSlug.trim() && slugAvailable === false && (
-                                <p className="text-xs text-red-400 mt-1">
-                                  {!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(
-                                    customSlug.trim(),
-                                  )
-                                    ? "Only lowercase letters, numbers, and hyphens. Min 3 chars."
-                                    : "This slug is already taken."}
-                                </p>
-                              )}
-                              {customSlug.trim() && slugAvailable !== false && (
-                                <p className="text-xs text-muted-foreground/70 mt-1">
-                                  Your app URL:{" "}
-                                  <span className="text-foreground font-medium">
-                                    {customSlug.trim()}.minidev.fun
-                                  </span>
-                                </p>
-                              )}
-                              {!customSlug.trim() && (
-                                <p className="text-xs text-muted-foreground/50 mt-1">
-                                  Leave blank to use the default URL. Must be
-                                  unique if set.
-                                </p>
-                              )}
-                            </div>
-                          </>
-                        )}
-
-                      {appType === "Build it for me" &&
-                        buildMethod === "template" && (
-                          <>
-                            <div
-                              className={`space-y-1.5 outline-none rounded-xl p-1 -m-1 transition-all ${
-                                !template
-                                  ? "focus:ring-1 focus:p-3 focus:ring-red-500"
-                                  : ""
-                              }`}
-                              id="field-template"
-                              tabIndex={-1}
-                            >
-                              <FieldLabel label="Template" required />
-                              <div className="flex flex-wrap gap-2">
-                                {[
-                                  {
-                                    name: "Launchpad",
-                                    icon: "/images/token.png",
-                                  },
-                                ].map((temp) => (
-                                  <button
-                                    key={temp.name}
-                                    onClick={() => setTemplate(temp.name)}
-                                    className={`flex items-center justify-center gap-2 px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
-                                      template === temp.name
-                                        ? "bg-[#34C759]/10 border-primary text-primary"
-                                        : "bg-secondary border-border text-muted-foreground"
-                                    }`}
-                                  >
-                                    <img
-                                      src={temp.icon}
-                                      alt=""
-                                      className="w-5 h-5"
-                                    />
-                                    {temp.name}
-                                  </button>
-                                ))}
-                                <p className="text-xs text-muted-foreground/50 mt-1">
-                                  Choose a pre-built app as your starting point,
-                                  then customize it for your specific niche or
-                                  audience. <br />
-                                  Want to go beyond templates? Apply to{" "}
-                                  <a
-                                    className="underline"
-                                    href="https://tokens.fun/founders"
-                                  >
-                                    Token Founders
-                                  </a>
-                                  .
-                                </p>
-                              </div>
-                            </div>
-                            {template && (
-                              <>
-                                <div className="space-y-1.5">
-                                  <FieldLabel label="YOUR NICHE" required />
-                                  <textarea
-                                    id="field-appNiche"
-                                    placeholder={`Describe your ${template} in detail`}
-                                    value={appNiche}
-                                    onChange={(e) =>
-                                      setAppNiche(e.target.value)
-                                    }
-                                    rows={4}
-                                    className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground resize-none"
-                                  />
-                                  <p className="text-xs text-muted-foreground/50 mt-1">
-                                    Describe the specific audience, niche or
-                                    industry this app is for.
-                                  </p>
-                                </div>
-                              </>
-                            )}
-                          </>
-                        )}
-
-                      {appType === "Import my app" && (
-                        <>
-                          {/* Bring-your-own-agent now always launches a fresh
-                              coin (importTarget stays "new"). The attach paths
-                              ("existing" / "external") and their selector were
-                              removed from the wizard — that capability will move
-                              to the agent page. The guarded blocks below are
-                              unreachable and kept only for a later cleanup. */}
-                          {importTarget === "existing" && (
-                            <div className="space-y-1.5">
-                              <FieldLabel label="Your tokens" required />
-                              {loadingMyTokens ? (
-                                <div className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl text-sm text-muted-foreground">
-                                  Loading your tokens…
-                                </div>
-                              ) : myTokens.length === 0 ? (
-                                <div className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl text-sm text-muted-foreground">
-                                  You haven&apos;t launched any tokens yet.
-                                  Switch to &quot;Launch a new token&quot; or
-                                  &quot;Import by address&quot;.
-                                </div>
-                              ) : (
-                                <select
-                                  value={selectedExistingToken}
-                                  onChange={(e) =>
-                                    setSelectedExistingToken(e.target.value)
-                                  }
-                                  className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl text-sm text-foreground focus:outline-none focus:border-gray-400"
-                                >
-                                  <option value="">Pick a token…</option>
-                                  {myTokens.map((t) => (
-                                    <option
-                                      key={t.tokenAddress}
-                                      value={t.tokenAddress}
-                                    >
-                                      {t.name} ({t.symbol})
-                                    </option>
-                                  ))}
-                                </select>
-                              )}
-                              <p className="text-xs text-muted-foreground/50 mt-1">
-                                The app will be added under this token and show
-                                up on its coin page alongside any existing apps.
-                              </p>
-                            </div>
-                          )}
-
-                          {importTarget === "external" && (
-                            <div className="space-y-1.5">
-                              <FieldLabel
-                                label="Token contract address"
-                                required
-                              />
-                              <div className="flex gap-2">
-                                <input
-                                  type="text"
-                                  placeholder="0x..."
-                                  value={externalAddressInput}
-                                  onChange={(e) => {
-                                    const next = e.target.value.trim();
-                                    setExternalAddressInput(next);
-                                    setExternalError(null);
-                                    // If the user edits the address after a
-                                    // prior successful fetch, the old
-                                    // selectedExistingToken no longer matches
-                                    // what's in the field. Clearing it here
-                                    // prevents a silent wrong-token attach if
-                                    // the user never re-fetches (or a
-                                    // re-fetch fails) — canProceed() will
-                                    // block Next until a new Fetch succeeds.
-                                    if (
-                                      externalPreview &&
-                                      next.toLowerCase() !==
-                                        externalPreview.tokenAddress.toLowerCase()
-                                    ) {
-                                      setExternalPreview(null);
-                                      setSelectedExistingToken("");
-                                    }
-                                  }}
-                                  className="flex-1 px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
-                                />
-                                <button
-                                  type="button"
-                                  disabled={
-                                    externalLoading ||
-                                    !/^0x[0-9a-fA-F]{40}$/.test(
-                                      externalAddressInput,
-                                    )
-                                  }
-                                  onClick={async () => {
-                                    setExternalLoading(true);
-                                    setExternalError(null);
-                                    // Drop any prior fetch result before
-                                    // kicking off a new one. If this fetch
-                                    // fails, we must not leave a stale
-                                    // selectedExistingToken from the
-                                    // previous success — that would silently
-                                    // attach the app to the wrong token.
-                                    setExternalPreview(null);
-                                    setSelectedExistingToken("");
-                                    try {
-                                      const authToken = await getAccessToken();
-                                      const res = await fetch(
-                                        "/api/v1/tokens/import",
-                                        {
-                                          method: "POST",
-                                          headers: {
-                                            "Content-Type": "application/json",
-                                            ...(authToken
-                                              ? {
-                                                  Authorization: `Bearer ${authToken}`,
-                                                }
-                                              : {}),
-                                          },
-                                          body: JSON.stringify({
-                                            tokenAddress: externalAddressInput,
-                                          }),
-                                        },
-                                      );
-                                      const data = await res
-                                        .json()
-                                        .catch(() => ({}));
-                                      if (!res.ok) {
-                                        // 403 = caller's wallet isn't the on-chain
-                                        // deployer. Short, plain message — the
-                                        // deployer address is logged server-side
-                                        // (advanced users can check a block
-                                        // explorer if they need it).
-                                        if (res.status === 403) {
-                                          const label =
-                                            typeof data.name === "string" &&
-                                            data.name
-                                              ? typeof data.symbol ===
-                                                  "string" && data.symbol
-                                                ? `${data.name} (${data.symbol})`
-                                                : data.name
-                                              : "this token";
-                                          setExternalError(
-                                            `This wallet didn't deploy ${label}. Only the deployer can attach apps to it — switch wallets and try again.`,
-                                          );
-                                        } else {
-                                          setExternalError(
-                                            data.error ||
-                                              `Failed to import token (HTTP ${res.status})`,
-                                          );
-                                        }
-                                        return;
-                                      }
-                                      // Success: seed the preview + wire
-                                      // the existing attach flow by setting
-                                      // selectedExistingToken to the newly-
-                                      // imported address.
-                                      setExternalPreview({
-                                        tokenAddress: data.tokenAddress,
-                                        name: data.name,
-                                        symbol: data.symbol,
-                                        imageUrl: data.imageUrl ?? null,
-                                      });
-                                      setSelectedExistingToken(
-                                        data.tokenAddress,
-                                      );
-                                    } catch (err) {
-                                      setExternalError(
-                                        err instanceof Error
-                                          ? err.message
-                                          : "Failed to import token",
-                                      );
-                                    } finally {
-                                      setExternalLoading(false);
-                                    }
-                                  }}
-                                  className="px-5 py-3 rounded-2xl bg-foreground text-background text-sm font-semibold disabled:opacity-50 transition-opacity"
-                                >
-                                  {externalLoading ? "Fetching…" : "Fetch"}
-                                </button>
-                              </div>
-                              {externalError ? (
-                                <p className="text-xs text-red-500">
-                                  {externalError}
-                                </p>
-                              ) : null}
-                              {externalPreview ? (
-                                <div className="mt-2 flex items-center gap-3 p-3 rounded-2xl border border-primary/40 bg-[#34C759]/5">
-                                  <div className="relative w-10 h-10 rounded-xl overflow-hidden border border-border bg-background shrink-0">
-                                    {externalPreview.imageUrl ? (
-                                      // eslint-disable-next-line @next/next/no-img-element
-                                      <img
-                                        src={externalPreview.imageUrl}
-                                        alt={externalPreview.name}
-                                        className="w-full h-full object-cover"
-                                      />
-                                    ) : (
-                                      <div className="w-full h-full bg-gradient-to-br from-gray-100 to-gray-200" />
-                                    )}
-                                  </div>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="text-sm font-semibold text-foreground truncate">
-                                      {externalPreview.name}
-                                    </div>
-                                    <div className="text-xs text-muted-foreground truncate">
-                                      {externalPreview.symbol} · imported
-                                    </div>
-                                  </div>
-                                </div>
-                              ) : null}
-                              <p className="text-xs text-muted-foreground/50 mt-1">
-                                We&apos;ll fetch the token&apos;s name, ticker
-                                and image from on-chain data (via DexScreener).
-                              </p>
-                            </div>
-                          )}
-
-                          {/* No URL field: an agent isn't a website. The apps
-                              it builds (which do have URLs) are added later via
-                              the Skill. */}
-
-                          {/* App image — optional, lands on token_apps.image_url.
-                              Shown inline on app cards and the coin-page chip.
-                              Reuses the existing appIconUrl state + Cloudinary
-                              upload handler, which handleAttachToExisting
-                              already forwards as imageUrl. */}
-                          <div className="space-y-2">
-                            <FieldLabel label="Agent Image" optional />
-                            <div className="flex items-start gap-4 p-4 bg-secondary/40 border border-border border-dashed rounded-2xl">
-                              {appIconPreview ? (
-                                <div className="relative flex flex-col items-center gap-1.5 p-1">
-                                  <img
-                                    src={appIconPreview}
-                                    alt="App icon preview"
-                                    className="w-20 h-20 rounded-xl object-cover border border-border shadow-sm"
-                                  />
-                                  <span className="text-[10px] font-bold text-muted-foreground uppercase">
-                                    Preview
-                                  </span>
-                                </div>
-                              ) : null}
-                              <div className="flex flex-col items-center gap-1.5">
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  onChange={handleImageChange}
-                                  className="hidden"
-                                  id="app-image-upload-import"
-                                />
-                                <label
-                                  htmlFor="app-image-upload-import"
-                                  className="w-20 h-20 flex items-center justify-center bg-background border-2 border-dashed border-border rounded-xl hover:border-primary transition-colors cursor-pointer"
-                                >
-                                  <svg
-                                    className="w-5 h-5 text-muted-foreground"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                  >
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      strokeWidth={2}
-                                      d="M12 4v16m8-8H4"
-                                    />
-                                  </svg>
-                                </label>
-                                <span className="text-[10px] font-bold text-muted-foreground uppercase">
-                                  Upload
-                                </span>
-                              </div>
-                            </div>
-                            {imageUploading ? (
-                              <span className="text-[10px] text-muted-foreground animate-pulse">
-                                Uploading...
-                              </span>
-                            ) : null}
-                            {appIconPreview ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setAppIconPreview("");
-                                  setAppIconUrl("");
-                                  try {
-                                    const saved =
-                                      localStorage.getItem(DRAFT_KEY);
-                                    if (saved) {
-                                      const draft = JSON.parse(saved);
-                                      delete draft.appIconUrl;
-                                      localStorage.setItem(
-                                        DRAFT_KEY,
-                                        JSON.stringify(draft),
-                                      );
-                                    }
-                                  } catch {
-                                    /* ignore */
-                                  }
-                                }}
-                                className="text-destructive text-[10px] font-bold uppercase tracking-widest"
-                              >
-                                Remove image
-                              </button>
-                            ) : null}
-                            <p className="text-xs text-muted-foreground/50">
-                              Square images look best. We&apos;ll use this as
-                              the app icon on cards.
-                            </p>
-                          </div>
-                        </>
-                      )}
-
-                      {/* Audience selector removed — irrelevant for agent coins.
-                          `audience` stays at its default ("Agents & Humans") so
-                          the (paused) build-it-for-me backend payload still has a
-                          valid value; it's just no longer asked. */}
-
-                      {appType === "Build it for me" &&
-                        buildMethod === "template" && (
-                          <div className="space-y-6">
-                            <div className="space-y-1.5">
-                              <FieldLabel label="VIBE" required />
-                              <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                                {[
-                                  { id: "minidev-sunset", label: "Sunset" },
-                                  { id: "cyberpunk-neon", label: "Degen" },
-                                  {
-                                    id: "minimalist-modern",
-                                    label: "Minimalist",
-                                  },
-                                  { id: "trusted-blue", label: "Trusted" },
-                                  { id: "neo-brutalism", label: "Bold & Raw" },
-                                ].map((theme) => (
-                                  <button
-                                    key={theme.id}
-                                    onClick={() => setSelectedTheme(theme.id)}
-                                    className={`px-4 py-3.5 text-sm font-medium rounded-full border transition-all ${
-                                      selectedTheme === theme.id
-                                        ? "bg-[#34C759]/10 border-primary text-primary"
-                                        : "bg-secondary border-border text-muted-foreground"
-                                    }`}
-                                  >
-                                    {theme.label}
-                                  </button>
-                                ))}
-                              </div>
-                              <p className="text-xs text-muted-foreground/50 mt-1">
-                                Set the visual tone. This is how your app will
-                                feel when people land on it.
-                              </p>
-                            </div>
-
-                            {selectedTheme && THEME_DETAILS[selectedTheme] && (
-                              <div className="flex flex-col sm:flex-row gap-6 p-5 bg-secondary border border-border rounded-2xl items-start sm:items-center">
-                                <div className="flex-1 w-full">
-                                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3 block">
-                                    Color Palette
-                                  </span>
-                                  <div className="flex w-full h-12 rounded-xl overflow-hidden border border-border shadow-sm">
-                                    <div
-                                      className="flex-1 relative group"
-                                      style={{
-                                        backgroundColor:
-                                          THEME_DETAILS[selectedTheme].colors
-                                            .bg,
-                                      }}
-                                    >
-                                      <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
-                                        BG
-                                      </div>
-                                    </div>
-                                    <div
-                                      className="flex-1 relative group"
-                                      style={{
-                                        backgroundColor:
-                                          THEME_DETAILS[selectedTheme].colors
-                                            .fg,
-                                      }}
-                                    >
-                                      <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
-                                        FG
-                                      </div>
-                                    </div>
-                                    <div
-                                      className="flex-1 relative group"
-                                      style={{
-                                        backgroundColor:
-                                          THEME_DETAILS[selectedTheme].colors
-                                            .primary,
-                                      }}
-                                    >
-                                      <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
-                                        PRI
-                                      </div>
-                                    </div>
-                                    <div
-                                      className="flex-1 relative group"
-                                      style={{
-                                        backgroundColor:
-                                          THEME_DETAILS[selectedTheme].colors
-                                            .secondary,
-                                      }}
-                                    >
-                                      <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
-                                        SEC
-                                      </div>
-                                    </div>
-                                    <div
-                                      className="flex-1 relative group"
-                                      style={{
-                                        backgroundColor:
-                                          THEME_DETAILS[selectedTheme].colors
-                                            .border,
-                                      }}
-                                    >
-                                      <div className="opacity-0 group-hover:opacity-100 absolute inset-0 flex items-center justify-center bg-black/50 text-white text-[10px] font-bold transition-opacity">
-                                        BRD
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                                <div className="w-full sm:w-1/3 border-t sm:border-t-0 sm:border-l border-border pt-4 sm:pt-0 sm:pl-6">
-                                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3 block">
-                                    Font Family
-                                  </span>
-                                  <div className="h-12 flex items-center px-4 bg-background border border-border rounded-xl shadow-sm overflow-hidden">
-                                    <span
-                                      className="text-sm font-medium text-foreground truncate"
-                                      style={{
-                                        fontFamily:
-                                          THEME_DETAILS[
-                                            selectedTheme
-                                          ].font.split(" / ")[0],
-                                      }}
-                                    >
-                                      {THEME_DETAILS[selectedTheme].font}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-
-                            <div className="space-y-1.5">
-                              <FieldLabel label="Custom Slug" optional />
-                              <div className="relative">
-                                <input
-                                  type="text"
-                                  placeholder="my-app"
-                                  value={customSlug}
-                                  onChange={(e) => {
-                                    setSlugAvailable(null);
-                                    setCustomSlug(
-                                      e.target.value
-                                        .toLowerCase()
-                                        .replace(/[^a-z0-9-]/g, ""),
-                                    );
-                                  }}
-                                  maxLength={30}
-                                  className={`w-full px-4 py-3 bg-secondary border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all pr-10 ${
-                                    customSlug.trim() && slugAvailable === false
-                                      ? "border-red-400"
-                                      : customSlug.trim() &&
-                                          slugAvailable === true
-                                        ? "border-green-400"
-                                        : "border-border"
-                                  }`}
-                                />
-                                {slugChecking && (
-                                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
-                                    …
-                                  </span>
-                                )}
-                                {!slugChecking &&
-                                  customSlug.trim() &&
-                                  slugAvailable === true && (
-                                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-green-400 text-xs">
-                                      ✓
-                                    </span>
-                                  )}
-                              </div>
-                              {customSlug.trim() && slugAvailable === false && (
-                                <p className="text-xs text-red-400 mt-1">
-                                  {!/^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(
-                                    customSlug.trim(),
-                                  )
-                                    ? "Only lowercase letters, numbers, and hyphens. Min 3 chars."
-                                    : "This slug is already taken."}
-                                </p>
-                              )}
-                              {customSlug.trim() && slugAvailable !== false && (
-                                <p className="text-xs text-muted-foreground/70 mt-1">
-                                  Your app URL:{" "}
-                                  <span className="text-foreground font-medium">
-                                    {customSlug.trim()}.minidev.fun
-                                  </span>
-                                </p>
-                              )}
-                              {!customSlug.trim() && (
-                                <p className="text-xs text-muted-foreground/50 mt-1">
-                                  Leave blank to use the default URL. Must be
-                                  unique if set.
-                                </p>
-                              )}
-                            </div>
-
-                            <div className="p-5 bg-info-50 border border-info-100 rounded-2xl flex items-start gap-4 text-info-700">
-                              <IoInformationCircle className="w-6 h-6 mt-0.5 shrink-0 text-info-500" />
-                              <div className="text-xs leading-relaxed font-medium">
-                                <p className="mb-2">
-                                  We&apos;ll build and launch your app for you,
-                                  automatically and for free. Our AI is designed
-                                  to build onchain apps with monetisation built
-                                  in.
-                                </p>
-                                <p>
-                                  Once your app preview is live, you'll connect
-                                  Privy (for login) and Supabase (for storage)
-                                  to go fully live.
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-
-                      {/* {appType === "Build it for me" &&
-                        buildMethod === "prompt" && (
-                          <div className="p-5 bg-info-50 border border-info-100 rounded-2xl flex items-start gap-4 text-info-700">
-                            <IoInformationCircle className="w-6 h-6 mt-0.5 shrink-0 text-info-500" />
-                            <div className="text-xs leading-relaxed font-medium">
-                              <p className="mb-2">
-                                We&apos;ll build your app the moment your token
-                                hits $10k in trading volume.
-                              </p>
-                              <p>
-                                Once live, you'll connect your own auth and
-                                database to keep it running, then export to
-                                GitHub and make it yours.
-                              </p>
-                            </div>
-                          </div>
-                        )} */}
-                    </>
-                  )}
-                </div>
-              )}
-
-              {activeSection === "socials" && (
-                <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                  <div className="mb-8">
-                    <h2 className="text-3xl font-bold mb-2 text-foreground">
-                      Socials
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                      Connect your Twitter/X and any other channels. This is how
-                      your early backers will find and follow you.
-                    </p>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between p-3 bg-secondary/40 rounded-2xl border border-border-light">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full flex items-center justify-center">
-                          <img
-                            src={"/images/farcaster.svg"}
-                            className="rounded-full w-8 h-8"
-                            alt="Farcaster"
-                          />
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-foreground">
-                            Farcaster
-                          </p>
-                          <p className="text-xs text-muted-foreground/60">
-                            {farcasterAccount
-                              ? `@${farcasterAccount.username || farcasterAccount.displayName}`
-                              : "Not connected"}
-                          </p>
-                        </div>
-                      </div>
-                      {farcasterAccount ? (
-                        <button
-                          onClick={() => unlinkFarcaster(farcasterAccount.fid!)}
-                          className="px-4 py-2 text-red-400 text-xs font-bold rounded-full hover:bg-red-400/10 transition-colors cursor-pointer"
-                        >
-                          Disconnect
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => linkFarcaster()}
-                          className="px-4 py-2 text-purple-600 text-xs font-bold rounded-full hover:bg-purple-600/10 transition-colors cursor-pointer"
-                        >
-                          Connect
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between p-3 bg-secondary/40 rounded-xl border border-border-light">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full flex items-center justify-center">
-                          <svg
-                            className="w-4 h-4 text-foreground"
-                            viewBox="0 0 24 24"
-                            fill="currentColor"
-                          >
-                            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                          </svg>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-foreground">
-                            X
-                          </p>
-                          <p className="text-xs text-muted-foreground/60">
-                            {twitterAccount
-                              ? `@${twitterAccount.username}`
-                              : "Not connected"}
-                          </p>
-                        </div>
-                      </div>
-                      {twitterAccount ? (
-                        <button
-                          onClick={() =>
-                            twitterAccount.subject &&
-                            unlinkTwitter(twitterAccount.subject)
-                          }
-                          className="px-4 py-2 text-red-400 text-xs font-bold rounded-full hover:bg-red-400/10 transition-colors cursor-pointer"
-                        >
-                          Disconnect
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => {
-                            localStorage.setItem(
-                              "privy_oauth_return",
-                              "/create",
-                            );
-                            localStorage.setItem(
-                              "privy_oauth_return_section",
-                              activeSection,
-                            );
-                            linkTwitter();
-                          }}
-                          className="px-4 py-2 text-foreground text-xs font-bold rounded-full hover:bg-black/10 transition-colors cursor-pointer"
-                        >
-                          Connect
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {activeSection === "token" &&
-                appType === "Import my app" &&
-                (importTarget === "existing" ||
-                  importTarget === "external") && (
-                  <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                    <div className="mb-8">
-                      <h2 className="text-3xl font-bold mb-2 text-foreground">
-                        Token
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        {importTarget === "existing"
-                          ? "You're attaching this app to a token you already launched on tokens.fun — no new token will be deployed."
-                          : "You're attaching this app to the imported token below. Details are pulled on-chain and read-only."}
-                      </p>
-                    </div>
-
-                    {(() => {
-                      const picked =
-                        importTarget === "existing"
-                          ? myTokens.find(
-                              (t) =>
-                                t.tokenAddress.toLowerCase() ===
-                                selectedExistingToken.toLowerCase(),
-                            )
-                          : externalPreview;
-                      if (!picked) {
-                        return (
-                          <div className="p-4 rounded-2xl border border-border bg-secondary/40 text-sm text-muted-foreground">
-                            Go back to the App step and pick a token to attach
-                            to.
-                          </div>
-                        );
-                      }
-                      return (
-                        <div className="space-y-4">
-                          <div className="flex items-center gap-4 p-4 rounded-2xl border border-border bg-secondary/40">
-                            {picked.imageUrl ? (
-                              <img
-                                src={picked.imageUrl}
-                                alt={picked.name}
-                                className="w-16 h-16 rounded-xl object-cover border border-border"
-                              />
-                            ) : (
-                              <div className="w-16 h-16 rounded-xl border border-border flex items-center justify-center text-xs text-muted-foreground">
-                                No image
-                              </div>
-                            )}
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
-                                Token
-                              </p>
-                              <p className="text-sm font-bold text-foreground truncate">
-                                {picked.name}{" "}
-                                <span className="text-muted-foreground font-medium">
-                                  ({picked.symbol})
-                                </span>
-                              </p>
-                              <p className="text-[11px] text-muted-foreground truncate">
-                                {picked.tokenAddress}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-1.5">
-                              <FieldLabel label="Token Name" />
-                              <input
-                                type="text"
-                                value={picked.name}
-                                readOnly
-                                className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed"
-                              />
-                            </div>
-                            <div className="space-y-1.5">
-                              <FieldLabel label="Ticker" />
-                              <input
-                                type="text"
-                                value={picked.symbol}
-                                readOnly
-                                className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed"
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    {launchError && (
-                      <div className="p-4 rounded-2xl border border-red-400/60 bg-red-400/10 text-sm text-red-500">
-                        {launchError}
-                      </div>
-                    )}
-
-                    <div className="p-6 rounded-[2rem] border border-[#34C759] space-y-4">
-                      <p className="text-sm text-foreground leading-relaxed">
-                        <span className="font-bold">
-                          <FaDiscord className="inline-block align-middle mb-0.5 mr-1" />{" "}
-                          Have any questions or need help?
-                        </span>{" "}
-                        Join our builder community on Discord — get support,
-                        share feedback, and connect with other token creators.{" "}
-                        <a
-                          href="https://community.tokens.fun"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label="Discord community"
-                          className="inline-flex items-center font-bold underline underline-offset-2 decoration-1"
-                        >
-                          Join the community
-                          <TiArrowRightThick className="inline-block ml-1" />
-                        </a>
-                      </p>
-                    </div>
-
-                    <div className="flex items-start gap-3 text-left w-full mt-4">
-                      <input
-                        id="field-agreedToTerms"
-                        type="checkbox"
-                        checked={agreedToTerms}
-                        onChange={(e) => setAgreedToTerms(e.target.checked)}
-                        className="mt-1 h-4 w-4 accent-primary cursor-pointer shrink-0"
-                      />
-                      <label
-                        htmlFor="field-agreedToTerms"
-                        className="text-xs text-muted-foreground leading-relaxed cursor-pointer"
-                      >
-                        I have read and agree to the{" "}
-                        <a
-                          href="/token-creator-agreement"
-                          target="_blank"
-                          className="text-primary hover:underline"
-                        >
-                          Token Creator Agreement
-                        </a>{" "}
-                        and{" "}
-                        <a
-                          href="/risk-disclosure"
-                          target="_blank"
-                          className="text-primary hover:underline"
-                        >
-                          Risk Disclosure
-                        </a>
-                        .
-                      </label>
-                    </div>
-
-                    <button
-                      onClick={handleLaunch}
-                      disabled={launching || !agreedToTerms}
-                      className={`w-full mt-4 py-4 text-xl bg-primary text-white rounded-full font-bold shadow-lg transition-all hover:bg-primary-hover active:scale-[0.98] ${
-                        !agreedToTerms || launching ? "opacity-50" : ""
-                      }`}
-                    >
-                      {launching ? "Launching…" : "Launch agent"}
-                    </button>
-                  </div>
-                )}
-
-              {activeSection === "token" &&
-                !(
-                  appType === "Import my app" &&
-                  (importTarget === "existing" || importTarget === "external")
-                ) && (
-                  <div className="space-y-6 animate-in slide-in-from-right-4 duration-300">
-                    <div className="mb-8">
-                      <h2 className="text-3xl font-bold mb-2 text-foreground">
-                        Launch
-                      </h2>
-                      <p className="text-sm text-muted-foreground">
-                        Review and go live. Your token launches with liquidity
-                        instantly.
-                      </p>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <FieldLabel label="Network" required />
-                      <div className="flex flex-wrap gap-2">
-                        {SUPPORTED_CHAIN_IDS.map((id) => {
-                          const c = CHAINS[id];
-                          const selected = id === activeChainId;
-                          return (
-                            <button
-                              key={id}
-                              type="button"
-                              // Updates the shared chain (top toggle + deploy chain);
-                              // useEnsureNetwork then prompts the wallet to switch.
-                              onClick={() => setChainId(id)}
-                              className={`flex items-center justify-center gap-2 px-6 py-3.5 min-w-[120px] text-sm font-medium rounded-full border transition-all ${
-                                selected
-                                  ? "bg-[#34C759]/10 border-primary text-primary"
-                                  : "bg-secondary border-border text-muted-foreground"
-                              }`}
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={c.logo} alt="" className="w-4 h-4 rounded-full object-contain" />
-                              {c.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Pairing sits directly under Network because it is the
-                        other half of "which pool am I creating", and it must be
-                        read BEFORE the fee split below — that copy is written in
-                        whichever token is picked here. Hidden on chains that
-                        offer only WETH. */}
-                    <NumeraireField
-                      options={numeraireChoices}
-                      onSelect={setNumeraireAddress}
-                      disabled={launching}
+          {/* Advanced — everything optional lives here, closed by default */}
+          <div>
+            <SectionHeader
+              title="Advanced"
+              isOpen={showAdvanced}
+              onToggle={() => setShowAdvanced(!showAdvanced)}
+            />
+            {showAdvanced && (
+              <div className="space-y-3 pt-1">
+                {/* Links */}
+                <SectionHeader
+                  title="Links (optional)"
+                  isOpen={showMetadata}
+                  onToggle={() => setShowMetadata(!showMetadata)}
+                />
+                {showMetadata && (
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <input
+                      type="url"
+                      placeholder="Website URL"
+                      value={tokenWebsite}
+                      onChange={(e) => setTokenWebsite(e.target.value)}
+                      className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
                     />
+                    <input
+                      type="url"
+                      placeholder="X / Twitter URL"
+                      value={tokenTwitter}
+                      onChange={(e) => setTokenTwitter(e.target.value)}
+                      className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
+                    />
+                    <input
+                      type="url"
+                      placeholder="Telegram URL"
+                      value={tokenTelegram}
+                      onChange={(e) => setTokenTelegram(e.target.value)}
+                      className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
+                    />
+                  </div>
+                )}
 
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="space-y-1.5">
-                        <FieldLabel label="Token Name" />
-                        <input
-                          type="text"
-                          value={appName}
-                          disabled
-                          placeholder="eg. App Name Token"
-                          className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <FieldLabel label="Ticker" required />
-                        <input
-                          id="field-tokenSymbol"
-                          type="text"
-                          placeholder="e.g., MTK"
-                          value={tokenSymbol}
-                          onChange={(e) =>
-                            setTokenSymbol(e.target.value.toUpperCase())
-                          }
-                          className="w-full px-4 py-3 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground transition-all"
-                        />
-                        {symbolErrors.length > 0 && (
-                          <ul className="mt-1 space-y-0.5">
-                            {symbolErrors.map((e) => (
-                              <li key={e} className="text-xs text-red-600 flex items-center gap-1">
-                                <span>⚠</span> {e}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </div>
+                {/* Initial (dev) buy */}
+                <SectionHeader
+                  title="Initial buy (optional)"
+                  isOpen={showInitialBuy}
+                  onToggle={() => setShowInitialBuy(!showInitialBuy)}
+                />
+                {showInitialBuy && (
+                  <div className="space-y-2 pt-1 animate-in fade-in slide-in-from-top-2">
+                    <label className="text-xs text-muted-foreground">
+                      Amount of ETH to buy at launch
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.001"
+                        value={devBuyAmount}
+                        onChange={(e) => setDevBuyAmount(e.target.value)}
+                        className="w-full px-4 py-3 pr-14 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
+                      />
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground pointer-events-none">
+                        ETH
+                      </span>
                     </div>
+                    <p className="text-xs text-muted-foreground/50">
+                      You buy your own token in the same transaction it deploys,
+                      before anyone else can trade. Leave off (or 0) to skip.
+                    </p>
+                  </div>
+                )}
 
-                    <div className="space-y-2">
-                      <FieldLabel label="Token Image" />
-                      <div className="flex items-start gap-4 p-4 bg-secondary/40 border border-border border-dashed rounded-2xl">
-                        {/* Generated image option */}
-                        <button
-                          type="button"
-                          onClick={() => setUseGeneratedImage(true)}
-                          className={`relative flex flex-col items-center gap-1.5 group ${
-                            useGeneratedImage
-                              ? "ring-2 ring-primary rounded-2xl p-1"
-                              : "p-1"
-                          }`}
-                        >
-                          <img
-                            src={generatedImageUrl}
-                            alt="Generated preview"
-                            className="w-20 h-20 rounded-xl object-cover border border-border shadow-sm transition-transform group-hover:scale-105"
-                          />
-                          <span className="text-[10px] font-bold text-muted-foreground uppercase">
-                            Auto
-                          </span>
-                        </button>
-
-                        {/* Uploaded image option */}
-                        {appIconPreview && (
-                          <button
-                            type="button"
-                            onClick={() => setUseGeneratedImage(false)}
-                            className={`relative flex flex-col items-center gap-1.5 group ${
-                              !useGeneratedImage
-                                ? "ring-2 ring-primary rounded-2xl p-1"
-                                : "p-1"
-                            }`}
-                          >
-                            <img
-                              src={appIconPreview}
-                              alt="Uploaded preview"
-                              className="w-20 h-20 rounded-xl object-cover border border-border shadow-sm transition-transform group-hover:scale-105"
-                            />
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase">
-                              Yours
-                            </span>
-                          </button>
+                {/* Vesting */}
+                <SectionHeader
+                  title="Token vesting (optional)"
+                  isOpen={showVesting}
+                  onToggle={() => setShowVesting(!showVesting)}
+                />
+                {showVesting && (
+                  <div className="space-y-4 pt-1 animate-in fade-in slide-in-from-top-2">
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <label className="text-xs text-muted-foreground">
+                          % of Supply (max 30)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={30}
+                          placeholder="e.g., 20"
+                          value={vaultPctStr}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (!/^\d*$/.test(raw)) return; // digits or empty only
+                            setVaultPctStr(raw);
+                            const n = raw === "" ? 0 : parseInt(raw, 10);
+                            setVaultPercentage(n);
+                            // 0 / empty = no vault; any positive % engages it.
+                            setEnableVault(n > 0);
+                          }}
+                          className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground"
+                        />
+                        {vaultPercentage > 30 && (
+                          <p className="text-[11px] text-red-500">
+                            Max 30% of supply can be vaulted.
+                          </p>
                         )}
-
-                        {/* Upload button */}
-                        <div className="flex flex-col items-center gap-1.5">
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleImageChange}
-                            className="hidden"
-                            id="section-upload"
-                          />
-                          <label
-                            htmlFor="section-upload"
-                            className="w-20 h-20 flex items-center justify-center bg-background border-2 border-dashed border-border rounded-xl hover:border-primary transition-colors cursor-pointer"
-                          >
-                            <svg
-                              className="w-5 h-5 text-muted-foreground"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M12 4v16m8-8H4"
-                              />
-                            </svg>
-                          </label>
-                          <span className="text-[10px] font-bold text-muted-foreground uppercase">
-                            Upload
-                          </span>
-                        </div>
                       </div>
-
-                      {/* Upload status + remove */}
-                      {/* {imageUploading && (
-                        <span className="text-[10px] text-muted-foreground animate-pulse">
-                          Uploading...
-                        </span>
-                      )} */}
-                      {appIconPreview && (
-                        <button
-                          onClick={() => {
-                            setAppIconPreview("");
-                            setAppIconUrl("");
-                            setUseGeneratedImage(true);
-                            // Clear from draft too
-                            try {
-                              const saved = localStorage.getItem(DRAFT_KEY);
-                              if (saved) {
-                                const draft = JSON.parse(saved);
-                                delete draft.appIconUrl;
-                                localStorage.setItem(
-                                  DRAFT_KEY,
-                                  JSON.stringify(draft),
-                                );
-                              }
-                            } catch {
-                              /* ignore */
+                      <div className="space-y-1">
+                        <label
+                          className={`text-xs text-muted-foreground ${!vaultPercentage ? "opacity-50" : ""}`}
+                        >
+                          Cliff (days, min 7)
+                        </label>
+                        <input
+                          type="number"
+                          min={7}
+                          max={3650}
+                          placeholder="e.g., 30"
+                          value={vaultLockupDays || ""}
+                          disabled={!vaultPercentage}
+                          onChange={(e) => {
+                            setVaultLockupDays(parseInt(e.target.value) || 0);
+                            setEnableVault(true);
+                          }}
+                          onBlur={() => {
+                            // Clanker minimum cliff is 7 days — snap a
+                            // too-low value up when the field is left.
+                            if (
+                              vaultPercentage > 0 &&
+                              vaultLockupDays > 0 &&
+                              vaultLockupDays < 7
+                            ) {
+                              setVaultLockupDays(7);
                             }
                           }}
-                          className="text-destructive text-[10px] font-bold uppercase tracking-widest cursor-pointer"
-                        >
-                          Remove uploaded image
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="space-y-3">
-                      <SectionHeader
-                        title="Token Metadata (optional)"
-                        isOpen={showMetadata}
-                        onToggle={() => setShowMetadata(!showMetadata)}
-                      />
-                      {showMetadata && (
-                        <div className="pt-2">
-                          <div className="grid grid-cols-2 gap-3">
-                            <input
-                              type="url"
-                              placeholder="Website URL"
-                              value={tokenWebsite}
-                              onChange={(e) => setTokenWebsite(e.target.value)}
-                              className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
-                            />
-                            <input
-                              type="url"
-                              placeholder="Twitter/X URL"
-                              value={tokenTwitter}
-                              onChange={(e) => setTokenTwitter(e.target.value)}
-                              className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
-                            />
-                            <input
-                              type="url"
-                              placeholder="Telegram URL"
-                              value={tokenTelegram}
-                              onChange={(e) => setTokenTelegram(e.target.value)}
-                              className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
-                            />
-                            <input
-                              type="url"
-                              placeholder="Farcaster URL"
-                              value={tokenFarcaster}
-                              onChange={(e) =>
-                                setTokenFarcaster(e.target.value)
-                              }
-                              className="px-3 py-2 bg-secondary border border-border rounded-xl text-xs text-foreground"
-                            />
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Initial (dev) buy — Clanker supports an atomic buy in the
-                          deploy tx. Off by default; the creator opts in. */}
-                      <SectionHeader
-                        title="Initial Buy (optional)"
-                        isOpen={showInitialBuy}
-                        onToggle={() => setShowInitialBuy(!showInitialBuy)}
-                      />
-                      {showInitialBuy && (
-                        <div className="space-y-2 pt-1 animate-in fade-in slide-in-from-top-2">
-                          <label className="text-xs text-muted-foreground">
-                            Amount of ETH to buy at launch
-                          </label>
-                          <div className="relative">
-                            <input
-                              type="number"
-                              min={0}
-                              step="0.001"
-                              value={devBuyAmount}
-                              onChange={(e) => setDevBuyAmount(e.target.value)}
-                              className="w-full px-4 py-3 pr-14 bg-secondary border border-border rounded-2xl focus:ring-1 focus:ring-primary outline-none text-sm text-foreground"
-                            />
-                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground pointer-events-none">
-                              ETH
-                            </span>
-                          </div>
-                          <p className="text-xs text-muted-foreground/50">
-                            You buy your own token in the same transaction it
-                            deploys, before anyone else can trade. Leave off (or 0)
-                            to skip.
-                          </p>
-                        </div>
-                      )}
-
-                      <SectionHeader
-                        title="Token Vesting (optional)"
-                        isOpen={showVesting}
-                        onToggle={() => setShowVesting(!showVesting)}
-                      />
-                      {showVesting && (
-                        <div className="space-y-4 pt-1 animate-in fade-in slide-in-from-top-2">
-                          <div className="grid grid-cols-3 gap-3">
-                            <div className="space-y-1">
-                              <label className="text-xs text-muted-foreground">
-                                % of Supply (max 30)
-                              </label>
-                              <input
-                                type="number"
-                                min={0}
-                                max={30}
-                                placeholder="e.g., 20"
-                                value={vaultPctStr}
-                                onChange={(e) => {
-                                  const raw = e.target.value;
-                                  if (!/^\d*$/.test(raw)) return; // digits or empty only
-                                  setVaultPctStr(raw);
-                                  const n = raw === "" ? 0 : parseInt(raw, 10);
-                                  setVaultPercentage(n);
-                                  // 0 / empty = no vault; any positive % engages it.
-                                  setEnableVault(n > 0);
-                                }}
-                                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground"
-                              />
-                              {vaultPercentage > 30 && (
-                                <p className="text-[11px] text-red-500">
-                                  Max 30% of supply can be vaulted.
-                                </p>
-                              )}
-                            </div>
-                            <div className="space-y-1">
-                              <label className={`text-xs text-muted-foreground ${!vaultPercentage ? "opacity-50" : ""}`}>
-                                Cliff (days, min 7)
-                              </label>
-                              <input
-                                type="number"
-                                min={7}
-                                max={3650}
-                                placeholder="e.g., 30"
-                                value={vaultLockupDays || ""}
-                                disabled={!vaultPercentage}
-                                onChange={(e) => {
-                                  setVaultLockupDays(
-                                    parseInt(e.target.value) || 0,
-                                  );
-                                  setEnableVault(true);
-                                }}
-                                onBlur={() => {
-                                  // Clanker minimum cliff is 7 days — snap a
-                                  // too-low value up when the field is left.
-                                  if (vaultPercentage > 0 && vaultLockupDays > 0 && vaultLockupDays < 7) {
-                                    setVaultLockupDays(7);
-                                  }
-                                }}
-                                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground disabled:opacity-50 disabled:cursor-not-allowed"
-                              />
-                              {enableVault && vaultPercentage > 0 && vaultLockupDays > 0 && vaultLockupDays < 7 && (
-                                <p className="text-[11px] text-red-500">
-                                  Clanker requires a cliff of at least 7 days.
-                                </p>
-                              )}
-                            </div>
-                            <div className="space-y-1">
-                              <label className={`text-xs text-muted-foreground ${!vaultPercentage ? "opacity-50" : ""}`}>
-                                Vesting (days)
-                              </label>
-                              <input
-                                type="number"
-                                min={0}
-                                max={3650}
-                                placeholder="0"
-                                value={vaultVestingDays || ""}
-                                disabled={!vaultPercentage}
-                                onChange={(e) => {
-                                  setVaultVestingDays(
-                                    parseInt(e.target.value) || 0,
-                                  );
-                                  setEnableVault(true);
-                                }}
-                                className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground disabled:opacity-50 disabled:cursor-not-allowed"
-                              />
-                            </div>
-                          </div>
-                          <p className="text-xs text-muted-foreground/50">
-                            Tokens are locked during the cliff period, then
-                            unlock linearly over the vesting period.
-                            {vaultPercentage > 0 && vaultLockupDays > 0 && (
-                              <span className="block mt-1 text-muted-foreground">
-                                {vaultPercentage}% of supply locked for{" "}
-                                {vaultLockupDays} day cliff
-                                {vaultVestingDays > 0
-                                  ? ` + ${vaultVestingDays} day linear vest`
-                                  : ""}
-                                .
-                              </span>
-                            )}
-                          </p>
-
-                          {/* Vesting Recipients */}
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                              <label className="text-xs font-medium text-foreground">
-                                Recipient
-                              </label>
-                              {/* Clanker's vault is single-recipient, so we cap at
-                                  one. Defaults to the creator wallet. */}
-                              {vestingRecipients.length === 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setVestingRecipients([
-                                      {
-                                        address: creatorWallet,
-                                        percentage: vaultPercentage || 0,
-                                      },
-                                    ])
-                                  }
-                                  className="text-xs text-primary hover:underline"
-                                >
-                                  Set recipient
-                                </button>
-                              )}
-                            </div>
-
-                            {vestingRecipients.length === 0 && (
-                              <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-xl">
-                                <span className="text-xs text-muted-foreground truncate max-w-[60%]">
-                                  {creatorWallet || "Your wallet"}
-                                </span>
-                                <span className="text-sm font-bold text-foreground">
-                                  {vaultPercentage || 0}%
-                                </span>
-                              </div>
-                            )}
-
-                            {vestingRecipients.map((r, i) => (
-                              <div key={i} className="flex items-center gap-2">
-                                <input
-                                  type="text"
-                                  placeholder="0x..."
-                                  value={r.address}
-                                  onChange={(e) => {
-                                    const updated = [...vestingRecipients];
-                                    updated[i] = {
-                                      ...updated[i],
-                                      address: e.target.value,
-                                    };
-                                    setVestingRecipients(updated);
-                                  }}
-                                  className="flex-1 px-3 py-2.5 bg-secondary border border-border rounded-xl text-xs placeholder:text-muted-foreground"
-                                />
-                                <div className="flex items-center gap-1">
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    max={vaultPercentage || 100}
-                                    placeholder="%"
-                                    value={r.percentage || ""}
-                                    onChange={(e) => {
-                                      const updated = [...vestingRecipients];
-                                      updated[i] = {
-                                        ...updated[i],
-                                        percentage:
-                                          parseFloat(e.target.value) || 0,
-                                      };
-                                      setVestingRecipients(updated);
-                                    }}
-                                    className="w-20 px-3 py-2.5 bg-secondary border border-border rounded-xl text-sm text-center placeholder:text-muted-foreground"
-                                  />
-                                  <span className="text-xs text-muted-foreground">
-                                    %
-                                  </span>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const updated = vestingRecipients.filter(
-                                      (_, idx) => idx !== i,
-                                    );
-                                    setVestingRecipients(updated);
-                                  }}
-                                  className="text-muted-foreground hover:text-red-400 text-xs px-1"
-                                >
-                                  &times;
-                                </button>
-                              </div>
-                            ))}
-
-                            {vestingRecipients.length > 0 && (
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-muted-foreground">
-                                  Total:{" "}
-                                  {vestingRecipients.reduce(
-                                    (s, r) => s + r.percentage,
-                                    0,
-                                  )}
-                                  % of supply
-                                </span>
-                                {Math.abs(
-                                  vestingRecipients.reduce(
-                                    (s, r) => s + r.percentage,
-                                    0,
-                                  ) - (vaultPercentage || 0),
-                                ) > 0.5 && (
-                                  <span className="text-red-400">
-                                    Must sum to {vaultPercentage || 0}%
-                                  </span>
-                                )}
-                              </div>
-                            )}
-
-                            <p className="text-xs text-muted-foreground/50">
-                              Each recipient&apos;s share is a % of total
-                              supply. Must sum to {vaultPercentage || 0}%.
-                              Defaults to your wallet if no recipients are
-                              added.
+                          className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+                        />
+                        {enableVault &&
+                          vaultPercentage > 0 &&
+                          vaultLockupDays > 0 &&
+                          vaultLockupDays < 7 && (
+                            <p className="text-[11px] text-red-500">
+                              Clanker requires a cliff of at least 7 days.
                             </p>
-                          </div>
+                          )}
+                      </div>
+                      <div className="space-y-1">
+                        <label
+                          className={`text-xs text-muted-foreground ${!vaultPercentage ? "opacity-50" : ""}`}
+                        >
+                          Vesting (days)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={3650}
+                          placeholder="0"
+                          value={vaultVestingDays || ""}
+                          disabled={!vaultPercentage}
+                          onChange={(e) => {
+                            setVaultVestingDays(parseInt(e.target.value) || 0);
+                            setEnableVault(true);
+                          }}
+                          className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-sm placeholder:text-muted-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground/50">
+                      Tokens are locked during the cliff period, then unlock
+                      linearly over the vesting period.
+                      {vaultPercentage > 0 && vaultLockupDays > 0 && (
+                        <span className="block mt-1 text-muted-foreground">
+                          {vaultPercentage}% of supply locked for{" "}
+                          {vaultLockupDays} day cliff
+                          {vaultVestingDays > 0
+                            ? ` + ${vaultVestingDays} day linear vest`
+                            : ""}
+                          .
+                        </span>
+                      )}
+                    </p>
+
+                    {/* Vesting Recipients */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-medium text-foreground">
+                          Recipient
+                        </label>
+                        {vestingRecipients.length === 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setVestingRecipients([
+                                {
+                                  address: creatorWallet,
+                                  percentage: vaultPercentage || 0,
+                                },
+                              ])
+                            }
+                            className="text-xs text-primary hover:underline"
+                          >
+                            Set recipient
+                          </button>
+                        )}
+                      </div>
+
+                      {vestingRecipients.length === 0 && (
+                        <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-xl">
+                          <span className="text-xs text-muted-foreground truncate max-w-[60%]">
+                            {creatorWallet || "Your wallet"}
+                          </span>
+                          <span className="text-sm font-bold text-foreground">
+                            {vaultPercentage || 0}%
+                          </span>
                         </div>
                       )}
 
-                      <SectionHeader
-                        title="Reward Recipient"
-                        isOpen={showRewards}
-                        onToggle={() => setShowRewards(!showRewards)}
-                      />
-                      {showRewards && (
-                        <div className="space-y-3 pt-1 animate-in fade-in slide-in-from-top-2">
+                      {vestingRecipients.map((r, i) => (
+                        <div key={i} className="flex items-center gap-2">
                           <input
                             type="text"
                             placeholder="0x..."
-                            value={rewardAddress}
-                            onChange={(e) => setRewardAddress(e.target.value)}
-                            className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-xs"
+                            value={r.address}
+                            onChange={(e) => {
+                              const updated = [...vestingRecipients];
+                              updated[i] = {
+                                ...updated[i],
+                                address: e.target.value,
+                              };
+                              setVestingRecipients(updated);
+                            }}
+                            className="flex-1 px-3 py-2.5 bg-secondary border border-border rounded-xl text-xs placeholder:text-muted-foreground"
                           />
-                          <p className="text-xs text-muted-foreground/50">
-                            {feeCopy?.rewardWalletHint}
-                          </p>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              min={0}
+                              max={vaultPercentage || 100}
+                              placeholder="%"
+                              value={r.percentage || ""}
+                              onChange={(e) => {
+                                const updated = [...vestingRecipients];
+                                updated[i] = {
+                                  ...updated[i],
+                                  percentage: parseFloat(e.target.value) || 0,
+                                };
+                                setVestingRecipients(updated);
+                              }}
+                              className="w-20 px-3 py-2.5 bg-secondary border border-border rounded-xl text-sm text-center placeholder:text-muted-foreground"
+                            />
+                            <span className="text-xs text-muted-foreground">
+                              %
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const updated = vestingRecipients.filter(
+                                (_, idx) => idx !== i,
+                              );
+                              setVestingRecipients(updated);
+                            }}
+                            className="text-muted-foreground hover:text-red-400 text-xs px-1"
+                          >
+                            &times;
+                          </button>
+                        </div>
+                      ))}
 
-                          {/* Clanker trading-fee split, denominated in the PAIRED
-                              token (its fee-conversion locker converts to the
-                              numeraire, which is not always WETH). Dynamic 1–3% LP
-                              fee; Clanker keeps a fixed 20% off the top, the rest
-                              splits as below. Referral draws 5% from platform. */}
-                          <div className="pt-3 space-y-2">
-                            <p className="text-xs text-muted-foreground">
-                              {feeCopy?.feeSplitHeading}
-                            </p>
-                            <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-muted-foreground">Platform</span>
-                              <span className="text-sm font-bold text-foreground">
-                                {referrerWallet ? "45%" : "50%"}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-muted-foreground">Creator (you)</span>
-                              <span className="text-sm font-bold text-foreground">40%</span>
-                            </div>
-                            <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                              <span className="text-xs text-foreground font-medium">MINI Buyback</span>
-                              <span className="text-sm font-bold text-primary">10%</span>
-                            </div>
-                            {referrerWallet && (
-                              <div className="flex items-center justify-between p-3 bg-secondary/40 border border-border rounded-2xl">
-                                <span className="text-xs text-muted-foreground">Referrer</span>
-                                <span className="text-sm font-bold text-foreground">5%</span>
-                              </div>
+                      {vestingRecipients.length > 0 && (
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-muted-foreground">
+                            Total:{" "}
+                            {vestingRecipients.reduce(
+                              (s, r) => s + r.percentage,
+                              0,
                             )}
-                          </div>
-
-                          {/* Anti-sniper descending fee — fixed 80% → 5%, only the
-                              decay window (seconds) is editable (clamped [1,120]).
-                              Hidden on chains without anti-sniper support (Arbitrum
-                              has no mevModuleV2, so the fee is silently dropped —
-                              don't imply protection that isn't applied). */}
-                          {activeChain.supportsAntiSniper && (
-                          <div className="pt-3 space-y-1.5">
-                            <FieldLabel label="Sniper tax" />
-                            <p className="text-xs text-muted-foreground -mt-1">
-                              Trades in the first seconds pay a steep fee that decays
-                              from 80% down to 5%, so bots can&apos;t snipe the launch.
-                            </p>
-                            <div className="space-y-2 pt-1">
-                              <div className="flex items-center justify-between">
-                                <span className="text-sm font-semibold text-foreground">
-                                  {sniperSeconds}s
-                                </span>
-                                <span className="text-xs text-muted-foreground">
-                                  80% → 5% decay
-                                </span>
-                              </div>
-                              <input
-                                type="range"
-                                min={1}
-                                max={SNIPER_SECONDS_MAX}
-                                step={1}
-                                value={sniperSeconds}
-                                onChange={(e) => {
-                                  const v = parseInt(e.target.value, 10);
-                                  if (Number.isNaN(v)) return;
-                                  setSniperSeconds(
-                                    Math.max(1, Math.min(SNIPER_SECONDS_MAX, v)),
-                                  );
-                                }}
-                                className="w-full accent-primary cursor-pointer"
-                              />
-                              <div className="flex justify-between text-[10px] text-muted-foreground/60">
-                                <span>1s</span>
-                                <span>{SNIPER_SECONDS_MAX}s max</span>
-                              </div>
-                            </div>
-                          </div>
+                            % of supply
+                          </span>
+                          {Math.abs(
+                            vestingRecipients.reduce(
+                              (s, r) => s + r.percentage,
+                              0,
+                            ) - (vaultPercentage || 0),
+                          ) > 0.5 && (
+                            <span className="text-red-400">
+                              Must sum to {vaultPercentage || 0}%
+                            </span>
                           )}
                         </div>
                       )}
-                    </div>
 
-                    <div className="pt-6 border-t border-border-light">
-                      <FieldLabel label="Creator Wallet" />
-                      <input
-                        type="text"
-                        readOnly
-                        value={creatorWallet}
-                        className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed mt-1.5"
-                      />
-                      <p className="text-xs text-muted-foreground/50 mt-1">
-                        {feeCopy?.creatorShareNote}
+                      <p className="text-xs text-muted-foreground/50">
+                        Each recipient&apos;s share is a % of total supply. Must
+                        sum to {vaultPercentage || 0}%. Defaults to your wallet
+                        if no recipients are added.
                       </p>
-                    </div>
-
-                    <div className="space-y-4 pt-2">
-                      {/* Referral badge moved to top of form */}
-
-                      {!isCorrectNetwork && (
-                        <div className="flex items-center gap-3 p-4 bg-warning-50 border border-warning-100 rounded-2xl">
-                          <IoIosWarning className="w-5 h-5 text-warning-500 shrink-0" />
-                          <div className="flex-1">
-                            <p className="text-sm font-medium text-warning-700">
-                              Wrong network
-                            </p>
-                            <p className="text-xs text-warning-600">
-                              Please switch to {activeChain.label} to deploy your token.
-                            </p>
-                          </div>
-                          <button
-                            onClick={retrySwitchNetwork}
-                            disabled={isSwitching}
-                            className="px-4 py-2 text-xs font-bold text-warning-700 bg-warning-100 rounded-full hover:bg-warning-500 hover:text-white transition-colors"
-                          >
-                            {isSwitching ? "Switching..." : "Switch"}
-                          </button>
-                        </div>
-                      )}
-
-                      {!farcasterAccount && !twitterAccount && (
-                        <div className="flex items-center gap-2 p-3 bg-warning-50 border border-warning-100 rounded-2xl">
-                          <IoInformationCircle className="w-6 h-6 mt-0.5 shrink-0 text-warning-700" />
-                          <p className="text-sm text-warning-700">
-                            Connect at least one social account (Farcaster or X)
-                            to launch your token.
-                          </p>
-                        </div>
-                      )}
-
-                      {(launchError || deployError) && (
-                        <div className="p-4 bg-error-50 border truncate border-error-100 rounded-2xl">
-                          <p className="text-sm text-error-700">
-                            {launchError || deployError}
-                          </p>
-                        </div>
-                      )}
-
-                      {launching && launchStatus && (
-                        <div className="flex items-center gap-3 p-4 bg-green-50 border border-primary rounded-2xl">
-                          <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin shrink-0" />
-                          <p className="text-sm text-foreground">
-                            {launchStatus}
-                          </p>
-                        </div>
-                      )}
-
-                      {/* Launch readiness panel — eligibility/daily-limit/content
-                          checks only apply when a NEW token is being deployed.
-                          Attaching an app to an existing or imported token
-                          (Import my app + existing/external) skips those gates. */}
-                      {!(appType === "Import my app" && (importTarget === "existing" || importTarget === "external")) && (farcasterAccount || twitterAccount) && eligibilityLoading && (
-                        <p className="text-xs text-muted-foreground">Checking account eligibility…</p>
-                      )}
-                      {!(appType === "Import my app" && (importTarget === "existing" || importTarget === "external")) && (farcasterAccount || twitterAccount) && !eligibilityLoading && eligibilityStatus && (() => {
-                        const appUrlBlocked = appType === "Import my app" && !!appUrl && isBlockedAppUrl(appUrl);
-                        const contentIssues = appName && tokenSymbol ? contentValidation.errors : [];
-                        const allClear = eligibilityStatus.eligible && contentIssues.length === 0 && !appUrlBlocked;
-
-                        return (
-                          <div className={`rounded-xl px-3 py-2 text-xs border space-y-1 ${allClear ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
-                            {allClear ? (
-                              <span>✓ All checks passed — ready to launch</span>
-                            ) : (
-                              <>
-                                <p className="font-semibold">Fix the following before launching:</p>
-
-                                {/* Account checks */}
-                                {Object.entries(eligibilityStatus.checks)
-                                  .filter(([, c]) => !c.passed && c.reason)
-                                  .map(([platform, c]) => (
-                                    <p key={platform}>
-                                      ✗ {platform === "twitter" ? "X account" : platform === "farcaster" ? "Farcaster account" : platform === "dailyLimit" ? "Daily limit" : "Wallet"}: {c.reason}
-                                    </p>
-                                  ))}
-                                {eligibilityStatus.checks.twitter && !eligibilityStatus.checks.farcaster && !eligibilityStatus.checks.twitter.passed && (
-                                  <p className="opacity-75 pl-3">→ Try connecting your Farcaster account instead.</p>
-                                )}
-                                {eligibilityStatus.checks.farcaster && !eligibilityStatus.checks.twitter && !eligibilityStatus.checks.farcaster.passed && (
-                                  <p className="opacity-75 pl-3">→ Try connecting your X account instead.</p>
-                                )}
-
-                                {/* Content issues */}
-                                {contentIssues.map((e) => (
-                                  <p key={e}>✗ {e}</p>
-                                ))}
-
-                                {/* App URL */}
-                                {appUrlBlocked && (
-                                  <p>✗ App URL: Social media and messaging links are not allowed — use a real app URL.</p>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        );
-                      })()}
-
-                      {/* Attach-flow inline App URL warning (since the readiness
-                          panel above is skipped). The blocked-list still applies
-                          — we don't want social/messaging URLs on app cards. */}
-                      {appType === "Import my app" && (importTarget === "existing" || importTarget === "external") && appUrl && isBlockedAppUrl(appUrl) && (
-                        <div className="rounded-xl px-3 py-2 text-xs border space-y-1 bg-amber-50 text-amber-700 border-amber-200">
-                          <p>✗ App URL: Social media and messaging links are not allowed — use a real app URL.</p>
-                        </div>
-                      )}
-
-                      <div className="p-6 rounded-[2rem] border border-[#34C759] space-y-4">
-                        <p className="text-sm text-foreground leading-relaxed">
-                          <span className="font-bold">
-                            <FaDiscord className="inline-block align-middle mb-0.5 mr-1" />{" "}
-                            Have any questions or need help?
-                          </span>{" "}
-                          Join our builder community on Discord — get support,
-                          share feedback, and connect with other token creators.{" "}
-                          <a
-                            href="https://community.tokens.fun"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label="Discord community"
-                            className="inline-flex items-center font-bold underline underline-offset-2 decoration-1"
-                          >
-                            Join the community
-                            <TiArrowRightThick className="inline-block ml-1" />
-                          </a>
-                        </p>
-                      </div>
-
-                      <div className="flex items-start gap-3 text-left w-full mt-4">
-                        <input
-                          id="field-agreedToTerms"
-                          type="checkbox"
-                          checked={agreedToTerms}
-                          onChange={(e) => setAgreedToTerms(e.target.checked)}
-                          className="mt-1 h-4 w-4 accent-primary cursor-pointer shrink-0"
-                        />
-                        <label
-                          htmlFor="field-agreedToTerms"
-                          className="text-xs text-muted-foreground leading-relaxed cursor-pointer"
-                        >
-                          I have read and agree to the{" "}
-                          <a
-                            href="/token-creator-agreement"
-                            target="_blank"
-                            className="text-primary hover:underline"
-                          >
-                            Token Creator Agreement
-                          </a>{" "}
-                          and{" "}
-                          <a
-                            href="/risk-disclosure"
-                            target="_blank"
-                            className="text-primary hover:underline"
-                          >
-                            Risk Disclosure
-                          </a>
-                          . I understand tokens are high-risk and I may lose my
-                          entire investment.
-                        </label>
-                      </div>
-
-                      {/* Gas-sponsorship status — shows whether this launch is
-                          free (and if not, exactly why) instead of silently
-                          falling back to a self-signed launch. Numeraire-agnostic:
-                          the pairing (WETH/MINI/NVDAc) never affects this. */}
-                      {sponsorInfo &&
-                        !(appType === "Import my app" && (importTarget === "existing" || importTarget === "external")) && (
-                          <div
-                            className={`mb-2 rounded-2xl border px-4 py-2.5 text-xs ${
-                              sponsorInfo.eligible
-                                ? "border-primary/40 bg-primary/10 text-primary"
-                                : "border-border bg-secondary text-muted-foreground"
-                            }`}
-                          >
-                            {sponsorInfo.eligible
-                              ? "⚡ Gas-sponsored — this launch is free, no signature needed."
-                              : `You'll pay the gas for this launch (~$0.10) — ${
-                                  sponsorInfo.reason === "disabled"
-                                    ? "free launches are turned off right now"
-                                    : sponsorInfo.reason === "gas-wallet-low"
-                                      ? "the sponsorship wallet is low right now"
-                                      : sponsorInfo.reason === "no-twitter"
-                                        ? "link an X account to qualify for a free launch"
-                                        : sponsorInfo.reason === "twitter-bar"
-                                          ? "your X account doesn't meet the follower/age bar"
-                                          : sponsorInfo.reason === "per-twitter-cap"
-                                            ? "you've used all your free launches"
-                                            : sponsorInfo.reason === "global-cap"
-                                              ? "today's free-launch limit is reached (resets tomorrow)"
-                                              : "not eligible for a sponsored launch right now"
-                                }.`}
-                          </div>
-                        )}
-
-                      <button
-                        onClick={handleLaunch}
-                        disabled={
-                          launching ||
-                          // Skip eligibility/content/network gates when attaching
-                          // an app to an existing/imported token (no token deploy).
-                          (!(appType === "Import my app" && (importTarget === "existing" || importTarget === "external")) && (
-                            eligibilityLoading ||
-                            eligibilityStatus === null ||
-                            !eligibilityStatus.eligible ||
-                            !tokenSymbol ||
-                            !network ||
-                            !isCorrectNetwork ||
-                            (!!appName && !!tokenSymbol && !contentValidation.valid)
-                          )) ||
-                          !appName ||
-                          !appIdea ||
-                          !agreedToTerms ||
-                          (!farcasterAccount && !twitterAccount) ||
-                          (appType === "Build it for me" &&
-                            buildMethod === "template" &&
-                            (!appPrompt || !template))
-                        }
-                        className="w-full mt-4 py-4 text-xl bg-primary text-primary-foreground rounded-full font-bold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
-                      >
-                        {launching
-                          ? deployTxHash
-                            ? "Confirming..."
-                            : "Deploying..."
-                          : eligibilityLoading && !(appType === "Import my app" && (importTarget === "existing" || importTarget === "external"))
-                            ? "Checking eligibility..."
-                            : "Launch agent"}
-                      </button>
-
-                      <p className="mt-3 text-center text-xs text-muted-foreground">
-                        A small share of every trade supports the MINI buyback.
-                      </p>
-
                     </div>
                   </div>
                 )}
 
-              {/* Back and Next Controls */}
-              <div className="flex justify-between items-center mt-12 pt-6 border-t border-border">
-                {/* Back is hidden on the first step (AGENT): there is nowhere to
-                    go "back" to, and the old handler quietly pushed to "/",
-                    which read as a wizard step but silently exited the flow. The
-                    spacer keeps Next right-aligned in this justify-between row. */}
-                {activeSection !== "app" ? (
-                  <button
-                    onClick={handleBack}
-                    className="flex items-center gap-2 text-foreground hover:text-primary transition-colors text-sm font-medium px-4 py-2 -ml-4 cursor-pointer"
-                  >
-                    <svg
-                      className="w-4 h-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M15 19l-7-7 7-7"
-                      />
-                    </svg>
-                    Back
-                  </button>
-                ) : (
-                  <div />
+                {/* Rewards & fees */}
+                <SectionHeader
+                  title="Rewards & fees (optional)"
+                  isOpen={showRewards}
+                  onToggle={() => setShowRewards(!showRewards)}
+                />
+                {showRewards && (
+                  <div className="space-y-3 pt-1 animate-in fade-in slide-in-from-top-2">
+                    <input
+                      type="text"
+                      placeholder="Reward wallet 0x..."
+                      value={rewardAddress}
+                      onChange={(e) => setRewardAddress(e.target.value)}
+                      className="w-full px-4 py-3 bg-secondary border border-border rounded-xl text-xs"
+                    />
+                    <p className="text-xs text-muted-foreground/50">
+                      {feeCopy?.rewardWalletHint}
+                    </p>
+
+                    {/* Trading-fee split — kept subtle (one line). Denominated in
+                        the paired token; Clanker keeps a fixed cut, the rest
+                        splits as below; referral draws 5% from platform. */}
+                    <p className="text-xs text-muted-foreground">
+                      Trading fees:{" "}
+                      <span className="text-foreground font-medium">40% you</span>{" "}
+                      · {referrerWallet ? "45%" : "50%"} platform ·{" "}
+                      <span className="text-primary">10% MINI buyback</span>
+                      {referrerWallet ? " · 5% referrer" : ""}.
+                    </p>
+
+                    {activeChain.supportsAntiSniper && (
+                      <div className="pt-3 space-y-1.5">
+                        <FieldLabel label="Sniper tax" />
+                        <p className="text-xs text-muted-foreground -mt-1">
+                          Trades in the first seconds pay a steep fee that decays
+                          from 80% down to 5%, so bots can&apos;t snipe the
+                          launch.
+                        </p>
+                        <div className="space-y-2 pt-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-semibold text-foreground">
+                              {sniperSeconds}s
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              80% → 5% decay
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={1}
+                            max={SNIPER_SECONDS_MAX}
+                            step={1}
+                            value={sniperSeconds}
+                            onChange={(e) => {
+                              const v = parseInt(e.target.value, 10);
+                              if (Number.isNaN(v)) return;
+                              setSniperSeconds(
+                                Math.max(1, Math.min(SNIPER_SECONDS_MAX, v)),
+                              );
+                            }}
+                            className="w-full accent-primary cursor-pointer"
+                          />
+                          <div className="flex justify-between text-[10px] text-muted-foreground/60">
+                            <span>1s</span>
+                            <span>{SNIPER_SECONDS_MAX}s max</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
 
-                {activeSection !== "token" && (
-                  <button
-                    onClick={handleNext}
-                    className={`flex items-center gap-2 transition-colors text-sm font-medium px-4 py-2 -mr-4 ${
-                      !canProceed()
-                        ? "opacity-50 text-foreground hover:text-foreground cursor-not-allowed"
-                        : "text-foreground hover:text-primary cursor-pointer"
-                    }`}
-                  >
-                    Next
-                    <svg
-                      className="w-4 h-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9 5l7 7-7 7"
-                      />
-                    </svg>
-                  </button>
-                )}
+                {/* Creator wallet (read-only) */}
+                <div className="pt-3 border-t border-border-light">
+                  <FieldLabel label="Creator wallet" />
+                  <input
+                    type="text"
+                    readOnly
+                    value={creatorWallet}
+                    className="w-full px-4 py-3 bg-secondary/50 border border-border rounded-2xl font-medium text-sm text-subtle-foreground cursor-not-allowed mt-1.5"
+                  />
+                  <p className="text-xs text-muted-foreground/50 mt-1">
+                    {feeCopy?.creatorShareNote}
+                  </p>
+                </div>
               </div>
-            </main>
+            )}
           </div>
-        )}
+
+          {/* Wrong network */}
+          {!isCorrectNetwork && (
+            <div className="flex items-center gap-3 p-4 bg-warning-50 border border-warning-100 rounded-2xl">
+              <IoIosWarning className="w-5 h-5 text-warning-500 shrink-0" />
+              <div className="flex-1">
+                <p className="text-sm font-medium text-warning-700">
+                  Wrong network
+                </p>
+                <p className="text-xs text-warning-600">
+                  Please switch to {activeChain.label} to deploy your token.
+                </p>
+              </div>
+              <button
+                onClick={retrySwitchNetwork}
+                disabled={isSwitching}
+                className="px-4 py-2 text-xs font-bold text-warning-700 bg-warning-100 rounded-full hover:bg-warning-500 hover:text-white transition-colors"
+              >
+                {isSwitching ? "Switching..." : "Switch"}
+              </button>
+            </div>
+          )}
+
+          {/* Connect-X gate */}
+          {!twitterAccount && (
+            <div className="flex items-center gap-2 p-3 bg-warning-50 border border-warning-100 rounded-2xl">
+              <IoInformationCircle className="w-5 h-5 shrink-0 text-warning-700" />
+              <p className="text-sm text-warning-700">
+                Connect your X account to launch your token.
+              </p>
+            </div>
+          )}
+
+          {(launchError || deployError) && (
+            <div className="p-4 bg-error-50 border truncate border-error-100 rounded-2xl">
+              <p className="text-sm text-error-700">
+                {launchError || deployError}
+              </p>
+            </div>
+          )}
+
+          {launching && launchStatus && (
+            <div className="flex items-center gap-3 p-4 bg-green-50 border border-primary rounded-2xl">
+              <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin shrink-0" />
+              <p className="text-sm text-foreground">{launchStatus}</p>
+            </div>
+          )}
+
+          {/* Readiness (subtle) */}
+          {twitterAccount && eligibilityLoading && (
+            <p className="text-xs text-muted-foreground">
+              Checking eligibility…
+            </p>
+          )}
+          {twitterAccount &&
+            !eligibilityLoading &&
+            eligibilityStatus &&
+            (() => {
+              const contentIssues =
+                appName && tokenSymbol ? contentValidation.errors : [];
+              const allClear =
+                eligibilityStatus.eligible && contentIssues.length === 0;
+
+              return (
+                <div
+                  className={`rounded-xl px-3 py-2 text-xs border space-y-1 ${allClear ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}
+                >
+                  {allClear ? (
+                    <span>✓ Ready to launch</span>
+                  ) : (
+                    <>
+                      <p className="font-semibold">Fix before launching:</p>
+                      {Object.entries(eligibilityStatus.checks)
+                        .filter(([, c]) => !c.passed && c.reason)
+                        .map(([platform, c]) => (
+                          <p key={platform}>
+                            ✗{" "}
+                            {platform === "twitter"
+                              ? "X account"
+                              : platform === "dailyLimit"
+                                ? "Daily limit"
+                                : platform === "onchain"
+                                  ? "Wallet"
+                                  : "Account"}
+                            : {c.reason}
+                          </p>
+                        ))}
+                      {contentIssues.map((e) => (
+                        <p key={e}>✗ {e}</p>
+                      ))}
+                    </>
+                  )}
+                </div>
+              );
+            })()}
+
+          {/* Agreement — subtle one-liner */}
+          <label
+            htmlFor="field-agreedToTerms"
+            className="flex items-start gap-2 text-left w-full cursor-pointer"
+          >
+            <input
+              id="field-agreedToTerms"
+              type="checkbox"
+              checked={agreedToTerms}
+              onChange={(e) => setAgreedToTerms(e.target.checked)}
+              className="mt-0.5 h-3.5 w-3.5 accent-primary cursor-pointer shrink-0"
+            />
+            <span className="text-[11px] text-muted-foreground/70 leading-relaxed">
+              I agree to the{" "}
+              <a
+                href="/token-creator-agreement"
+                target="_blank"
+                className="underline hover:text-foreground"
+              >
+                Token Creator Agreement
+              </a>{" "}
+              and{" "}
+              <a
+                href="/risk-disclosure"
+                target="_blank"
+                className="underline hover:text-foreground"
+              >
+                Risk Disclosure
+              </a>
+              , and understand tokens are high-risk.
+            </span>
+          </label>
+
+          {/* Gas-sponsorship status */}
+          {sponsorInfo && (
+            <div
+              className={`rounded-2xl border px-4 py-2.5 text-xs ${
+                sponsorInfo.eligible
+                  ? "border-primary/40 bg-primary/10 text-primary"
+                  : "border-border bg-secondary text-muted-foreground"
+              }`}
+            >
+              {sponsorInfo.eligible
+                ? "⚡ Gas-sponsored — this launch is free, no signature needed."
+                : `You'll pay the gas for this launch (~$0.10) — ${
+                    sponsorInfo.reason === "disabled"
+                      ? "free launches are turned off right now"
+                      : sponsorInfo.reason === "gas-wallet-low"
+                        ? "the sponsorship wallet is low right now"
+                        : sponsorInfo.reason === "no-twitter"
+                          ? "link an X account to qualify for a free launch"
+                          : sponsorInfo.reason === "twitter-bar"
+                            ? "your X account doesn't meet the follower/age bar"
+                            : sponsorInfo.reason === "per-twitter-cap"
+                              ? "you've used all your free launches"
+                              : sponsorInfo.reason === "global-cap"
+                                ? "today's free-launch limit is reached (resets tomorrow)"
+                                : "not eligible for a sponsored launch right now"
+                  }.`}
+            </div>
+          )}
+
+          <button
+            onClick={handleLaunch}
+            disabled={
+              launching ||
+              eligibilityLoading ||
+              eligibilityStatus === null ||
+              !eligibilityStatus.eligible ||
+              !tokenSymbol ||
+              !network ||
+              !isCorrectNetwork ||
+              (!!appName && !!tokenSymbol && !contentValidation.valid) ||
+              !appName ||
+              !appIdea ||
+              !agreedToTerms ||
+              !twitterAccount
+            }
+            className="w-full py-4 text-xl bg-primary text-primary-foreground rounded-full font-bold disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
+          >
+            {launching
+              ? deployTxHash
+                ? "Confirming..."
+                : "Deploying..."
+              : eligibilityLoading
+                ? "Checking..."
+                : "Launch"}
+          </button>
+
+          <p className="text-center text-[11px] text-muted-foreground/60">
+            A small share of every trade supports the MINI buyback.
+          </p>
+        </div>
       </div>
 
       {/* Success Toast Notification */}
