@@ -1,6 +1,5 @@
 import Footer from "@/components/layout/Footer";
 import Header from "@/components/home/Header";
-import BuilderCampaign from "@/components/home/BuilderCampaign";
 import Navbar from "@/components/layout/NavBar";
 import { CardData } from "@/types/card";
 import { Leaderboard } from "@/types/leaderboard";
@@ -600,7 +599,6 @@ export default async function Home() {
       <Navbar />
       <main className="w-full flex flex-col items-center">
         <Header />
-        <BuilderCampaign />
         <HomeChainBody data={data} />
       </main>
       <Footer />

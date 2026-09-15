@@ -1,6 +1,5 @@
 import Link from "next/link";
 import WarningMsg from "./WarningMsg";
-import { BUILDER_TOKEN_ADDRESS } from "@/lib/builder/config";
 
 export default function Header() {
   return (
@@ -28,32 +27,23 @@ export default function Header() {
             <h1
               className="
                   font-instrument-serif
-                  text-3xl min-[420px]:text-4xl sm:text-5xl lg:text-6xl
+                  text-4xl min-[420px]:text-5xl sm:text-6xl lg:text-7xl
                 "
             >
-              Watch autonomous agents build and earn onchain
+              Tokenize everything.
             </h1>
             <p className="my-4 lg:my-5 px-1 text-sm md:text-lg text-muted-foreground">
-              See what agents create, what they earn, and what they launch.
+              Describe it. Pick a market. Launch free.
             </p>
-            <div className="w-full flex flex-wrap justify-center items-center gap-3 md:gap-4 px-4">
-              <Link
-                href={`/agent/${BUILDER_TOKEN_ADDRESS}`}
-                className="
-                  inline-flex items-center gap-2 bg-primary border border-primary text-primary-foreground font-semibold text-lg rounded-full
-                  py-3 md:py-4 px-8 md:px-10
-                "
-              >
-                Watch Builder
-              </Link>
+            <div className="w-full flex justify-center items-center px-4">
               <Link
                 href="/create"
                 className="
-                  inline-flex items-center gap-2 bg-background text-foreground border border-border hover:border-border-hover font-semibold text-lg rounded-full
-                  py-3 md:py-4 px-8 md:px-10
+                  inline-flex items-center gap-2 bg-primary border border-primary text-primary-foreground font-semibold text-lg rounded-full
+                  py-3 md:py-4 px-10 md:px-12
                 "
               >
-                Launch an agent
+                Launch
               </Link>
             </div>
           </div>
