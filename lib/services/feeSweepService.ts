@@ -4,6 +4,9 @@ import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { BUYBACK_CONFIG } from "../config/buybackConfig";
 import { getEthPriceUsd } from "./buybackService";
+import { buildSwapPlan, fallbackGasLimit, type RouteHop } from "@/app/lib/uniswap/routePlan";
+import { listNumeraires, defaultNumeraire } from "@/lib/launch/numeraires";
+import { numeraireDrainRoute } from "@/lib/launch/numeraireDrainRoute";
 
 
 
@@ -39,7 +42,7 @@ const ERC20_ABI = [
   "function decimals() view returns (uint8)",
   "function symbol() view returns (string)",
 ];
-const WETH_ABI = [...ERC20_ABI, "function withdraw(uint256)"];
+const WETH_ABI = [...ERC20_ABI, "function withdraw(uint256)", "function deposit() payable"];
 const PERMIT2_ABI = [
   "function approve(address token, address spender, uint160 amount, uint48 expiration) external",
   "function allowance(address owner, address token, address spender) external view returns (uint160 amount, uint48 expiration, uint48 nonce)",
@@ -69,6 +72,37 @@ const QUOTER_ABI = [
       },
     ],
     name: "quoteExactInputSingle",
+    outputs: [
+      { name: "amountOut", type: "uint256" },
+      { name: "gasEstimate", type: "uint256" },
+    ],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  // Multi-hop sibling — used to quote a numeraire drain (NVDAc -> USDC -> ETH).
+  {
+    inputs: [
+      {
+        components: [
+          { name: "exactCurrency", type: "address" },
+          {
+            components: [
+              { name: "intermediateCurrency", type: "address" },
+              { name: "fee", type: "uint24" },
+              { name: "tickSpacing", type: "int24" },
+              { name: "hooks", type: "address" },
+              { name: "hookData", type: "bytes" },
+            ],
+            name: "path",
+            type: "tuple[]",
+          },
+          { name: "exactAmount", type: "uint128" },
+        ],
+        name: "params",
+        type: "tuple",
+      },
+    ],
+    name: "quoteExactInput",
     outputs: [
       { name: "amountOut", type: "uint256" },
       { name: "gasEstimate", type: "uint256" },
@@ -111,6 +145,12 @@ export interface SweepResult {
   forwardedWeth?: string;
   forwardTxHash?: string | null;
   swaps?: Array<{ token: string; symbol?: string; status: string; hash?: string; wethUsd?: number; error?: string }>;
+  /**
+   * Non-WETH numeraires (e.g. NVDAc) drained to ETH this run. A stock-paired
+   * coin's fees accrue to the buyback wallet AS the numeraire, not WETH; without
+   * this they strand. Each entry is one numeraire the wallet held.
+   */
+  numeraireDrains?: Array<{ numeraire: string; status: string; hash?: string; ethUsd?: number; error?: string }>;
 }
 
 function getSigner(): ethers.Wallet {
@@ -278,6 +318,195 @@ async function transferAllWeth(
   return { transferred: ethers.utils.formatEther(balance), txHash: tx.hash };
 }
 
+/* -------------------------------------------------------------------------- */
+/*        Numeraire drain — convert non-WETH fee tokens (NVDAc) to ETH         */
+/* -------------------------------------------------------------------------- */
+//
+// A stock-paired coin's fees are converted by Clanker into the PAIRED token
+// (NVDAc), so the buyback wallet's share lands as NVDAc, not WETH — and the coin
+// swap above never touches it (NVDAc is a numeraire, not a deployed coin). Convert
+// it to ETH here via the same verified route a user's sell takes — NVDAc -> USDC
+// -> ETH — then wrap the proceeds so the WETH forward carries them onward.
+
+/** Multi-hop quote for a numeraire drain: exact numeraire in -> ETH out (wei). */
+async function quoteNumeraireToEth(
+  provider: ethers.providers.Provider,
+  hops: RouteHop[],
+  amountIn: ethers.BigNumber,
+): Promise<ethers.BigNumber> {
+  const quoter = new ethers.Contract(QUOTER, QUOTER_ABI, provider);
+  try {
+    const r = await quoter.callStatic.quoteExactInput({
+      exactCurrency: hops[0].currencyIn,
+      path: hops.map((h) => ({
+        intermediateCurrency: h.currencyOut,
+        fee: h.poolKey.fee,
+        tickSpacing: h.poolKey.tickSpacing,
+        hooks: h.poolKey.hooks,
+        hookData: h.hookData,
+      })),
+      exactAmount: amountIn.toString(),
+    });
+    return ethers.BigNumber.from(r.amountOut);
+  } catch {
+    return ethers.BigNumber.from(0);
+  }
+}
+
+/** Swap an exact numeraire amount to native ETH through `hops`. Returns tx hash. */
+async function swapNumeraireToEth(
+  signer: ethers.Wallet,
+  numeraireAddress: string,
+  hops: RouteHop[],
+  amountIn: ethers.BigNumber,
+  minOut: ethers.BigNumber,
+): Promise<string> {
+  const user = await signer.getAddress();
+
+  // Approve numeraire -> Permit2 -> Universal Router (idempotent max approvals),
+  // exactly as the coin swap does.
+  const token = new ethers.Contract(numeraireAddress, ERC20_ABI, signer);
+  if ((await token.allowance(user, PERMIT2_ADDRESS)).lt(amountIn)) {
+    await (await token.approve(PERMIT2_ADDRESS, ethers.constants.MaxUint256)).wait();
+  }
+  const permit2 = new ethers.Contract(PERMIT2_ADDRESS, PERMIT2_ABI, signer);
+  const [routerAllowance] = await permit2.allowance(user, numeraireAddress, UNIVERSAL_ROUTER);
+  if (ethers.BigNumber.from(routerAllowance).lt(amountIn)) {
+    const expiration = Math.floor(Date.now() / 1000) + 86400 * 30;
+    await (
+      await permit2.approve(numeraireAddress, UNIVERSAL_ROUTER, ethers.BigNumber.from(2).pow(160).sub(1), expiration)
+    ).wait();
+  }
+
+  // ERC20 in (payerIsUser), native ETH out — same encoding a user's sell uses on
+  // Base (per-router multi-hop). buildSwapPlan settles the numeraire via Permit2
+  // and TAKE_ALLs the native ETH to this wallet.
+  const plan = buildSwapPlan({
+    hops,
+    amountInWei: amountIn.toString(),
+    minAmountOutWei: minOut.toString(),
+    isEthIn: false,
+    isEthOut: true,
+    chainId: BUYBACK_CONFIG.chainId,
+  });
+
+  const router = new ethers.Contract(UNIVERSAL_ROUTER, UNIVERSAL_ROUTER_ABI, signer);
+  const deadline = Math.floor(Date.now() / 1000) + 3600;
+  let gasLimit = fallbackGasLimit(hops.length);
+  try {
+    const est = await router.estimateGas.execute(plan.commands, plan.inputs, deadline);
+    gasLimit = Math.ceil(est.toNumber() * 1.3);
+  } catch {
+    // keep the route-scaled fallback
+  }
+  const tx = await router.execute(plan.commands, plan.inputs, deadline, { gasLimit });
+  const receipt = await tx.wait();
+  if (receipt.status === 0) throw new Error("numeraire drain swap reverted");
+  return tx.hash;
+}
+
+/**
+ * Drain every non-WETH numeraire the buyback wallet holds to native ETH. Returns
+ * the count drained, the NET ETH proceeds (received minus gas spent on the swaps),
+ * and per-numeraire entries for the result. Each swap is fault-isolated — one
+ * failing numeraire never aborts the others or the wider sweep.
+ */
+async function drainNumerairesToEth(
+  signer: ethers.Wallet,
+  ethPriceUsd: number,
+  start: number,
+  timeBudgetMs: number,
+): Promise<{ drained: number; proceedsWei: ethers.BigNumber; entries: NonNullable<SweepResult["numeraireDrains"]> }> {
+  const provider = signer.provider!;
+  const wallet = await signer.getAddress();
+  const chainId = BUYBACK_CONFIG.chainId;
+  const wethAddr = defaultNumeraire(chainId).address.toLowerCase();
+  const numeraires = listNumeraires(chainId).filter((n) => n.address.toLowerCase() !== wethAddr);
+
+  const entries: NonNullable<SweepResult["numeraireDrains"]> = [];
+  let drained = 0;
+  let proceedsWei = ethers.BigNumber.from(0);
+
+  for (const n of numeraires) {
+    if (Date.now() - start > timeBudgetMs) break;
+
+    let balance: ethers.BigNumber;
+    try {
+      balance = (await new ethers.Contract(n.address, ERC20_ABI, provider).balanceOf(wallet)) as ethers.BigNumber;
+    } catch {
+      continue;
+    }
+    if (balance.lte(0)) continue;
+
+    const hops = numeraireDrainRoute(chainId, n);
+    if (!hops) {
+      entries.push({ numeraire: n.symbol, status: "no_route" });
+      continue;
+    }
+    const ethOut = await quoteNumeraireToEth(provider, hops, balance);
+    if (ethOut.lte(0)) {
+      entries.push({ numeraire: n.symbol, status: "no_quote" });
+      continue;
+    }
+    // ETH out is 18-dp, so formatEther is decimals-correct here (unlike valuing
+    // the 8-dp numeraire balance directly, which was the old sweep's bug).
+    const ethUsd = parseFloat(ethers.utils.formatEther(ethOut)) * ethPriceUsd;
+    if (ethUsd < MIN_TOKEN_USD) {
+      entries.push({ numeraire: n.symbol, status: "dust", ethUsd });
+      continue;
+    }
+
+    const gas = await ensureGasReserve(signer, ethPriceUsd);
+    if (!gas.ok) {
+      entries.push({ numeraire: n.symbol, status: "gas_low" });
+      break;
+    }
+
+    try {
+      const minOut = ethOut.mul(10000 - DYNAMIC_FEE_SLIPPAGE_BPS).div(10000);
+      const ethBefore = await provider.getBalance(wallet);
+      const hash = await swapNumeraireToEth(signer, n.address, hops, balance, minOut);
+      const ethAfter = await provider.getBalance(wallet);
+      const delta = ethAfter.sub(ethBefore); // net ETH added (received − swap gas)
+      if (delta.gt(0)) proceedsWei = proceedsWei.add(delta);
+      drained++;
+      entries.push({ numeraire: n.symbol, status: "ok", hash, ethUsd });
+      console.log(`[FeeSweep] Drained ${n.symbol} -> ETH (~$${ethUsd.toFixed(2)}) ${hash}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      entries.push({ numeraire: n.symbol, status: "failed", error: msg.slice(0, 200) });
+      console.error(`[FeeSweep] Numeraire drain failed for ${n.symbol}:`, msg);
+    }
+  }
+
+  return { drained, proceedsWei, entries };
+}
+
+/**
+ * Wrap the drain's ETH proceeds into WETH so the existing forward carries them,
+ * capped so the wallet never drops below its gas top-up target. Only wraps ETH
+ * the drain actually produced — never the pre-existing gas buffer.
+ */
+async function wrapProceedsToWeth(
+  signer: ethers.Wallet,
+  ethPriceUsd: number,
+  proceedsWei: ethers.BigNumber,
+): Promise<ethers.BigNumber> {
+  if (proceedsWei.lte(0)) return ethers.BigNumber.from(0);
+  const provider = signer.provider!;
+  const wallet = await signer.getAddress();
+  const ethBalance = await provider.getBalance(wallet);
+  const gasTarget = ethers.utils.parseEther((GAS_TOPUP_TARGET_USD / ethPriceUsd).toFixed(18));
+  const spendable = ethBalance.gt(gasTarget) ? ethBalance.sub(gasTarget) : ethers.BigNumber.from(0);
+  const wrapAmount = proceedsWei.lt(spendable) ? proceedsWei : spendable;
+  if (wrapAmount.lte(0)) return ethers.BigNumber.from(0);
+
+  const weth = new ethers.Contract(WETH, WETH_ABI, signer);
+  await (await weth.deposit({ value: wrapAmount })).wait();
+  console.log(`[FeeSweep] Wrapped ${ethers.utils.formatEther(wrapAmount)} ETH (drain proceeds) -> WETH`);
+  return wrapAmount;
+}
+
 // Read which of our deployed tokens the buyback wallet currently holds (>0).
 async function getHeldTokens(
   provider: ethers.providers.Provider,
@@ -410,6 +639,21 @@ export async function sweepFeesToSplits(opts?: {
     }
   }
 
+  // Drain non-WETH numeraires (NVDAc) the buyback wallet holds — a stock-paired
+  // coin's fees accrue AS the numeraire, and the coin loop above never touches
+  // them. Swap each to ETH, then wrap the net proceeds so the forward below
+  // carries them like any other WETH. Fault-isolated; never blocks the forward.
+  let numeraireDrains: SweepResult["numeraireDrains"];
+  try {
+    const drain = await drainNumerairesToEth(signer, ethPriceUsd, start, timeBudgetMs);
+    numeraireDrains = drain.entries;
+    if (drain.proceedsWei.gt(0)) {
+      await wrapProceedsToWeth(signer, ethPriceUsd, drain.proceedsWei);
+    }
+  } catch (err) {
+    console.error("[FeeSweep] Numeraire drain step failed:", err instanceof Error ? err.message : String(err));
+  }
+
   // Forward all WETH to the buyback destination (keep gas reserve intact).
   await ensureGasReserve(signer, ethPriceUsd);
   let forward: { transferred: string; txHash: string | null } = { transferred: "0", txHash: null };
@@ -431,5 +675,6 @@ export async function sweepFeesToSplits(opts?: {
     forwardedWeth: forward.transferred,
     forwardTxHash: forward.txHash,
     swaps,
+    numeraireDrains,
   };
 }
