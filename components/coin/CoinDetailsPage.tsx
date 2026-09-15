@@ -18,6 +18,7 @@ import TokenomicsList from "./TokenomicsList";
 import CreatorProfileChip, { type CreatorProfile } from "./CreatorProfileChip";
 import { buildTokenomics } from "@/lib/coin/buildTokenomics";
 import type { Details } from "@/types/details";
+import ClaimFeesCard from "./ClaimFeesCard";
 
 export interface TokenDetails {
   contractAddress: string;
@@ -63,6 +64,8 @@ export interface TokenDetails {
   // Launch protocol ("clanker" | "doppler") — drives the Interface label so a
   // Doppler token never shows "Clanker" and vice versa.
   protocol?: string | null;
+  // The paired numeraire (WETH / NVDAc / MINI) — the fee token the owner claims in.
+  pairedToken?: string | null;
 }
 
 interface CoinDetailsPageProps {
@@ -675,6 +678,16 @@ export default function CoinDetailsPage({
           </div>
         </div>
       </div>
+
+      {/* Claim Rewards — shown only to the coin's owner (creator). Advanced
+          changes route out to clanker.world via the Admin button. */}
+      <ClaimFeesCard
+        tokenAddress={tokenDetails.contractAddress}
+        chainId={tokenDetails.chainId}
+        pairedToken={tokenDetails.pairedToken}
+        protocol={tokenDetails.protocol}
+        tokenAdmin={tokenDetails.tokenAdmin}
+      />
 
       {/* Sticky CTA */}
       <div className="sticky bottom-0 pt-6 backdrop-blur-lg bg-background">

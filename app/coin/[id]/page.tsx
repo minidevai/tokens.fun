@@ -9,6 +9,7 @@ import { type TokenAppSummary } from "@/components/TokenAppsGallery";
 import type { TokenDetails } from "@/components/coin/CoinDetailsPage";
 import { Metadata } from "next";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
+import { clankerTokenUrl, hasClankerAdmin } from "@/lib/clanker/clankerTokenUrl";
 import { chartPoolIdFor } from "@/lib/launch/poolId";
 import { getSocialProfileByIds, pickCreatorAvatar } from "@/lib/social-profile";
 import {
@@ -252,6 +253,7 @@ export default async function CoinPage({ params }: Props) {
     locker: token.locker,
     feeType: token.feeType,
     protocol: token.protocol,
+    pairedToken: token.pairedToken,
     startingMarketCap: token.startingMarketCapEth
       ? parseFloat(token.startingMarketCapEth)
       : undefined,
@@ -288,13 +290,17 @@ export default async function CoinPage({ params }: Props) {
             <IoArrowBack /> Back
           </button>
         </Link>
-        {id.toLowerCase() !== DOPPLER_CONTRACTS.MINI.toLowerCase() && (
-          <Link href={`/coin/${id}/admin`}>
-            <button className="font-normal text-foreground bg-background border border-border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-border-hover cursor-pointer">
-              Admin <FiArrowUpRight />
-            </button>
-          </Link>
-        )}
+        {/* Advanced changes live on clanker.world now (reward recipients, vault,
+            etc.). Claiming fees moved onto the coin page's right panel. Hidden for
+            MINI (platform token) and any non-Clanker token (no clanker.world page). */}
+        {hasClankerAdmin(token.protocol) &&
+          id.toLowerCase() !== DOPPLER_CONTRACTS.MINI.toLowerCase() && (
+            <a href={clankerTokenUrl(id)} target="_blank" rel="noopener noreferrer">
+              <button className="font-normal text-foreground bg-background border border-border rounded-full w-[6rem] md:w-[7rem] h-[6vh] inline-flex items-center justify-center gap-1 leading-none mr-2 hover:border-border-hover cursor-pointer">
+                Admin <FiArrowUpRight />
+              </button>
+            </a>
+          )}
       </div>
 
       <main className="grid grid-cols-1 lg:grid-cols-[1fr_480px] gap-6 w-full p-2.5 md:p-5 pt-4 flex-1 lg:overflow-hidden">
