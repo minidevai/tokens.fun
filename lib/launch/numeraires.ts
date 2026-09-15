@@ -299,18 +299,20 @@ const REGISTRY: Readonly<Record<number, readonly Numeraire[]>> = Object.freeze({
       },
       display: "twap-usd",
     } as const),
-    // MINI — the platform's own token. EXPERIMENTAL (see MINI_BASE doc above).
-    // WETH-quoted bridge (unlike the USDC-quoted stocks), so buys route
-    // ETH→WETH→MINI→coin and sells the reverse — the 2-hop pattern, verified
-    // on-chain against a real MINI-paired pool. display:"twap-usd" so the coin's
-    // USD is derived on-chain (coin-in-MINI × MINI-USD) rather than trusting a
-    // DEX aggregator to price a thin coin/MINI pool.
+    // MINI — the platform's own token. LIVE, shown in the create-form picker.
+    // Promoted from experimental after a mainnet canary (launch → buy → sell →
+    // claim → chart, all verified on-chain). WETH-quoted bridge (unlike the
+    // USDC-quoted stocks), so buys route ETH→WETH→MINI→coin and sells the reverse
+    // — the 2-hop pattern, verified against a real MINI-paired pool. Fees accrue
+    // in MINI and are excluded from the buyback drain (it's the buyback target).
+    // display:"twap-usd" so the coin's USD is derived on-chain (coin-in-MINI ×
+    // MINI-USD) rather than trusting a DEX aggregator to price a thin coin/MINI pool.
     Object.freeze({
       address: MINI_BASE,
       symbol: "MINI",
       decimals: 18,
       chainId: 8453,
-      status: "experimental",
+      status: "live",
       priceSource: {
         kind: "v4-twap",
         poolId: MINI_WETH_POOL_ID,
