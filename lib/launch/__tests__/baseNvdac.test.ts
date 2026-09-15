@@ -29,9 +29,10 @@ describe("NVDAc on Base (live)", () => {
 
   it("is admitted by the server gate AND shown in the picker", () => {
     expect(assertAllowedNumeraire(8453, NVDAC_BASE).symbol).toBe("NVDAc");
+    // NVDAc is live; MINI is admissible but experimental (hidden from the picker).
     expect(listLiveNumeraires(8453).map((n) => n.symbol).sort()).toEqual(["NVDAc", "WETH"]);
     expect(numeraireOptions(8453).map((o) => o.symbol).sort()).toEqual(["NVDAc", "WETH"]);
-    expect(listNumeraires(8453).map((n) => n.symbol).sort()).toEqual(["NVDAc", "WETH"]);
+    expect(listNumeraires(8453).map((n) => n.symbol).sort()).toEqual(["MINI", "NVDAc", "WETH"]);
   });
 
   it("does not change the default Base numeraire (still WETH)", () => {

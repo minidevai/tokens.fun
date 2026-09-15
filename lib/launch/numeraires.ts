@@ -232,6 +232,33 @@ export const NVDAC_BASE = "0xb20000000000000000000078ee7ce2fe4908108c";
 export const NVDAC_USDC_POOL_ID =
   "0xb21769526e3a0814752628ec6c6e08efc883a025a18c64ee3ad376aa67728a18" as const;
 
+/**
+ * MINI — the platform's OWN token (minidev), as a launch numeraire. 18 decimals,
+ * a standard full-bytecode ERC-20. Pairing a coin against MINI routes buy pressure
+ * through MINI, which is accretive to the platform token.
+ *
+ * Priced AND bridged through MINI's Uniswap v4 MINI/WETH pool — a DYNAMIC-FEE,
+ * HOOKED Clanker pool (hook ClankerHookDynamicFeeV2), not the hookless pools the
+ * stock numeraires use. That is acceptable here because this is the exact pool the
+ * buyback already swaps WETH→MINI through in production (lib/services/buybackService.ts),
+ * with the same no-referrer hookData — so routing buyer funds through it is proven,
+ * not inferred. The pool key {sorted(WETH,MINI), fee 0x800000, tickSpacing 200,
+ * hook 0xd60D…} hashes to the pool id below (verified on-chain).
+ *
+ * MINI was previously removed from the allow-list after a WETH-calibrated tick
+ * mispriced a MINI launch ~1.4 billion× (see numeraireTick.test.ts). That class of
+ * bug is now fixed by `repriceForNumeraire`, which prices the start tick from MINI's
+ * real ETH-per-unit (~1 WETH : 1.45B MINI) via the pool below. Kept EXPERIMENTAL
+ * (hidden from the live picker; admitted by the server gate) pending a canary.
+ */
+export const MINI_BASE = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
+export const MINI_WETH_POOL_ID =
+  "0xfed529a05983c16caaa2337cd9304997f76fba3e525a4af38c77deb30ac9574d" as const;
+/** ClankerHookDynamicFeeV2 — the hook on the MINI/WETH pool (and every Base coin pool). */
+const CLANKER_DYNAMIC_HOOK_BASE = "0xd60D6B218116cFd801E28F78d011a203D2b068Cc";
+/** Uniswap v4 dynamic-fee flag — MINI's pool is hook-controlled, like the coin pools. */
+const DYNAMIC_FEE_FLAG = 0x800000;
+
 const REGISTRY: Readonly<Record<number, readonly Numeraire[]>> = Object.freeze({
   // ── Base ────────────────────────────────────────────────────────────────
   8453: Object.freeze([
@@ -269,6 +296,26 @@ const REGISTRY: Readonly<Record<number, readonly Numeraire[]>> = Object.freeze({
         poolId: NVDAC_USDC_POOL_ID,
         quote: "usdc",
         bridge: { fee: 9900, tickSpacing: 99, hooks: "0x0000000000000000000000000000000000000000" },
+      },
+      display: "twap-usd",
+    } as const),
+    // MINI — the platform's own token. EXPERIMENTAL (see MINI_BASE doc above).
+    // WETH-quoted bridge (unlike the USDC-quoted stocks), so buys route
+    // ETH→WETH→MINI→coin and sells the reverse — the 2-hop pattern, verified
+    // on-chain against a real MINI-paired pool. display:"twap-usd" so the coin's
+    // USD is derived on-chain (coin-in-MINI × MINI-USD) rather than trusting a
+    // DEX aggregator to price a thin coin/MINI pool.
+    Object.freeze({
+      address: MINI_BASE,
+      symbol: "MINI",
+      decimals: 18,
+      chainId: 8453,
+      status: "experimental",
+      priceSource: {
+        kind: "v4-twap",
+        poolId: MINI_WETH_POOL_ID,
+        quote: "weth",
+        bridge: { fee: DYNAMIC_FEE_FLAG, tickSpacing: 200, hooks: CLANKER_DYNAMIC_HOOK_BASE },
       },
       display: "twap-usd",
     } as const),

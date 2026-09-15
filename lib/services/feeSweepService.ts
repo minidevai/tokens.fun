@@ -421,7 +421,14 @@ async function drainNumerairesToEth(
   const wallet = await signer.getAddress();
   const chainId = BUYBACK_CONFIG.chainId;
   const wethAddr = defaultNumeraire(chainId).address.toLowerCase();
-  const numeraires = listNumeraires(chainId).filter((n) => n.address.toLowerCase() !== wethAddr);
+  // Exclude MINI: it is the buyback TARGET, not a fee to convert away. A
+  // MINI-paired coin's fees accrue AS MINI; draining that to ETH would be circular
+  // (the buyback exists to acquire MINI). getHeldTokens skips MINI for the same
+  // reason; keep the two paths consistent so MINI is never sold out of the wallet.
+  const miniAddr = BUYBACK_CONFIG.miniToken?.toLowerCase();
+  const numeraires = listNumeraires(chainId).filter(
+    (n) => n.address.toLowerCase() !== wethAddr && n.address.toLowerCase() !== miniAddr,
+  );
 
   const entries: NonNullable<SweepResult["numeraireDrains"]> = [];
   let drained = 0;
