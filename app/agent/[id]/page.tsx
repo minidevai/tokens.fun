@@ -7,6 +7,7 @@ import {
   BUILDER_PREVIEW_COOKIE,
   BUILDER_PREVIEW_COOKIE_VALUE,
 } from "@/lib/builder-launch";
+import { chartPoolIdFor } from "@/lib/launch/poolId";
 import CoinDetailsPage from "@/components/coin/CoinDetailsPage";
 import Navbar from "@/components/layout/NavBar";
 import { notFound } from "next/navigation";
@@ -498,10 +499,9 @@ export default async function AgentPage({ params }: Props) {
             />
           ) : (
             <TokenViewSection
-              poolAddress={token.poolId || null}
+              poolAddress={chartPoolIdFor(token, token.chainId)}
               chainId={token.chainId}
               contractAddress={token.tokenAddress}
-              pairedToken={token.pairedToken}
               appUrl={heroAppUrl}
               minidevIdeaId={token.minidevIdeaId || undefined}
               minidevBuildStatus={heroBuildStatus}

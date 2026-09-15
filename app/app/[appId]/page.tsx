@@ -9,6 +9,7 @@ import { type TokenAppSummary } from "@/components/TokenAppsGallery";
 import type { TokenDetails } from "@/components/coin/CoinDetailsPage";
 import { Metadata } from "next";
 import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
+import { chartPoolIdFor } from "@/lib/launch/poolId";
 import { getSocialProfileByIds } from "@/lib/social-profile";
 import {
   getCachedMarketSnapshot,
@@ -363,10 +364,9 @@ export default async function AppFocusPage({ params }: Props) {
 
         <section className="order-2 lg:order-1 h-fit lg:h-full lg:overflow-y-auto pr-2 scrollbar-hide">
           <TokenViewSection
-            poolAddress={token.poolId || null}
+            poolAddress={chartPoolIdFor(token, 8453)}
             chainId={8453}
             contractAddress={token.tokenAddress}
-            pairedToken={token.pairedToken}
             appUrl={app.url || undefined}
             // minidevIdeaId is DELIBERATELY undefined on /app/[appId]:
             // TokenViewSection's internal /api/our-token polling is

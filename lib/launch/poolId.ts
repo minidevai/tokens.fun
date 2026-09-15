@@ -6,12 +6,18 @@
  * pairedToken but no poolId). The id is deterministic from the pool key, so we
  * derive it on read rather than depending on a column that may be empty.
  *
- * `/api/coin/[id]/price-series` uses this. `/api/pool-info` carries an equivalent
- * inline derivation (it needs the intermediate currency0/currency1/fee/tickSpacing
- * for the pool-key it returns too); the fee-flag/ordering/tickSpacing rules here
- * mirror it exactly, so the two agree on which pool a coin trades in.
+ * `chartPoolIdFor` is what the coin/agent/app pages hand to the GeckoTerminal
+ * embed: with a null column the embed got no pool address and rendered "Chart not
+ * available", even though GeckoTerminal HAS the pool indexed (verified: the
+ * TEST/NVDAc pool resolves by id on GeckoTerminal). `/api/pool-info` carries an
+ * equivalent inline derivation (it needs the intermediate
+ * currency0/currency1/fee/tickSpacing for the pool-key it returns too); the
+ * fee-flag/ordering/tickSpacing rules here mirror it exactly, so the two agree on
+ * which pool a coin trades in.
  */
 import { keccak256, encodeAbiParameters, getAddress } from "viem";
+import { getChain } from "@/lib/chains/registry";
+import { getNumeraire } from "@/lib/launch/numeraires";
 
 /** Uniswap v4 pool fee value that flags a hook-controlled (dynamic) pool. */
 export const DYNAMIC_FEE_FLAG = 8388608; // 0x800000
@@ -85,4 +91,23 @@ export function resolveTokenPoolId(
   } catch {
     return null;
   }
+}
+
+/**
+ * The poolId to hand a chart embed for `token` on `chainId`: the stored column
+ * when present, else derived from the pool key. Resolves the paired-token address
+ * the same way pool-info does — the allow-listed numeraire when recognised, else
+ * the stored column, else the chain's WETH (the legacy default) — so a coin with
+ * a null poolId column still gets a valid pool address instead of a blank chart.
+ */
+export function chartPoolIdFor(
+  token: PoolIdTokenFields & { pairedToken?: string | null },
+  chainId: number,
+): string | null {
+  if (token.poolId) return token.poolId;
+  const pairedAddress =
+    getNumeraire(chainId, token.pairedToken)?.address ??
+    token.pairedToken ??
+    getChain(chainId).weth;
+  return resolveTokenPoolId(token, pairedAddress);
 }
