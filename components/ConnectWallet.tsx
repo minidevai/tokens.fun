@@ -3,7 +3,6 @@
 import { useState, useRef, useEffect } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { IoChevronDown } from "react-icons/io5";
-import { SiFarcaster } from "react-icons/si";
 
 interface ConnectWalletButtonProps {
   variant?: "default" | "primary";
@@ -14,16 +13,7 @@ export default function ConnectWalletButton({
   variant = "default",
   className = "",
 }: ConnectWalletButtonProps = {}) {
-  const {
-    login,
-    logout,
-    user,
-    ready,
-    linkTwitter,
-    unlinkTwitter,
-    linkFarcaster,
-    unlinkFarcaster,
-  } = usePrivy();
+  const { login, logout, user, ready, linkTwitter, unlinkTwitter } = usePrivy();
 
   const [showConfirm, setShowConfirm] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -32,7 +22,6 @@ export default function ConnectWalletButton({
 
   // Social Connection States
   const isTwitterLinked = !!user?.twitter;
-  const isFarcasterLinked = !!user?.farcaster;
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -207,32 +196,6 @@ export default function ConnectWalletButton({
                 )}
               </div>
 
-              {/* Farcaster */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <SiFarcaster className="text-[#8a63d2]" />
-                  <span className="text-sm font-medium text-foreground">
-                    Farcaster
-                  </span>
-                </div>
-                {isFarcasterLinked ? (
-                  <button
-                    onClick={() =>
-                      user.farcaster?.fid && unlinkFarcaster(user.farcaster.fid)
-                    }
-                    className="text-xs font-medium text-error-500 hover:text-error-600 transition-colors px-3 py-1.5 rounded-full hover:bg-error-50 cursor-pointer"
-                  >
-                    Disconnect
-                  </button>
-                ) : (
-                  <button
-                    onClick={linkFarcaster}
-                    className="text-xs font-medium text-[#7351b3] transition-colors px-3 py-1.5 rounded-full hover:bg-[#8a63d2]/10 cursor-pointer"
-                  >
-                    Connect
-                  </button>
-                )}
-              </div>
             </div>
           </div>
 

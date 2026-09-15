@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { FaDiscord } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
-import { SiFarcaster } from "react-icons/si";
 
 export default function Footer() {
   return (
@@ -28,15 +27,6 @@ export default function Footer() {
             <FaDiscord />
           </a>
 
-          <a
-            href="https://warpcast.com/tokensfun"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Farcaster profile"
-            className="text-subtle-foreground text-xl hover:text-foreground transition-colors"
-          >
-            <SiFarcaster />
-          </a>
         </div>
         <div className="flex items-center gap-6 text-sm text-subtle-foreground">
           <Link
@@ -77,8 +67,14 @@ export default function Footer() {
         <div className="flex items-center gap-6 text-sm text-subtle-foreground">
           Powered by Clanker
         </div>
-        <div className="flex items-center text-center text-sm text-subtle-foreground">
-          &copy; {new Date().getFullYear()} TokenFi Inc. All rights reserved.
+        <div className="flex flex-col items-center text-center text-sm text-subtle-foreground">
+          <span>
+            &copy; {new Date().getFullYear()} Tokenfi Limited. All rights
+            reserved.
+          </span>
+          <span className="text-xs text-subtle-foreground/70">
+            Incorporated in the British Virgin Islands · Company No. 2204956
+          </span>
         </div>
       </div>
     </footer>
