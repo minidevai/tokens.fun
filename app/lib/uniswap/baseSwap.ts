@@ -558,12 +558,93 @@ export async function getBaseQuote(
         ? feeAdjustedMidOut(midOut, routeFees)
         : null;
 
+    /* ── The BRIDGE sub-route — what the impact gate should actually measure ──
+     * A multi-hop route's shortfall is the bridge's DEPTH plus the coin pool's
+     * anti-sniper FEE (80%→floor over ~120s). slot0.lpFee can't see that fee on a
+     * fresh launch (it reads 0 until a swap sets it), so charging it to "impact"
+     * refused early buys — the exact reason single-hop coins are scoped out of the
+     * gate. The cap exists to protect against THIN BRIDGE depth, so measure impact
+     * over the bridge hops only (everything except the coin's own pool). The coin
+     * pool's own cost is already visible in the quoted output; it must not gate.
+     */
+    const coinHopIndex = route.findIndex(
+      (h) => h.poolId.toLowerCase() === coinPoolIdDerived.toLowerCase(),
+    );
+    const bridgeHops = coinHopIndex >= 0 ? route.filter((_, i) => i !== coinHopIndex) : [];
+
     // Hook data for quoter — Doppler hooks use empty hook data
     const hookDataFormats = ["0x", "0x00"];
     console.log("Hook:", discoveredPoolKey.hooks);
 
     // Use the V4 Quoter contract for accurate quote
     const quoter = new ethers.Contract(QUOTER, QUOTER_ABI, provider);
+
+    // Quote a single hop's exact-in output.
+    const quoteHopOut = async (hop: RouteHop, amountIn: ethers.BigNumber): Promise<ethers.BigNumber> => {
+      const r = await quoter.callStatic.quoteExactInputSingle({
+        poolKey: {
+          currency0: hop.poolKey.currency0,
+          currency1: hop.poolKey.currency1,
+          fee: hop.poolKey.fee,
+          tickSpacing: hop.poolKey.tickSpacing,
+          hooks: hop.poolKey.hooks,
+        },
+        zeroForOne: hop.zeroForOne,
+        exactAmount: amountIn.toString(),
+        hookData: hop.hookData,
+      });
+      return ethers.BigNumber.from(r.amountOut);
+    };
+
+    /**
+     * Price impact over the BRIDGE sub-route only — the depth the cap protects —
+     * excluding the coin's own pool (whose anti-sniper fee slot0 can't see and
+     * which would otherwise refuse early buys). Falls back to the full-route
+     * impact when the bridge can't be isolated, and to null (refuse nothing) on
+     * any quote failure — same fail-open contract as the rest of this path.
+     */
+    const bridgeDepthImpactBps = async (
+      fullActualOut: ethers.BigNumber,
+    ): Promise<number | null> => {
+      if (bridgeHops.length === 0 || coinHopIndex < 0) {
+        return computePriceImpactBps(midOutForImpact, fullActualOut);
+      }
+      try {
+        // Amount entering the bridge: the buyer's input when the coin pool is LAST
+        // (a buy), or the coin hop's output when it is FIRST (a sell — quote it).
+        const bridgeIn =
+          coinHopIndex === 0 ? await quoteHopOut(route[0], parsedAmount) : parsedAmount;
+
+        const bridgeActual =
+          bridgeHops.length === 1
+            ? await quoteHopOut(bridgeHops[0], bridgeIn)
+            : ethers.BigNumber.from(
+                (
+                  await quoter.callStatic.quoteExactInput({
+                    exactCurrency: bridgeHops[0].currencyIn,
+                    path: bridgeHops.map((h) => ({
+                      intermediateCurrency: h.currencyOut,
+                      fee: h.poolKey.fee,
+                      tickSpacing: h.poolKey.tickSpacing,
+                      hooks: h.poolKey.hooks,
+                      hookData: h.hookData,
+                    })),
+                    exactAmount: bridgeIn.toString(),
+                  })
+                ).amountOut,
+              );
+
+        const bMid = quoteRouteAtMidPrice(bridgeHops, sqrtPriceByPoolId, bridgeIn);
+        const bFees = routeLpFees(bridgeHops, lpFeeByPoolId);
+        const bMidForImpact =
+          bMid !== null && bMid !== undefined && bFees !== null
+            ? feeAdjustedMidOut(bMid, bFees)
+            : null;
+        return computePriceImpactBps(bMidForImpact, bridgeActual);
+      } catch {
+        return null;
+      }
+    };
 
     let lastQuoterError: any = null;
 
@@ -590,8 +671,11 @@ export async function getBaseQuote(
 
         const amountOutWei = ethers.BigNumber.from(quoteResult.amountOut);
         const amountOut = ethers.utils.formatUnits(amountOutWei, tokenOutDecimals);
-        const impact = computePriceImpactBps(midOutForImpact, amountOutWei);
-        console.log("Multi-hop quote - Amount Out:", amountOut, "priceImpactBps:", impact);
+        // Impact = the BRIDGE sub-route's depth, not the full route (which folds in
+        // the coin pool's anti-sniper fee slot0 can't see — see the bridgeHops note).
+        // Falls back to full-route impact if the bridge can't be isolated/quoted.
+        const impact = await bridgeDepthImpactBps(amountOutWei);
+        console.log("Multi-hop quote - Amount Out:", amountOut, "bridgeImpactBps:", impact);
         console.log("=== END V4 QUOTE DEBUG ===");
 
         return {

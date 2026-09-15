@@ -51,6 +51,13 @@ interface StubOpts {
   sqrtPrices: Record<string, ethers.BigNumber>;
   /** Raw amount the quoter reports for the whole route. */
   quoterAmountOut: ethers.BigNumber;
+  /**
+   * Raw amount the quoter reports for the BRIDGE sub-route (the impact gate quotes
+   * it separately, excluding the coin pool's anti-sniper fee). A quoteExactInput*
+   * call that FOLLOWS the full-route quote is the bridge quote. Defaults to
+   * `quoterAmountOut` when unset.
+   */
+  bridgeQuoterAmountOut?: ethers.BigNumber;
   /** Simulate the multi-hop quoter reverting on-chain. */
   revertMultiHopQuote?: boolean;
 }
@@ -90,16 +97,20 @@ class StubProvider extends ethers.providers.BaseProvider {
     }
 
     if (lc(to) === lc(BASE.uniQuoter)) {
+      // A quote that follows the full-route quoteExactInput is the impact gate's
+      // BRIDGE sub-route quote — answer it with bridgeQuoterAmountOut.
+      const isBridgeQuote = quoterCalls.includes("quoteExactInput");
       if (selector === QUOTE_EXACT_IN_SELECTOR) {
         quoterCalls.push("quoteExactInput");
         if (this.opts.revertMultiHopQuote) throw new Error("execution reverted");
       }
       else if (selector === QUOTE_EXACT_IN_SINGLE_SELECTOR) quoterCalls.push("quoteExactInputSingle");
       else throw new Error(`unknown quoter selector ${selector}`);
-      return ethers.utils.defaultAbiCoder.encode(
-        ["uint256", "uint256"],
-        [this.opts.quoterAmountOut, 200000],
-      );
+      const out =
+        isBridgeQuote && this.opts.bridgeQuoterAmountOut !== undefined
+          ? this.opts.bridgeQuoterAmountOut
+          : this.opts.quoterAmountOut;
+      return ethers.utils.defaultAbiCoder.encode(["uint256", "uint256"], [out, 200000]);
     }
 
     if (selector === erc20Iface.getSighash("decimals")) {
@@ -230,28 +241,33 @@ describe("getBaseQuote — NVDA-paired coin (unbuyable before this change)", () 
     expect(lc(quote!.route[1].currencyOut)).toBe(lc(COIN));
   });
 
-  it("prices the WHOLE route through the multi-hop quoter, not one pool", async () => {
+  it("prices the WHOLE route through the multi-hop quoter, plus a bridge quote for impact", async () => {
     stubPoolInfoApi(coinPoolKey);
     const provider = makeProvider(ethers.utils.parseEther("15.2"));
 
     const quote = await getBaseQuote(provider, ethers.constants.AddressZero, COIN, "1", 18, undefined, 4663);
 
-    expect(quoterCalls).toEqual(["quoteExactInput"]);
+    // The OUTPUT still comes from the full-route quoteExactInput. The trailing
+    // quoteExactInputSingle is the impact gate quoting the bridge sub-route
+    // (ETH→NVDA) on its own, to exclude the coin pool's anti-sniper fee.
+    expect(quoterCalls).toEqual(["quoteExactInput", "quoteExactInputSingle"]);
     expect(quote!.amountOut).toBe("15.2");
   });
 
-  it("surfaces the route's price impact in bps so the UI can warn", async () => {
+  it("reports the BRIDGE depth as impact, not the coin pool's anti-sniper fee", async () => {
     stubPoolInfoApi(coinPoolKey);
-    // 15.2e18 against a 16e18 mid = 5% total shortfall across both hops.
-    const provider = makeProvider(ethers.utils.parseEther("15.2"));
+    // Impact is now measured over the bridge sub-route only (ETH→NVDA). Bridge in =
+    // 1e18 at price 4 → mid 4e18; fee-adjusted by the bridge's 1% = 3.96e18. Report
+    // 3.8e18 out of the bridge → (3.96 - 3.8)/3.96 = 4.04% of genuine bridge depth.
+    // The coin pool's fee (which folded the full-route figure up during the
+    // 80%→floor anti-sniper decay and refused early buys) is excluded entirely.
+    const provider = makeProvider(ethers.utils.parseEther("15.2"), {
+      bridgeQuoterAmountOut: ethers.utils.parseEther("3.8"),
+    });
 
     const quote = await getBaseQuote(provider, ethers.constants.AddressZero, COIN, "1", 18, undefined, 4663);
 
-    // Two hops, each charging 1%, so the fees COMPOUND: the fee-adjusted mid is
-    // 0.99 * 0.99 = 0.9801 of raw, leaving (0.9801 - 0.95) / 0.9801 = 3.07% of
-    // genuine depth cost. Strictly below the single-hop figure because the second
-    // hop's fee is also removed — not because the route got cheaper.
-    expect(quote!.priceImpactBps).toBe(307);
+    expect(quote!.priceImpactBps).toBe(404);
     expect(quote!.priceImpactBps!).toBeLessThan(500);
   });
 
