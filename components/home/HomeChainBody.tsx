@@ -1,5 +1,5 @@
 /**
- * HomeChainBody — renders the home sections (Featured + Leaderboard) for ALL chains
+ * HomeChainBody — renders the home sections (Trending + Leaderboard) for ALL chains
  * in one merged list. The per-chain toggle was removed; each row/card carries its own
  * chain badge instead, so Base and Robinhood tokens live on the same page.
  */
@@ -11,7 +11,7 @@ import type { CardData } from "@/types/card";
 import type { Leaderboard } from "@/types/leaderboard";
 
 export interface HomeData {
-  featuredTokens: CardData[];
+  trendingTokens: CardData[];
   tokensByVolume: Leaderboard[];
   tokensByMarketCap: Leaderboard[];
   tokensByRevenue: Leaderboard[];
@@ -19,7 +19,7 @@ export interface HomeData {
 
 export default function HomeChainBody({ data }: { data: HomeData }) {
   const isEmpty =
-    data.featuredTokens.length === 0 && data.tokensByVolume.length === 0;
+    data.trendingTokens.length === 0 && data.tokensByVolume.length === 0;
 
   if (isEmpty) {
     return (
@@ -43,8 +43,8 @@ export default function HomeChainBody({ data }: { data: HomeData }) {
   return (
     <>
       <Section
-        title={"Featured"}
-        apps={data.featuredTokens.slice(0, 8)}
+        title={"Trending"}
+        apps={data.trendingTokens.slice(0, 3)}
         showVerifiedTick={true}
       />
       <div className="w-full max-w-7xl px-4 lg:px-6 mb-20 mx-auto">
