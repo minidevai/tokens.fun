@@ -111,7 +111,17 @@ export function useClankerAdmin(
       setVault(v);
       // Total claimable across ALL distinct beneficiaries — powers the "claim for
       // everyone" button (each recipient's aggregate WETH in the fee locker).
-      const distinct = [...new Set(pos.map((p) => p.recipient.toLowerCase()))];
+      //
+      // The reward-position read (`readClankerRewardPositions`) is a big struct read
+      // that can come back empty on an RPC hiccup even when the simpler per-wallet
+      // fee read succeeds — the exact "your share shows, total is —, button disabled"
+      // failure. When positions are empty we still know ONE beneficiary for certain:
+      // the connected wallet. Fall back to it so a creator can always claim their own
+      // earned share instead of being blocked on money the wallet genuinely holds.
+      // `claim()` already claims [acct] in this same fallback case.
+      const fromPositions = [...new Set(pos.map((p) => p.recipient.toLowerCase()))];
+      const distinct =
+        fromPositions.length > 0 ? fromPositions : acct ? [acct.toLowerCase()] : [];
       const perFeeToken = await Promise.all(
         feeTokens.map(async (ft) => {
           const each = await Promise.all(
@@ -252,7 +262,11 @@ export function useClankerAdmin(
     chainId,
     claimable,
     totalClaimable,
-    nothingToClaim: totalClaimableIsZero(totalClaimable),
+    // Disabled only when there is genuinely nothing to claim — neither across all
+    // beneficiaries NOR the connected wallet's own share. Gating on the total alone
+    // blocked a creator from claiming their own fees whenever the positions read
+    // (which the total derives from) came back empty.
+    nothingToClaim: totalClaimableIsZero(totalClaimable) && totalClaimableIsZero(claimable),
     positions,
     vault,
     isVaultAdmin,
