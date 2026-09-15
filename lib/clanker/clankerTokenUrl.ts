@@ -18,6 +18,16 @@ export function clankerTokenUrl(tokenAddress: string): string {
 }
 
 /**
+ * The clanker.world ADMIN page for a token — the token page's `/admin` sub-route,
+ * where reward recipients / vault / advanced config are managed. This is where the
+ * coin page's "Admin" button and the /coin/[id]/admin redirect point (one click
+ * deeper than the plain token page).
+ */
+export function clankerAdminUrl(tokenAddress: string): string {
+  return `${clankerTokenUrl(tokenAddress)}/admin`;
+}
+
+/**
  * Whether this token has a clanker.world page worth linking to. Doppler tokens
  * do not — linking them out would be a dead link.
  */

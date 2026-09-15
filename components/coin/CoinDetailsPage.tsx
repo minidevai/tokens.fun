@@ -679,14 +679,13 @@ export default function CoinDetailsPage({
         </div>
       </div>
 
-      {/* Claim Rewards — shown only to the coin's owner (creator). Advanced
-          changes route out to clanker.world via the Admin button. */}
+      {/* Claim Rewards — shown on every Clanker token, adapting to the connected
+          wallet. Advanced changes route out to clanker.world via the Admin button. */}
       <ClaimFeesCard
         tokenAddress={tokenDetails.contractAddress}
         chainId={tokenDetails.chainId}
         pairedToken={tokenDetails.pairedToken}
         protocol={tokenDetails.protocol}
-        tokenAdmin={tokenDetails.tokenAdmin}
       />
 
       {/* Sticky CTA */}
