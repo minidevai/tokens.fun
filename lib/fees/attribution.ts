@@ -54,7 +54,7 @@ export function listClaims(logs: RawLog[], lockers: string[]): ClaimRef[] {
 export function attributeReceipt(
   logs: RawLog[],
   opts: { feeLocker: string; lockers: string[]; configFor: (c: ClaimRef) => TokenRewardConfig | null },
-): { deposits: AttributedDeposit[]; orphanDepositsFromUnknownSender: RawLog[] } {
+): { deposits: AttributedDeposit[]; orphanDepositsFromUnknownSender: RawLog[]; leftoverDeposits: RawLog[] } {
   const feeLocker = opts.feeLocker.toLowerCase();
   const lockers = new Set(opts.lockers.map((l) => l.toLowerCase()));
   const pending = new Map<string, Decoded[]>();
@@ -97,5 +97,9 @@ export function attributeReceipt(
     if (!ok) throw new AttributionError(`per-slot sums != rewards arrays for ${d.token} at log ${log.logIndex}`);
     deposits.push(...out);
   }
-  return { deposits, orphanDepositsFromUnknownSender: orphans };
+  const leftoverDeposits = [...pending.values()].flat()
+    .filter((d): d is Extract<Decoded, { kind: "store" }> => d.kind === "store")
+    .map((d) => d.log)
+    .sort((a, b) => a.logIndex - b.logIndex);
+  return { deposits, orphanDepositsFromUnknownSender: orphans, leftoverDeposits };
 }

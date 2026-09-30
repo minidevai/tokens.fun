@@ -59,4 +59,13 @@ describe("attributeReceipt", () => {
     const bad = { ...fx.rewards[token], recipients: [...fx.rewards[token].recipients].reverse() };
     expect(() => attributeReceipt(fx.logs, { ...BASE, configFor: () => bad })).toThrow(AttributionError);
   });
+
+  it("returns StoreTokens logs never followed by a ClaimedRewards as leftoverDeposits", () => {
+    const fx = launch as Fx;
+    const claimIdx = new Set(listClaims(fx.logs, BASE.lockers).map((c) => c.logIndex));
+    const { deposits, leftoverDeposits } = run({ ...fx, logs: fx.logs.filter((l) => !claimIdx.has(l.logIndex)) }, BASE);
+    expect(deposits).toEqual([]);
+    expect(leftoverDeposits.map((l) => l.logIndex)).toEqual([138, 141, 144, 152, 154, 156]);
+    expect(run(fx, BASE).leftoverDeposits).toEqual([]);
+  });
 });

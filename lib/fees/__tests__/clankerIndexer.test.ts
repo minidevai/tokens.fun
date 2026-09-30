@@ -1,10 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 vi.mock("@/db", () => ({ db: {} }));
-import { indexClankerChain, UnknownLockerError, type IndexerClient } from "../clankerIndexer";
+import { indexClankerChain, UnknownLockerError, UnattributedPlatformDepositError, type IndexerClient } from "../clankerIndexer";
 import type { FeeStore, FlowTotal } from "../store";
 import type { FeeEventRow, FlowRow, RecipientUpdate } from "../types";
 import { getClankerFeeChain } from "../config";
 import { STORE_TOKENS } from "../abi";
+import { listClaims } from "../attribution";
 import launch from "./fixtures/base-launch.json";
 
 const PLATFORM = "0xc8a889577446153e28d42254b75238ae31ec7d57";
@@ -29,7 +30,7 @@ function memStore(): FeeStore & { events: FeeEventRow[]; flows: FlowRow[]; curso
   };
 }
 
-function fakeClient(opts: { rewards: Record<string, { recipients: string[]; currency0: string }>; logs: typeof launch.logs; block: bigint }): IndexerClient {
+function fakeClient(opts: { rewards: Record<string, { recipients: string[]; currency0: string }>; logs: typeof launch.logs; block: bigint; receiptLogs?: typeof launch.logs; reads?: Array<{ functionName: string; blockNumber?: bigint }> }): IndexerClient {
   const storeLogs = opts.logs.filter((l) => l.topics[0] === "0xadf5da7301d0edbace5767201c524369b56f4040e2eafc873897493fc466e35d");
   return {
     async getBlockNumber() { return opts.block + BigInt(100); },
@@ -39,9 +40,10 @@ function fakeClient(opts: { rewards: Record<string, { recipients: string[]; curr
         sender: "0x" + l.topics[1].slice(26), feeOwner: "0x" + l.topics[2].slice(26), token: "0x" + l.topics[3].slice(26),
         amount: BigInt("0x" + l.data.slice(66, 130)) } }));
     },
-    async getTransactionReceipt() { return { logs: opts.logs, blockNumber: opts.block }; },
+    async getTransactionReceipt() { return { logs: opts.receiptLogs ?? opts.logs, blockNumber: opts.block }; },
     async getBlock() { return { timestamp: BigInt(1_780_000_000) }; },
-    async readContract({ functionName, args }) {
+    async readContract({ functionName, args, blockNumber }) {
+      opts.reads?.push({ functionName, blockNumber });
       if (functionName === "tokenRewards") {
         const r = opts.rewards[(args![0] as string).toLowerCase()];
         return { rewardRecipients: r.recipients, poolKey: { currency0: r.currency0 } };
@@ -87,5 +89,24 @@ describe("indexClankerChain", () => {
     const store = memStore();
     const cfgNoLockers = { ...cfg, lockers: ["0x0000000000000000000000000000000000000abc"] };
     await expect(indexClankerChain(fakeClient({ rewards: launch.rewards, logs: launch.logs, block }), cfgNoLockers, store, PLATFORM)).rejects.toThrow(UnknownLockerError);
+  });
+
+  it("reads tokenRewards at head so later recipient updates can be rewound", async () => {
+    const reads: Array<{ functionName: string; blockNumber?: bigint }> = [];
+    await indexClankerChain(fakeClient({ rewards: launch.rewards, logs: launch.logs, block, reads }), cfg, memStore(), PLATFORM);
+    const rewardReads = reads.filter((r) => r.functionName === "tokenRewards");
+    expect(rewardReads.length).toBeGreaterThan(0);
+    expect(rewardReads.every((r) => r.blockNumber === block + BigInt(100))).toBe(true);
+  });
+
+  it("normalises a checksummed platform address", async () => {
+    const res = await indexClankerChain(fakeClient({ rewards: launch.rewards, logs: launch.logs, block }), cfg, memStore(), "0xc8A889577446153e28D42254B75238Ae31EC7D57");
+    expect(res.events).toBe(6);
+  });
+
+  it("fails loudly when a platform deposit has no ClaimedRewards in the receipt", async () => {
+    const claimIdx = new Set(listClaims(launch.logs, cfg.lockers).map((c) => c.logIndex));
+    const receiptLogs = launch.logs.filter((l) => !claimIdx.has(l.logIndex));
+    await expect(indexClankerChain(fakeClient({ rewards: launch.rewards, logs: launch.logs, block, receiptLogs }), cfg, memStore(), PLATFORM)).rejects.toThrow(UnattributedPlatformDepositError);
   });
 });

@@ -14,6 +14,7 @@ export interface IndexerClient {
 }
 export interface ClankerIndexResult { chainId: number; from: bigint | null; head: bigint; events: number; deposits: number; claims: number }
 export class UnknownLockerError extends Error {}
+export class UnattributedPlatformDepositError extends Error {}
 
 const hex = (s: string) => s.toLowerCase() as `0x${string}`;
 
@@ -23,7 +24,8 @@ function startFrom(cursor: bigint | null, cfg: ClankerChainFeeConfig): bigint {
   return f < cfg.startBlock ? cfg.startBlock : f;
 }
 
-export async function indexClankerChain(client: IndexerClient, cfg: ClankerChainFeeConfig, store: FeeStore, platform: string): Promise<ClankerIndexResult> {
+export async function indexClankerChain(client: IndexerClient, cfg: ClankerChainFeeConfig, store: FeeStore, platformAddress: string): Promise<ClankerIndexResult> {
+  const platform = platformAddress.toLowerCase();
   const head = (await client.getBlockNumber()) - cfg.confirmations;
   const lockers = cfg.lockers.map(hex);
 
@@ -50,7 +52,7 @@ export async function indexClankerChain(client: IndexerClient, cfg: ClankerChain
   const rewardsFor = async (locker: string, token: string) => {
     const key = `${locker}:${token}`;
     if (!currentRewards.has(key)) {
-      const r = (await client.readContract({ address: hex(locker), abi: LOCKER_READ_ABI, functionName: "tokenRewards", args: [hex(token)] })) as { rewardRecipients: string[]; poolKey: { currency0: string } };
+      const r = (await client.readContract({ address: hex(locker), abi: LOCKER_READ_ABI, functionName: "tokenRewards", args: [hex(token)], blockNumber: head })) as { rewardRecipients: string[]; poolKey: { currency0: string } };
       currentRewards.set(key, { recipients: r.rewardRecipients.map((x) => x.toLowerCase()), currency0: r.poolKey.currency0.toLowerCase() });
     }
     return currentRewards.get(key)!;
@@ -94,7 +96,9 @@ export async function indexClankerChain(client: IndexerClient, cfg: ClankerChain
         const recips = recipientsAt(cur.recipients, await store.getRecipientUpdates(cfg.chainId, c.token), receipt.blockNumber, c.logIndex);
         configs.set(c.logIndex, isTrackedToken(c.token, recips, platform) ? { recipients: recips, currency0: cur.currency0 } : null);
       }
-      const { deposits: attributed } = attributeReceipt(receipt.logs, { feeLocker: cfg.feeLocker, lockers: cfg.lockers, configFor: (c) => configs.get(c.logIndex) ?? null });
+      const { deposits: attributed, leftoverDeposits } = attributeReceipt(receipt.logs, { feeLocker: cfg.feeLocker, lockers: cfg.lockers, configFor: (c) => configs.get(c.logIndex) ?? null });
+      const lost = leftoverDeposits.find((l) => `0x${l.topics[2].slice(26)}`.toLowerCase() === platform);
+      if (lost) throw new UnattributedPlatformDepositError(`chain ${cfg.chainId}: platform deposit at log ${lost.logIndex} in ${txHash} has no ClaimedRewards from its locker`);
       for (const d of attributed) {
         const role = roleFor(d.token, d.slot);
         if (!role) continue;
