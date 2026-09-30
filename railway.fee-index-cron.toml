@@ -1,0 +1,9 @@
+# Fee-event indexer (lib/fees). Schedule in Railway UI: "15 * * * *" (hourly).
+# Exits non-zero on reconciliation mismatch or attribution error so Railway shows the failure.
+[build]
+builder = "NIXPACKS"
+buildCommand = "npm install --include=dev --legacy-peer-deps"
+
+[deploy]
+startCommand = "npm run cron:index-fees"
+restartPolicyType = "NEVER"
