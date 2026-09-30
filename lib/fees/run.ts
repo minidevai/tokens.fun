@@ -13,6 +13,8 @@ export interface RunReport {
   chains: Array<{ chainId: number; ok: boolean; error?: string; result?: unknown }>;
   prices?: unknown;
   tokenCache?: number;
+  pricesError?: string;
+  tokenCacheError?: string;
 }
 
 const defaultClient = (chainId: number) =>
@@ -35,7 +37,17 @@ export async function runFeeIndex(deps: { store?: FeeStore; clientFor?: (chainId
       report.chains.push({ chainId: cfg.chainId, ok: false, error: (err as Error).message });
     }
   }
-  report.prices = await pricePass(store, deps.fetchFn ?? ((url) => fetch(url)));
-  report.tokenCache = await store.refreshTokenFeeCache();
+  try {
+    report.prices = await pricePass(store, deps.fetchFn ?? ((url) => fetch(url)));
+  } catch (err) {
+    report.ok = false;
+    report.pricesError = (err as Error).message;
+  }
+  try {
+    report.tokenCache = await store.refreshTokenFeeCache();
+  } catch (err) {
+    report.ok = false;
+    report.tokenCacheError = (err as Error).message;
+  }
   return report;
 }

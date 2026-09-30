@@ -34,8 +34,21 @@ describe("pricePass", () => {
   it("leaves rows unpriced (no upsert) when DefiLlama errors, so they retry next run", async () => {
     const { s, upserts } = store([{ chainId: 8453, token: "0xw", day: "2026-09-01" }]);
     const fetchFn = vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) }));
-    const r = await pricePass(s, fetchFn);
-    expect(upserts).toEqual([]);
-    expect(r.unpricedKeys).toBe(1);
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const r = await pricePass(s, fetchFn);
+      expect(upserts).toEqual([]);
+      expect(r.unpricedKeys).toBe(1);
+      expect(errSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+
+  it("propagates a store error from upsertPrice", async () => {
+    const { s } = store([{ chainId: 8453, token: "0xw", day: "2026-09-01" }]);
+    (s as unknown as { upsertPrice: () => Promise<void> }).upsertPrice = async () => { throw new Error("db down"); };
+    const fetchFn = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ coins: { "base:0xw": { price: 1 } } }) }));
+    await expect(pricePass(s, fetchFn)).rejects.toThrow("db down");
   });
 });

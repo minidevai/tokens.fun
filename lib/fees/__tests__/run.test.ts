@@ -67,4 +67,22 @@ describe("runFeeIndex", () => {
       expect(reconcileChain).toHaveBeenCalledWith(expect.anything(), cfg, store, BigInt(1000 + cfg.chainId));
     }
   });
+
+  it("records a price-pass or token-cache throw without discarding chain results", async () => {
+    vi.mocked(indexClankerChain).mockImplementation(async (_c, cfg) => ({ chainId: cfg.chainId, from: null, head: BigInt(1), events: 0, deposits: 0, claims: 0 }));
+    vi.mocked(reconcileChain).mockResolvedValue({ checked: 1 });
+    const broken = {
+      listUnpricedKeys: async () => [],
+      applyPrices: async () => { throw new Error("apply failed"); },
+      refreshTokenFeeCache: async () => { throw new Error("cache failed"); },
+    } as unknown as FeeStore;
+
+    const report = await runFeeIndex({ store: broken, clientFor, fetchFn });
+
+    expect(report.ok).toBe(false);
+    expect(report.chains).toHaveLength(CLANKER_FEE_CHAINS.length);
+    expect(report.chains.every((c) => c.ok)).toBe(true);
+    expect(report.pricesError).toBe("apply failed");
+    expect(report.tokenCacheError).toBe("cache failed");
+  });
 });
