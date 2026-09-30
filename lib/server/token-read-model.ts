@@ -1,7 +1,7 @@
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
-import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
+import { getPlatformRevenue } from "@/lib/fees/read";
 
 export async function getTokenWithUserByAddress(contractAddress: string) {
   const rows = await db
@@ -27,7 +27,7 @@ export function getCachedMarketSnapshot(
 }
 
 export function getCachedRevenueUsd(token: typeof deployedTokens.$inferSelect) {
-  return Number(token.dopplerCollectedRevenueUsd || "0") || 0;
+  return Number(token.feesGeneratedUsd || "0") || 0;
 }
 
 // MINI token is the platform's own coin — its displayed revenue should be
@@ -53,17 +53,6 @@ export async function resolveDisplayRevenueUsd(
   if (token.tokenAddress.toLowerCase() !== MINI_TOKEN_ADDRESS) {
     return cached;
   }
-  const ledger = await sumLedgerRevenueUsd();
-  if (ledger != null) return ledger > 0 ? ledger : cached;
-  try {
-    const rows = await db
-      .select({
-        total: sql<string>`COALESCE(SUM(CASE WHEN LOWER(${deployedTokens.tokenAddress}) <> ${MINI_TOKEN_ADDRESS} THEN ${deployedTokens.dopplerCollectedRevenueUsd}::numeric ELSE 0 END), 0)`,
-      })
-      .from(deployedTokens);
-    const platform = Number(rows[0]?.total || 0);
-    return platform > 0 ? platform : cached;
-  } catch {
-    return cached;
-  }
+  const p = (await getPlatformRevenue()).usd;
+  return p > 0 ? p : cached;
 }

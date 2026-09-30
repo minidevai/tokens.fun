@@ -113,7 +113,7 @@ export default function DashboardPanel({
   return (
     <div className="h-[70vh] overflow-y-auto rounded-[2.25rem] border border-border bg-background p-5 scrollbar-hide">
       {/* Revenue */}
-      <h3 className="mb-2 text-sm font-semibold text-foreground">Revenue</h3>
+      <h3 className="mb-2 text-sm font-semibold text-foreground">Fees</h3>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Metric label="Token fees" value={usd(revenue.tokenFeesUsd)} />
         <Metric label="x402 revenue" value={usd(revenue.x402Usd)} />

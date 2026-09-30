@@ -27,7 +27,7 @@ vi.mock("@/lib/doppler-fee-revenue", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/doppler-fee-revenue")>();
   return {
     ...actual,
-    refreshSingleDopplerFeeRevenue: vi.fn(),
+    getCollectedPoolFees: vi.fn(),
     simulatePendingPoolFees: vi.fn(async () => ({
       fees0Raw: "0",
       fees1Raw: "0",

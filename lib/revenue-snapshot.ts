@@ -6,7 +6,7 @@ import {
   getGrossPendingPoolFees,
   mapPoolFeesToTokenSides,
   getEthPriceUsdForRefresh,
-  refreshSingleDopplerFeeRevenue,
+  getCollectedPoolFees,
   simulatePendingPoolFees,
 } from "@/lib/doppler-fee-revenue";
 import { defaultNumeraire, getNumeraire } from "@/lib/launch/numeraires";
@@ -116,12 +116,14 @@ export async function getRevenueSnapshot(contractAddress: string) {
       hasZeroCollectedCache
     );
 
+  // Read-only: re-scan the chain for Collect events but never persist. The
+  // per-token revenue columns are no longer written from here (fee_events is the
+  // source of truth for platform revenue / referral earnings).
   const collectedSnapshot = shouldRefreshCollected
-    ? await refreshSingleDopplerFeeRevenue({
-        id: token.id,
-        poolId: token.poolId,
-        blockNumber: token.blockNumber,
-      })
+    ? {
+        ...(await getCollectedPoolFees({ poolId: token.poolId, fromBlock: token.blockNumber ?? null })),
+        fetchedAt: new Date(),
+      }
     : {
         collectedFees0Raw: token.dopplerCollectedFees0Raw || "0",
         collectedFees1Raw: token.dopplerCollectedFees1Raw || "0",

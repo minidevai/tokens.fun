@@ -31,7 +31,7 @@ export async function getLeaderboardTokens({
       sortBy === "marketCap"
         ? desc(sql`COALESCE(${deployedTokens.cachedMarketCap}::numeric, 0)`)
         : sortBy === "revenue"
-          ? desc(sql`COALESCE(${deployedTokens.dopplerCollectedRevenueUsd}::numeric, 0)`)
+          ? desc(sql`COALESCE(${deployedTokens.feesGeneratedUsd}::numeric, 0)`)
           : desc(sql`COALESCE(${deployedTokens.cachedVolume24h}::numeric, 0)`);
 
     const rows = await db
@@ -170,7 +170,7 @@ export async function getLeaderboardTokens({
           },
           volume: parseFloat(row.token.cachedVolume24h || "0"),
           marketCap: parseFloat(row.token.cachedMarketCap || "0"),
-          revenue: parseFloat(row.token.dopplerCollectedRevenueUsd || "0"),
+          revenue: parseFloat(row.token.feesGeneratedUsd || "0"),
         };
 
         const apps = appsByTokenLower.get(

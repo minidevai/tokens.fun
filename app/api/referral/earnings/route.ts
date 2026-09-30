@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
-import { eq, isNotNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { verifyPrivyToken } from "@/lib/auth/verifyPrivyToken";
+import { getReferrerEarnings } from "@/lib/fees/read";
 
 export async function GET(request: NextRequest) {
   try {
@@ -21,17 +22,17 @@ export async function GET(request: NextRequest) {
         name: deployedTokens.name,
         symbol: deployedTokens.symbol,
         imageUrl: deployedTokens.imageUrl,
-        dopplerCollectedRevenueUsd: deployedTokens.dopplerCollectedRevenueUsd,
+        feesGeneratedUsd: deployedTokens.feesGeneratedUsd,
       })
       .from(deployedTokens)
       .where(eq(deployedTokens.referrerWallet, walletAddress));
 
+    const earned = await getReferrerEarnings(walletAddress);
+
     let totalEarnings = 0;
     const tokens = referredTokens.map((token) => {
-      const revenue = token.dopplerCollectedRevenueUsd
-        ? parseFloat(token.dopplerCollectedRevenueUsd)
-        : 0;
-      const referralEarning = revenue * 0.10;
+      const revenue = Number(token.feesGeneratedUsd || 0);
+      const referralEarning = earned.get(token.tokenAddress.toLowerCase())?.usd ?? 0;
       totalEarnings += referralEarning;
 
       return {
