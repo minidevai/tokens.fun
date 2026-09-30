@@ -9,6 +9,7 @@ export interface FeeStore {
   setCursor(chainId: number, stream: string, block: bigint): Promise<void>;
   insertRecipientUpdates(rows: RecipientUpdate[]): Promise<void>;
   getRecipientUpdates(chainId: number, token: string): Promise<RecipientUpdate[]>;
+  /** Returns distinct old and new MINI token recipients (reward owners history) */
   getKnownOwnerSet(chainId: number): Promise<string[]>;
   insertFlows(rows: FlowRow[]): Promise<void>;
   sumFlows(chainId: number, upToBlock: bigint): Promise<FlowTotal[]>;
@@ -16,6 +17,7 @@ export interface FeeStore {
   getDecimals(chainId: number, token: string): Promise<number | null>;
   setDecimals(chainId: number, token: string, decimals: number): Promise<void>;
   recordReconciliation(r: { chainId: number; headBlock: bigint; feeOwner: string; feeToken: string; expected: bigint; onchain: bigint; ok: boolean }): Promise<void>;
+  /** Returns fee events missing prices, excluding permanently-stale entries (fetched >24h ago with null price) */
   listUnpricedKeys(limit: number): Promise<Array<{ chainId: number; token: string; day: string }>>;
   getPrice(chainId: number, token: string, day: string): Promise<{ price: number | null; fetchedAt: Date } | undefined>;
   upsertPrice(chainId: number, token: string, day: string, price: number | null, source: string): Promise<void>;
@@ -55,7 +57,7 @@ export function createDbFeeStore(): FeeStore {
         ON CONFLICT DO NOTHING`);
     },
     async getRecipientUpdates(chainId, token) {
-      const r = rows(await db.execute(sql`SELECT * FROM fee_recipient_updates WHERE chain_id = ${chainId} AND token_address = ${lc(token)}`));
+      const r = rows(await db.execute(sql`SELECT * FROM fee_recipient_updates WHERE chain_id = ${chainId} AND token_address = ${lc(token)} ORDER BY block_number, log_index`));
       return r.map((x) => ({
         chainId: Number(x.chain_id), txHash: String(x.tx_hash), logIndex: Number(x.log_index), blockNumber: BigInt(String(x.block_number)),
         locker: String(x.locker), tokenAddress: String(x.token_address), rewardIndex: Number(x.reward_index),
@@ -99,8 +101,13 @@ export function createDbFeeStore(): FeeStore {
         VALUES (${x.chainId}, ${x.headBlock.toString()}, ${lc(x.feeOwner)}, ${lc(x.feeToken)}, ${x.expected.toString()}, ${x.onchain.toString()}, ${x.ok})`);
     },
     async listUnpricedKeys(limit) {
-      const r = rows(await db.execute(sql`SELECT DISTINCT chain_id, fee_token, to_char((block_time AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD') AS day
-        FROM fee_events WHERE price_usd IS NULL LIMIT ${limit}`));
+      const r = rows(await db.execute(sql`SELECT DISTINCT e.chain_id, e.fee_token, to_char((e.block_time AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD') AS day
+        FROM fee_events e
+        LEFT JOIN fee_token_prices p ON p.chain_id = e.chain_id AND p.token = e.fee_token AND p.day = (e.block_time AT TIME ZONE 'UTC')::date
+       WHERE e.price_usd IS NULL
+         AND (p.day IS NULL OR (p.price_usd IS NULL AND p.fetched_at < now() - interval '24 hours'))
+       ORDER BY day DESC
+       LIMIT ${limit}`));
       return r.map((x) => ({ chainId: Number(x.chain_id), token: String(x.fee_token), day: String(x.day) }));
     },
     async getPrice(chainId, token, day) {
