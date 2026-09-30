@@ -31,6 +31,13 @@ async function main() {
   const [plat] = await q`SELECT COALESCE(SUM(usd), 0)::float AS usd, COALESCE(SUM(unpriced), 0)::int AS unpriced FROM v_platform_revenue_daily`;
   console.log(`Platform revenue (all-time, earn-time USD): $${Number(plat.usd).toFixed(2)} (${plat.unpriced} unpriced events)`);
 
+  // Cursor staleness: an indexer that stopped advancing reads as "no new revenue", not as an error.
+  const cursors = await q`SELECT chain_id, stream, last_block::text AS last_block,
+      EXTRACT(EPOCH FROM (now() - updated_at))::int AS age_s
+    FROM fee_index_cursor ORDER BY chain_id, stream`;
+  console.table(cursors.map((c) => ({ chain_id: c.chain_id, stream: c.stream, last_block: c.last_block,
+    age: `${Math.floor(Number(c.age_s) / 3600)}h ${Math.floor((Number(c.age_s) % 3600) / 60)}m` })));
+
   console.table(checks);
   process.exit(checks.every((c) => c.ok) ? 0 : 1);
 }

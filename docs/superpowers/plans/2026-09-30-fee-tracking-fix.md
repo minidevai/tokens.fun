@@ -2192,8 +2192,7 @@ git push -u origin fix/fee-tracking
 ### Task 15: Ship
 
 - [ ] **Step 1:** Open two PRs (tokens.fun `fix/fee-tracking`, dashboard `fix/fee-tracking`). Each body links both specs and pastes the Task 12 comparison table.
-- [ ] **Step 2:** After merge and deploy:
-  - Run `node scripts/run-migration-0023.mjs` in production.
+- [ ] **Step 2:** After merge and deploy (no migration to run: 0023 was dropped; flipping MINI's `deployed_tokens.protocol` is a separate follow-up ticket):
   - Point the `fee-index-cron` service at `main`.
   - Remove or disable the `revenue-cron-tokens` Railway service. Its `refreshRevenue()` is now a no-op.
 - [ ] **Step 3: Follow-up after one clean week** (a new ticket, not this plan): drop `token_revenue_ledger`, `revenue_scan_state`, the `deployed_tokens.doppler_collected_revenue_usd` / `lifetime_fees_*` columns and `platform_swap_fees_weth`. That needs its own migration and approval.

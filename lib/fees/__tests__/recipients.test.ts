@@ -35,9 +35,16 @@ describe("roleFor", () => {
 
 describe("isTrackedToken", () => {
   it("tracks MINI and any token whose slot 0 is the platform wallet, nothing else", () => {
-    expect(isTrackedToken(MINI, [C], PLATFORM)).toBe(true);
-    expect(isTrackedToken("0xdead", [PLATFORM, "0x1", "0x2"], PLATFORM)).toBe(true);
-    expect(isTrackedToken("0xdead", ["0x1", C], PLATFORM)).toBe(false); // third-party token paying 0x7c04
+    expect(isTrackedToken(MINI, [C], [PLATFORM])).toBe(true);
+    expect(isTrackedToken("0xdead", [PLATFORM, "0x1", "0x2"], [PLATFORM])).toBe(true);
+    expect(isTrackedToken("0xdead", ["0x1", C], [PLATFORM])).toBe(false); // third-party token paying 0x7c04
+  });
+  it("tracks a token whose slot 0 is any wallet in the platform set (wallet rotation)", () => {
+    const NEXT = "0x1111111111111111111111111111111111111111";
+    const set = new Set([PLATFORM, NEXT]);
+    expect(isTrackedToken("0xdead", [NEXT, "0x1"], set)).toBe(true);
+    expect(isTrackedToken("0xdead", [PLATFORM.toUpperCase().replace("0X", "0x"), "0x1"], [PLATFORM, NEXT])).toBe(true);
+    expect(isTrackedToken("0xdead", ["0x1", NEXT], set)).toBe(false);
   });
 });
 

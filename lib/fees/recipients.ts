@@ -18,9 +18,12 @@ export function roleFor(token: string, slot: number): Role | null {
   return SLOT_ROLES[slot] ?? null;
 }
 
-export function isTrackedToken(token: string, recipientsAtClaim: string[], platform: string): boolean {
+/** MINI, or any token whose slot-0 recipient at claim time is one of the platform wallets. */
+export function isTrackedToken(token: string, recipientsAtClaim: string[], platforms: Set<string> | string[]): boolean {
   if (token.toLowerCase() === MINI_TOKEN) return true;
-  return (recipientsAtClaim[0] ?? "").toLowerCase() === platform.toLowerCase();
+  const slot0 = (recipientsAtClaim[0] ?? "").toLowerCase();
+  for (const p of platforms) if (p.toLowerCase() === slot0) return true;
+  return false;
 }
 
 export function chunkRanges(from: bigint, to: bigint, size: bigint): Array<[bigint, bigint]> {

@@ -23,6 +23,8 @@ export interface FeeStore {
   upsertPrice(chainId: number, token: string, day: string, price: number | null, source: string): Promise<void>;
   applyPrices(): Promise<number>;
   refreshTokenFeeCache(): Promise<number>;
+  /** Distinct (chain, LP locker) pairs our Clanker launches recorded in deployed_tokens.locker (lowercased). */
+  listClankerLockers(): Promise<Array<{ chainId: number; locker: string }>>;
 }
 
 const lc = (s: string) => s.toLowerCase();
@@ -140,6 +142,11 @@ export function createDbFeeStore(): FeeStore {
              AND d.fees_generated_usd IS DISTINCT FROM t.fees_generated_usd::text
           RETURNING 1) SELECT COUNT(*)::int AS n FROM upd`));
       return Number(r[0]?.n ?? 0);
+    },
+    async listClankerLockers() {
+      const r = rows(await db.execute(sql`SELECT DISTINCT chain_id, lower(locker) AS locker FROM deployed_tokens
+        WHERE protocol = 'clanker' AND locker IS NOT NULL AND locker <> '' ORDER BY 1, 2`));
+      return r.map((x) => ({ chainId: Number(x.chain_id), locker: String(x.locker) }));
     },
   };
 }
