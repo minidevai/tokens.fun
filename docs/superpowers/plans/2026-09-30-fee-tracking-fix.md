@@ -43,6 +43,8 @@
 - Tests: vitest, `npm test`. Typecheck: `npx tsc --noEmit`. Lint: `npm run lint`.
 - **Production writes happen only in the Task 12 gate, with Jenil's explicit go-ahead.** Before that, the migration runner and indexer are exercised only by unit tests.
 
+**Scope note (2026-09-30):** the goal is correct revenue from now on. Clanker history is scanned from each FeeLocker's start only because reconciliation needs complete flows. Legacy Doppler is not indexed (Task 8 removed), and `listDopplerTokens` in Task 6 may be omitted.
+
 ## Review Focus
 
 1. **A multi-token tx** (one receipt, several ClaimedRewards from the same locker, e.g. Robinhood `0x0ce1f327ed447352388d11b31fbb390cc9ad7e9335374171c2b24775b955de81`) must attribute each deposit to its own token. Covered by a fixture test in Task 3.
@@ -1537,133 +1539,9 @@ git commit -m "feat(fees): per-chain Clanker indexer (recipient history, flows, 
 
 ---
 
-### Task 8: Legacy Doppler indexer
+### Task 8: (removed) Legacy Doppler indexer
 
-**Files:**
-- Create: `lib/fees/dopplerIndexer.ts`
-- Test: `lib/fees/__tests__/dopplerIndexer.test.ts`
-
-**Interfaces:**
-- Consumes: `IndexerClient` (Task 7), `FeeStore`, `WETH_TRANSFER`, `DOPPLER_COLLECT`, `chunkRanges`, `getCollectEventContractCandidates()` and `DOPPLER_CONTRACTS` (existing: `lib/doppler-fee-revenue.ts`, `lib/contracts/dopplerContracts.ts`).
-- Produces:
-```ts
-export function dopplerCollectRows(log: { transactionHash: string; logIndex: number; blockNumber: bigint; args: { poolId: string; fees0: bigint; fees1: bigint } }, token: { tokenAddress: string; pairedToken: string }, blockTime: Date): FeeEventRow[]
-export async function indexDoppler(client: IndexerClient, store: FeeStore, opts: { treasury: string; feeContracts: string[]; chunkSize: bigint; confirmations: bigint }): Promise<{ from: bigint | null; head: bigint; events: number }>
-```
-- **Rows produced:**
-  - A Rehype/hook fee (WETH `Transfer` from a Doppler fee contract to the treasury) becomes `role 'platform'`, `source 'rehype_hook'`, `token_address NULL`.
-  - A `Collect` becomes two legs, `role 'gross'`, `source 'doppler_collect'`: leg 0 = fees0 in `currency0 = min(token, paired)` and leg 1 = fees1 in `currency1 = max(token, paired)`. Zero legs are skipped.
-- **Start block** is the minimum `block_number` of Doppler tokens. Stream `doppler`, Base only.
-
-- [ ] **Step 1: Write the failing test**
-
-`lib/fees/__tests__/dopplerIndexer.test.ts`:
-```ts
-import { describe, it, expect, vi } from "vitest";
-vi.mock("@/db", () => ({ db: {} }));
-vi.mock("@/lib/doppler-fee-revenue", () => ({ getCollectEventContractCandidates: () => [] }));
-import { dopplerCollectRows } from "../dopplerIndexer";
-
-describe("dopplerCollectRows", () => {
-  const t = new Date("2026-07-01T00:00:00Z");
-  const log = { transactionHash: "0xAA", logIndex: 7, blockNumber: BigInt(1), args: { poolId: "0xpool", fees0: BigInt(5), fees1: BigInt(0) } };
-
-  it("orders currencies by address and skips zero legs", () => {
-    const rows = dopplerCollectRows(log, { tokenAddress: "0xBBBB000000000000000000000000000000000000", pairedToken: "0x4200000000000000000000000000000000000006" }, t);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ leg: 0, role: "gross", source: "doppler_collect", protocol: "doppler", feeToken: "0x4200000000000000000000000000000000000006", amountRaw: BigInt(5), tokenAddress: "0xbbbb000000000000000000000000000000000000" });
-  });
-
-  it("puts fees1 on leg 1 in the higher address", () => {
-    const rows = dopplerCollectRows({ ...log, args: { ...log.args, fees0: BigInt(0), fees1: BigInt(9) } }, { tokenAddress: "0x1111000000000000000000000000000000000000", pairedToken: "0x4200000000000000000000000000000000000006" }, t);
-    expect(rows[0]).toMatchObject({ leg: 1, feeToken: "0x4200000000000000000000000000000000000006", amountRaw: BigInt(9) });
-  });
-});
-```
-
-- [ ] **Step 2: Run the test and confirm it fails**
-
-Run: `npx vitest run lib/fees/__tests__/dopplerIndexer.test.ts`
-Expected: FAIL, module not found.
-
-- [ ] **Step 3: Implement**
-
-`lib/fees/dopplerIndexer.ts`:
-```ts
-import { DOPPLER_COLLECT, WETH_TRANSFER } from "./abi";
-import { REORG_OVERLAP } from "./config";
-import { chunkRanges } from "./recipients";
-import type { IndexerClient } from "./clankerIndexer";
-import type { FeeStore } from "./store";
-import type { FeeEventRow } from "./types";
-
-const WETH_BASE = "0x4200000000000000000000000000000000000006";
-
-export function dopplerCollectRows(
-  log: { transactionHash: string; logIndex: number; blockNumber: bigint; args: { poolId: string; fees0: bigint; fees1: bigint } },
-  token: { tokenAddress: string; pairedToken: string },
-  blockTime: Date,
-): FeeEventRow[] {
-  const a = token.tokenAddress.toLowerCase(), p = token.pairedToken.toLowerCase();
-  const [c0, c1] = a < p ? [a, p] : [p, a];
-  const base = { chainId: 8453, txHash: log.transactionHash.toLowerCase(), logIndex: log.logIndex, blockNumber: log.blockNumber, blockTime,
-    tokenAddress: a, protocol: "doppler" as const, source: "doppler_collect" as const, role: "gross" as const, slotIndex: null, recipient: "0x0000000000000000000000000000000000000000", decimals: 18 };
-  const out: FeeEventRow[] = [];
-  if (log.args.fees0 > BigInt(0)) out.push({ ...base, leg: 0, feeToken: c0, amountRaw: log.args.fees0 });
-  if (log.args.fees1 > BigInt(0)) out.push({ ...base, leg: 1, feeToken: c1, amountRaw: log.args.fees1 });
-  return out;
-}
-
-export async function indexDoppler(
-  client: IndexerClient, store: FeeStore,
-  opts: { treasury: string; feeContracts: string[]; chunkSize: bigint; confirmations: bigint },
-): Promise<{ from: bigint | null; head: bigint; events: number }> {
-  const tokens = await store.listDopplerTokens();
-  const byPool = new Map(tokens.map((t) => [t.poolId.toLowerCase(), t]));
-  const minBlock = tokens.reduce<bigint | null>((m, t) => (t.blockNumber != null && (m == null || t.blockNumber < m) ? t.blockNumber : m), null);
-  const head = (await client.getBlockNumber()) - opts.confirmations;
-  if (minBlock == null) return { from: null, head, events: 0 };
-  const cursor = await store.getCursor(8453, "doppler");
-  const from = cursor == null ? minBlock : cursor + BigInt(1) - REORG_OVERLAP;
-  const times = new Map<bigint, Date>();
-  const timeOf = async (b: bigint) => { if (!times.has(b)) times.set(b, new Date(Number((await client.getBlock({ blockNumber: b })).timestamp) * 1000)); return times.get(b)!; };
-  const contracts = opts.feeContracts.map((c) => c.toLowerCase() as `0x${string}`);
-  let events = 0;
-
-  for (const [a, b] of chunkRanges(from, head, opts.chunkSize)) {
-    const [transfers, collects] = await Promise.all([
-      client.getLogs({ address: WETH_BASE as `0x${string}`, event: WETH_TRANSFER, args: { from: contracts, to: opts.treasury }, fromBlock: a, toBlock: b }),
-      client.getLogs({ address: contracts, event: DOPPLER_COLLECT, fromBlock: a, toBlock: b }),
-    ]);
-    const rows: FeeEventRow[] = [];
-    for (const l of transfers) {
-      rows.push({ chainId: 8453, txHash: l.transactionHash.toLowerCase(), logIndex: l.logIndex, leg: 0, blockNumber: l.blockNumber, blockTime: await timeOf(l.blockNumber),
-        tokenAddress: null, protocol: "doppler", source: "rehype_hook", role: "platform", slotIndex: null,
-        recipient: opts.treasury.toLowerCase(), feeToken: WETH_BASE, amountRaw: l.args.value as bigint, decimals: 18 });
-    }
-    for (const l of collects) {
-      const t = byPool.get(String(l.args.poolId).toLowerCase());
-      if (!t) continue;
-      rows.push(...dopplerCollectRows({ transactionHash: l.transactionHash, logIndex: l.logIndex, blockNumber: l.blockNumber, args: l.args as { poolId: string; fees0: bigint; fees1: bigint } }, t, await timeOf(l.blockNumber)));
-    }
-    if (rows.length) await store.insertFeeEvents(rows);
-    events += rows.length;
-    await store.setCursor(8453, "doppler", b);
-  }
-  return { from, head, events };
-}
-```
-
-- [ ] **Step 4: Run the tests and confirm they pass**
-
-Run: `npx vitest run lib/fees/__tests__/dopplerIndexer.test.ts`
-Expected: 2 passed.
-
-- [ ] **Step 5: Commit**
-```bash
-git add lib/fees/dopplerIndexer.ts lib/fees/__tests__/dopplerIndexer.test.ts
-git commit -m "feat(fees): legacy Doppler indexer (treasury hook fee = platform, Collect = gross)"
-```
+Dropped per Jenil (2026-09-30): only future revenue matters, and Doppler launches have stopped, so its future revenue is negligible. Doppler history is not indexed. Views work without Doppler rows. Do not implement.
 
 ---
 
@@ -1788,7 +1666,7 @@ git commit -m "feat(fees): fee-locker reconciliation that fails loudly"
 - Produces:
 ```ts
 export async function pricePass(store: FeeStore, fetchFn: FetchLike, opts?: { limit?: number; retryAfterMs?: number }): Promise<{ fetched: number; unpricedKeys: number; applied: number }>
-export interface RunReport { ok: boolean; chains: Array<{ chainId: number; ok: boolean; error?: string; result?: unknown }>; doppler: { ok: boolean; error?: string; result?: unknown }; prices?: unknown; tokenCache?: number }
+export interface RunReport { ok: boolean; chains: Array<{ chainId: number; ok: boolean; error?: string; result?: unknown }>; prices?: unknown; tokenCache?: number }
 export async function runFeeIndex(deps?: { store?: FeeStore; clientFor?: (chainId: number) => IndexerClient; fetchFn?: FetchLike }): Promise<RunReport>
 ```
 
@@ -1879,11 +1757,8 @@ export async function pricePass(store: FeeStore, fetchFn: FetchLike, opts: { lim
 import { createPublicClient } from "viem";
 import { getChain } from "@/lib/chains/registry";
 import { chainTransport } from "@/lib/launch/chainRpc";
-import { getCollectEventContractCandidates } from "@/lib/doppler-fee-revenue";
-import { DOPPLER_CONTRACTS } from "@/lib/contracts/dopplerContracts";
 import { CLANKER_FEE_CHAINS, platformWallet } from "./config";
 import { indexClankerChain, type IndexerClient } from "./clankerIndexer";
-import { indexDoppler } from "./dopplerIndexer";
 import { reconcileChain } from "./reconcile";
 import { pricePass } from "./pricePass";
 import type { FetchLike } from "./pricing";
@@ -1892,7 +1767,6 @@ import { createDbFeeStore, type FeeStore } from "./store";
 export interface RunReport {
   ok: boolean;
   chains: Array<{ chainId: number; ok: boolean; error?: string; result?: unknown }>;
-  doppler: { ok: boolean; error?: string; result?: unknown };
   prices?: unknown;
   tokenCache?: number;
 }
@@ -1904,7 +1778,7 @@ export async function runFeeIndex(deps: { store?: FeeStore; clientFor?: (chainId
   const store = deps.store ?? createDbFeeStore();
   const clientFor = deps.clientFor ?? defaultClient;
   const platform = platformWallet();
-  const report: RunReport = { ok: true, chains: [], doppler: { ok: true } };
+  const report: RunReport = { ok: true, chains: [] };
 
   for (const cfg of CLANKER_FEE_CHAINS) {
     try {
@@ -1916,13 +1790,6 @@ export async function runFeeIndex(deps: { store?: FeeStore; clientFor?: (chainId
       report.ok = false;
       report.chains.push({ chainId: cfg.chainId, ok: false, error: (err as Error).message });
     }
-  }
-  try {
-    const feeContracts = Array.from(new Set([...getCollectEventContractCandidates(), DOPPLER_CONTRACTS.RehypeDopplerHookInitializer].map((a) => String(a).toLowerCase())));
-    report.doppler.result = await indexDoppler(clientFor(8453), store, { treasury: platform, feeContracts, chunkSize: BigInt(9000), confirmations: BigInt(30) });
-  } catch (err) {
-    report.ok = false;
-    report.doppler = { ok: false, error: (err as Error).message };
   }
   report.prices = await pricePass(store, deps.fetchFn ?? ((url) => fetch(url)));
   report.tokenCache = await store.refreshTokenFeeCache();
@@ -2009,19 +1876,6 @@ async function main() {
   const [mini] = await q`SELECT COALESCE(SUM(amount_raw) / 1e18, 0)::float AS weth FROM fee_events
     WHERE role = 'mini_owner' AND fee_token = '0x4200000000000000000000000000000000000006' AND chain_id = 8453 AND block_number <= 51990000`;
   add("MINI-pool WETH fees to block 51.99M", Number(mini.weth), 31.117, 0.01);
-
-  const [swat] = await q`SELECT COUNT(DISTINCT (tx_hash, log_index))::int AS n FROM fee_events e JOIN deployed_tokens d ON lower(d.token_address) = e.token_address
-    WHERE d.symbol = 'SWAT' AND e.source = 'doppler_collect'`;
-  add("SWAT Collect events (DB had 11)", Number(swat.n), 10, 0);
-
-  const [build] = await q`SELECT
-      (SELECT COALESCE(SUM(amount_raw) FILTER (WHERE leg = 0), 0)::text FROM fee_events e WHERE e.token_address = lower(d.token_address) AND e.source = 'doppler_collect') AS f0,
-      d.doppler_collected_fees0_raw AS old0
-    FROM deployed_tokens d WHERE d.symbol = 'BUILD' LIMIT 1`;
-  add("BUILD fees0 raw matches old (correct) raw total", Number(build.f0 === build.old0), 1, 0);
-
-  const [rehype] = await q`SELECT COALESCE(SUM(amount_raw) / 1e18, 0)::float AS weth FROM fee_events WHERE source = 'rehype_hook' AND block_time < '2026-09-30'`;
-  add("Doppler treasury hook fee WETH (audit ≈4.10)", Number(rehype.weth), 4.10, 0.05);
 
   const [recon] = await q`SELECT COUNT(*) FILTER (WHERE NOT ok)::int AS bad, COUNT(*)::int AS n FROM fee_reconciliation_runs
     WHERE run_at = (SELECT MAX(run_at) FROM fee_reconciliation_runs)`;
