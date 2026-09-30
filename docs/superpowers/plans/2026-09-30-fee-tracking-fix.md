@@ -72,7 +72,6 @@
 | `lib/fees/pricing.ts` | DefiLlama client (injected fetch), `usdAtEarn` |
 | `lib/fees/store.ts` | All DB reads/writes for the indexer |
 | `lib/fees/clankerIndexer.ts` | Per-chain Clanker scan orchestration |
-| `lib/fees/dopplerIndexer.ts` | Legacy Doppler: Rehype fee WETH to treasury + gross Collect |
 | `lib/fees/reconcile.ts` | Pure comparison + onchain check runner |
 | `lib/fees/pricePass.ts` | Prices NULL rows; refreshes `deployed_tokens.fees_generated_usd` |
 | `lib/fees/run.ts` | Runs all of the above; returns a structured report |
