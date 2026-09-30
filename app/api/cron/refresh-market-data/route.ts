@@ -20,7 +20,7 @@ const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
 // without a separate cron. Runs off the back of the every-10-min market refresh.
 // Only the platform columns are written here; the dashboard fills mini_* itself.
 //
-// launched_fees_usd = LP fees (Stream A, split among beneficiaries).
+// launched_fees_usd = platform revenue from fee_events (Clanker Platform-slot share).
 // platform_swap_fees_weth = the platform's own swap-fee revenue (Stream B, WETH
 // to the treasury) — cumulative NATIVE WETH so the dashboard values it at the
 // current ETH price on read (avoids mixing per-day prices when differencing).

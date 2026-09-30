@@ -237,8 +237,8 @@ async function getLeaderboardTokens(
         const mcap = parseFloat(row.token.cachedMarketCap || "0");
         const vol = parseFloat(row.token.cachedVolume24h || "0");
         const change = parseFloat(row.token.cachedPriceChange24h || "0");
-        // Per-token revenue is Doppler-collected fee revenue. MINI's row gets
-        // overridden to the platform total in applyMiniOverride() below.
+        // Per-token figure is gross fees generated (feesGeneratedUsd). MINI's
+        // row gets overridden to the platform revenue in applyMiniOverride() below.
         const revenue = parseFloat(row.token.feesGeneratedUsd || "0");
 
         const avatar = pickCreatorAvatar(row.user?.avatarUrl, social);
@@ -361,8 +361,7 @@ async function getHomeData(chainId: number | undefined, totalPlatformRevenue: nu
   // stats map value for consistency with the featured card's formatter.
   const applyMiniOverride = (rows: Leaderboard[]) =>
     rows.map((row) =>
-      row.token.address.toLowerCase() === miniAddress.toLowerCase() &&
-      totalPlatformRevenue > 0
+      row.token.address.toLowerCase() === miniAddress.toLowerCase()
         ? { ...row, revenue: totalPlatformRevenue }
         : row,
     );
@@ -475,8 +474,9 @@ async function getHomeData(chainId: number | undefined, totalPlatformRevenue: nu
       const isMini =
         row.token.tokenAddress.toLowerCase() === miniAddress.toLowerCase();
       const rawRevenue = parseFloat(row.token.feesGeneratedUsd || "0");
-      const revenue =
-        isMini && totalPlatformRevenue > 0 ? totalPlatformRevenue : rawRevenue;
+      // MINI shows platform revenue (0 when unavailable) — never its own pool
+      // fees (feesGeneratedUsd), which are not revenue.
+      const revenue = isMini ? totalPlatformRevenue : rawRevenue;
 
       const creatorAvatar = pickCreatorAvatar(row.user?.avatarUrl, social);
       const displayHandle =

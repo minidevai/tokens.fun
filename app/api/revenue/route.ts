@@ -22,5 +22,8 @@ export async function GET(request: NextRequest) {
   }
 
   // Per-token on-chain snapshot (admin pending/claimable fees) + platform total.
-  return NextResponse.json({ ...snapshot, platform: await getPlatformRevenue().catch(() => null) });
+  return NextResponse.json({ ...snapshot, platform: await getPlatformRevenue().catch((err) => {
+      console.error("[api/revenue] platform revenue read failed:", err);
+      return null;
+    }) });
 }
