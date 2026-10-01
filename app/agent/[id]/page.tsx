@@ -37,7 +37,8 @@ import { agents, tokenApps, agentUpdates } from "@/db/schema";
 import { sql } from "drizzle-orm";
 import { ipfsToHttp } from "@/lib/ipfs/upload";
 
-export const revalidate = 60;
+// 15 min ISR: lets the Neon compute scale to zero between visits (was 60s, which kept it awake under any traffic).
+export const revalidate = 900;
 
 /**
  * The agent page mirrors the coin page but is agent-first: it resolves the

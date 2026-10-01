@@ -22,7 +22,8 @@ import { eq, or, sql } from "drizzle-orm";
 import ContinueBuildingButton from "@/components/build/ContinueBuildingButton";
 import { ipfsToHttp } from "@/lib/ipfs/upload";
 
-export const revalidate = 60;
+// 15 min ISR: lets the Neon compute scale to zero between visits (was 60s, which kept it awake under any traffic).
+export const revalidate = 900;
 
 /**
  * /app/[appId] — app-focused coin page.
