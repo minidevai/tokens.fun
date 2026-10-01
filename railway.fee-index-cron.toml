@@ -1,4 +1,4 @@
-# Fee-event indexer (lib/fees). Runs ONCE A DAY at 02:15 UTC — revenue tracking doesn't need more,
+# Fee-event indexer (lib/fees). Runs ONCE A DAY at 08:30 UTC — revenue tracking doesn't need more,
 # and fewer runs keep Neon compute (autosuspend) and Alchemy usage (free tier) near zero.
 # Deploy by repointing the existing `revenue-cron-tokens` service at this config (no new service):
 # its old job (scripts/refresh-revenue.ts) is a no-op after the fee_events cutover.
@@ -12,4 +12,4 @@ buildCommand = "npm install --include=dev --legacy-peer-deps"
 [deploy]
 startCommand = "npm run cron:index-fees"
 restartPolicyType = "NEVER"
-cronSchedule = "15 2 * * *"
+cronSchedule = "30 8 * * *"
