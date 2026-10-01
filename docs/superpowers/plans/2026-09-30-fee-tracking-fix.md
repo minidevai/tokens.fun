@@ -43,6 +43,8 @@
 - Tests: vitest, `npm test`. Typecheck: `npx tsc --noEmit`. Lint: `npm run lint`.
 - **Production writes happen only in the Task 12 gate, with Jenil's explicit go-ahead.** Before that, the migration runner and indexer are exercised only by unit tests.
 
+**Cost note (2026-10-01, Jenil):** no added cost on any service — the indexer runs daily (not hourly) on the existing `revenue-cron-tokens` Railway service (repointed, no new service), backfill runs locally, RPC stays on Alchemy free tier.
+
 **Scope note (2026-09-30):** the goal is correct revenue from now on. Clanker history is scanned from each FeeLocker's start only because reconciliation needs complete flows. Legacy Doppler is not indexed (Task 8 removed), and `listDopplerTokens` in Task 6 may be omitted.
 
 ## Review Focus

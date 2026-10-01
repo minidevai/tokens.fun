@@ -1,6 +1,10 @@
-# Fee-event indexer (lib/fees). Hourly at :15 ("15 * * * *"), set via cronSchedule below (config-as-code
-# overrides the Railway UI schedule).
+# Fee-event indexer (lib/fees). Runs ONCE A DAY at 02:15 UTC — revenue tracking doesn't need more,
+# and fewer runs keep Neon compute (autosuspend) and Alchemy usage (free tier) near zero.
+# Deploy by repointing the existing `revenue-cron-tokens` service at this config (no new service):
+# its old job (scripts/refresh-revenue.ts) is a no-op after the fee_events cutover.
 # Exits non-zero on reconciliation mismatch or attribution error so Railway shows the failure.
+# Required env: DATABASE_URL, ADMIN_WALLET_ADDRESS, BASE_RPC_URL, ROBINHOOD_RPC_URL, ARBITRUM_RPC_URL
+# (Alchemy free-tier URLs are fine; 10k-block log ranges verified 2026-10-01).
 [build]
 builder = "NIXPACKS"
 buildCommand = "npm install --include=dev --legacy-peer-deps"
@@ -8,4 +12,4 @@ buildCommand = "npm install --include=dev --legacy-peer-deps"
 [deploy]
 startCommand = "npm run cron:index-fees"
 restartPolicyType = "NEVER"
-cronSchedule = "15 * * * *"
+cronSchedule = "15 2 * * *"
