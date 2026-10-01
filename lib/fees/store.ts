@@ -25,6 +25,8 @@ export interface FeeStore {
   refreshTokenFeeCache(): Promise<number>;
   /** Distinct (chain, LP locker) pairs our Clanker launches recorded in deployed_tokens.locker (lowercased). */
   listClankerLockers(): Promise<Array<{ chainId: number; locker: string }>>;
+  /** Whether tokens.fun deployed this token (it has a deployed_tokens row on that chain). */
+  isKnownToken(chainId: number, token: string): Promise<boolean>;
 }
 
 const lc = (s: string) => s.toLowerCase();
@@ -147,6 +149,10 @@ export function createDbFeeStore(): FeeStore {
       const r = rows(await db.execute(sql`SELECT DISTINCT chain_id, lower(locker) AS locker FROM deployed_tokens
         WHERE protocol = 'clanker' AND locker IS NOT NULL AND locker <> '' ORDER BY 1, 2`));
       return r.map((x) => ({ chainId: Number(x.chain_id), locker: String(x.locker) }));
+    },
+    async isKnownToken(chainId, token) {
+      const r = rows(await db.execute(sql`SELECT 1 FROM deployed_tokens WHERE chain_id = ${chainId} AND lower(token_address) = ${lc(token)} LIMIT 1`));
+      return r.length > 0;
     },
   };
 }

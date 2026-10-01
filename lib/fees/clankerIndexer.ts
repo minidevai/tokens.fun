@@ -16,13 +16,14 @@ export interface ClankerIndexResult { chainId: number; from: bigint | null; head
 export class UnknownLockerError extends Error {}
 export class UnattributedPlatformDepositError extends Error {}
 /**
- * A tracked token's slot 0 moved from a platform wallet to an address outside the platform set.
+ * One of OUR tokens (in deployed_tokens) had slot 0 moved from a platform wallet to an address outside the platform set.
  * Thrown before the recipients cursor advances, so it repeats every run until a human either adds
  * the new wallet to PLATFORM_WALLETS_EXTRA (a planned rotation) or investigates (an unexpected move).
  */
 export class PlatformSlotMovedError extends Error {
   constructor(public chainId: number, public token: string, public txHash: string, public newRecipient: string) {
-    super(`chain ${chainId}: platform slot 0 of ${token} moved to ${newRecipient} in ${txHash}; add it to PLATFORM_WALLETS_EXTRA if this is a platform wallet`);
+    super(`chain ${chainId}: platform slot 0 of ${token} moved to ${newRecipient} in ${txHash}. ` +
+      "Verify this token is ours (tokens.fun deployed_tokens) and that the new recipient is a wallet we control before adding it to PLATFORM_WALLETS_EXTRA.");
   }
 }
 
@@ -49,8 +50,13 @@ export async function indexClankerChain(client: IndexerClient, cfg: ClankerChain
       oldRecipient: String(l.args.oldRecipient).toLowerCase(), newRecipient: String(l.args.newRecipient).toLowerCase(),
     }));
     if (ups.length) await store.insertRecipientUpdates(ups);
-    const moved = ups.find((u) => u.rewardIndex === 0 && platforms.has(u.oldRecipient) && !platforms.has(u.newRecipient));
-    if (moved) throw new PlatformSlotMovedError(cfg.chainId, moved.tokenAddress, moved.txHash, moved.newRecipient);
+    // The lockers are shared by every Clanker token, so anyone can deploy a token with our wallet in
+    // slot 0 and then move it. Only our own tokens may halt the chain; outsiders are just logged.
+    for (const u of ups) {
+      if (u.rewardIndex !== 0 || !platforms.has(u.oldRecipient) || platforms.has(u.newRecipient)) continue;
+      if (await store.isKnownToken(cfg.chainId, u.tokenAddress)) throw new PlatformSlotMovedError(cfg.chainId, u.tokenAddress, u.txHash, u.newRecipient);
+      console.warn(`[fees] chain ${cfg.chainId}: non-tokens.fun token ${u.tokenAddress} (tx ${u.txHash}) moved slot 0 off the platform wallet to ${u.newRecipient}; ignored`);
+    }
     await store.setCursor(cfg.chainId, "clanker_recipients", b);
   }
 

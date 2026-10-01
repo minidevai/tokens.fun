@@ -11,7 +11,7 @@ import launch from "./fixtures/base-launch.json";
 const PLATFORM = "0xc8a889577446153e28d42254b75238ae31ec7d57";
 const TX = "0x979001c616c6619864f486fedb684f11dd33d4fb77bef48856b3f4acac86d645";
 
-function memStore(): FeeStore & { events: FeeEventRow[]; flows: FlowRow[]; cursors: Map<string, bigint> } {
+function memStore(knownTokens: string[] = []): FeeStore & { events: FeeEventRow[]; flows: FlowRow[]; cursors: Map<string, bigint> } {
   const events = new Map<string, FeeEventRow>(); const flows = new Map<string, FlowRow>(); const cursors = new Map<string, bigint>();
   const updates: RecipientUpdate[] = [];
   return {
@@ -28,6 +28,7 @@ function memStore(): FeeStore & { events: FeeEventRow[]; flows: FlowRow[]; curso
     async recordReconciliation() {}, async listUnpricedKeys() { return []; }, async getPrice() { return undefined; },
     async upsertPrice() {}, async applyPrices() { return 0; }, async refreshTokenFeeCache() { return 0; },
     async listClankerLockers() { return []; },
+    async isKnownToken(_c, t) { return knownTokens.includes(t.toLowerCase()); },
   };
 }
 
@@ -125,15 +126,32 @@ describe("indexClankerChain", () => {
     expect(res.events).toBe(6);
   });
 
-  it("throws PlatformSlotMovedError, without advancing the cursor, when slot 0 moves off the platform set", async () => {
-    const store = memStore();
+  it("throws PlatformSlotMovedError, without advancing the cursor, when one of our tokens' slot 0 moves off the platform set", async () => {
+    const store = memStore(["0x" + "cd".repeat(20)]);
     const recipientLogs = [{ token: "0x" + "cd".repeat(20), rewardIndex: 0, oldRecipient: PLATFORM, newRecipient: NEXT }];
     const client = fakeClient({ rewards: launch.rewards, logs: launch.logs, block, recipientLogs });
     await expect(indexClankerChain(client, cfg, store, [PLATFORM])).rejects.toThrow(PlatformSlotMovedError);
     await expect(indexClankerChain(client, cfg, store, [PLATFORM])).rejects.toThrow(new RegExp(NEXT)); // persistent
+    await expect(indexClankerChain(client, cfg, store, [PLATFORM])).rejects.toThrow(/Verify this token is ours .*before adding it to PLATFORM_WALLETS_EXTRA/);
     expect(store.cursors.get(`${cfg.chainId}:clanker_recipients`)).toBeUndefined();
     // Once a human adds the new wallet to PLATFORM_WALLETS_EXTRA the run proceeds.
     await expect(indexClankerChain(client, cfg, store, [PLATFORM, NEXT])).resolves.toMatchObject({ events: 6 });
+  });
+
+  it("only warns, and advances the cursor, when a token we did not deploy moves slot 0 off the platform set", async () => {
+    const store = memStore(); // outsider token: deployed elsewhere with our wallet in slot 0
+    const outsider = "0x" + "ee".repeat(20);
+    const recipientLogs = [{ token: outsider, rewardIndex: 0, oldRecipient: PLATFORM, newRecipient: NEXT }];
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const res = await indexClankerChain(fakeClient({ rewards: launch.rewards, logs: launch.logs, block, recipientLogs }), cfg, store, [PLATFORM]);
+      expect(res.events).toBe(6);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toMatch(new RegExp(`${cfg.chainId}.*${outsider}.*0xfeed.*${NEXT}`));
+      expect(store.cursors.get(`${cfg.chainId}:clanker_recipients`)).toBe(block + BigInt(100));
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("does not flag slot-0 moves of non-platform tokens or non-zero slots", async () => {
