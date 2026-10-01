@@ -12,7 +12,8 @@ import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
 
 // ISR: revalidate every 60 seconds — home page reads from cached DB columns so
 // data is already bounded-stale by design. Full CDN caching benefit applies.
-export const revalidate = 60;
+// 15 min ISR: lets the Neon compute scale to zero between visits (was 60s, which kept it awake under any traffic).
+export const revalidate = 900;
 
 // Helper to format money
 const formatMoney = (n: number) => {

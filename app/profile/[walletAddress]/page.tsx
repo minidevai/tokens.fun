@@ -13,7 +13,8 @@ import { resolveDisplayRevenueUsd } from "@/lib/server/token-read-model";
 import type { CardData } from "@/types/card";
 import BuilderBio from "@/components/profile/BuilderBio";
 
-export const revalidate = 60;
+// 15 min ISR: lets the Neon compute scale to zero between visits (was 60s, which kept it awake under any traffic).
+export const revalidate = 900;
 
 /**
  * /profile/[walletAddress] — public builder profile.
