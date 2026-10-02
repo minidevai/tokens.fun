@@ -51,11 +51,12 @@ export const CLANKER_FEE_CHAINS: ClankerChainFeeConfig[] = [
     chainId: 42161,
     feeLocker: "0x92c0dcbaba17b0f5f3a7537da82c0f80520e4df6",
     lockers: ["0xf3622742b1e446d92e45e22923ef11c2fcd55d68"],
-    // First tokens.fun Arbitrum launch is 493,810,973. Reconciliation fails loudly if an
-    // owner had earlier deposits here; if so, lower this to the FeeLocker deploy (356,369,358)
-    // AND delete this chain's fee_index_cursor rows (chain_id = 42161), otherwise the indexer
-    // resumes from the cursor and never scans the lowered range.
-    startBlock: BigInt(493800000),
+    // Earliest platform-wallet deposit on this FeeLocker is block 493,691,933 (a launch that
+    // predates the first deployed_tokens row at 493,810,973). Verified 2026-10-02 with one
+    // owner-filtered getLogs over the FeeLocker's whole life (356,369,358 → head): 3 deposits.
+    // If reconciliation ever fails here again, lower this AND delete this chain's
+    // fee_index_cursor rows (chain_id = 42161); otherwise the indexer resumes from the cursor.
+    startBlock: BigInt(493600000),
     chunkSize: resolveChunkSize(42161, BigInt(10000)),
     confirmations: BigInt(120),
   },
