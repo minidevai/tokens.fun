@@ -8,7 +8,7 @@ import { deployedTokens, tokenApps, users, agents } from "@/db/schema";
 import { desc, eq, and, or, isNull, inArray, sql } from "drizzle-orm";
 import { getSocialProfileByIds, pickCreatorAvatar } from "@/lib/social-profile";
 import HomeChainBody from "@/components/home/HomeChainBody";
-import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
+import { getPlatformRevenue } from "@/lib/fees/read";
 
 // ISR: revalidate every 60 seconds — home page reads from cached DB columns so
 // data is already bounded-stale by design. Full CDN caching benefit applies.
@@ -23,29 +23,11 @@ const formatMoney = (n: number) => {
   return "$0";
 };
 
-// MINI is the platform's own token; excluded from platform-wide aggregates.
-const MINI_ADDRESS_LC = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
-
-// Platform revenue = sum of every launched token's Doppler-collected swap-fee
-// revenue (USD), excluding MINI. Replaces the removed Dune aggregate; MINI's
-// card shows this platform total instead of its own per-row value.
+// Platform revenue = Clanker Platform-slot share, USD at earn time, from fee_events.
+// MINI's card shows this platform total instead of its own per-row value.
 async function getPlatformRevenueUsd(): Promise<number> {
-  // Prefer the append-only revenue ledger (survives token deletion). Fall back
-  // to the live sum over deployed_tokens when the ledger isn't seeded yet, so
-  // behavior is identical to before until the ledger is populated.
-  const ledger = await sumLedgerRevenueUsd();
-  if (ledger != null) return ledger;
-  try {
-    const rows = await db
-      .select({
-        total: sql<string>`COALESCE(SUM(CASE WHEN LOWER(${deployedTokens.tokenAddress}) <> ${MINI_ADDRESS_LC} THEN ${deployedTokens.dopplerCollectedRevenueUsd}::numeric ELSE 0 END), 0)`,
-      })
-      .from(deployedTokens);
-    return Number(rows[0]?.total || 0);
-  } catch (err) {
-    console.error("[Home] Failed to compute platform revenue:", err);
-    return 0;
-  }
+  try { return (await getPlatformRevenue()).usd; }
+  catch (err) { console.error("[Home] Failed to read platform revenue:", err); return 0; }
 }
 
 // Fetch tokens deployed by us from our database — uses cached market data (no DexScreener calls)
@@ -95,7 +77,7 @@ async function getOurTokens(
         const mcap = parseFloat(row.token.cachedMarketCap || "0");
         const vol = parseFloat(row.token.cachedVolume24h || "0");
         const change = parseFloat(row.token.cachedPriceChange24h || "0");
-        const revenue = parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
+        const revenue = parseFloat(row.token.feesGeneratedUsd || "0");
 
         const creatorAvatar = pickCreatorAvatar(row.user?.avatarUrl, social);
         const displayHandle =
@@ -165,7 +147,7 @@ async function getLeaderboardTokens(
       sortBy === "marketCap"
         ? desc(sql`COALESCE(${deployedTokens.cachedMarketCap}::numeric, 0)`)
         : sortBy === "revenue"
-          ? desc(sql`COALESCE(${deployedTokens.dopplerCollectedRevenueUsd}::numeric, 0)`)
+          ? desc(sql`COALESCE(${deployedTokens.feesGeneratedUsd}::numeric, 0)`)
           : desc(sql`COALESCE(${deployedTokens.cachedVolume24h}::numeric, 0)`);
 
     const rows = await db
@@ -256,9 +238,9 @@ async function getLeaderboardTokens(
         const mcap = parseFloat(row.token.cachedMarketCap || "0");
         const vol = parseFloat(row.token.cachedVolume24h || "0");
         const change = parseFloat(row.token.cachedPriceChange24h || "0");
-        // Per-token revenue is Doppler-collected fee revenue. MINI's row gets
-        // overridden to the platform total in applyMiniOverride() below.
-        const revenue = parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
+        // Per-token figure is gross fees generated (feesGeneratedUsd). MINI's
+        // row gets overridden to the platform revenue in applyMiniOverride() below.
+        const revenue = parseFloat(row.token.feesGeneratedUsd || "0");
 
         const avatar = pickCreatorAvatar(row.user?.avatarUrl, social);
 
@@ -380,8 +362,7 @@ async function getHomeData(chainId: number | undefined, totalPlatformRevenue: nu
   // stats map value for consistency with the featured card's formatter.
   const applyMiniOverride = (rows: Leaderboard[]) =>
     rows.map((row) =>
-      row.token.address.toLowerCase() === miniAddress.toLowerCase() &&
-      totalPlatformRevenue > 0
+      row.token.address.toLowerCase() === miniAddress.toLowerCase()
         ? { ...row, revenue: totalPlatformRevenue }
         : row,
     );
@@ -493,9 +474,10 @@ async function getHomeData(chainId: number | undefined, totalPlatformRevenue: nu
       const change = parseFloat(row.token.cachedPriceChange24h || "0");
       const isMini =
         row.token.tokenAddress.toLowerCase() === miniAddress.toLowerCase();
-      const rawRevenue = parseFloat(row.token.dopplerCollectedRevenueUsd || "0");
-      const revenue =
-        isMini && totalPlatformRevenue > 0 ? totalPlatformRevenue : rawRevenue;
+      const rawRevenue = parseFloat(row.token.feesGeneratedUsd || "0");
+      // MINI shows platform revenue (0 when unavailable) — never its own pool
+      // fees (feesGeneratedUsd), which are not revenue.
+      const revenue = isMini ? totalPlatformRevenue : rawRevenue;
 
       const creatorAvatar = pickCreatorAvatar(row.user?.avatarUrl, social);
       const displayHandle =

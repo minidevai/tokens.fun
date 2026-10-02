@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
         : sortBy === "marketCap"
           ? desc(sql`COALESCE(${deployedTokens.cachedMarketCap}::numeric, 0)`)
           : sortBy === "revenue"
-            ? desc(sql`COALESCE(${deployedTokens.dopplerCollectedRevenueUsd}::numeric, 0)`)
+            ? desc(sql`COALESCE(${deployedTokens.feesGeneratedUsd}::numeric, 0)`)
             : desc(deployedTokens.createdAt);
 
     // Fetch our deployed tokens from database with user info
@@ -63,8 +63,8 @@ export async function GET(request: NextRequest) {
           displayName: row.user.displayName,
           avatarUrl: row.user.avatarUrl,
         } : null,
-        revenue: row.token.dopplerCollectedRevenueUsd
-          ? parseFloat(row.token.dopplerCollectedRevenueUsd)
+        revenue: row.token.feesGeneratedUsd
+          ? parseFloat(row.token.feesGeneratedUsd)
           : 0,
         basescanUrl: `https://basescan.org/address/${row.token.tokenAddress}`,
       };

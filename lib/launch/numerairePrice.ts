@@ -19,8 +19,8 @@
  * null. Nothing in this module ever falls back to the ETH price, and nothing
  * substitutes 0 for "unknown". Callers must propagate the null (show "—",
  * skip the write) rather than persist or display a corrupted number. This
- * mirrors the existing rule in `refreshDopplerFeeRevenue`, which skips the whole
- * refresh when the ETH price is missing rather than write WETH-less revenue.
+ * mirrors the fee pipeline rule of skipping a valuation when a price is missing
+ * rather than writing a partial number.
  *
  * TWAP, NOT SPOT
  * --------------

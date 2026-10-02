@@ -47,7 +47,7 @@ export const revalidate = 900;
  * still drives market data + the chart.
  *
  * Revenue = the agent's combined earnings:
- *   token revenue (Doppler LP fees, cached dopplerCollectedRevenueUsd) +
+ *   token fees generated (cached feesGeneratedUsd) +
  *   x402 revenue (total USDC into the agent's split, getSplitRevenueUsd).
  * No Dune. The hero leads with this combined Revenue number.
  *

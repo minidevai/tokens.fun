@@ -1,18 +1,5 @@
-import { refreshDopplerFeeRevenue as refreshDopplerFeeRevenueFromChain } from "@/lib/doppler-fee-revenue";
-import { refreshClankerFeeRevenue } from "@/lib/clanker-fee-revenue";
-
 export async function refreshRevenue() {
-  // Doppler (existing tokens) + Clanker (new tokens) both feed the same ledger.
-  const doppler = await refreshDopplerFeeRevenueFromChain();
-  let clanker: unknown;
-  try {
-    clanker = await refreshClankerFeeRevenue();
-  } catch (err) {
-    // Never let the Clanker reader break the (frozen) Doppler revenue refresh.
-    clanker = { mode: "clanker-error", error: err instanceof Error ? err.message : String(err) };
-  }
-  return { doppler, clanker };
+  // The Doppler/Clanker revalue + ledger writers were removed; fee revenue is now
+  // indexed into fee_events by the fee pipeline (npm run cron:index-fees).
+  return { disabled: "replaced by lib/fees (cron:index-fees)" };
 }
-
-export { refreshDopplerFeeRevenueFromChain as refreshDopplerFeeRevenue };
-export { refreshClankerFeeRevenue };

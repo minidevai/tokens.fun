@@ -9,8 +9,17 @@ const TOKEN_USD = 0.5;
 /** The row `getRevenueSnapshot` reads. Overridable per test. */
 let row: Record<string, unknown>;
 
+/** Captured `.set()` payloads from db.update(...). */
+const updateSets: Record<string, unknown>[] = [];
+
 vi.mock("@/db", () => ({
   db: {
+    update: () => ({
+      set: (v: Record<string, unknown>) => {
+        updateSets.push(v);
+        return { where: async () => undefined };
+      },
+    }),
     select: () => ({
       from: () => ({
         where: () => ({
@@ -23,11 +32,12 @@ vi.mock("@/db", () => ({
 
 // Keep the real fee-side mapping (it is part of what we are asserting); stub only
 // the RPC-backed reads.
+const getCollectedPoolFeesMock = vi.fn();
 vi.mock("@/lib/doppler-fee-revenue", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/doppler-fee-revenue")>();
   return {
     ...actual,
-    refreshSingleDopplerFeeRevenue: vi.fn(),
+    getCollectedPoolFees: (...args: unknown[]) => getCollectedPoolFeesMock(...args),
     simulatePendingPoolFees: vi.fn(async () => ({
       fees0Raw: "0",
       fees1Raw: "0",
@@ -82,6 +92,8 @@ function makeRow(over: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.restoreAllMocks();
   quoteNumeraire.mockReset();
+  getCollectedPoolFeesMock.mockReset();
+  updateSets.length = 0;
   row = makeRow();
   vi.stubGlobal(
     "fetch",
@@ -264,5 +276,48 @@ describe("getRevenueSnapshot — fail closed", () => {
   it("returns null for an unknown token address", async () => {
     row = undefined as never;
     expect(await getRevenueSnapshot(TOKEN_BELOW)).toBeNull();
+  });
+});
+
+describe("getRevenueSnapshot — collect cache write-back", () => {
+  it("caches ONLY raw chain-fact columns (no USD/revenue column) when the cache is stale", async () => {
+    row = makeRow({ dopplerFeeLastFetchedAt: new Date(0) });
+    quoteNumeraire.mockResolvedValue({
+      address: WETH_BASE, symbol: "WETH", decimals: 18, ethPerUnit: 1,
+      usdPerUnit: ETH_USD, method: "native-eth", samples: 0,
+    });
+    const lastCollectAt = new Date("2026-01-01T00:00:00Z");
+    getCollectedPoolFeesMock.mockResolvedValue({
+      collectedFees0Raw: "5",
+      collectedFees1Raw: "6",
+      collectCount: 2,
+      lastCollectAt,
+    });
+
+    await getRevenueSnapshot(TOKEN_BELOW);
+
+    expect(updateSets).toHaveLength(1);
+    const set = updateSets[0];
+    expect(Object.keys(set).sort()).toEqual([
+      "dopplerCollectCount",
+      "dopplerCollectedFees0Raw",
+      "dopplerCollectedFees1Raw",
+      "dopplerFeeLastFetchedAt",
+      "dopplerLastCollectedAt",
+    ]);
+    expect(set).toMatchObject({
+      dopplerCollectedFees0Raw: "5",
+      dopplerCollectedFees1Raw: "6",
+      dopplerCollectCount: 2,
+      dopplerLastCollectedAt: lastCollectAt,
+    });
+    expect(set.dopplerFeeLastFetchedAt).toBeInstanceOf(Date);
+  });
+
+  it("does not rescan or write when the cache is fresh", async () => {
+    quoteNumeraire.mockResolvedValue(null);
+    await getRevenueSnapshot(TOKEN_BELOW);
+    expect(getCollectedPoolFeesMock).not.toHaveBeenCalled();
+    expect(updateSets).toHaveLength(0);
   });
 });

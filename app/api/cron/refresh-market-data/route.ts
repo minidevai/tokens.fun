@@ -5,7 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
 import { withDbRetry } from "@/lib/db-retry";
 import { getPlatformSwapFeeRevenue } from "@/lib/platform-swap-fees";
-import { sumLedgerRevenueUsd } from "@/lib/revenue-ledger";
+import { getPlatformRevenue } from "@/lib/fees/read";
 import { getChain, isSupportedChain } from "@/lib/chains/registry";
 import { getNumeraire } from "@/lib/launch/numeraires";
 import { coinUsdViaNumeraire } from "@/lib/launch/numeraireCoinUsd";
@@ -20,20 +20,13 @@ const MINI_TOKEN_ADDRESS = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
 // without a separate cron. Runs off the back of the every-10-min market refresh.
 // Only the platform columns are written here; the dashboard fills mini_* itself.
 //
-// launched_fees_usd = LP fees (Stream A, split among beneficiaries).
+// launched_fees_usd = platform revenue from fee_events (Clanker Platform-slot share).
 // platform_swap_fees_weth = the platform's own swap-fee revenue (Stream B, WETH
 // to the treasury) — cumulative NATIVE WETH so the dashboard values it at the
 // current ETH price on read (avoids mixing per-day prices when differencing).
 async function recordDailySnapshot(swapFeesWeth: number | null): Promise<void> {
-  // launched_fees_usd from the revenue ledger (survives token deletion); fall
-  // back to the live sum over deployed_tokens when the ledger isn't seeded.
-  let launchedFeesUsd = await sumLedgerRevenueUsd();
-  if (launchedFeesUsd == null) {
-    const r = await db.execute(sql`
-      SELECT COALESCE(SUM(CASE WHEN lower(token_address) <> ${MINI_TOKEN_ADDRESS} THEN CAST(NULLIF(doppler_collected_revenue_usd, '') AS numeric) END), 0) AS t
-      FROM deployed_tokens`);
-    launchedFeesUsd = Number((r.rows?.[0] as { t: string | number } | undefined)?.t ?? 0) || 0;
-  }
+  // launched_fees_usd = platform revenue from fee_events (v_platform_revenue_daily).
+  const launchedFeesUsd = (await getPlatformRevenue()).usd;
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS dashboard_daily_snapshots (
       day date PRIMARY KEY,

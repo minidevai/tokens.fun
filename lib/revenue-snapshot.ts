@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import {
@@ -6,7 +6,7 @@ import {
   getGrossPendingPoolFees,
   mapPoolFeesToTokenSides,
   getEthPriceUsdForRefresh,
-  refreshSingleDopplerFeeRevenue,
+  getCollectedPoolFees,
   simulatePendingPoolFees,
 } from "@/lib/doppler-fee-revenue";
 import { defaultNumeraire, getNumeraire } from "@/lib/launch/numeraires";
@@ -51,6 +51,25 @@ function resolveNumeraire(chainId: number, pairedToken: string | null) {
     }
   }
   return getNumeraire(chainId, pairedToken);
+}
+
+async function refreshCollectedCache(
+  id: string,
+  { poolId, blockNumber }: { poolId?: string | null; blockNumber?: bigint | null },
+) {
+  const collected = await getCollectedPoolFees({ poolId, fromBlock: blockNumber ?? null });
+  const fetchedAt = new Date();
+  await db
+    .update(deployedTokens)
+    .set({
+      dopplerCollectedFees0Raw: collected.collectedFees0Raw,
+      dopplerCollectedFees1Raw: collected.collectedFees1Raw,
+      dopplerCollectCount: collected.collectCount,
+      dopplerLastCollectedAt: collected.lastCollectAt,
+      dopplerFeeLastFetchedAt: fetchedAt,
+    })
+    .where(eq(deployedTokens.id, id));
+  return { ...collected, fetchedAt };
 }
 
 export async function getRevenueSnapshot(contractAddress: string) {
@@ -116,9 +135,11 @@ export async function getRevenueSnapshot(contractAddress: string) {
       hasZeroCollectedCache
     );
 
+  // Re-scan the chain for Collect events and cache ONLY the raw chain facts so
+  // the TTL works. No USD/revenue column is ever written from here (fee_events
+  // is the source of truth for platform revenue / referral earnings).
   const collectedSnapshot = shouldRefreshCollected
-    ? await refreshSingleDopplerFeeRevenue({
-        id: token.id,
+    ? await refreshCollectedCache(token.id, {
         poolId: token.poolId,
         blockNumber: token.blockNumber,
       })

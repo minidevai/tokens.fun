@@ -19,7 +19,8 @@
     "cron:collect-fees": "npx tsx scripts/trigger-cron.ts /api/cron/collect-fees",
     "cron:collect-clanker-fees": "npx tsx scripts/trigger-cron.ts /api/cron/collect-clanker-fees",
     "cron:sweep-fees": "npx tsx scripts/trigger-cron.ts /api/cron/sweep-fees",
-    "cron:fee-pipeline": "npx tsx scripts/collect-and-sweep.ts"
+    "cron:fee-pipeline": "npx tsx scripts/collect-and-sweep.ts",
+    "cron:index-fees": "npx tsx scripts/index-fees.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
@@ -60,6 +61,7 @@
     "viem": "^2.41.2"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.8",
     "@types/node": "^20",
     "@types/node-cron": "^3.0.11",
     "@types/react": "^19",
