@@ -12,6 +12,7 @@ import { getChain, isSupportedChain, SUPPORTED_CHAIN_IDS, DEFAULT_CHAIN_ID } fro
 import { chainTransport } from "@/lib/launch/chainRpc";
 import { sanitizeSocialUrls } from "@/lib/validation/appUrl";
 import { getVerifiedSocialsByWallet } from "@/lib/auth/verifyPrivyToken";
+import { deployCaller } from "@/lib/auth/deployKey";
 import {
   createWalletClient,
   createPublicClient,
@@ -143,21 +144,8 @@ interface PublicDeployRequest {
 
 export async function POST(request: NextRequest) {
   // Check authentication
-  const authHeader = request.headers.get("authorization");
-  const apiKey = authHeader?.replace("Bearer ", "");
-
-  if (!apiKey || !DEPLOY_API_KEY) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  // Timing-safe comparison without leaking key length
-  const maxLen = Math.max(apiKey.length, DEPLOY_API_KEY.length);
-  const a = Buffer.alloc(maxLen);
-  const b = Buffer.alloc(maxLen);
-  Buffer.from(apiKey).copy(a);
-  Buffer.from(DEPLOY_API_KEY).copy(b);
-  const { timingSafeEqual } = await import("crypto");
-  const keyMatch = timingSafeEqual(a, b) && apiKey.length === DEPLOY_API_KEY.length;
-  if (!keyMatch) {
+  const caller = deployCaller(request.headers.get("authorization"));
+  if (!caller) {
     return NextResponse.json(
       { error: "Unauthorized", message: "Invalid or missing API key." },
       { status: 401 }
@@ -174,20 +162,23 @@ export async function POST(request: NextRequest) {
   const clientIp = getClientIp(request);
 
   // Rate limiting
-  const hourlyResult = checkRateLimit(clientIp, HOURLY_RATE_LIMIT);
-  if (!hourlyResult.success) {
-    return NextResponse.json(
-      { error: "Rate limit exceeded", retryAfter: hourlyResult.retryAfterSeconds },
-      { status: 429, headers: createRateLimitHeaders(hourlyResult, HOURLY_RATE_LIMIT.maxRequests) }
-    );
-  }
+  // EarnKit's launches all come from its one server IP; its per-creator-wallet cap below still applies.
+  if (caller !== "earnkit") {
+    const hourlyResult = checkRateLimit(clientIp, HOURLY_RATE_LIMIT);
+    if (!hourlyResult.success) {
+      return NextResponse.json(
+        { error: "Rate limit exceeded", retryAfter: hourlyResult.retryAfterSeconds },
+        { status: 429, headers: createRateLimitHeaders(hourlyResult, HOURLY_RATE_LIMIT.maxRequests) }
+      );
+    }
 
-  const dailyResult = checkRateLimit(clientIp, DAILY_RATE_LIMIT);
-  if (!dailyResult.success) {
-    return NextResponse.json(
-      { error: "Daily rate limit exceeded", retryAfter: dailyResult.retryAfterSeconds },
-      { status: 429, headers: createRateLimitHeaders(dailyResult, DAILY_RATE_LIMIT.maxRequests) }
-    );
+    const dailyResult = checkRateLimit(clientIp, DAILY_RATE_LIMIT);
+    if (!dailyResult.success) {
+      return NextResponse.json(
+        { error: "Daily rate limit exceeded", retryAfter: dailyResult.retryAfterSeconds },
+        { status: 429, headers: createRateLimitHeaders(dailyResult, DAILY_RATE_LIMIT.maxRequests) }
+      );
+    }
   }
 
   try {

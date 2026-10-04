@@ -2,15 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { deployedTokens } from "@/db/schema";
 import { sql } from "drizzle-orm";
-import { timingSafeCompare } from "@/lib/auth/timingSafeCompare";
-
-const DEPLOY_API_KEY = process.env.DEPLOY_API_KEY || "";
+import { deployCaller } from "@/lib/auth/deployKey";
 
 export async function GET(request: NextRequest) {
-  const authHeader = request.headers.get("authorization");
-  const apiKey = authHeader?.replace("Bearer ", "");
-
-  if (!apiKey || !DEPLOY_API_KEY || !timingSafeCompare(apiKey, DEPLOY_API_KEY)) {
+  if (!deployCaller(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
