@@ -23,4 +23,10 @@ describe("buildEarnKitRewardRecipients", () => {
   it("the Safe administers every slot except the creator's own", () => {
     expect(buildEarnKitRewardRecipients(W).map((x) => x.admin)).toEqual([W.safe, W.creator, W.safe, W.safe]);
   });
+
+  it("throws when any two wallets are the same (any case): a shared wallet misroutes a slot for every coin", () => {
+    expect(() => buildEarnKitRewardRecipients({ ...W, creator: W.bonus })).toThrow(/distinct/);
+    expect(() => buildEarnKitRewardRecipients({ ...W, bonus: W.safe })).toThrow(/distinct/);
+    expect(() => buildEarnKitRewardRecipients({ ...W, bonus: W.miniBuyback.toUpperCase().replace("0X", "0x") as `0x${string}` })).toThrow(/distinct/);
+  });
 });

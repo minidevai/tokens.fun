@@ -147,6 +147,15 @@ interface PublicDeployRequest {
   // Do NOT accept social fields from the request body.
 }
 
+/** The chain the EarnKit 4-way split applies on (Base mainnet). */
+const BASE_CHAIN_ID = 8453;
+
+/** Whether every address differs from the others (case-insensitive). */
+function distinctWallets(addresses: string[]): boolean {
+  const lower = addresses.map((a) => a.toLowerCase());
+  return new Set(lower).size === lower.length;
+}
+
 export async function POST(request: NextRequest) {
   // Check authentication
   const caller = deployCaller(request.headers.get("authorization"));
@@ -169,6 +178,12 @@ export async function POST(request: NextRequest) {
   // before the mint — so a misconfiguration never burns a daily-limit slot or a duplicate-launch
   // check for nothing.
   if (caller === "earnkit" && (!EARNKIT_SAFE || !isAddress(EARNKIT_SAFE) || !EARNKIT_BONUS_WALLET || !isAddress(EARNKIT_BONUS_WALLET))) {
+    return NextResponse.json({ error: "EarnKit fee split isn't configured" }, { status: 503 });
+  }
+  // The split's fixed wallets must be distinct: a Safe equal to the bonus wallet would empty every
+  // round into the Safe, a bonus wallet equal to the buyback would burn the bonus. Same 503, same
+  // place, before anything is read or minted.
+  if (caller === "earnkit" && !distinctWallets([EARNKIT_SAFE, EARNKIT_BONUS_WALLET, ...(BUYBACK_WALLET ? [BUYBACK_WALLET] : [])])) {
     return NextResponse.json({ error: "EarnKit fee split isn't configured" }, { status: 503 });
   }
 
@@ -282,6 +297,14 @@ export async function POST(request: NextRequest) {
     }
     if (!body.creatorWallet || !isAddress(body.creatorWallet, { strict: false })) {
       return NextResponse.json({ error: "Valid creator wallet address required" }, { status: 400 });
+    }
+    // An EarnKit creator can never be one of the split's own wallets: the creator administers its
+    // slot, so a creator naming the bonus wallet would put the hot bonus key in charge of it.
+    if (caller === "earnkit" && !distinctWallets([body.creatorWallet, EARNKIT_SAFE, EARNKIT_BONUS_WALLET, ...(BUYBACK_WALLET ? [BUYBACK_WALLET] : [])])) {
+      return NextResponse.json(
+        { error: "creatorWallet can't be EarnKit's Safe, the builder bonus wallet or the MINI buyback wallet" },
+        { status: 400 },
+      );
     }
     if (!body.tokenURI || typeof body.tokenURI !== "string" || !/^(ipfs|https):\/\//.test(body.tokenURI)) {
       return NextResponse.json({ error: "Token URI must be an ipfs:// or https:// URI" }, { status: 400 });
@@ -511,10 +534,12 @@ export async function POST(request: NextRequest) {
     let effectiveMiniPct: number;
     let bonusPct: number | undefined;
 
-    if (caller === "earnkit") {
+    // v2.5 is Base-only: the builder bonus is indexed and paid on Base, and the Safe is only
+    // verified there. EarnKit launches on other chains keep the pre-v2.5 3-way split.
+    if (caller === "earnkit" && DEPLOY_CHAIN_ID === BASE_CHAIN_ID) {
       // EARNKIT_SAFE/EARNKIT_BONUS_WALLET were already validated at the top of this
       // handler (503 before any DB read or nonce wait), so both are guaranteed
-      // present and valid here.
+      // present, valid and distinct here.
       rewardRecipients = buildEarnKitRewardRecipients({
         safe: EARNKIT_SAFE,
         creator: body.creatorWallet as Address,

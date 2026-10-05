@@ -226,6 +226,55 @@ describe("POST /api/v1/deploy — EarnKit fee split", () => {
     expect(mockDbSelect).not.toHaveBeenCalled();
   });
 
+  it("Base only: an EarnKit caller on another chain keeps the pre-v2.5 3-way split (no Safe slot, no bonus slot)", async () => {
+    const res = await post({ ...validBody, chainId: 4663 }, EARNKIT_KEY);
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    const config = mockDeployClankerToken.mock.calls[0][0];
+    expect(config.rewards.recipients).toEqual([
+      { admin: ADMIN, recipient: ADMIN, bps: 5000, token: "Paired" },
+      { admin: CREATOR, recipient: CREATOR, bps: 4000, token: "Paired" },
+      { admin: BUYBACK, recipient: BUYBACK, bps: 1000, token: "Paired" },
+    ]);
+    expect(data.feeSplit).toMatchObject({ platform: 50, creator: 40, miniBuyback: 10 });
+    expect(data.feeSplit.bonus).toBeUndefined();
+    for (const r of config.rewards.recipients) {
+      expect(r.recipient).not.toBe(SAFE);
+      expect(r.recipient).not.toBe(BONUS);
+    }
+  });
+
+  it("503s an EarnKit caller before any DB read when the split's wallets aren't distinct", async () => {
+    for (const [name, value] of [["EARNKIT_BONUS_WALLET", SAFE], ["EARNKIT_BONUS_WALLET", BUYBACK.toUpperCase().replace("0X", "0x")], ["EARNKIT_SAFE", BUYBACK]] as const) {
+      vi.clearAllMocks();
+      vi.stubEnv("EARNKIT_SAFE", SAFE);
+      vi.stubEnv("EARNKIT_BONUS_WALLET", BONUS);
+      vi.stubEnv(name, value);
+      vi.resetModules();
+      const res = await post(validBody, EARNKIT_KEY);
+      expect(res.status, `${name}=${value}`).toBe(503);
+      expect((await res.json()).error).toBe("EarnKit fee split isn't configured");
+      expect(mockDeployClankerToken).not.toHaveBeenCalled();
+      expect(mockDbSelect).not.toHaveBeenCalled();
+    }
+  });
+
+  it("400s an EarnKit creator wallet that is the Safe, the bonus wallet or the buyback wallet (any case)", async () => {
+    for (const wallet of [SAFE, BONUS, BUYBACK, BONUS.toUpperCase().replace("0X", "0x")]) {
+      vi.clearAllMocks();
+      mockDbSelect.mockResolvedValue([]);
+      const res = await post({ ...validBody, creatorWallet: wallet }, EARNKIT_KEY);
+      expect(res.status, wallet).toBe(400);
+      expect((await res.json()).error).toMatch(/creatorWallet can't be/);
+      expect(mockDeployClankerToken).not.toHaveBeenCalled();
+    }
+    // The main caller's v2.4 behaviour is unchanged.
+    vi.clearAllMocks();
+    mockDbSelect.mockResolvedValue([]);
+    mockDeployClankerToken.mockResolvedValue({ tokenAddress: DEPLOYED_TOKEN, txHash: TX });
+    expect((await post({ ...validBody, creatorWallet: BONUS }, MAIN_KEY)).status).toBe(200);
+  });
+
   it("the main caller is unaffected by a missing EarnKit configuration", async () => {
     vi.stubEnv("EARNKIT_SAFE", "");
     vi.stubEnv("EARNKIT_BONUS_WALLET", "");

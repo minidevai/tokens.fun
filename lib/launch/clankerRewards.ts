@@ -87,7 +87,7 @@ export function earnkitRewardRoleLabel(index: number): string {
  * Build the Clanker reward-recipient array for an EarnKit-sourced launch: platform
  * (EarnKit's Safe) / creator / MINI buyback / builder bonus wallet. The Safe
  * administers every slot but the creator's, so a leaked bonus-wallet key can't
- * redirect fees. Throws if the bps don't sum to exactly 10000.
+ * redirect fees. Throws if the bps don't sum to exactly 10000, or if any two wallets are the same.
  */
 export function buildEarnKitRewardRecipients(w: {
   safe: Address;
@@ -101,6 +101,11 @@ export function buildEarnKitRewardRecipients(w: {
     bps,
     token: "Paired",
   });
+  // A shared wallet would misroute a slot for every coin (or hand the bonus key a creator slot).
+  const wallets = [w.safe, w.creator, w.miniBuyback, w.bonus].map((a) => a.toLowerCase());
+  if (new Set(wallets).size !== wallets.length) {
+    throw new Error("EarnKit reward wallets must be distinct (Safe, creator, MINI buyback, builder bonus)");
+  }
   const r = [
     slot(w.safe, w.safe, EARNKIT_REWARD_BPS.platform),
     slot(w.creator, w.creator, EARNKIT_REWARD_BPS.creator),
