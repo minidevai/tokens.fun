@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { FEE_CONFIGS } from "clanker-sdk";
-import { buildClankerRewardRecipients } from "@/lib/launch/clankerRewards";
+import { buildClankerRewardRecipients, buildEarnKitRewardRecipients, EARNKIT_REWARD_BPS } from "@/lib/launch/clankerRewards";
 import { buildClankerConfig } from "@/lib/launch/clankerConfig";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
 import { assertAllowedNumeraire, defaultNumeraire, type Numeraire } from "@/lib/launch/numeraires";
@@ -57,6 +57,11 @@ const ADMIN_WALLET = process.env.ADMIN_WALLET_ADDRESS as Address;
 const BUYBACK_WALLET = process.env.NEXT_PUBLIC_BUYBACK_WALLET as Address;
 const TOKENS_GAS_WALLET_PRIVATE_KEY = process.env.TOKENS_GAS_WALLET_PRIVATE_KEY as Hex;
 const DEPLOY_API_KEY = process.env.DEPLOY_API_KEY;
+// EarnKit's 4-way split (v2.5): the Safe that stands in for "platform" on
+// EarnKit coins, and the builder bonus wallet (= Railway's
+// CAMPAIGN_PAYOUT_PRIVATE_KEY address).
+const EARNKIT_SAFE = process.env.EARNKIT_SAFE as Address;
+const EARNKIT_BONUS_WALLET = process.env.EARNKIT_BONUS_WALLET as Address;
 
 if (!TOKENS_GAS_WALLET_PRIVATE_KEY) {
   console.warn("Warning: TOKENS_GAS_WALLET_PRIVATE_KEY not set. API-based token deployment will not function.");
@@ -472,13 +477,18 @@ export async function POST(request: NextRequest) {
     // Clanker reward split: platform 50 / creator 40 / MINI-buyback 10 (of the
     // post-20%-protocol-cut pool), all delivered in WETH via the fee-conversion
     // locker. No per-token buyback slot and no referrer on the server path.
+    //
+    // EarnKit callers (v2.5) get a 4-way split instead: platform (EarnKit's Safe)
+    // 30 / creator 40 / MINI buyback 10 / builder bonus wallet 20. See
+    // lib/launch/clankerRewards.ts for why the Safe administers every slot but
+    // the creator's.
     if (!ADMIN_WALLET) {
       return NextResponse.json({ error: "Server wallet configuration incomplete (ADMIN_WALLET)" }, { status: 503 });
     }
     if (!BUYBACK_WALLET || !isAddress(BUYBACK_WALLET)) {
       return NextResponse.json({ error: "Server wallet configuration incomplete (BUYBACK_WALLET)" }, { status: 503 });
     }
-    // Per-token buyback is dropped on Clanker (the 3-way split has no slot; admins
+    // Per-token buyback is dropped on Clanker (the split has no slot for it; admins
     // are editable post-deploy if it's ever wanted). Reject an explicit request.
     if (typeof body.buybackPercent === "number" && body.buybackPercent > 0) {
       return NextResponse.json(
@@ -486,16 +496,42 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    const platformWallet = ADMIN_WALLET as Address;
-    const rewardRecipients = buildClankerRewardRecipients({
-      platform: platformWallet,
-      creator: body.creatorWallet as Address,
-      miniBuyback: BUYBACK_WALLET as Address,
-    });
-    // Split percentages of the distributable (post-20%-cut) pool, for the response.
-    const platformPct = 50;
-    const creatorPct = 40;
-    const effectiveMiniPct = 10;
+
+    let rewardRecipients: ReturnType<typeof buildClankerRewardRecipients>;
+    let platformPct: number;
+    let creatorPct: number;
+    let effectiveMiniPct: number;
+    let bonusPct: number | undefined;
+
+    if (caller === "earnkit") {
+      // Before any mint: a missing/invalid Safe or bonus wallet must never fall
+      // back to the platform/no-bonus split — that would silently misroute an
+      // EarnKit creator's fees.
+      if (!EARNKIT_SAFE || !isAddress(EARNKIT_SAFE) || !EARNKIT_BONUS_WALLET || !isAddress(EARNKIT_BONUS_WALLET)) {
+        return NextResponse.json({ error: "EarnKit fee split isn't configured" }, { status: 503 });
+      }
+      rewardRecipients = buildEarnKitRewardRecipients({
+        safe: EARNKIT_SAFE,
+        creator: body.creatorWallet as Address,
+        miniBuyback: BUYBACK_WALLET as Address,
+        bonus: EARNKIT_BONUS_WALLET,
+      });
+      platformPct = EARNKIT_REWARD_BPS.platform / 100;
+      creatorPct = EARNKIT_REWARD_BPS.creator / 100;
+      effectiveMiniPct = EARNKIT_REWARD_BPS.miniBuyback / 100;
+      bonusPct = EARNKIT_REWARD_BPS.bonus / 100;
+    } else {
+      const platformWallet = ADMIN_WALLET as Address;
+      rewardRecipients = buildClankerRewardRecipients({
+        platform: platformWallet,
+        creator: body.creatorWallet as Address,
+        miniBuyback: BUYBACK_WALLET as Address,
+      });
+      // Split percentages of the distributable (post-20%-cut) pool, for the response.
+      platformPct = 50;
+      creatorPct = 40;
+      effectiveMiniPct = 10;
+    }
 
     // Per-token buyback (Turnkey provisioning) is dropped on Clanker — no slot,
     // admins editable post-deploy. Kept as nulls for the DB insert below.
@@ -739,7 +775,9 @@ export async function POST(request: NextRequest) {
         })),
         contextInterface: "tokens.fun",
         contextPlatform: "api",
-        source: body.source || "api",
+        // Forced for EarnKit — never trust body.source for this caller, so a
+        // coin's recorded source always matches the reward split it actually got.
+        source: caller === "earnkit" ? "earnkit" : body.source || "api",
         // Trimmed to match the duplicate guard's read (a padded id would never
         // match the row it wrote).
         sourceUserId: typeof body.sourceUserId === "string" ? body.sourceUserId.trim() || null : body.sourceUserId || null,
@@ -805,6 +843,7 @@ export async function POST(request: NextRequest) {
         platform: platformPct,
         creator: creatorPct,
         miniBuyback: effectiveMiniPct,
+        ...(bonusPct !== undefined ? { bonus: bonusPct } : {}),
         clankerProtocol: 20, // taken off the top of gross LP fees
         note: "Reward percentages are of the post-protocol-cut pool; Clanker takes 20% of gross LP fees. All fees delivered in WETH.",
       },
