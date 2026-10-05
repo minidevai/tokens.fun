@@ -50,6 +50,7 @@
     "ngrok": "^5.0.0-beta.2",
     "node-cron": "^4.2.1",
     "postcss": "^8.5.12",
+    "postgres": "^3.4.9",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-hot-toast": "^2.6.0",
