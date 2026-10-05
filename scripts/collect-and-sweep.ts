@@ -28,7 +28,8 @@ async function main() {
   console.log("\n[sweep] token -> WETH -> MINI_BUYBACK_DESTINATION ...");
   const result = await sweepFeesToSplits({ timeBudgetMs: 120_000 });
   console.log("[sweep]", JSON.stringify(result, null, 2));
-  if (!result.success) process.exit(1);
+  // Exit explicitly: open DB/RPC handles would otherwise keep the cron alive (billed, and the next run skipped).
+  process.exit(result.success ? 0 : 1);
 }
 
 main().catch((err) => { console.error(err instanceof Error ? err.message : err); process.exit(1); });

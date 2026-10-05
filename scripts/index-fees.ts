@@ -11,7 +11,9 @@ async function main() {
   const start = Date.now();
   const report = await runFeeIndex();
   console.log(`[fees] done in ${Date.now() - start}ms ${JSON.stringify(report, (_, v) => (typeof v === "bigint" ? v.toString() : v))}`);
-  if (!report.ok) process.exit(1);
+  // Exit explicitly: the open DB pool would otherwise keep the process alive, and Railway
+  // keeps billing a cron that never exits (and skips the next run while it's still "running").
+  process.exit(report.ok ? 0 : 1);
 }
 
 main().catch((err) => {
