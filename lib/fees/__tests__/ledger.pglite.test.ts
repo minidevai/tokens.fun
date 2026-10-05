@@ -1,4 +1,4 @@
-// Executes every SQL statement of the fee ledger (migration 0022, store.ts, read.ts)
+// Executes every SQL statement of the fee ledger (migrations 0022 + 0023, store.ts, read.ts)
 // against real Postgres (PGlite, in-process). No network, no production DB.
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import { readFileSync } from "fs";
@@ -61,12 +61,14 @@ beforeAll(async () => {
   const d = testDb();
   await d.execute(sql`CREATE TABLE deployed_tokens (
     token_address varchar(42), chain_id integer, protocol varchar(20), locker varchar(42), symbol text)`);
-  // exec the migration verbatim, statement by statement (same split as scripts/run-migration-0022.mjs)
-  const file = readFileSync(join(__dirname, "../../../db/migrations/0022_fee_events.sql"), "utf8");
-  const stmts = file.split(/;\s*\n/).map((s) => s.replace(/--.*$/gm, "").trim()).filter(Boolean);
-  for (const s of stmts) await d.execute(sql.raw(s));
-  // run it a second time: the migration must be idempotent
-  for (const s of stmts) await d.execute(sql.raw(s));
+  // exec each migration verbatim, statement by statement (same split as scripts/run-migration-00NN.mjs)
+  for (const name of ["0022_fee_events.sql", "0023_gross_fees_include_builder_bonus.sql"]) {
+    const file = readFileSync(join(__dirname, "../../../db/migrations/", name), "utf8");
+    const stmts = file.split(/;\s*\n/).map((s) => s.replace(/--.*$/gm, "").trim()).filter(Boolean);
+    for (const s of stmts) await d.execute(sql.raw(s));
+    // run it a second time: every migration must be idempotent
+    for (const s of stmts) await d.execute(sql.raw(s));
+  }
 });
 
 describe("fee ledger on real Postgres (PGlite)", () => {
@@ -259,6 +261,26 @@ describe("fee ledger on real Postgres (PGlite)", () => {
     expect(totals.find((r) => r.token_address == null)).toBeUndefined(); // null-token (mini_owner) rows excluded
   });
 
+  // v2.5 (migration 0023): EarnKit's builder_bonus slot is part of a coin's GROSS fees (every slot
+  // sums to the post-protocol-cut pool) but is neither platform revenue nor the MINI buyback.
+  it("builder_bonus counts toward gross fees but is excluded from platform/creator/referrer views", async () => {
+    const s = store();
+    await s.upsertPrice(CHAIN, WETH, "2026-09-03", 4000, "llama");
+    await s.insertFeeEvents([
+      ev({ logIndex: 20, role: "builder_bonus", blockTime: ts("2026-09-03T12:00:00Z"), amountRaw: BigInt("500000000000000000"), tokenAddress: T1 }), // 0.5 WETH @ 4000 = 2000
+    ]);
+    expect(await s.applyPrices()).toBe(1);
+
+    const gross = await q(sql`SELECT usd FROM v_gross_fees_daily WHERE day = '2026-09-03' AND protocol = 'clanker'`);
+    expect(gross).toHaveLength(1);
+    expect(Number(gross[0].usd)).toBe(2000);
+
+    // Not platform revenue, not creator earnings, not a referrer payout — all exclude it by role filter.
+    expect(await q(sql`SELECT 1 FROM v_platform_revenue_daily WHERE day = '2026-09-03'`)).toHaveLength(0);
+    expect(await q(sql`SELECT 1 FROM v_creator_earnings_daily WHERE day = '2026-09-03'`)).toHaveLength(0);
+    expect(await q(sql`SELECT 1 FROM fee_events WHERE log_index = 20 AND role = 'referrer'`)).toHaveLength(0);
+  });
+
   it("refreshTokenFeeCache writes fees_generated_usd case-insensitively, then is a no-op", async () => {
     await testDb().execute(sql`INSERT INTO deployed_tokens (token_address, chain_id, protocol, locker, symbol) VALUES
       (${T1.toUpperCase().replace("0X", "0x")}, ${CHAIN}, 'clanker', ${"0x" + "AB".repeat(20)}, 'T1'),
@@ -269,7 +291,9 @@ describe("fee ledger on real Postgres (PGlite)", () => {
     expect(await s.refreshTokenFeeCache()).toBe(2);
     const rows2 = await q(sql`SELECT symbol, fees_generated_usd FROM deployed_tokens ORDER BY symbol`);
     const m = Object.fromEntries(rows2.map((r) => [r.symbol as string, r.fees_generated_usd]));
-    expect(Number(m.T1)).toBe(9700);
+    // 9700 (platform+creator+mini_buyback+referrer, see above) + 2000 from the builder_bonus event
+    // the previous test added for T1 — fees_generated_usd has no role filter, by design.
+    expect(Number(m.T1)).toBe(9700 + 2000);
     expect(Number(m.T2)).toBe(4);
     expect(m.NOEV).toBeNull();
     expect(await s.refreshTokenFeeCache()).toBe(0);
