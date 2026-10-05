@@ -1,4 +1,6 @@
-export type Role = "platform" | "creator" | "mini_buyback" | "referrer" | "gross" | "mini_owner";
+// "builder_bonus" is EarnKit's slot 3 (v2.5, 4-slot split only). It is neither
+// platform revenue nor MINI buyback — see lib/fees/recipients.ts roleFor().
+export type Role = "platform" | "creator" | "mini_buyback" | "referrer" | "gross" | "mini_owner" | "builder_bonus";
 export type FeeSource = "clanker_feelocker" | "doppler_collect" | "rehype_hook";
 
 export interface FeeEventRow {

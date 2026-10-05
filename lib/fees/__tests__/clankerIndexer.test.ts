@@ -4,16 +4,27 @@ import { indexClankerChain, PlatformSlotMovedError, UnknownLockerError, Unattrib
 import type { FeeStore, FlowTotal } from "../store";
 import type { FeeEventRow, FlowRow, RecipientUpdate } from "../types";
 import { getClankerFeeChain } from "../config";
-import { REWARD_RECIPIENT_UPDATED, STORE_TOKENS } from "../abi";
+import { CLAIMED_REWARDS, REWARD_RECIPIENT_UPDATED, STORE_TOKENS } from "../abi";
 import { listClaims } from "../attribution";
+import { encodeAbiParameters, encodeEventTopics, type AbiEvent } from "viem";
 import launch from "./fixtures/base-launch.json";
+
+/** Minimal event-log encoder (viem has no combined encodeEventLog): topics via encodeEventTopics,
+ * data from the non-indexed params in ABI order via encodeAbiParameters. */
+function encodeLog(abiItem: AbiEvent, args: Record<string, unknown>): { topics: string[]; data: string } {
+  const topics = encodeEventTopics({ abi: [abiItem], eventName: abiItem.name, args } as never) as string[];
+  const dataParams = abiItem.inputs.filter((i) => !("indexed" in i && i.indexed));
+  const data = encodeAbiParameters(dataParams, dataParams.map((p) => args[p.name as string]));
+  return { topics, data };
+}
 
 const PLATFORM = "0xc8a889577446153e28d42254b75238ae31ec7d57";
 const TX = "0x979001c616c6619864f486fedb684f11dd33d4fb77bef48856b3f4acac86d645";
 
-function memStore(knownTokens: string[] = []): FeeStore & { events: FeeEventRow[]; flows: FlowRow[]; cursors: Map<string, bigint> } {
+function memStore(knownTokens: string[] = [], tokenSources: Record<string, string> = {}): FeeStore & { events: FeeEventRow[]; flows: FlowRow[]; cursors: Map<string, bigint> } {
   const events = new Map<string, FeeEventRow>(); const flows = new Map<string, FlowRow>(); const cursors = new Map<string, bigint>();
   const updates: RecipientUpdate[] = [];
+  const sources = new Map(Object.entries(tokenSources).map(([k, v]) => [k.toLowerCase(), v]));
   return {
     get events() { return [...events.values()]; }, get flows() { return [...flows.values()]; }, cursors,
     async getCursor(c, s) { return cursors.get(`${c}:${s}`) ?? null; },
@@ -29,6 +40,7 @@ function memStore(knownTokens: string[] = []): FeeStore & { events: FeeEventRow[
     async upsertPrice() {}, async applyPrices() { return 0; }, async refreshTokenFeeCache() { return 0; },
     async listClankerLockers() { return []; },
     async isKnownToken(_c, t) { return knownTokens.includes(t.toLowerCase()); },
+    async getTokenSource(_c, t) { return sources.get(t.toLowerCase()) ?? null; },
   };
 }
 
@@ -161,5 +173,95 @@ describe("indexClankerChain", () => {
     ];
     const res = await indexClankerChain(fakeClient({ rewards: launch.rewards, logs: launch.logs, block, recipientLogs }), cfg, memStore(), [PLATFORM]);
     expect(res.events).toBe(6);
+  });
+});
+
+// v2.5: EarnKit coins get a 4-way split (Safe/creator/MINI buyback/builder bonus) instead of the
+// 3-way platform/creator/MINI split. Before this fix the revenue indexer ignored them outright —
+// the Safe is not in `platformWallets()`, so isTrackedToken's slot-0 check always failed.
+describe("indexClankerChain — EarnKit (v2.5 4-slot split)", () => {
+  const cfg = { ...getClankerFeeChain(8453), startBlock: BigInt(49314000), chunkSize: BigInt(10000), confirmations: BigInt(0) };
+  const block = BigInt(49314349);
+
+  const SAFE = "0x" + "55".repeat(20);
+  const EK_CREATOR = "0x" + "66".repeat(20);
+  const MINI_BUYBACK = "0x" + "77".repeat(20);
+  const BONUS = "0x" + "88".repeat(20);
+  const EK_COIN = "0x" + "99".repeat(20);
+  const WETH = "0x4200000000000000000000000000000000000006";
+  const RECIPIENTS = [SAFE, EK_CREATOR, MINI_BUYBACK, BONUS];
+  const AMOUNTS = [BigInt(3000), BigInt(4000), BigInt(1000), BigInt(2000)];
+
+  /** A minimal StoreTokens-per-recipient + one ClaimedRewards receipt for a 4-slot EarnKit coin. */
+  function earnkitLogs(cfg2: ReturnType<typeof getClankerFeeChain>) {
+    const locker = cfg2.lockers[0] as `0x${string}`;
+    const stores = RECIPIENTS.map((feeOwner, i) => ({
+      ...encodeLog(STORE_TOKENS, { sender: locker, feeOwner: feeOwner as `0x${string}`, token: WETH as `0x${string}`, balance: BigInt(0), amount: AMOUNTS[i] }),
+      address: cfg2.feeLocker,
+      logIndex: i,
+    }));
+    const claim = {
+      ...encodeLog(CLAIMED_REWARDS, { token: EK_COIN as `0x${string}`, amount0: BigInt(10000), amount1: BigInt(0), rewards0: AMOUNTS, rewards1: [BigInt(0), BigInt(0), BigInt(0), BigInt(0)] }),
+      address: locker,
+      logIndex: 4,
+    };
+    return [...stores, claim];
+  }
+
+  it("tracks an EarnKit 4-slot coin: slot 0 (Safe) is platform, slot 3 is builder_bonus", async () => {
+    const store = memStore([], { [EK_COIN]: "earnkit" });
+    const rewards = { [EK_COIN]: { recipients: RECIPIENTS, currency0: WETH } };
+    const client = fakeClient({ rewards, logs: earnkitLogs(cfg), block });
+
+    const res = await indexClankerChain(client, cfg, store, [PLATFORM], SAFE);
+
+    expect(res.events).toBe(4);
+    const byRole = new Map(store.events.map((e) => [e.role, e]));
+    expect([...byRole.keys()].sort()).toEqual(["builder_bonus", "creator", "mini_buyback", "platform"]);
+    expect(byRole.get("platform")?.recipient).toBe(SAFE); // slot 0 counts as platform revenue
+    expect(byRole.get("builder_bonus")?.recipient).toBe(BONUS);
+    expect(byRole.get("builder_bonus")?.amountRaw).toBe(BigInt(2000));
+    // builder_bonus is neither 'platform' nor 'mini_buyback' — excluded from both revenue and buyback.
+    expect(store.events.some((e) => e.role === "builder_bonus" && (e.role as string) === "platform")).toBe(false);
+    // The Safe's deposit flow is recorded too (reconciliation reads fee_locker_flows via sumFlows,
+    // which depends on the Safe being in the owners set the indexer fetches logs for).
+    expect(store.flows.some((f) => f.feeOwner === SAFE)).toBe(true);
+  });
+
+  it("does NOT track the Safe's slot 0 for a token whose source isn't 'earnkit' (defense in depth)", async () => {
+    // Same on-chain shape (Safe in slot 0 of a 4-slot token), but deployed_tokens.source disagrees —
+    // e.g. the shared locker reused, or a stale/incorrect DB row. Must not be counted as ours.
+    const store = memStore([], { [EK_COIN]: "api" });
+    const rewards = { [EK_COIN]: { recipients: RECIPIENTS, currency0: WETH } };
+    const client = fakeClient({ rewards, logs: earnkitLogs(cfg), block });
+
+    const res = await indexClankerChain(client, cfg, store, [PLATFORM], SAFE);
+
+    expect(res.events).toBe(0);
+  });
+
+  it("does not track an EarnKit coin when EARNKIT_SAFE isn't passed to the indexer", async () => {
+    const store = memStore([], { [EK_COIN]: "earnkit" });
+    const rewards = { [EK_COIN]: { recipients: RECIPIENTS, currency0: WETH } };
+    const client = fakeClient({ rewards, logs: earnkitLogs(cfg), block });
+
+    const res = await indexClankerChain(client, cfg, store, [PLATFORM]); // no earnkitSafe arg
+
+    expect(res.events).toBe(0);
+  });
+
+  it("a mix of an ordinary 3-slot platform token and an EarnKit 4-slot token both reconcile cleanly", async () => {
+    // Two independent runs (the fixtures can't share one synthetic transactionHash) proving neither
+    // token kind regresses the other: the ordinary launch still tracks via `platforms`, the EarnKit
+    // coin via `earnkitSafe` — both end up as flows reconcileChain can read through sumFlows.
+    const ordinary = memStore();
+    await indexClankerChain(fakeClient({ rewards: launch.rewards, logs: launch.logs, block }), cfg, ordinary, [PLATFORM], SAFE);
+    expect(ordinary.events.map((e) => e.role).sort()).toEqual(["creator", "creator", "mini_buyback", "mini_buyback", "platform", "platform"]);
+    expect(ordinary.flows.some((f) => f.feeOwner === PLATFORM)).toBe(true);
+
+    const earnkit = memStore([], { [EK_COIN]: "earnkit" });
+    await indexClankerChain(fakeClient({ rewards: { [EK_COIN]: { recipients: RECIPIENTS, currency0: WETH } }, logs: earnkitLogs(cfg), block }), cfg, earnkit, [PLATFORM], SAFE);
+    expect(earnkit.events.map((e) => e.role).sort()).toEqual(["builder_bonus", "creator", "mini_buyback", "platform"]);
+    expect(earnkit.flows.some((f) => f.feeOwner === SAFE)).toBe(true);
   });
 });

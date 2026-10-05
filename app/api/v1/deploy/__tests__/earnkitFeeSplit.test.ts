@@ -129,8 +129,14 @@ describe("POST /api/v1/deploy — EarnKit fee split", () => {
     expect(res.status).toBe(200);
     const data = await res.json();
 
+    // What actually goes on chain: the exact 4 reward recipients Clanker will mint with.
     const config = mockDeployClankerToken.mock.calls[0][0];
-    expect(config.pool.rewards ?? config.rewards ?? config.pool.recipients ?? config.recipients).toBeDefined();
+    expect(config.rewards.recipients).toEqual([
+      { admin: SAFE, recipient: SAFE, bps: 3000, token: "Paired" },
+      { admin: CREATOR, recipient: CREATOR, bps: 4000, token: "Paired" },
+      { admin: SAFE, recipient: BUYBACK, bps: 1000, token: "Paired" },
+      { admin: SAFE, recipient: BONUS, bps: 2000, token: "Paired" },
+    ]);
 
     expect(data.feeSplit).toMatchObject({
       platform: 30,
@@ -156,6 +162,13 @@ describe("POST /api/v1/deploy — EarnKit fee split", () => {
     expect(res.status).toBe(200);
     const data = await res.json();
 
+    const config = mockDeployClankerToken.mock.calls[0][0];
+    expect(config.rewards.recipients).toEqual([
+      { admin: ADMIN, recipient: ADMIN, bps: 5000, token: "Paired" },
+      { admin: CREATOR, recipient: CREATOR, bps: 4000, token: "Paired" },
+      { admin: BUYBACK, recipient: BUYBACK, bps: 1000, token: "Paired" },
+    ]);
+
     expect(data.feeSplit).toMatchObject({
       platform: 50,
       creator: 40,
@@ -174,22 +187,43 @@ describe("POST /api/v1/deploy — EarnKit fee split", () => {
     ]);
   });
 
-  it("503s an EarnKit caller before minting when EARNKIT_SAFE is missing", async () => {
+  it("rejects a main caller's spoofed source:\"earnkit\" — rewritten to \"api\", 3-way split", async () => {
+    const res = await post({ ...validBody, source: "earnkit" }, MAIN_KEY);
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.feeSplit).toMatchObject({ platform: 50, creator: 40, miniBuyback: 10 });
+    expect(data.feeSplit.bonus).toBeUndefined();
+
+    const tokenRow = mockDbInsert.mock.calls
+      .map(([v]) => v)
+      .find((v) => v && typeof v === "object" && "tokenAddress" in v);
+    expect(tokenRow?.source).toBe("api");
+    expect(tokenRow?.rewardRecipients).toEqual([
+      { recipient: ADMIN, admin: ADMIN, bps: 5000 },
+      { recipient: CREATOR, admin: CREATOR, bps: 4000 },
+      { recipient: BUYBACK, admin: BUYBACK, bps: 1000 },
+    ]);
+  });
+
+  it("503s an EarnKit caller before minting, before any DB read, when EARNKIT_SAFE is missing", async () => {
     vi.stubEnv("EARNKIT_SAFE", "");
     const res = await post(validBody, EARNKIT_KEY);
     expect(res.status).toBe(503);
     const data = await res.json();
     expect(data.error).toBe("EarnKit fee split isn't configured");
     expect(mockDeployClankerToken).not.toHaveBeenCalled();
+    // The check now sits next to the gas-wallet check, ahead of the daily-limit DB read.
+    expect(mockDbSelect).not.toHaveBeenCalled();
   });
 
-  it("503s an EarnKit caller before minting when EARNKIT_BONUS_WALLET is invalid", async () => {
+  it("503s an EarnKit caller before minting, before any DB read, when EARNKIT_BONUS_WALLET is invalid", async () => {
     vi.stubEnv("EARNKIT_BONUS_WALLET", "not-an-address");
     const res = await post(validBody, EARNKIT_KEY);
     expect(res.status).toBe(503);
     const data = await res.json();
     expect(data.error).toBe("EarnKit fee split isn't configured");
     expect(mockDeployClankerToken).not.toHaveBeenCalled();
+    expect(mockDbSelect).not.toHaveBeenCalled();
   });
 
   it("the main caller is unaffected by a missing EarnKit configuration", async () => {

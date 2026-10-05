@@ -27,6 +27,8 @@ export interface FeeStore {
   listClankerLockers(): Promise<Array<{ chainId: number; locker: string }>>;
   /** Whether tokens.fun deployed this token (it has a deployed_tokens row on that chain). */
   isKnownToken(chainId: number, token: string): Promise<boolean>;
+  /** deployed_tokens.source for this token (e.g. 'earnkit', 'api', 'minidev'), or null if unknown. */
+  getTokenSource(chainId: number, token: string): Promise<string | null>;
 }
 
 const lc = (s: string) => s.toLowerCase();
@@ -153,6 +155,10 @@ export function createDbFeeStore(): FeeStore {
     async isKnownToken(chainId, token) {
       const r = rows(await db.execute(sql`SELECT 1 FROM deployed_tokens WHERE chain_id = ${chainId} AND lower(token_address) = ${lc(token)} LIMIT 1`));
       return r.length > 0;
+    },
+    async getTokenSource(chainId, token) {
+      const r = rows(await db.execute(sql`SELECT source FROM deployed_tokens WHERE chain_id = ${chainId} AND lower(token_address) = ${lc(token)} LIMIT 1`));
+      return r[0]?.source == null ? null : String(r[0].source);
     },
   };
 }

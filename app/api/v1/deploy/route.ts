@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { FEE_CONFIGS } from "clanker-sdk";
-import { buildClankerRewardRecipients, buildEarnKitRewardRecipients, EARNKIT_REWARD_BPS } from "@/lib/launch/clankerRewards";
+import { buildClankerRewardRecipients, buildEarnKitRewardRecipients, EARNKIT_REWARD_BPS, type ClankerRewardRecipient } from "@/lib/launch/clankerRewards";
 import { buildClankerConfig } from "@/lib/launch/clankerConfig";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
 import { assertAllowedNumeraire, defaultNumeraire, type Numeraire } from "@/lib/launch/numeraires";
@@ -162,6 +162,14 @@ export async function POST(request: NextRequest) {
       { error: "Server configuration error", message: "Gas wallet not configured." },
       { status: 503 }
     );
+  }
+
+  // EarnKit's fee-split config, checked immediately alongside the gas wallet: a missing/invalid
+  // Safe or bonus wallet must 503 before any DB read, bot-revoke lookup, or nonce wait — not just
+  // before the mint — so a misconfiguration never burns a daily-limit slot or a duplicate-launch
+  // check for nothing.
+  if (caller === "earnkit" && (!EARNKIT_SAFE || !isAddress(EARNKIT_SAFE) || !EARNKIT_BONUS_WALLET || !isAddress(EARNKIT_BONUS_WALLET))) {
+    return NextResponse.json({ error: "EarnKit fee split isn't configured" }, { status: 503 });
   }
 
   const clientIp = getClientIp(request);
@@ -497,19 +505,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let rewardRecipients: ReturnType<typeof buildClankerRewardRecipients>;
+    let rewardRecipients: ClankerRewardRecipient[];
     let platformPct: number;
     let creatorPct: number;
     let effectiveMiniPct: number;
     let bonusPct: number | undefined;
 
     if (caller === "earnkit") {
-      // Before any mint: a missing/invalid Safe or bonus wallet must never fall
-      // back to the platform/no-bonus split — that would silently misroute an
-      // EarnKit creator's fees.
-      if (!EARNKIT_SAFE || !isAddress(EARNKIT_SAFE) || !EARNKIT_BONUS_WALLET || !isAddress(EARNKIT_BONUS_WALLET)) {
-        return NextResponse.json({ error: "EarnKit fee split isn't configured" }, { status: 503 });
-      }
+      // EARNKIT_SAFE/EARNKIT_BONUS_WALLET were already validated at the top of this
+      // handler (503 before any DB read or nonce wait), so both are guaranteed
+      // present and valid here.
       rewardRecipients = buildEarnKitRewardRecipients({
         safe: EARNKIT_SAFE,
         creator: body.creatorWallet as Address,
@@ -777,7 +782,10 @@ export async function POST(request: NextRequest) {
         contextPlatform: "api",
         // Forced for EarnKit — never trust body.source for this caller, so a
         // coin's recorded source always matches the reward split it actually got.
-        source: caller === "earnkit" ? "earnkit" : body.source || "api",
+        // Conversely, a non-EarnKit caller can never claim "earnkit" for itself:
+        // that value now drives the fee indexer's role mapping and the admin UI's
+        // labels, so it must only ever reflect the split actually minted.
+        source: caller === "earnkit" ? "earnkit" : body.source === "earnkit" ? "api" : body.source || "api",
         // Trimmed to match the duplicate guard's read (a padded id would never
         // match the row it wrote).
         sourceUserId: typeof body.sourceUserId === "string" ? body.sourceUserId.trim() || null : body.sourceUserId || null,

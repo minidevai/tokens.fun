@@ -44,6 +44,8 @@ interface TokenData {
   chainId?: number;
   /** deployed_tokens.paired_token — the coin's numeraire (fees accrue in it). */
   pairedToken?: string;
+  /** deployed_tokens.source (e.g. "earnkit", "api", "minidev") — drives reward-slot labels. */
+  source?: string;
 }
 
 interface AdminPageClientProps {
@@ -629,7 +631,7 @@ export default function AdminPageClient({
           {/* Clanker: reward-position management (update recipient/admin). */}
           {isClanker && (
             <AdminCard fillSpace={true} className="!mb-0">
-              <ClankerRewardManager clanker={clanker} />
+              <ClankerRewardManager clanker={clanker} source={tokenData.source} />
             </AdminCard>
           )}
           {/* Doppler-only management card; Clanker uses the panel in column 1. */}

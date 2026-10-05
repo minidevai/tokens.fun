@@ -3,7 +3,12 @@ import { LOCKER_EVENTS_ABI } from "./abi";
 
 export interface RawLog { address: string; topics: readonly string[]; data: string; logIndex: number }
 export interface ClaimRef { locker: string; token: string; logIndex: number }
-export interface TokenRewardConfig { recipients: string[]; currency0: string }
+export interface TokenRewardConfig {
+  recipients: string[];
+  currency0: string;
+  /** True when this claim's token is EarnKit-sourced with 4 reward slots — see roleFor(). */
+  earnkitBonusSlot?: boolean;
+}
 export interface AttributedDeposit {
   logIndex: number; claimLogIndex: number; locker: string; token: string;
   slot: number; feeOwner: string; feeToken: string; amount: bigint;

@@ -31,6 +31,16 @@ describe("roleFor", () => {
     expect(roleFor("0xabc", 4)).toBeNull();
     expect(roleFor(MINI, 0)).toBe("mini_owner");
   });
+
+  it("slot 3 is builder_bonus only when earnkitBonusSlot is set; everything else is unaffected", () => {
+    // An EarnKit 4-slot coin: 0-2 are the same roles as any other token, only slot 3 differs.
+    expect([0, 1, 2, 3].map((s) => roleFor("0xabc", s, true))).toEqual(["platform", "creator", "mini_buyback", "builder_bonus"]);
+    // A main-caller referral coin (or the default, earnkitBonusSlot=false) keeps "referrer".
+    expect(roleFor("0xabc", 3, false)).toBe("referrer");
+    expect(roleFor("0xabc", 3)).toBe("referrer");
+    // MINI's own role always wins, even if (nonsensically) flagged earnkitBonusSlot.
+    expect(roleFor(MINI, 3, true)).toBe("mini_owner");
+  });
 });
 
 describe("isTrackedToken", () => {
@@ -45,6 +55,19 @@ describe("isTrackedToken", () => {
     expect(isTrackedToken("0xdead", [NEXT, "0x1"], set)).toBe(true);
     expect(isTrackedToken("0xdead", [PLATFORM.toUpperCase().replace("0X", "0x"), "0x1"], [PLATFORM, NEXT])).toBe(true);
     expect(isTrackedToken("0xdead", ["0x1", NEXT], set)).toBe(false);
+  });
+
+  const SAFE = "0x" + "55".repeat(20);
+
+  it("tracks a token whose slot 0 is the EarnKit Safe, only when the caller passes it", () => {
+    // The caller must already know this specific token is EarnKit-sourced before passing earnkitSafe —
+    // isTrackedToken itself has no notion of "source". Safe isn't in `platforms` for this check.
+    expect(isTrackedToken("0xdead", [SAFE, "0x1"], [PLATFORM], SAFE)).toBe(true);
+    // Without earnkitSafe, the Safe is just another non-platform wallet — not tracked.
+    expect(isTrackedToken("0xdead", [SAFE, "0x1"], [PLATFORM])).toBe(false);
+    expect(isTrackedToken("0xdead", [SAFE, "0x1"], [PLATFORM], null)).toBe(false);
+    // Case-insensitive, same as the platform-set check.
+    expect(isTrackedToken("0xdead", [SAFE.toUpperCase().replace("0X", "0x")], [PLATFORM], SAFE)).toBe(true);
   });
 });
 

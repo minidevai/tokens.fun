@@ -58,7 +58,9 @@ export function clankerRewardRoleLabel(index: number): string {
 
 /**
  * EarnKit launches (v2.5): platform = EarnKit's Safe 30 / creator 40 / MINI buyback 10 / builder
- * bonus 20, of the post-cut pool. Index 0 stays the platform slot (the revenue indexer reads it).
+ * bonus 20, of the post-cut pool. Index 0 is the Safe, not ADMIN_WALLET — the revenue indexer
+ * (lib/fees) must recognize EARNKIT_SAFE as a platform wallet for source = 'earnkit' tokens, or
+ * these coins' platform revenue (and everything else) is invisible to it.
  */
 export const EARNKIT_REWARD_BPS = { platform: 3000, creator: 4000, miniBuyback: 1000, bonus: 2000 } as const;
 
