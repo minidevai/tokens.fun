@@ -221,8 +221,11 @@ describe("indexClankerChain — EarnKit (v2.5 4-slot split)", () => {
     expect(byRole.get("platform")?.recipient).toBe(SAFE); // slot 0 counts as platform revenue
     expect(byRole.get("builder_bonus")?.recipient).toBe(BONUS);
     expect(byRole.get("builder_bonus")?.amountRaw).toBe(BigInt(2000));
-    // builder_bonus is neither 'platform' nor 'mini_buyback' — excluded from both revenue and buyback.
-    expect(store.events.some((e) => e.role === "builder_bonus" && (e.role as string) === "platform")).toBe(false);
+    // Revenue (role 'platform') is exactly the Safe's slot 0, once; the bonus wallet's 20% is its
+    // own role (counted in gross only: ledger.pglite.test.ts), never 'platform' or 'mini_buyback'.
+    const platformRows = store.events.filter((e) => e.role === "platform");
+    expect(platformRows.map((e) => [e.recipient, e.slotIndex, e.amountRaw])).toEqual([[SAFE, 0, BigInt(3000)]]);
+    expect(store.events.filter((e) => e.recipient === BONUS).map((e) => e.role)).toEqual(["builder_bonus"]);
     // The Safe's deposit flow is recorded too (reconciliation reads fee_locker_flows via sumFlows,
     // which depends on the Safe being in the owners set the indexer fetches logs for).
     expect(store.flows.some((f) => f.feeOwner === SAFE)).toBe(true);
@@ -248,6 +251,32 @@ describe("indexClankerChain — EarnKit (v2.5 4-slot split)", () => {
     const res = await indexClankerChain(client, cfg, store, [PLATFORM]); // no earnkitSafe arg
 
     expect(res.events).toBe(0);
+  });
+
+  it("M7: the guards watch the Safe: an unattributed Safe deposit and a Safe deposit from an unknown locker fail loudly", async () => {
+    const logs = earnkitLogs(cfg);
+    // The ClaimedRewards is missing: the Safe's deposit can't be attributed to a coin.
+    const noClaim = logs.filter((l) => l.logIndex !== 4);
+    await expect(
+      indexClankerChain(fakeClient({ rewards: {}, logs: noClaim, block }), cfg, memStore([], { [EK_COIN]: "earnkit" }), [PLATFORM], SAFE),
+    ).rejects.toThrow(UnattributedPlatformDepositError);
+    // A deposit to the Safe from an address that isn't a known locker.
+    const cfgNoLockers = { ...cfg, lockers: ["0x0000000000000000000000000000000000000abc"] };
+    await expect(
+      indexClankerChain(fakeClient({ rewards: { [EK_COIN]: { recipients: RECIPIENTS, currency0: WETH } }, logs, block }), cfgNoLockers, memStore([], { [EK_COIN]: "earnkit" }), [PLATFORM], SAFE),
+    ).rejects.toThrow(UnknownLockerError);
+  });
+
+  it("M7: one of our EarnKit coins moving slot 0 off the Safe halts the chain", async () => {
+    const store = memStore([EK_COIN], { [EK_COIN]: "earnkit" });
+    const recipientLogs = [{ token: EK_COIN, rewardIndex: 0, oldRecipient: SAFE, newRecipient: "0x" + "ee".repeat(20) }];
+    await expect(
+      indexClankerChain(fakeClient({ rewards: { [EK_COIN]: { recipients: RECIPIENTS, currency0: WETH } }, logs: earnkitLogs(cfg), block, recipientLogs }), cfg, store, [PLATFORM], SAFE),
+    ).rejects.toThrow(PlatformSlotMovedError);
+    // Without EARNKIT_SAFE configured, the same move isn't ours to judge.
+    await expect(
+      indexClankerChain(fakeClient({ rewards: { [EK_COIN]: { recipients: RECIPIENTS, currency0: WETH } }, logs: earnkitLogs(cfg), block, recipientLogs }), cfg, memStore([EK_COIN], { [EK_COIN]: "earnkit" }), [PLATFORM]),
+    ).resolves.toBeTruthy();
   });
 
   it("a mix of an ordinary 3-slot platform token and an EarnKit 4-slot token both reconcile cleanly", async () => {

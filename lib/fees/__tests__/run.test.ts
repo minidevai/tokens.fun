@@ -131,6 +131,24 @@ describe("runFeeIndex", () => {
     expect(vi.mocked(indexClankerChain).mock.calls[0][4]).toBe("0xc8a889577446153e28d42254b75238ae31ec7d57");
   });
 
+  it("an invalid EARNKIT_SAFE never stops the revenue index: reported, and the chains index without it", async () => {
+    vi.mocked(indexClankerChain).mockImplementation(async (_c, cfg) => ({ chainId: cfg.chainId, from: null, head: BigInt(1), events: 0, deposits: 0, claims: 0 }));
+    vi.mocked(reconcileChain).mockResolvedValue({ checked: 1 });
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    process.env.EARNKIT_SAFE = "0xnot-an-address";
+    try {
+      const report = await runFeeIndex({ store, clientFor, fetchFn });
+      expect(report.ok).toBe(false);
+      expect(report.earnkitSafeError).toMatch(/EARNKIT_SAFE/);
+      expect(indexClankerChain).toHaveBeenCalledTimes(CLANKER_FEE_CHAINS.length);
+      expect(vi.mocked(indexClankerChain).mock.calls[0][4]).toBeNull();
+      expect(report.chains.every((c) => c.ok)).toBe(true);
+    } finally {
+      delete process.env.EARNKIT_SAFE;
+      err.mockRestore();
+    }
+  });
+
   it("default client fails fast, naming the env var, when a chain's RPC URL is unset", async () => {
     vi.mocked(indexClankerChain).mockImplementation(async (_c, cfg) => ({ chainId: cfg.chainId, from: null, head: BigInt(1), events: 0, deposits: 0, claims: 0 }));
     vi.mocked(reconcileChain).mockResolvedValue({ checked: 1 });

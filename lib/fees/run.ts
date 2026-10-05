@@ -16,6 +16,8 @@ export interface RunReport {
   tokenCache?: number;
   pricesError?: string;
   tokenCacheError?: string;
+  /** EARNKIT_SAFE is set but invalid: EarnKit coins aren't tracked this run; everything else is. */
+  earnkitSafeError?: string;
 }
 
 /**
@@ -38,8 +40,17 @@ export async function runFeeIndex(deps: { store?: FeeStore; clientFor?: (chainId
   const store = deps.store ?? createDbFeeStore();
   const clientFor = deps.clientFor ?? defaultClient;
   const platforms = platformWallets();
-  const earnkitSafe = earnkitSafeWallet();
   const report: RunReport = { ok: true, chains: [] };
+  // A typo in EARNKIT_SAFE must never stop all revenue indexing: logged, reported (the run fails),
+  // and the chains index without EarnKit's Safe.
+  let earnkitSafe: string | null = null;
+  try {
+    earnkitSafe = earnkitSafeWallet();
+  } catch (err) {
+    console.error("[fees]", (err as Error).message);
+    report.ok = false;
+    report.earnkitSafeError = (err as Error).message;
+  }
 
   // A chain, FeeLocker or LP locker we launch on but don't index would otherwise read as zero revenue.
   // Reported (run fails) but the configured chains still index.
