@@ -8,15 +8,24 @@
  */
 import { useState } from "react";
 import type { ClankerAdmin } from "@/hooks/useClankerAdmin";
-import { clankerRewardRoleLabel } from "@/lib/launch/clankerRewards";
+import { clankerRewardRoleLabel, earnkitRewardRoleLabel } from "@/lib/launch/clankerRewards";
 import { getChain } from "@/lib/chains/registry";
 
 function short(a: string) {
   return a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "—";
 }
 
-export default function ClankerRewardManager({ clanker }: { clanker: ClankerAdmin }) {
+export default function ClankerRewardManager({
+  clanker,
+  source,
+}: {
+  clanker: ClankerAdmin;
+  /** deployed_tokens.source — "earnkit" tokens with 4 slots get EarnKit's own role labels
+   * (slot 3 = "Builder Bonus Wallet", not "Referrer Wallet"). */
+  source?: string;
+}) {
   const { address, positions, isRewardAdmin, busy, error, txHash, resultFor, updateRecipient, updateAdmin } = clanker;
+  const roleLabel = source === "earnkit" && positions.length === 4 ? earnkitRewardRoleLabel : clankerRewardRoleLabel;
   // Only surface feedback for THIS card's actions (recipient-*/admin-*).
   const mine = !!resultFor && (resultFor.startsWith("recipient-") || resultFor.startsWith("admin-"));
   // Draft inputs keyed by "recipient-<i>" / "admin-<i>".
@@ -69,7 +78,7 @@ export default function ClankerRewardManager({ clanker }: { clanker: ClankerAdmi
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="font-bold text-sm text-foreground">
-                  {clankerRewardRoleLabel(p.index)} · {(p.bps / 100).toFixed(2)}%
+                  {roleLabel(p.index)} · {(p.bps / 100).toFixed(2)}%
                 </span>
                 {!canEdit && (
                   <span className="text-[11px] text-amber-600">Not admin</span>

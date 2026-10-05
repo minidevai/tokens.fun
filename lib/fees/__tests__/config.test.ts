@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { CLANKER_FEE_CHAINS, getClankerFeeChain, MINI_KNOWN_OWNERS, platformWallet, platformWallets, resolveChunkSize } from "../config";
+import { CLANKER_FEE_CHAINS, earnkitSafeWallet, getClankerFeeChain, MINI_KNOWN_OWNERS, platformWallet, platformWallets, resolveChunkSize } from "../config";
 import { STORE_TOKENS, CLAIMED_REWARDS } from "../abi";
 import { toEventSelector } from "viem";
 
@@ -44,6 +44,20 @@ describe("fee config", () => {
     expect(platformWallets()).toEqual(["0xc8a889577446153e28d42254b75238ae31ec7d57", "0x" + "ab".repeat(20)]);
     process.env.PLATFORM_WALLETS_EXTRA = "0x" + "ab".repeat(20) + ",0xnope";
     expect(() => platformWallets()).toThrow(/PLATFORM_WALLETS_EXTRA/);
+  });
+
+  it("earnkitSafeWallet is null when unset, lowercased when valid, and throws when set-but-invalid", () => {
+    const saved = process.env.EARNKIT_SAFE;
+    try {
+      delete process.env.EARNKIT_SAFE;
+      expect(earnkitSafeWallet()).toBeNull();
+      process.env.EARNKIT_SAFE = "0xc8A889577446153e28D42254B75238Ae31EC7D57";
+      expect(earnkitSafeWallet()).toBe("0xc8a889577446153e28d42254b75238ae31ec7d57");
+      process.env.EARNKIT_SAFE = "nope";
+      expect(() => earnkitSafeWallet()).toThrow(/EARNKIT_SAFE/);
+    } finally {
+      if (saved === undefined) delete process.env.EARNKIT_SAFE; else process.env.EARNKIT_SAFE = saved;
+    }
   });
 
   it("chunk size is overridable per chain via FEE_INDEX_CHUNK_SIZE_<chainId>", () => {

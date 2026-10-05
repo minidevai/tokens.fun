@@ -90,3 +90,19 @@ export function platformWallets(): string[] {
   for (const w of extra) if (!ADDRESS_RE.test(w)) throw new Error(`PLATFORM_WALLETS_EXTRA contains an invalid address: "${w}"`);
   return Array.from(new Set([platformWallet(), ...extra.map((w) => w.toLowerCase())]));
 }
+
+/**
+ * EarnKit's Safe (EARNKIT_SAFE), lowercased. Deliberately NOT part of platformWallets(): that set is
+ * the unconditional slot-0 platform match for every token, and the lockers are shared by every
+ * Clanker deploy, so anyone could put the Safe in slot 0 of an unrelated token. The Safe counts as
+ * "platform" only for tokens whose deployed_tokens.source is 'earnkit' — callers must check that
+ * themselves (see isTrackedToken's earnkitSafe param) before using this. Returns null when unset
+ * (the fee indexer must keep working before EarnKit's wallets are provisioned); throws on an
+ * invalid, non-empty value.
+ */
+export function earnkitSafeWallet(): string | null {
+  const w = process.env.EARNKIT_SAFE;
+  if (!w) return null;
+  if (!ADDRESS_RE.test(w)) throw new Error("EARNKIT_SAFE is set but invalid");
+  return w.toLowerCase();
+}

@@ -35,8 +35,18 @@ function startFrom(cursor: bigint | null, cfg: ClankerChainFeeConfig): bigint {
   return f < cfg.startBlock ? cfg.startBlock : f;
 }
 
-export async function indexClankerChain(client: IndexerClient, cfg: ClankerChainFeeConfig, store: FeeStore, platformAddresses: string[]): Promise<ClankerIndexResult> {
+export async function indexClankerChain(
+  client: IndexerClient,
+  cfg: ClankerChainFeeConfig,
+  store: FeeStore,
+  platformAddresses: string[],
+  earnkitSafe?: string | null,
+): Promise<ClankerIndexResult> {
   const platforms = new Set(platformAddresses.map((p) => p.toLowerCase()));
+  const safe = earnkitSafe ? earnkitSafe.toLowerCase() : null;
+  // The guards below (slot 0 moved, deposit from an unknown locker, unattributed deposit) watch
+  // EarnKit's Safe too: it is slot 0 (platform revenue) of every EarnKit coin.
+  const guarded = (owner: string) => platforms.has(owner) || owner === safe;
   const head = (await client.getBlockNumber()) - cfg.confirmations;
   const lockers = cfg.lockers.map(hex);
 
@@ -53,7 +63,7 @@ export async function indexClankerChain(client: IndexerClient, cfg: ClankerChain
     // The lockers are shared by every Clanker token, so anyone can deploy a token with our wallet in
     // slot 0 and then move it. Only our own tokens may halt the chain; outsiders are just logged.
     for (const u of ups) {
-      if (u.rewardIndex !== 0 || !platforms.has(u.oldRecipient) || platforms.has(u.newRecipient)) continue;
+      if (u.rewardIndex !== 0 || !guarded(u.oldRecipient) || guarded(u.newRecipient)) continue;
       if (await store.isKnownToken(cfg.chainId, u.tokenAddress)) throw new PlatformSlotMovedError(cfg.chainId, u.tokenAddress, u.txHash, u.newRecipient);
       console.warn(`[fees] chain ${cfg.chainId}: non-tokens.fun token ${u.tokenAddress} (tx ${u.txHash}) moved slot 0 off the platform wallet to ${u.newRecipient}; ignored`);
     }
@@ -61,10 +71,19 @@ export async function indexClankerChain(client: IndexerClient, cfg: ClankerChain
   }
 
   // Phase B: flows + attribution.
-  const owners = Array.from(new Set([...platforms, ...(cfg.chainId === 8453 ? MINI_KNOWN_OWNERS : []), ...(await store.getKnownOwnerSet(cfg.chainId))].map((o) => o.toLowerCase())));
+  // EarnKit's Safe is included here (not in `platforms`) so its StoreTokens/ClaimTokens logs are
+  // fetched and its balance gets reconciled too — but whether a given deposit is actually TRACKED
+  // (counted into fee_events/the revenue views) still depends on that specific token's source,
+  // checked per-claim below via isTrackedToken's earnkitSafe param.
+  const owners = Array.from(new Set([...platforms, ...(earnkitSafe ? [earnkitSafe] : []), ...(cfg.chainId === 8453 ? MINI_KNOWN_OWNERS : []), ...(await store.getKnownOwnerSet(cfg.chainId))].map((o) => o.toLowerCase())));
   const fromB = startFrom(await store.getCursor(cfg.chainId, "clanker_flows"), cfg);
   const currentRewards = new Map<string, { recipients: string[]; currency0: string }>();
   const blockTimes = new Map<bigint, Date>();
+  const tokenSources = new Map<string, string | null>();
+  const sourceOf = async (token: string) => {
+    if (!tokenSources.has(token)) tokenSources.set(token, await store.getTokenSource(cfg.chainId, token));
+    return tokenSources.get(token) ?? null;
+  };
   let events = 0, deposits = 0, claims = 0;
 
   const rewardsFor = async (locker: string, token: string) => {
@@ -102,7 +121,7 @@ export async function indexClankerChain(client: IndexerClient, cfg: ClankerChain
     ];
     deposits += dep.length; claims += clm.length + clmP.length;
 
-    const unknown = dep.find((l) => platforms.has(String(l.args.feeOwner).toLowerCase()) && !cfg.lockers.includes(String(l.args.sender).toLowerCase()));
+    const unknown = dep.find((l) => guarded(String(l.args.feeOwner).toLowerCase()) && !cfg.lockers.includes(String(l.args.sender).toLowerCase()));
     if (unknown) throw new UnknownLockerError(`chain ${cfg.chainId}: deposit to platform from unknown locker ${String(unknown.args.sender)} in ${unknown.transactionHash}`);
 
     const rows: FeeEventRow[] = [];
@@ -112,13 +131,15 @@ export async function indexClankerChain(client: IndexerClient, cfg: ClankerChain
       for (const c of listClaims(receipt.logs, cfg.lockers)) {
         const cur = await rewardsFor(c.locker, c.token);
         const recips = recipientsAt(cur.recipients, await store.getRecipientUpdates(cfg.chainId, c.token), receipt.blockNumber, c.logIndex);
-        configs.set(c.logIndex, isTrackedToken(c.token, recips, platforms) ? { recipients: recips, currency0: cur.currency0 } : null);
+        const isEarnKit = (await sourceOf(c.token)) === "earnkit";
+        const tracked = isTrackedToken(c.token, recips, platforms, isEarnKit ? earnkitSafe : null);
+        configs.set(c.logIndex, tracked ? { recipients: recips, currency0: cur.currency0, earnkitBonusSlot: isEarnKit && recips.length === 4 } : null);
       }
       const { deposits: attributed, leftoverDeposits } = attributeReceipt(receipt.logs, { feeLocker: cfg.feeLocker, lockers: cfg.lockers, configFor: (c) => configs.get(c.logIndex) ?? null });
-      const lost = leftoverDeposits.find((l) => platforms.has(`0x${l.topics[2].slice(26)}`.toLowerCase()));
+      const lost = leftoverDeposits.find((l) => guarded(`0x${l.topics[2].slice(26)}`.toLowerCase()));
       if (lost) throw new UnattributedPlatformDepositError(`chain ${cfg.chainId}: platform deposit at log ${lost.logIndex} in ${txHash} has no ClaimedRewards from its locker`);
       for (const d of attributed) {
-        const role = roleFor(d.token, d.slot);
+        const role = roleFor(d.token, d.slot, configs.get(d.claimLogIndex)?.earnkitBonusSlot);
         if (!role) continue;
         rows.push({
           chainId: cfg.chainId, txHash, logIndex: d.logIndex, leg: 0, blockNumber: receipt.blockNumber, blockTime: await timeOf(receipt.blockNumber),

@@ -1,6 +1,6 @@
 import { createPublicClient, http } from "viem";
 import { getChain, SUPPORTED_CHAIN_IDS } from "@/lib/chains/registry";
-import { CLANKER_FEE_CHAINS, platformWallets } from "./config";
+import { CLANKER_FEE_CHAINS, earnkitSafeWallet, platformWallets } from "./config";
 import { indexClankerChain, type IndexerClient } from "./clankerIndexer";
 import { findCoverageGaps } from "./coverage";
 import { reconcileChain } from "./reconcile";
@@ -16,6 +16,8 @@ export interface RunReport {
   tokenCache?: number;
   pricesError?: string;
   tokenCacheError?: string;
+  /** EARNKIT_SAFE is set but invalid: EarnKit coins aren't tracked this run; everything else is. */
+  earnkitSafeError?: string;
 }
 
 /**
@@ -39,6 +41,16 @@ export async function runFeeIndex(deps: { store?: FeeStore; clientFor?: (chainId
   const clientFor = deps.clientFor ?? defaultClient;
   const platforms = platformWallets();
   const report: RunReport = { ok: true, chains: [] };
+  // A typo in EARNKIT_SAFE must never stop all revenue indexing: logged, reported (the run fails),
+  // and the chains index without EarnKit's Safe.
+  let earnkitSafe: string | null = null;
+  try {
+    earnkitSafe = earnkitSafeWallet();
+  } catch (err) {
+    console.error("[fees]", (err as Error).message);
+    report.ok = false;
+    report.earnkitSafeError = (err as Error).message;
+  }
 
   // A chain, FeeLocker or LP locker we launch on but don't index would otherwise read as zero revenue.
   // Reported (run fails) but the configured chains still index.
@@ -56,7 +68,7 @@ export async function runFeeIndex(deps: { store?: FeeStore; clientFor?: (chainId
   for (const cfg of CLANKER_FEE_CHAINS) {
     try {
       const client = clientFor(cfg.chainId);
-      const result = await indexClankerChain(client, cfg, store, platforms);
+      const result = await indexClankerChain(client, cfg, store, platforms, earnkitSafe);
       const rec = await reconcileChain(client, cfg, store, result.head);
       report.chains.push({ chainId: cfg.chainId, ok: true, result: { ...result, reconciled: rec.checked } });
     } catch (err) {
