@@ -24,7 +24,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
 import { nanoid } from "nanoid";
-import { eq, and, or, gte, count, sql, inArray, desc } from "drizzle-orm";
+import { eq, and, or, gte, count, sql, inArray, desc, asc } from "drizzle-orm";
 import {
   checkRateLimit,
   getClientIp,
@@ -150,10 +150,35 @@ interface PublicDeployRequest {
 /** The chain the EarnKit 4-way split applies on (Base mainnet). */
 const BASE_CHAIN_ID = 8453;
 
+// EarnKit-key launches get their OWN per-wallet cap, separate from the
+// website's calendar-day cap below. An audit found EarnKit launches counting
+// against (and exhausting) the website's MAX_TOKENS_PER_USER_PER_DAY limit —
+// this gives EarnKit its own rolling 24h window, counting only EarnKit
+// launches, so the two never interfere with each other.
+const EARNKIT_MAX_LAUNCHES_PER_WALLET_PER_DAY = 10;
+const ROLLING_DAY_MS = 24 * 60 * 60 * 1000;
+
 /** Whether every address differs from the others (case-insensitive). */
 function distinctWallets(addresses: string[]): boolean {
   const lower = addresses.map((a) => a.toLowerCase());
   return new Set(lower).size === lower.length;
+}
+
+/**
+ * 429 for the EarnKit per-wallet cap. `retry_after` is given both ways — an
+ * ISO timestamp (`at`) and seconds-from-now (`seconds`) — so a caller can
+ * either poll a wall-clock time or just sleep the header. The `Retry-After`
+ * header carries the seconds form, matching the HTTP convention.
+ */
+function earnkitRateLimitResponse(retryAt: Date) {
+  const seconds = Math.max(0, Math.ceil((retryAt.getTime() - Date.now()) / 1000));
+  return NextResponse.json(
+    {
+      error: `EarnKit daily launch limit reached (${EARNKIT_MAX_LAUNCHES_PER_WALLET_PER_DAY}/wallet/day). Try again after ${retryAt.toISOString()}.`,
+      retry_after: { at: retryAt.toISOString(), seconds },
+    },
+    { status: 429, headers: { "Retry-After": String(seconds) } },
+  );
 }
 
 export async function POST(request: NextRequest) {
@@ -212,8 +237,11 @@ export async function POST(request: NextRequest) {
   try {
     const body: PublicDeployRequest = await request.json();
 
-    // ── Cumulative daily limit (shared with website) ──────────────────────
-    const maxPerDay = parseInt(process.env.MAX_TOKENS_PER_USER_PER_DAY ?? "2", 10);
+    // ── Daily launch limit ────────────────────────────────────────────────
+    // EarnKit-key launches get their own rolling-24h, EarnKit-only cap (see
+    // EARNKIT_MAX_LAUNCHES_PER_WALLET_PER_DAY above). Every other caller
+    // (the website) keeps the original cumulative calendar-day cap, counting
+    // every launch regardless of source — unchanged from before this split.
     const walletLower = (body as any).creatorWallet?.toLowerCase();
     if (walletLower) {
       const userByWallet = await db
@@ -222,22 +250,51 @@ export async function POST(request: NextRequest) {
         .where(sql`lower(${users.walletAddress}) = ${walletLower}`)
         .limit(1);
       if (userByWallet.length > 0) {
-        const startOfDay = new Date();
-        startOfDay.setUTCHours(0, 0, 0, 0);
-        const todayRows = await db
-          .select({ total: count() })
-          .from(deployedTokens)
-          .where(
-            and(
-              eq(deployedTokens.userId, userByWallet[0].id),
-              gte(deployedTokens.createdAt, startOfDay)
-            )
+        const userId = userByWallet[0].id;
+        if (caller === "earnkit") {
+          const rollingStart = new Date(Date.now() - ROLLING_DAY_MS);
+          const earnkitWindow = and(
+            eq(deployedTokens.userId, userId),
+            eq(deployedTokens.source, "earnkit"),
+            gte(deployedTokens.createdAt, rollingStart),
           );
-        if ((todayRows[0]?.total ?? 0) >= maxPerDay) {
-          return NextResponse.json(
-            { error: `Daily token limit reached (${maxPerDay}/day). Try again tomorrow.` },
-            { status: 429 }
-          );
+          const earnkitCountRows = await db
+            .select({ total: count() })
+            .from(deployedTokens)
+            .where(earnkitWindow);
+          const earnkitCount = earnkitCountRows[0]?.total ?? 0;
+          if (earnkitCount >= EARNKIT_MAX_LAUNCHES_PER_WALLET_PER_DAY) {
+            // The next slot opens when the OLDEST launch in the current window
+            // ages past 24h — that's when the count drops below the cap.
+            const oldestRows = await db
+              .select({ createdAt: deployedTokens.createdAt })
+              .from(deployedTokens)
+              .where(earnkitWindow)
+              .orderBy(asc(deployedTokens.createdAt))
+              .limit(1);
+            const oldestCreatedAt = oldestRows[0]?.createdAt ?? new Date();
+            const retryAt = new Date(new Date(oldestCreatedAt).getTime() + ROLLING_DAY_MS);
+            return earnkitRateLimitResponse(retryAt);
+          }
+        } else {
+          const maxPerDay = parseInt(process.env.MAX_TOKENS_PER_USER_PER_DAY ?? "2", 10);
+          const startOfDay = new Date();
+          startOfDay.setUTCHours(0, 0, 0, 0);
+          const todayRows = await db
+            .select({ total: count() })
+            .from(deployedTokens)
+            .where(
+              and(
+                eq(deployedTokens.userId, userId),
+                gte(deployedTokens.createdAt, startOfDay)
+              )
+            );
+          if ((todayRows[0]?.total ?? 0) >= maxPerDay) {
+            return NextResponse.json(
+              { error: `Daily token limit reached (${maxPerDay}/day). Try again tomorrow.` },
+              { status: 429 }
+            );
+          }
         }
       }
     }
@@ -933,7 +990,7 @@ export async function GET(request: NextRequest) {
         400: "Validation failure (includes an unsupported chainId or a non-allow-listed numeraire). No token is minted.",
         403: "Bot launch for a wallet with no linked X account, or access revoked. No token is minted.",
         409: "already_launched — this X author already has a token with this symbol (any chain). Response carries tokenAddress + tokenUrl. No token is minted.",
-        429: "Daily launch limit reached.",
+        429: "Daily launch limit reached (10/wallet/rolling-24h for EarnKit-key callers, counting only EarnKit launches; otherwise the website's cumulative daily cap). EarnKit's 429 carries retry_after (ISO time + seconds) in the body and a Retry-After header.",
         502: "Deploy timed out awaiting confirmation; it MAY have succeeded. Verify on-chain before retrying — do not resubmit blindly.",
       },
     },
