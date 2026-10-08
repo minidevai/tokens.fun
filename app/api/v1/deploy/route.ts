@@ -176,6 +176,7 @@ function earnkitRateLimitResponse(retryAt: Date) {
     {
       error: `EarnKit daily launch limit reached (${EARNKIT_MAX_LAUNCHES_PER_WALLET_PER_DAY}/wallet/day). Try again after ${retryAt.toISOString()}.`,
       retry_after: { at: retryAt.toISOString(), seconds },
+      minted: false,
     },
     { status: 429, headers: { "Retry-After": String(seconds) } },
   );
@@ -186,7 +187,7 @@ export async function POST(request: NextRequest) {
   const caller = deployCaller(request.headers.get("authorization"));
   if (!caller) {
     return NextResponse.json(
-      { error: "Unauthorized", message: "Invalid or missing API key." },
+      { error: "Unauthorized", message: "Invalid or missing API key.", minted: false },
       { status: 401 }
     );
   }
@@ -220,7 +221,7 @@ export async function POST(request: NextRequest) {
     const hourlyResult = checkRateLimit(clientIp, HOURLY_RATE_LIMIT);
     if (!hourlyResult.success) {
       return NextResponse.json(
-        { error: "Rate limit exceeded", retryAfter: hourlyResult.retryAfterSeconds },
+        { error: "Rate limit exceeded", retryAfter: hourlyResult.retryAfterSeconds, minted: false },
         { status: 429, headers: createRateLimitHeaders(hourlyResult, HOURLY_RATE_LIMIT.maxRequests) }
       );
     }
@@ -228,7 +229,7 @@ export async function POST(request: NextRequest) {
     const dailyResult = checkRateLimit(clientIp, DAILY_RATE_LIMIT);
     if (!dailyResult.success) {
       return NextResponse.json(
-        { error: "Daily rate limit exceeded", retryAfter: dailyResult.retryAfterSeconds },
+        { error: "Daily rate limit exceeded", retryAfter: dailyResult.retryAfterSeconds, minted: false },
         { status: 429, headers: createRateLimitHeaders(dailyResult, DAILY_RATE_LIMIT.maxRequests) }
       );
     }
@@ -291,7 +292,7 @@ export async function POST(request: NextRequest) {
             );
           if ((todayRows[0]?.total ?? 0) >= maxPerDay) {
             return NextResponse.json(
-              { error: `Daily token limit reached (${maxPerDay}/day). Try again tomorrow.` },
+              { error: `Daily token limit reached (${maxPerDay}/day). Try again tomorrow.`, minted: false },
               { status: 429 }
             );
           }
@@ -310,7 +311,7 @@ export async function POST(request: NextRequest) {
     if ((body as any).source === "x-bot") {
       if (!walletLower) {
         return NextResponse.json(
-          { error: "creatorWallet is required for bot launches" },
+          { error: "creatorWallet is required for bot launches", minted: false },
           { status: 400 }
         );
       }
@@ -339,6 +340,7 @@ export async function POST(request: NextRequest) {
             error: "X account not linked",
             message:
               "This wallet has no linked X account, or the user has disconnected X. The bot cannot launch on their behalf.",
+            minted: false,
           },
           { status: 403 }
         );
@@ -347,30 +349,30 @@ export async function POST(request: NextRequest) {
 
     // Validate required fields
     if (!body.name || typeof body.name !== "string" || body.name.trim().length === 0) {
-      return NextResponse.json({ error: "Token name is required" }, { status: 400 });
+      return NextResponse.json({ error: "Token name is required", minted: false }, { status: 400 });
     }
     if (!body.symbol || typeof body.symbol !== "string" || body.symbol.trim().length === 0) {
-      return NextResponse.json({ error: "Token symbol is required" }, { status: 400 });
+      return NextResponse.json({ error: "Token symbol is required", minted: false }, { status: 400 });
     }
     if (!body.creatorWallet || !isAddress(body.creatorWallet, { strict: false })) {
-      return NextResponse.json({ error: "Valid creator wallet address required" }, { status: 400 });
+      return NextResponse.json({ error: "Valid creator wallet address required", minted: false }, { status: 400 });
     }
     // An EarnKit creator can never be one of the split's own wallets: the creator administers its
     // slot, so a creator naming the bonus wallet would put the hot bonus key in charge of it.
     if (caller === "earnkit" && !distinctWallets([body.creatorWallet, EARNKIT_SAFE, EARNKIT_BONUS_WALLET, ...(BUYBACK_WALLET ? [BUYBACK_WALLET] : [])])) {
       return NextResponse.json(
-        { error: "creatorWallet can't be EarnKit's Safe, the builder bonus wallet or the MINI buyback wallet" },
+        { error: "creatorWallet can't be EarnKit's Safe, the builder bonus wallet or the MINI buyback wallet", minted: false },
         { status: 400 },
       );
     }
     if (!body.tokenURI || typeof body.tokenURI !== "string" || !/^(ipfs|https):\/\//.test(body.tokenURI)) {
-      return NextResponse.json({ error: "Token URI must be an ipfs:// or https:// URI" }, { status: 400 });
+      return NextResponse.json({ error: "Token URI must be an ipfs:// or https:// URI", minted: false }, { status: 400 });
     }
     if (body.symbol.length > 10) {
-      return NextResponse.json({ error: "Token symbol must be 10 characters or less" }, { status: 400 });
+      return NextResponse.json({ error: "Token symbol must be 10 characters or less", minted: false }, { status: 400 });
     }
     if (body.name.length > 50) {
-      return NextResponse.json({ error: "Token name must be 50 characters or less" }, { status: 400 });
+      return NextResponse.json({ error: "Token name must be 50 characters or less", minted: false }, { status: 400 });
     }
 
     // ── Chain: SERVER-SIDE ALLOW-LIST, before anything irreversible ──────
@@ -391,6 +393,7 @@ export async function POST(request: NextRequest) {
         {
           error: "Unsupported chainId",
           message: `chainId must be one of: ${SUPPORTED_CHAIN_IDS.join(", ")}.`,
+          minted: false,
         },
         { status: 400 },
       );
@@ -463,6 +466,7 @@ export async function POST(request: NextRequest) {
             tokenAddress: existing.tokenAddress,
             tokenUrl: `https://tokens.fun/coin/${existing.tokenAddress}`,
             chainId: existing.chainId ?? DEFAULT_CHAIN_ID,
+            minted: false,
           },
           { status: 409 },
         );
@@ -483,6 +487,7 @@ export async function POST(request: NextRequest) {
               numeraireError instanceof Error
                 ? numeraireError.message
                 : "Numeraire is not allow-listed",
+            minted: false,
           },
           { status: 400 },
         );
@@ -530,7 +535,7 @@ export async function POST(request: NextRequest) {
       const finalConfirmed = await publicClient.getTransactionCount({ address: account.address });
       if (finalPending > finalConfirmed) {
         return NextResponse.json(
-          { error: "Pending transactions detected. Try again in a few minutes.", pendingCount: finalPending - finalConfirmed },
+          { error: "Pending transactions detected. Try again in a few minutes.", pendingCount: finalPending - finalConfirmed, minted: false },
           { status: 503 }
         );
       }
@@ -541,24 +546,24 @@ export async function POST(request: NextRequest) {
       // Clanker vault limits (enforced here as 400s so buildClankerConfig never
       // throws them as an opaque 500): 1–30% of supply, lockup >= 7 days.
       if (!Number.isInteger(body.vault.percentage) || body.vault.percentage < 1 || body.vault.percentage > 30) {
-        return NextResponse.json({ error: "Vault percentage must be a whole number between 1 and 30" }, { status: 400 });
+        return NextResponse.json({ error: "Vault percentage must be a whole number between 1 and 30", minted: false }, { status: 400 });
       }
       if (!Number.isInteger(body.vault.lockupDays) || body.vault.lockupDays < 7) {
-        return NextResponse.json({ error: "Vault lockupDays must be a whole number >= 7" }, { status: 400 });
+        return NextResponse.json({ error: "Vault lockupDays must be a whole number >= 7", minted: false }, { status: 400 });
       }
       if (body.vault.vestingDays != null && (!Number.isInteger(body.vault.vestingDays) || body.vault.vestingDays < 0)) {
-        return NextResponse.json({ error: "Vault vestingDays must be a whole number >= 0" }, { status: 400 });
+        return NextResponse.json({ error: "Vault vestingDays must be a whole number >= 0", minted: false }, { status: 400 });
       }
       // Clanker's vault is single-recipient; a multi-recipient request would be
       // silently collapsed to the first (misallocating the rest). Reject it.
       if (body.vault.recipients && body.vault.recipients.length > 1) {
         return NextResponse.json(
-          { error: "Multiple vault recipients are not supported on Clanker. Use a single vault recipient." },
+          { error: "Multiple vault recipients are not supported on Clanker. Use a single vault recipient.", minted: false },
           { status: 400 },
         );
       }
       if (body.vault.recipient && !isAddress(body.vault.recipient, { strict: false })) {
-        return NextResponse.json({ error: "Invalid vault recipient address" }, { status: 400 });
+        return NextResponse.json({ error: "Invalid vault recipient address", minted: false }, { status: 400 });
       }
     }
 
@@ -580,7 +585,7 @@ export async function POST(request: NextRequest) {
     // are editable post-deploy if it's ever wanted). Reject an explicit request.
     if (typeof body.buybackPercent === "number" && body.buybackPercent > 0) {
       return NextResponse.json(
-        { error: "Per-token buyback (buybackPercent) is not supported on Clanker launches. Omit it or pass 0." },
+        { error: "Per-token buyback (buybackPercent) is not supported on Clanker launches. Omit it or pass 0.", minted: false },
         { status: 400 },
       );
     }
@@ -696,7 +701,7 @@ export async function POST(request: NextRequest) {
         const errorStr = String(err);
         if (errorStr.includes("reverted") || errorStr.includes("execution reverted")) {
           console.error("[API v1] Contract reverted:", errorStr);
-          return NextResponse.json({ error: "Deployment failed", message: "Contract execution reverted. Please try again or contact support." }, { status: 500 });
+          return NextResponse.json({ error: "Deployment failed", message: "Contract execution reverted. Please try again or contact support.", minted: false }, { status: 500 });
         }
         if (errorStr.includes("timeout") || errorStr.includes("ETIMEDOUT")) {
           // The deploy tx may already be broadcast+mined; retrying would double-mint
