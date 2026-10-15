@@ -77,3 +77,12 @@ describe("chunkRanges", () => {
     expect(chunkRanges(BigInt(5), BigInt(4), BigInt(10))).toEqual([]);
   });
 });
+
+// Pin (regression guard, passes on pre-v2.13 code too): a v2.13 3-slot EarnKit coin is tracked by
+// its Safe slot 0 and has no builder_bonus role (the indexer sets earnkitBonusSlot only for 4-slot coins).
+it("14.6 a 3-slot EarnKit coin: slot 0 is platform revenue (the Safe), no builder_bonus role", () => {
+  expect(roleFor("0x" + "1".repeat(40), 0, false)).toBe("platform");
+  expect(roleFor("0x" + "1".repeat(40), 2, false)).toBe("mini_buyback");
+  const safe = "0x" + "5".repeat(40);
+  expect(isTrackedToken("0x" + "1".repeat(40), [safe, "0x" + "2".repeat(40), "0x" + "3".repeat(40)], [], safe)).toBe(true);
+});
