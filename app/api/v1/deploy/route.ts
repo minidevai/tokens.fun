@@ -17,6 +17,7 @@ import {
   createWalletClient,
   createPublicClient,
   isAddress,
+  zeroAddress,
   type Hex,
   type Address,
 } from "viem";
@@ -57,9 +58,10 @@ const ADMIN_WALLET = process.env.ADMIN_WALLET_ADDRESS as Address;
 const BUYBACK_WALLET = process.env.NEXT_PUBLIC_BUYBACK_WALLET as Address;
 const TOKENS_GAS_WALLET_PRIVATE_KEY = process.env.TOKENS_GAS_WALLET_PRIVATE_KEY as Hex;
 const DEPLOY_API_KEY = process.env.DEPLOY_API_KEY;
-// EarnKit's 4-way split (v2.5): the Safe that stands in for "platform" on
-// EarnKit coins, and the builder bonus wallet (= Railway's
-// CAMPAIGN_PAYOUT_PRIVATE_KEY address).
+// EarnKit's split (v2.13): the Safe that stands in for "platform" on EarnKit
+// coins. EARNKIT_BONUS_WALLET (v2.5's builder bonus wallet, = Railway's
+// CAMPAIGN_PAYOUT_PRIVATE_KEY address) is optional: when set and valid it is
+// only kept out of the creator slot; otherwise it is ignored.
 const EARNKIT_SAFE = process.env.EARNKIT_SAFE as Address;
 const EARNKIT_BONUS_WALLET = process.env.EARNKIT_BONUS_WALLET as Address;
 
@@ -200,16 +202,20 @@ export async function POST(request: NextRequest) {
   }
 
   // EarnKit's fee-split config, checked immediately alongside the gas wallet: a missing/invalid
-  // Safe or bonus wallet must 503 before any DB read, bot-revoke lookup, or nonce wait — not just
-  // before the mint — so a misconfiguration never burns a daily-limit slot or a duplicate-launch
-  // check for nothing.
-  if (caller === "earnkit" && (!EARNKIT_SAFE || !isAddress(EARNKIT_SAFE) || !EARNKIT_BONUS_WALLET || !isAddress(EARNKIT_BONUS_WALLET))) {
+  // Safe must 503 before any DB read, bot-revoke lookup, or nonce wait — not just before the
+  // mint — so a misconfiguration never burns a daily-limit slot or a duplicate-launch check for
+  // nothing. EARNKIT_BONUS_WALLET is not required (v2.13).
+  if (caller === "earnkit" && (!EARNKIT_SAFE || !isAddress(EARNKIT_SAFE))) {
     return NextResponse.json({ error: "EarnKit fee split isn't configured" }, { status: 503 });
   }
-  // The split's fixed wallets must be distinct: a Safe equal to the bonus wallet would empty every
-  // round into the Safe, a bonus wallet equal to the buyback would burn the bonus. Same 503, same
-  // place, before anything is read or minted.
-  if (caller === "earnkit" && !distinctWallets([EARNKIT_SAFE, EARNKIT_BONUS_WALLET, ...(BUYBACK_WALLET ? [BUYBACK_WALLET] : [])])) {
+  // A Safe or buyback wallet set to the zero address would send its slot's fees nowhere: same 503,
+  // same place, before anything is read or minted.
+  if (caller === "earnkit" && [EARNKIT_SAFE, BUYBACK_WALLET].some((w) => w?.toLowerCase() === zeroAddress)) {
+    return NextResponse.json({ error: "EarnKit fee split isn't configured" }, { status: 503 });
+  }
+  // The split's fixed wallets must be distinct: a Safe equal to the buyback would merge the two
+  // slots. Same 503, same place, before anything is read or minted.
+  if (caller === "earnkit" && !distinctWallets([EARNKIT_SAFE, ...(BUYBACK_WALLET ? [BUYBACK_WALLET] : [])])) {
     return NextResponse.json({ error: "EarnKit fee split isn't configured" }, { status: 503 });
   }
 
@@ -357,11 +363,19 @@ export async function POST(request: NextRequest) {
     if (!body.creatorWallet || !isAddress(body.creatorWallet, { strict: false })) {
       return NextResponse.json({ error: "Valid creator wallet address required", minted: false }, { status: 400 });
     }
-    // An EarnKit creator can never be one of the split's own wallets: the creator administers its
-    // slot, so a creator naming the bonus wallet would put the hot bonus key in charge of it.
-    if (caller === "earnkit" && !distinctWallets([body.creatorWallet, EARNKIT_SAFE, EARNKIT_BONUS_WALLET, ...(BUYBACK_WALLET ? [BUYBACK_WALLET] : [])])) {
+    // An EarnKit creator can never be one of the split's own wallets (the creator administers its
+    // slot), nor a set bonus wallet: that is the hot payout key, which must never control a slot.
+    // Compared one by one, so a bonus wallet that happens to equal the Safe or buyback is harmless.
+    const creatorLower = body.creatorWallet.toLowerCase();
+    const reservedWallets = [
+      EARNKIT_SAFE,
+      ...(BUYBACK_WALLET ? [BUYBACK_WALLET] : []),
+      // Not strict: a bonus wallet whose checksum is wrong is still the same address, still kept out.
+      ...(EARNKIT_BONUS_WALLET && isAddress(EARNKIT_BONUS_WALLET, { strict: false }) ? [EARNKIT_BONUS_WALLET] : []),
+    ];
+    if (caller === "earnkit" && reservedWallets.some((w) => w.toLowerCase() === creatorLower)) {
       return NextResponse.json(
-        { error: "creatorWallet can't be EarnKit's Safe, the builder bonus wallet or the MINI buyback wallet", minted: false },
+        { error: "creatorWallet can't be EarnKit's Safe or the MINI buyback wallet", minted: false },
         { status: 400 },
       );
     }
@@ -571,10 +585,9 @@ export async function POST(request: NextRequest) {
     // post-20%-protocol-cut pool), all delivered in WETH via the fee-conversion
     // locker. No per-token buyback slot and no referrer on the server path.
     //
-    // EarnKit callers (v2.5) get a 4-way split instead: platform (EarnKit's Safe)
-    // 30 / creator 40 / MINI buyback 10 / builder bonus wallet 20. See
-    // lib/launch/clankerRewards.ts for why the Safe administers every slot but
-    // the creator's.
+    // EarnKit callers (v2.13) get platform (EarnKit's Safe) 50 / creator 40 /
+    // MINI buyback 10 instead: same shares, but the Safe takes the platform slot
+    // and administers every slot but the creator's. See lib/launch/clankerRewards.ts.
     if (!ADMIN_WALLET) {
       return NextResponse.json({ error: "Server wallet configuration incomplete (ADMIN_WALLET)" }, { status: 503 });
     }
@@ -594,24 +607,20 @@ export async function POST(request: NextRequest) {
     let platformPct: number;
     let creatorPct: number;
     let effectiveMiniPct: number;
-    let bonusPct: number | undefined;
 
-    // v2.5 is Base-only: the builder bonus is indexed and paid on Base, and the Safe is only
-    // verified there. EarnKit launches on other chains keep the pre-v2.5 3-way split.
+    // The EarnKit split is Base-only: the Safe is only verified there. EarnKit launches on other
+    // chains keep the default 3-way split (platform = ADMIN_WALLET).
     if (caller === "earnkit" && DEPLOY_CHAIN_ID === BASE_CHAIN_ID) {
-      // EARNKIT_SAFE/EARNKIT_BONUS_WALLET were already validated at the top of this
-      // handler (503 before any DB read or nonce wait), so both are guaranteed
-      // present, valid and distinct here.
+      // EARNKIT_SAFE was already validated at the top of this handler (503 before any DB read or
+      // nonce wait): present, valid and distinct from the buyback; the creator was checked above.
       rewardRecipients = buildEarnKitRewardRecipients({
         safe: EARNKIT_SAFE,
         creator: body.creatorWallet as Address,
         miniBuyback: BUYBACK_WALLET as Address,
-        bonus: EARNKIT_BONUS_WALLET,
       });
       platformPct = EARNKIT_REWARD_BPS.platform / 100;
       creatorPct = EARNKIT_REWARD_BPS.creator / 100;
       effectiveMiniPct = EARNKIT_REWARD_BPS.miniBuyback / 100;
-      bonusPct = EARNKIT_REWARD_BPS.bonus / 100;
     } else {
       const platformWallet = ADMIN_WALLET as Address;
       rewardRecipients = buildClankerRewardRecipients({
@@ -938,7 +947,6 @@ export async function POST(request: NextRequest) {
         platform: platformPct,
         creator: creatorPct,
         miniBuyback: effectiveMiniPct,
-        ...(bonusPct !== undefined ? { bonus: bonusPct } : {}),
         clankerProtocol: 20, // taken off the top of gross LP fees
         note: "Reward percentages are of the post-protocol-cut pool; Clanker takes 20% of gross LP fees. All fees delivered in WETH.",
       },
