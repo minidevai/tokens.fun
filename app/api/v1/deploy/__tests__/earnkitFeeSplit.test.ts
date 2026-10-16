@@ -303,6 +303,39 @@ describe("POST /api/v1/deploy — EarnKit fee split", () => {
     expect((await post({ ...validBody, creatorWallet: BONUS }, MAIN_KEY)).status).toBe(200);
   });
 
+  it("EarnKit final fix: a bonus wallet with a bad checksum is still kept out of the creator slot", async () => {
+    const { isAddress } = await vi.importActual<typeof import("viem")>("viem");
+    const badSum = "0x" + "aB".repeat(20);
+    expect(isAddress(badSum)).toBe(false); // strict: the checksum is wrong
+    expect(isAddress(badSum, { strict: false })).toBe(true);
+    vi.stubEnv("EARNKIT_BONUS_WALLET", badSum);
+    vi.resetModules();
+    for (const wallet of [badSum, badSum.toLowerCase()]) {
+      vi.clearAllMocks();
+      mockDbSelect.mockResolvedValue([]);
+      const res = await post({ ...validBody, creatorWallet: wallet }, EARNKIT_KEY);
+      expect(res.status, wallet).toBe(400);
+      expect((await res.json()).error).toMatch(/creatorWallet can't be/);
+      expect(mockDeployClankerToken).not.toHaveBeenCalled();
+    }
+  });
+
+  it("EarnKit final fix: 503s before any DB read or mint when EARNKIT_SAFE or the buyback wallet is the zero address", async () => {
+    const zero = "0x" + "0".repeat(40);
+    for (const name of ["EARNKIT_SAFE", "NEXT_PUBLIC_BUYBACK_WALLET"] as const) {
+      vi.clearAllMocks();
+      vi.stubEnv("EARNKIT_SAFE", SAFE);
+      vi.stubEnv("NEXT_PUBLIC_BUYBACK_WALLET", BUYBACK);
+      vi.stubEnv(name, zero);
+      vi.resetModules();
+      const res = await post(validBody, EARNKIT_KEY);
+      expect(res.status, name).toBe(503);
+      expect((await res.json()).error).toBe("EarnKit fee split isn't configured");
+      expect(mockDeployClankerToken).not.toHaveBeenCalled();
+      expect(mockDbSelect).not.toHaveBeenCalled();
+    }
+  });
+
   it("the main caller is unaffected by a missing EarnKit configuration", async () => {
     vi.stubEnv("EARNKIT_SAFE", "");
     vi.stubEnv("EARNKIT_BONUS_WALLET", "");

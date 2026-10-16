@@ -17,6 +17,7 @@ import {
   createWalletClient,
   createPublicClient,
   isAddress,
+  zeroAddress,
   type Hex,
   type Address,
 } from "viem";
@@ -207,6 +208,11 @@ export async function POST(request: NextRequest) {
   if (caller === "earnkit" && (!EARNKIT_SAFE || !isAddress(EARNKIT_SAFE))) {
     return NextResponse.json({ error: "EarnKit fee split isn't configured" }, { status: 503 });
   }
+  // A Safe or buyback wallet set to the zero address would send its slot's fees nowhere: same 503,
+  // same place, before anything is read or minted.
+  if (caller === "earnkit" && [EARNKIT_SAFE, BUYBACK_WALLET].some((w) => w?.toLowerCase() === zeroAddress)) {
+    return NextResponse.json({ error: "EarnKit fee split isn't configured" }, { status: 503 });
+  }
   // The split's fixed wallets must be distinct: a Safe equal to the buyback would merge the two
   // slots. Same 503, same place, before anything is read or minted.
   if (caller === "earnkit" && !distinctWallets([EARNKIT_SAFE, ...(BUYBACK_WALLET ? [BUYBACK_WALLET] : [])])) {
@@ -364,7 +370,8 @@ export async function POST(request: NextRequest) {
     const reservedWallets = [
       EARNKIT_SAFE,
       ...(BUYBACK_WALLET ? [BUYBACK_WALLET] : []),
-      ...(EARNKIT_BONUS_WALLET && isAddress(EARNKIT_BONUS_WALLET) ? [EARNKIT_BONUS_WALLET] : []),
+      // Not strict: a bonus wallet whose checksum is wrong is still the same address, still kept out.
+      ...(EARNKIT_BONUS_WALLET && isAddress(EARNKIT_BONUS_WALLET, { strict: false }) ? [EARNKIT_BONUS_WALLET] : []),
     ];
     if (caller === "earnkit" && reservedWallets.some((w) => w.toLowerCase() === creatorLower)) {
       return NextResponse.json(
