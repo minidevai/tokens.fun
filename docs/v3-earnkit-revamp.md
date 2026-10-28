@@ -19,7 +19,6 @@ Owner rulings (2026-10-28):
 |---|---|
 | `POST /api/v1/deploy` (EarnKit key, Base, 40/60) | EarnKit's launch rail. Keeps every 503 error string EarnKit matches |
 | `GET /api/check-ticker` | EarnKit's ticker check |
-| Clanker claim cron (`cron/collect-clanker-fees`), Base only | Sends the Safe's and creators' WETH; nothing to claim by hand |
 | Fee indexer (`lib/fees`), Base only | Revenue truth for jenil.ai and the Safe stat |
 | `deployed_tokens`, `users` (slim use), fee tables | Data the above read |
 | Pages: `/`, `/coin/[address]`, `/terms`, `/privacy`, `/risk-disclosure`, `/token-creator-agreement` | EarnKit links the last two |
@@ -66,7 +65,7 @@ tokens.fun
 - T4 empty state for launch day (0 builder coins): the table shows an invite row, not an empty box.
 - T5 `/coin/<address>`: an EarnKit coin redirects to its builder's page; any other address goes home.
 - T6 legal pages restyled (EarnKit links two of them); OG image.
-- T7 delete the claim cron route; env cleanup (Privy, Sentry, Cloudinary, Pinata, Moralis, Supabase, minidev, Dune,
+- T7 (done in v4.1) delete the claim cron route; env cleanup (Privy, Sentry, Cloudinary, Pinata, Moralis, Supabase, minidev, Dune,
   Twitter, buyback, sponsored-launch variables).
 
 EarnKit
@@ -88,3 +87,23 @@ After go-live
 
 Owner items: hero line; Resend domain verification; lawyer review (builder coins, $EARN airdrop); $EARN launch go;
 optional Arbitrum Safe (about $7 waiting).
+
+## Status (v4.1)
+
+Shipped:
+- New home page and leaderboard from the approved design (Volume / Mcap / Shipping, builder rows open EarnKit pages).
+- `/coin/<address>` redirects an EarnKit coin to its builder's page; any other address goes home.
+- Legal pages restyled; OG image.
+- The claim cron route, its Railway config and helpers are deleted. EarnKit's hourly ledger claims for the Safe and builders.
+- Unused public assets, `ENVIRONMENT_VARIABLES.md`, `lib/twitter.ts` and `lib/errors` removed. The README has the seven env vars.
+- API surface is `check-ticker` and `v1/deploy` (guarded by `__tests__/security/routes.test.ts`).
+
+## Go-live
+
+1. Merge the v4.1 PR and deploy.
+2. Set `EARNKIT_URL` if EarnKit is not at its default URL.
+3. Remove the now-unused Railway env vars: Privy, Sentry, Cloudinary, Pinata, Moralis, Supabase, minidev, Dune, Twitter,
+   buyback, sponsored-launch, `DEPLOY_API_KEY`, and every `NEXT_PUBLIC_*`.
+4. Delete the tokens.fun-X-bot service and any Railway cron services pointing at deleted scripts (fee-pipeline,
+   refresh-revenue, clanker-fees).
+5. Keep `revenue-cron-tokens` (the fee indexer, `railway.fee-index-cron.toml`) with only `BASE_RPC_URL` among the RPC vars.

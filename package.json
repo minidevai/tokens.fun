@@ -10,7 +10,6 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "cron:collect-clanker-fees": "npx tsx scripts/trigger-cron.ts /api/cron/collect-clanker-fees",
     "cron:index-fees": "npx tsx scripts/index-fees.ts"
   },
   "dependencies": {

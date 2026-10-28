@@ -11,15 +11,16 @@ const routes = (dir: string): string[] =>
   });
 
 describe("API surface (v3)", () => {
-  it("exposes only the routes EarnKit and the claim cron need", () => {
+  it("exposes only the routes EarnKit needs", () => {
     // Adding a route is a deliberate change: put it here with the reason it exists.
-    expect(routes(apiDir).sort()).toEqual(["check-ticker", "cron/collect-clanker-fees", "v1/deploy"]);
+    expect(routes(apiDir).sort()).toEqual(["check-ticker", "v1/deploy"]);
   });
 
-  it("the claim cron fails closed without CRON_SECRET", () => {
-    const src = readFileSync(join(apiDir, "cron/collect-clanker-fees/route.ts"), "utf8");
-    expect(src).toMatch(/if \(!CRON_SECRET\)[\s\S]{0,120}status: 503/);
-    expect(src).toMatch(/timingSafeEqual\(auth, `Bearer \$\{CRON_SECRET\}`\)/);
+  it("/coin/[id] exists outside app/api and exports only GET", () => {
+    const src = readFileSync(resolve(__dirname, "../../app/coin/[id]/route.ts"), "utf8");
+    const exported = [...src.matchAll(/export\s+(?:async\s+)?(?:function|const|let)\s+(\w+)/g)].map((m) => m[1]);
+    expect(exported).toEqual(["GET"]);
+    expect(src).not.toMatch(/export\s*\{/);
   });
 
   it("check-ticker needs EarnKit's key", () => {

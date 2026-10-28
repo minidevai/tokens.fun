@@ -16,7 +16,7 @@ export interface ChainConfig {
   explorerTokenUrl: (a: string) => string;
   explorerAddressUrl: (a: string) => string;
   weth: `0x${string}`;
-  /** LpLocker for coins launched after clanker-sdk 4.2.19; older coins sit in LEGACY_LOCKERS (clankerFeeCronPlan). */
+  /** LpLocker for coins launched after clanker-sdk 4.2.19; older coins sit in older lockers (EarnKit's ledger claims them). */
   clankerLocker: `0x${string}`;
   /** Per-recipient permissionless claim. */
   feeLocker: `0x${string}`;
