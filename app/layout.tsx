@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { ReactNode } from "react";
+import Script from "next/script";
 import "./globals.css";
 
 const kaftan = localFont({
@@ -21,6 +22,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_BASE_URL || "https://tokens.fun"),
   title: "tokens.fun",
   description: "Believe in builders.",
+  other: {
+    "base:app_id": "6a79acadd198f685bc61e2e7",
+  },
   openGraph: {
     title: "tokens.fun",
     description: "Believe in builders.",
@@ -40,6 +44,18 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
+      <Script
+        src="https://www.googletagmanager.com/gtag/js?id=G-82B1MX4KS6"
+        strategy="afterInteractive"
+      />
+      <Script id="google-analytics" strategy="afterInteractive">
+        {`
+          window.dataLayer = window.dataLayer || [];
+          function gtag(){dataLayer.push(arguments);}
+          gtag('js', new Date());
+          gtag('config', 'G-82B1MX4KS6');
+        `}
+      </Script>
       <body className={`${kaftan.variable} ${funnel.variable} antialiased`}>
         {children}
       </body>

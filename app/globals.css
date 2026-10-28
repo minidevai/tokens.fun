@@ -18,6 +18,8 @@
   --color-secondary: #14182a;
   --color-border: rgba(255, 255, 255, 0.1);
   --color-position: #a9c2ff;
+  --font-title: var(--font-kaftan), Georgia, serif;
+  --font-funnel-display: var(--font-funnel), system-ui, sans-serif;
 }
 
 @layer base {

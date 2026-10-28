@@ -1,4 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "v" }) }));
+vi.mock("next/script", () => ({ default: () => null }));
 import { renderToStaticMarkup } from "react-dom/server";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
@@ -20,5 +23,18 @@ describe("app shell", () => {
     const html = renderToStaticMarkup(<><Nav /><Footer /></>);
     expect(html).not.toMatch(/coin/i);
     expect(html).not.toMatch(/\bBuy\b/);
+  });
+});
+
+import { readFileSync } from "fs";
+import { metadata } from "@/app/layout";
+
+describe("layout keeps base app id and analytics", () => {
+  it("has base:app_id meta", () => {
+    expect((metadata.other as Record<string, string>)["base:app_id"]).toBe("6a79acadd198f685bc61e2e7");
+  });
+  it("includes the gtag id", () => {
+    const src = readFileSync("app/layout.tsx", "utf8");
+    expect(src).toContain("G-82B1MX4KS6");
   });
 });
