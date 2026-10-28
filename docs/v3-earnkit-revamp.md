@@ -103,7 +103,10 @@ Shipped:
 1. Merge the v4.1 PR and deploy.
 2. Set `EARNKIT_URL` if EarnKit is not at its default URL.
 3. Remove the now-unused Railway env vars: Privy, Sentry, Cloudinary, Pinata, Moralis, Supabase, minidev, Dune, Twitter,
-   buyback, sponsored-launch, `DEPLOY_API_KEY`, and every `NEXT_PUBLIC_*`.
+   buyback, sponsored-launch, `DEPLOY_API_KEY`, and every `NEXT_PUBLIC_*` except the two optional ones the code still
+   reads: `NEXT_PUBLIC_BASE_URL` and `NEXT_PUBLIC_ENABLE_LOGS`.
 4. Delete the tokens.fun-X-bot service and any Railway cron services pointing at deleted scripts (fee-pipeline,
    refresh-revenue, clanker-fees).
 5. Keep `revenue-cron-tokens` (the fee indexer, `railway.fee-index-cron.toml`) with only `BASE_RPC_URL` among the RPC vars.
+   Its required env: `DATABASE_URL`, `ADMIN_WALLET_ADDRESS` (`lib/fees/config.ts` throws without it), `BASE_RPC_URL`,
+   `EARNKIT_SAFE`; optional `PLATFORM_WALLETS_EXTRA`.

@@ -15,6 +15,8 @@ The site is a leaderboard of builder coins (sort by Volume, Market cap or Shippi
 - `EARNKIT_DEPLOY_API_KEY`: shared secret EarnKit sends to call `/api/v1/deploy` and `/api/check-ticker`.
 - `EARNKIT_SAFE`: address of the EarnKit Safe that receives the platform share of fees.
 - `EARNKIT_URL`: base URL of EarnKit for builder pages and the public read (defaults to the production EarnKit site).
+- `ADMIN_WALLET_ADDRESS`: primary platform wallet address (fee indexer only).
+- `PLATFORM_WALLETS_EXTRA`: optional comma-separated extra platform wallets (fee indexer only).
 
 ## Develop
 

@@ -10,8 +10,7 @@
  * slot (index 0) pays one of our platform wallets (or it is MINI), then reads ERC20 + Clanker token metadata
  * and the creation transaction (Blockscout, no API key). Idempotent: existing token_address rows are skipped.
  *
- * Env: DATABASE_URL, ADMIN_WALLET_ADDRESS (+ PLATFORM_WALLETS_EXTRA), BASE_RPC_URL, ROBINHOOD_RPC_URL,
- *      ARBITRUM_RPC_URL, EARNKIT_DATABASE_URL (optional)
+ * Env: DATABASE_URL, ADMIN_WALLET_ADDRESS (+ PLATFORM_WALLETS_EXTRA), BASE_RPC_URL (Base only).
  */
 import * as dotenv from "dotenv";
 
