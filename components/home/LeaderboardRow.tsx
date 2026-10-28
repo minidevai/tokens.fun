@@ -22,6 +22,18 @@ export function percent(n: number | null): { text: string; color: string } {
   return { text: `+${abs}%`, color: GREEN };
 }
 
+/** The design's avatar fallback tints. */
+const TINTS = ["#2D6BE0", "#142159", "#7A3517", "#2A2F45"] as const;
+
+/** A stable tint per token address (case-insensitive), so a row keeps its colour when the order changes. */
+export function avatarTint(address: string): string {
+  // FNV-1a, then fold the high bits down so the low bits depend on every character.
+  let h = 0x811c9dc5;
+  for (const c of address.toLowerCase()) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+  h ^= h >>> 16;
+  return TINTS[(h >>> 0) % TINTS.length];
+}
+
 export function band(score: number | null): string {
   if (score === null) return MUTED;
   return score >= 70 ? GREEN : score >= 40 ? "#FDBA74" : RED;
@@ -82,7 +94,7 @@ export default function LeaderboardRow({ row, rank }: { row: Row; rank: number }
                 width: 40,
                 height: 40,
                 borderRadius: 999,
-                background: "#2D6BE0",
+                background: avatarTint(row.address),
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",

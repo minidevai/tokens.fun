@@ -2,6 +2,7 @@
  * /api/v1/deploy (v3): EarnKit's key only, Base only, Safe 60 / creator 40. Every refusal comes before a mint.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { getAddress } from "viem";
 
 const CREATOR = "0x" + "a".repeat(40);
 const TOKEN = ("0x" + "b".repeat(40)) as `0x${string}`;
@@ -92,7 +93,8 @@ describe("POST /api/v1/deploy", () => {
     const data = await res.json();
     expect(deploy.mock.calls[0][0].rewards.recipients).toEqual([
       { admin: SAFE, recipient: SAFE, bps: 6000, token: "Paired" },
-      { admin: CREATOR, recipient: CREATOR, bps: 4000, token: "Paired" },
+      // The creator arrives lowercase and is minted checksummed.
+      { admin: getAddress(CREATOR), recipient: getAddress(CREATOR), bps: 4000, token: "Paired" },
     ]);
     expect(deploy.mock.calls[0][0].symbol).toBe("TEST");
     expect(data).toMatchObject({ success: true, tokenAddress: TOKEN, txHash: TX, chainId: 8453 });

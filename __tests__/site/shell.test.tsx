@@ -38,3 +38,21 @@ describe("layout keeps base app id and analytics", () => {
     expect(src).toContain("G-82B1MX4KS6");
   });
 });
+
+describe("legal pages share the site OG image", () => {
+  it("terms, privacy, risk disclosure and creator agreement use /og.png; the old image is gone", async () => {
+    const { existsSync } = await import("fs");
+    const { resolve } = await import("path");
+    const pages = await Promise.all([
+      import("@/app/terms/page"),
+      import("@/app/privacy/page"),
+      import("@/app/risk-disclosure/page"),
+      import("@/app/token-creator-agreement/page"),
+    ]);
+    for (const { metadata } of pages) {
+      expect(metadata.openGraph?.images).toEqual(["/og.png"]);
+      expect(metadata.twitter?.images).toEqual(["/og.png"]);
+    }
+    expect(existsSync(resolve(__dirname, "../../public/og-image.png"))).toBe(false);
+  });
+});

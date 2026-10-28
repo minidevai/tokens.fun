@@ -9,12 +9,12 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Token Creator Agreement | Tokens",
     description: `The legal framework for builders launching tokens on tokens.fun. Understand your obligations regarding tokenomics and security.`,
-    images: ["https://tokens.fun/og-image.png"],
+    images: ["/og.png"],
   },
   twitter: {
     card: "summary_large_image",
     title: "Token Creator Agreement | Tokens",
-    images: ["https://tokens.fun/og-image.png"],
+    images: ["/og.png"],
   },
 };
 

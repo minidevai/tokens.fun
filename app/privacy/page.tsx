@@ -10,12 +10,12 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Privacy Policy | Tokens",
     description: `Learn how tokens.fun collects, uses, and protects your information while you interact with our platform.`,
-    images: ["https://tokens.fun/og-image.png"],
+    images: ["/og.png"],
   },
   twitter: {
     card: "summary_large_image",
     title: "Privacy Policy | Tokens",
-    images: ["https://tokens.fun/og-image.png"],
+    images: ["/og.png"],
   },
 };
 

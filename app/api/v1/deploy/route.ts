@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { FEE_CONFIGS } from "clanker-sdk";
-import { createWalletClient, createPublicClient, isAddress, zeroAddress, type Hex, type Address } from "viem";
+import { createWalletClient, createPublicClient, getAddress, isAddress, zeroAddress, type Hex, type Address } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { nanoid } from "nanoid";
 import { and, asc, count, eq, gte, sql } from "drizzle-orm";
@@ -69,6 +69,12 @@ function statusUnknown(message: string, txHash?: Hex | null) {
 const fail = (status: number, error: string, extra: Record<string, unknown> = {}) =>
   NextResponse.json({ error, minted: false, ...extra }, { status });
 
+/**
+ * 503 for a failure before the deploy was sent: nothing minted, so EarnKit releases the claim and retries.
+ * "Server configuration error" is one of EarnKit's known pre-mint 503 strings.
+ */
+const preMint = (message: string) => fail(503, "Server configuration error", { message });
+
 /** 429 for the per-wallet cap: `retry_after` both as an ISO time and as seconds, plus the Retry-After header. */
 function rateLimited(retryAt: Date) {
   const seconds = Math.max(0, Math.ceil((retryAt.getTime() - Date.now()) / 1000));
@@ -80,6 +86,72 @@ function rateLimited(retryAt: Date) {
     },
     { status: 429, headers: { "Retry-After": String(seconds) } },
   );
+}
+
+type Prepared = {
+  existingUser: typeof users.$inferSelect | undefined;
+  chain: ReturnType<typeof getChain>;
+  publicClient: ReturnType<typeof createPublicClient>;
+  walletClient: ReturnType<typeof createWalletClient>;
+  rewardRecipients: ReturnType<typeof buildEarnKitRewardRecipients>;
+  config: ReturnType<typeof buildClankerConfig>;
+};
+
+/** The pre-mint steps: rate limit, clients, split, config. Returns the 429 itself when the wallet is capped. */
+async function prepareLaunch({
+  account,
+  safe,
+  creator,
+  wallet,
+  body,
+}: {
+  account: ReturnType<typeof privateKeyToAccount>;
+  safe: Address;
+  creator: Address;
+  wallet: string;
+  body: DeployRequest;
+}): Promise<Prepared | NextResponse> {
+  const existingUser = (
+    await db.select().from(users).where(sql`lower(${users.walletAddress}) = ${wallet}`).limit(1)
+  )[0];
+
+  // Rolling 24h cap per creator wallet, counting EarnKit launches only.
+  if (existingUser) {
+    const window = and(
+      eq(deployedTokens.userId, existingUser.id),
+      eq(deployedTokens.source, "earnkit"),
+      gte(deployedTokens.createdAt, new Date(Date.now() - ROLLING_DAY_MS)),
+    );
+    const total = (await db.select({ total: count() }).from(deployedTokens).where(window))[0]?.total ?? 0;
+    if (total >= MAX_LAUNCHES_PER_WALLET_PER_DAY) {
+      // The next slot opens when the oldest launch in the window turns 24h old.
+      const oldest = (
+        await db
+          .select({ createdAt: deployedTokens.createdAt })
+          .from(deployedTokens)
+          .where(window)
+          .orderBy(asc(deployedTokens.createdAt))
+          .limit(1)
+      )[0]?.createdAt;
+      return rateLimited(new Date(new Date(oldest ?? Date.now()).getTime() + ROLLING_DAY_MS));
+    }
+  }
+
+  const chain = getChain(BASE_CHAIN_ID);
+  const transport = chainTransport(BASE_CHAIN_ID);
+  const publicClient = createPublicClient({ chain: chain.viemChain, transport });
+  const walletClient = createWalletClient({ account, chain: chain.viemChain, transport });
+
+  const rewardRecipients = buildEarnKitRewardRecipients({ safe, creator });
+  const config = buildClankerConfig({
+    name: body.name.trim(),
+    symbol: body.symbol.trim().toUpperCase(),
+    image: body.imageUrl || body.tokenURI,
+    creator,
+    recipients: rewardRecipients,
+    description: body.description,
+  });
+  return { existingUser, chain, publicClient, walletClient, rewardRecipients, config };
 }
 
 export async function POST(request: NextRequest) {
@@ -126,50 +198,21 @@ export async function POST(request: NextRequest) {
   if (body.chainId !== undefined && body.chainId !== null && body.chainId !== BASE_CHAIN_ID) {
     return fail(400, "Unsupported chainId", { message: "tokens.fun launches on Base (8453) only." });
   }
+  // strict:false accepts a bad EIP-55 checksum, which later fails ABI encoding; checksum it here.
+  const creator = getAddress(body.creatorWallet.toLowerCase());
 
   try {
-    const wallet = body.creatorWallet.toLowerCase();
-    const existingUser = (
-      await db.select().from(users).where(sql`lower(${users.walletAddress}) = ${wallet}`).limit(1)
-    )[0];
-
-    // Rolling 24h cap per creator wallet, counting EarnKit launches only.
-    if (existingUser) {
-      const window = and(
-        eq(deployedTokens.userId, existingUser.id),
-        eq(deployedTokens.source, "earnkit"),
-        gte(deployedTokens.createdAt, new Date(Date.now() - ROLLING_DAY_MS)),
-      );
-      const total = (await db.select({ total: count() }).from(deployedTokens).where(window))[0]?.total ?? 0;
-      if (total >= MAX_LAUNCHES_PER_WALLET_PER_DAY) {
-        // The next slot opens when the oldest launch in the window turns 24h old.
-        const oldest = (
-          await db
-            .select({ createdAt: deployedTokens.createdAt })
-            .from(deployedTokens)
-            .where(window)
-            .orderBy(asc(deployedTokens.createdAt))
-            .limit(1)
-        )[0]?.createdAt;
-        return rateLimited(new Date(new Date(oldest ?? Date.now()).getTime() + ROLLING_DAY_MS));
-      }
+    const wallet = creator.toLowerCase();
+    // Everything before the deploy is sent: any throw here minted nothing, so it is a retryable 503.
+    let prepared: Prepared | NextResponse;
+    try {
+      prepared = await prepareLaunch({ account, safe, creator, wallet, body });
+    } catch (err) {
+      console.error("[deploy] failed before the deploy was sent:", err);
+      return preMint("The launch couldn't be prepared.");
     }
-
-    const chain = getChain(BASE_CHAIN_ID);
-    const transport = chainTransport(BASE_CHAIN_ID);
-    const publicClient = createPublicClient({ chain: chain.viemChain, transport });
-    const walletClient = createWalletClient({ account, chain: chain.viemChain, transport });
-
-    const creator = body.creatorWallet as Address;
-    const rewardRecipients = buildEarnKitRewardRecipients({ safe, creator });
-    const config = buildClankerConfig({
-      name: body.name.trim(),
-      symbol: body.symbol.trim().toUpperCase(),
-      image: body.imageUrl || body.tokenURI,
-      creator,
-      recipients: rewardRecipients,
-      description: body.description,
-    });
+    if (prepared instanceof NextResponse) return prepared;
+    const { existingUser, chain, publicClient, walletClient, rewardRecipients, config } = prepared;
 
     // One launch at a time from this server, then wait up to 30s for the gas wallet's pending txs, then refuse.
     const pending = async () => {
@@ -181,11 +224,17 @@ export async function POST(request: NextRequest) {
     };
     type Launch = { refused: NextResponse } | { minted: Awaited<ReturnType<typeof deployClankerToken>> };
     const launched = await oneLaunchAtATime(async (): Promise<Launch> => {
-      for (let waited = 0; (await pending()) > 0; waited += 3000) {
-        if (waited >= 30000) {
-          return { refused: fail(503, "Pending transactions detected. Try again in a few minutes.") };
+      try {
+        for (let waited = 0; (await pending()) > 0; waited += 3000) {
+          if (waited >= 30000) {
+            return { refused: fail(503, "Pending transactions detected. Try again in a few minutes.") };
+          }
+          await new Promise((r) => setTimeout(r, 3000));
         }
-        await new Promise((r) => setTimeout(r, 3000));
+      } catch (err) {
+        // The pending check failed before any send: nothing minted, safe to retry.
+        console.error("[deploy] pending-tx check failed:", err);
+        return { refused: preMint("Base RPC unavailable") };
       }
       // One attempt only: a deploy mints a new token every time it runs.
       try {
@@ -258,12 +307,12 @@ export async function POST(request: NextRequest) {
         decimals: 18,
         totalSupply: "100000000000000000000000000000",
         txHash,
-        deployerAddress: body.creatorWallet,
-        tokenAdmin: body.creatorWallet,
-        originalAdmin: body.creatorWallet,
+        deployerAddress: creator,
+        tokenAdmin: creator,
+        originalAdmin: creator,
         imageUrl: body.imageUrl || null,
         description: body.description || null,
-        // http(s) only: these render as links on the coin page.
+        // http(s) only: these render as links wherever the token's socials are shown.
         socialMediaUrls: sanitizeSocialUrls([
           ...(body.website ? [{ platform: "website", url: body.website }] : []),
           ...(body.twitter ? [{ platform: "twitter", url: body.twitter }] : []),
@@ -289,7 +338,7 @@ export async function POST(request: NextRequest) {
         deployedAt: new Date(),
       });
     } catch (dbError) {
-      // Minted on-chain with no row: the claim cron won't see it. Loud, for manual reconciliation.
+      // Minted on-chain with no row: the fee indexer won't attribute its fees. Loud, for manual reconciliation.
       console.error("[deploy] MINTED BUT NOT SAVED", { tokenAddress, txHash, dbError });
       dbPersisted = false;
     }

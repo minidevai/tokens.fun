@@ -4,7 +4,7 @@ vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
 import { renderToStaticMarkup } from "react-dom/server";
 import Hero from "@/components/home/Hero";
 import Leaderboard from "@/components/home/Leaderboard";
-import LeaderboardRow, { money, percent } from "@/components/home/LeaderboardRow";
+import LeaderboardRow, { avatarTint, money, percent } from "@/components/home/LeaderboardRow";
 import type { Row } from "@/lib/home/leaderboard";
 
 const LAUNCH = "https://earnkit.com/?ref=tokensfun";
@@ -65,10 +65,25 @@ describe("home page", () => {
     expect(t).not.toMatch(/coin|\bBuy\b|\bbet\b/i);
   });
 
-  it("(c2) missing photo shows the initial on blue", () => {
+  it("(c2) missing photo shows the initial on its address's tint", () => {
     const html = renderToStaticMarkup(<LeaderboardRow row={row({ photo: null })} rank={2} />);
     expect(html).not.toContain("<img");
-    expect(html).toMatch(/background:#2D6BE0[^>]*>M</);
+    expect(html).toMatch(new RegExp(`background:${avatarTint(row().address)}[^>]*>M<`));
+  });
+
+  it("(c3) the fallback tint varies per row, stable per address, from the design's four", () => {
+    const TINTS = ["#2D6BE0", "#142159", "#7A3517", "#2A2F45"];
+    const addrs = Array.from({ length: 16 }, (_, i) => "0x" + i.toString(16).repeat(40));
+    const seen = new Set(addrs.map(avatarTint));
+    expect([...seen].sort()).toEqual([...TINTS].sort());
+    const a = "0x" + "aB".repeat(20);
+    expect(avatarTint(a)).toBe(avatarTint(a.toLowerCase()));
+    const tints = [1, 2, 3, 4].map((n) => {
+      const address = "0x" + String(n).repeat(40);
+      const html = renderToStaticMarkup(<LeaderboardRow row={row({ photo: null, address })} rank={n} />);
+      return html.match(/background:(#[0-9A-F]{6})[^>]*>M</)![1];
+    });
+    expect(new Set(tints).size).toBeGreaterThan(1);
   });
 
   it("(d) Mcap reorders; tabs are buttons with aria-selected", () => {

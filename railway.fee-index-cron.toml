@@ -3,7 +3,7 @@
 # Deploy by repointing the existing `revenue-cron-tokens` service at this config (no new service):
 # its old job (scripts/refresh-revenue.ts) is a no-op after the fee_events cutover.
 # Exits non-zero on reconciliation mismatch or attribution error so Railway shows the failure.
-# Required env: DATABASE_URL, ADMIN_WALLET_ADDRESS, BASE_RPC_URL (Base only since v3)
+# Required env: DATABASE_URL, ADMIN_WALLET_ADDRESS, BASE_RPC_URL (Base only since v3), EARNKIT_SAFE
 # (Alchemy free-tier URLs are fine; 10k-block log ranges verified 2026-10-01).
 [build]
 builder = "NIXPACKS"

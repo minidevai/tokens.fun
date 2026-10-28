@@ -9,7 +9,7 @@ const call = (id: string) =>
 const earnkit = (body: unknown, status = 200) =>
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status })));
 const toHome = (res: Response) => {
-  expect(res.status).toBe(308);
+  expect(res.status).toBe(307);
   expect(new URL(res.headers.get("location")!).pathname).toBe("/");
 };
 
@@ -19,7 +19,7 @@ describe("old /coin/<address> links", () => {
   it("(a) a builder token goes to its EarnKit page, case-insensitive", async () => {
     earnkit([{ coin: ADDR.toLowerCase(), symbol: "MEAL", page: "https://earnkit.com/maya" }]);
     const res = await call(ADDR);
-    expect(res.status).toBe(308);
+    expect(res.status).toBe(307);
     expect(res.headers.get("location")).toBe("https://earnkit.com/maya");
   });
 

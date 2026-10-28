@@ -7,10 +7,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const home = new URL("/", req.url);
   try {
     const { id } = await ctx.params;
-    if (!ADDR.test(id)) return NextResponse.redirect(home, 308);
+    if (!ADDR.test(id)) return NextResponse.redirect(home, 307);
     const hit = (await fetchBuilderTokens()).find((t) => t.coin.toLowerCase() === id.toLowerCase());
-    return NextResponse.redirect(hit ? hit.page : home, 308);
+    return NextResponse.redirect(hit ? hit.page : home, 307);
   } catch {
-    return NextResponse.redirect(home, 308);
+    return NextResponse.redirect(home, 307);
   }
 }

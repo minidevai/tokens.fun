@@ -9,12 +9,12 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Risk Disclosure | Tokens",
     description: `Understanding the risks of crypto assets. Read our disclaimer regarding token volatility, smart contract risks, and capital loss.`,
-    images: ["https://tokens.fun/og-image.png"],
+    images: ["/og.png"],
   },
   twitter: {
     card: "summary_large_image",
     title: "Risk Disclosure | Tokens",
-    images: ["https://tokens.fun/og-image.png"],
+    images: ["/og.png"],
   },
 };
 
