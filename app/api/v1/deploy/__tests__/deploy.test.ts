@@ -267,7 +267,7 @@ describe("POST /api/v1/deploy", () => {
 
 describe("handleFromTwitterUrl", () => {
   it("reads the handle from x.com and twitter.com profile URLs only", async () => {
-    const { handleFromTwitterUrl } = await import("../route");
+    const { handleFromTwitterUrl } = await import("@/lib/launch/twitterHandle");
     expect(handleFromTwitterUrl("https://x.com/maya_builds")).toBe("maya_builds");
     expect(handleFromTwitterUrl("https://twitter.com/maya/status/1")).toBe("maya");
     expect(handleFromTwitterUrl("https://evil.com/maya")).toBeNull();

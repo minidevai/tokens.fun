@@ -14,6 +14,7 @@ import { defaultNumeraire } from "@/lib/launch/numeraires";
 import { getChain } from "@/lib/chains/registry";
 import { chainTransport } from "@/lib/launch/chainRpc";
 import { sanitizeSocialUrls } from "@/lib/validation/appUrl";
+import { handleFromTwitterUrl } from "@/lib/launch/twitterHandle";
 import { deployCaller } from "@/lib/auth/deployKey";
 import { db } from "@/db";
 import { deployedTokens, users } from "@/db/schema";
@@ -67,19 +68,6 @@ function statusUnknown(message: string, txHash?: Hex | null) {
 
 const fail = (status: number, error: string, extra: Record<string, unknown> = {}) =>
   NextResponse.json({ error, minted: false, ...extra }, { status });
-
-/** The X handle in an x.com / twitter.com profile URL, for attribution on the coin page. */
-export function handleFromTwitterUrl(url: unknown): string | null {
-  if (typeof url !== "string") return null;
-  try {
-    const u = new URL(url);
-    if (!/^(www\.)?(x|twitter)\.com$/i.test(u.hostname)) return null;
-    const handle = u.pathname.split("/").filter(Boolean)[0] ?? "";
-    return /^[A-Za-z0-9_]{1,15}$/.test(handle) ? handle : null;
-  } catch {
-    return null;
-  }
-}
 
 /** 429 for the per-wallet cap: `retry_after` both as an ISO time and as seconds, plus the Retry-After header. */
 function rateLimited(retryAt: Date) {

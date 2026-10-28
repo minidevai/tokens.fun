@@ -8,7 +8,7 @@ const DASH = "–";
 
 export function money(n: number | null): string {
   if (n === null || !Number.isFinite(n)) return DASH;
-  if (n < 1e3) return `$${Math.round(n)}`;
+  if (Math.round(n) < 1e3) return `$${Math.round(n)}`;
   const k = Math.round(n / 1e3);
   if (n >= 1e6 || k >= 1000) return `$${(n / 1e6).toFixed(2)}M`;
   return `$${k}K`;
@@ -16,9 +16,10 @@ export function money(n: number | null): string {
 
 export function percent(n: number | null): { text: string; color: string } {
   if (n === null || !Number.isFinite(n)) return { text: DASH, color: MUTED };
-  const text = n.toFixed(1);
-  if (text.startsWith("-")) return { text: `${text}%`, color: RED };
-  return { text: `+${text}%`, color: GREEN };
+  const abs = Math.abs(n).toFixed(1);
+  // Anything that rounds to 0.0 reads as flat-positive, never "-0.0%".
+  if (n < 0 && abs !== "0.0") return { text: `-${abs}%`, color: RED };
+  return { text: `+${abs}%`, color: GREEN };
 }
 
 export function band(score: number | null): string {

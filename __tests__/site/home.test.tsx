@@ -40,6 +40,9 @@ describe("home page", () => {
     const html = renderToStaticMarkup(<Leaderboard rows={[]} />);
     expect(html).toContain("Leaderboard");
     expect(html).toContain("Your token could be here.");
+    expect(html).toMatch(/<h2[^>]*id="leaderboard-title"/);
+    expect(html).toMatch(/<section[^>]*aria-labelledby="leaderboard-title"/);
+    expect(html).not.toMatch(/<section[^>]*aria-label=/);
     expect(html).toMatch(new RegExp(`href="${LAUNCH.replace(/[?.]/g, "\\$&")}"[^>]*>Launch yours<`));
     expect(html).not.toContain('role="tablist"');
     expect(html).not.toContain("Trade");
@@ -90,6 +93,13 @@ describe("home page", () => {
     expect(money(900)).toBe("$900");
     expect(money(999700)).toBe("$1.00M");
     expect(money(null)).toBe("–");
+    expect(money(999.4)).toBe("$999");
+    expect(money(999.5)).toBe("$1K");
+    expect(money(999.99)).toBe("$1K");
+    expect(percent(0)).toEqual({ text: "+0.0%", color: "#4ADE80" });
+    expect(percent(-0.04)).toEqual({ text: "+0.0%", color: "#4ADE80" });
+    expect(percent(-0)).toEqual({ text: "+0.0%", color: "#4ADE80" });
+    expect(percent(-0.05)).toEqual({ text: "-0.1%", color: "#FCA5A5" });
     expect(percent(12.4)).toEqual({ text: "+12.4%", color: "#4ADE80" });
     expect(percent(-3.1)).toEqual({ text: "-3.1%", color: "#FCA5A5" });
     expect(percent(null)).toEqual({ text: "–", color: "#A8B0CC" });

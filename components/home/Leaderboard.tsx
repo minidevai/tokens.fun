@@ -72,7 +72,7 @@ export default function Leaderboard({ rows, initialSort = "volume" }: { rows: Ro
           padding: "0 8px",
         }}
       >
-        <h2 className="serif" style={{ margin: 0, fontSize: "clamp(40px, 5vw, 56px)", lineHeight: 1 }}>
+        <h2 id="leaderboard-title" className="serif" style={{ margin: 0, fontSize: "clamp(40px, 5vw, 56px)", lineHeight: 1 }}>
           Leaderboard
         </h2>
         {!empty && (
@@ -119,7 +119,7 @@ export default function Leaderboard({ rows, initialSort = "volume" }: { rows: Ro
 
       <section
         id="leaderboard-rows"
-        aria-label="Leaderboard"
+        aria-labelledby="leaderboard-title"
         style={{ borderRadius: 36, background: "#161927", padding: 12, overflowX: "auto" }}
       >
         <ol
