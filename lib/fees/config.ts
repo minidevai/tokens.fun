@@ -30,15 +30,8 @@ export function resolveChunkSize(chainId: number, dflt: bigint, env: Record<stri
   return BigInt(raw);
 }
 
+/** Base only since v3 (2026-10-28): Robinhood and Arbitrum coins were retired and are no longer indexed. */
 export const CLANKER_FEE_CHAINS: ClankerChainFeeConfig[] = [
-  {
-    chainId: 4663,
-    feeLocker: "0x88db2340be5991b2b5fca2baee39b5ce048cd70c",
-    lockers: ["0x290f735f63824bb5836cde24a35f5103a5b5bc99", "0xe4910b09709423afafd995dd76d8a81cf9134a09"],
-    startBlock: BigInt(4570738), // FeeLocker deploy
-    chunkSize: resolveChunkSize(4663, BigInt(10000)),
-    confirmations: BigInt(30),
-  },
   {
     chainId: 8453,
     feeLocker: "0xf3622742b1e446d92e45e22923ef11c2fcd55d68",
@@ -46,19 +39,6 @@ export const CLANKER_FEE_CHAINS: ClankerChainFeeConfig[] = [
     startBlock: BigInt(31526701), // FeeLocker deploy (covers MINI from launch)
     chunkSize: resolveChunkSize(8453, BigInt(10000)),
     confirmations: BigInt(30),
-  },
-  {
-    chainId: 42161,
-    feeLocker: "0x92c0dcbaba17b0f5f3a7537da82c0f80520e4df6",
-    lockers: ["0xf3622742b1e446d92e45e22923ef11c2fcd55d68"],
-    // Earliest platform-wallet deposit on this FeeLocker is block 493,691,933 (a launch that
-    // predates the first deployed_tokens row at 493,810,973). Verified 2026-10-02 with one
-    // owner-filtered getLogs over the FeeLocker's whole life (356,369,358 → head): 3 deposits.
-    // If reconciliation ever fails here again, lower this AND delete this chain's
-    // fee_index_cursor rows (chain_id = 42161); otherwise the indexer resumes from the cursor.
-    startBlock: BigInt(493600000),
-    chunkSize: resolveChunkSize(42161, BigInt(10000)),
-    confirmations: BigInt(120),
   },
 ];
 
@@ -68,7 +48,7 @@ export function getClankerFeeChain(chainId: number): ClankerChainFeeConfig {
   return c;
 }
 
-export const LLAMA_CHAIN_KEY: Record<number, string> = { 8453: "base", 4663: "robinhood", 42161: "arbitrum" };
+export const LLAMA_CHAIN_KEY: Record<number, string> = { 8453: "base" };
 
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 

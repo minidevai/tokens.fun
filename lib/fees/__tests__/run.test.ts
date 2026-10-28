@@ -29,23 +29,12 @@ describe("runFeeIndex", () => {
     else process.env.ADMIN_WALLET_ADDRESS = original;
   });
 
-  it("marks the run failed when one chain throws, but still runs the other chains", async () => {
-    const failing = CLANKER_FEE_CHAINS[1].chainId;
-    vi.mocked(indexClankerChain).mockImplementation(async (_c, cfg) => {
-      if (cfg.chainId === failing) throw new Error("boom");
-      return { chainId: cfg.chainId, from: null, head: BigInt(100), events: 0, deposits: 0, claims: 0 };
-    });
-    vi.mocked(reconcileChain).mockResolvedValue({ checked: 1 });
-
+  it("marks the run failed when the chain throws, and still prices", async () => {
+    vi.mocked(indexClankerChain).mockRejectedValue(new Error("boom"));
     const report = await runFeeIndex({ store, clientFor, fetchFn });
-
     expect(report.ok).toBe(false);
-    expect(report.chains).toHaveLength(CLANKER_FEE_CHAINS.length);
-    const bad = report.chains.find((c) => c.chainId === failing);
-    expect(bad).toMatchObject({ ok: false, error: "boom" });
-    for (const c of report.chains.filter((c) => c.chainId !== failing)) expect(c.ok).toBe(true);
-    expect(indexClankerChain).toHaveBeenCalledTimes(CLANKER_FEE_CHAINS.length);
-    expect(reconcileChain).toHaveBeenCalledTimes(CLANKER_FEE_CHAINS.length - 1);
+    expect(report.chains).toEqual([{ chainId: 8453, ok: false, error: "boom" }]);
+    expect(reconcileChain).not.toHaveBeenCalled();
     expect(report.tokenCache).toBe(3);
   });
 
@@ -149,22 +138,17 @@ describe("runFeeIndex", () => {
     }
   });
 
-  it("default client fails fast, naming the env var, when a chain's RPC URL is unset", async () => {
-    vi.mocked(indexClankerChain).mockImplementation(async (_c, cfg) => ({ chainId: cfg.chainId, from: null, head: BigInt(1), events: 0, deposits: 0, claims: 0 }));
-    vi.mocked(reconcileChain).mockResolvedValue({ checked: 1 });
-    const names = ["BASE_RPC_URL", "ROBINHOOD_RPC_URL", "ARBITRUM_RPC_URL"] as const;
-    const saved = Object.fromEntries(names.map((n) => [n, process.env[n]]));
-    for (const n of names) delete process.env[n];
-    process.env.ROBINHOOD_RPC_URL = "http://127.0.0.1:1";
+  it("default client fails fast, naming the env var, when BASE_RPC_URL is unset", async () => {
+    const saved = process.env.BASE_RPC_URL;
+    delete process.env.BASE_RPC_URL;
     try {
       const report = await runFeeIndex({ store, fetchFn });
       expect(report.ok).toBe(false);
       expect(report.chains.find((c) => c.chainId === 8453)).toMatchObject({ ok: false, error: expect.stringMatching(/BASE_RPC_URL/) });
-      expect(report.chains.find((c) => c.chainId === 42161)).toMatchObject({ ok: false, error: expect.stringMatching(/ARBITRUM_RPC_URL/) });
-      expect(report.chains.find((c) => c.chainId === 4663)).toMatchObject({ ok: true });
-      expect(indexClankerChain).toHaveBeenCalledTimes(1);
+      expect(indexClankerChain).not.toHaveBeenCalled();
     } finally {
-      for (const n of names) { if (saved[n] === undefined) delete process.env[n]; else process.env[n] = saved[n]; }
+      if (saved === undefined) delete process.env.BASE_RPC_URL;
+      else process.env.BASE_RPC_URL = saved;
     }
   });
 });

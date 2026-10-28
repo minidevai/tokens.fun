@@ -17,40 +17,21 @@ import {
   pickLocker,
   creditForHarvest,
 } from "@/lib/launch/clankerFeeCronPlan";
-import { priceNumeraireChecked } from "@/lib/launch/numerairePrice";
 import { getChain } from "@/lib/chains/registry";
 
 export const maxDuration = 60;
 
 /**
- * Cron: harvest + claim Clanker LP fees.
+ * Cron: harvest + claim Clanker LP fees for EarnKit coins on Base. Every 4 hours.
  *
- * Two phases, because the FeeLocker aggregates per (recipient, FEE TOKEN) across
- * all pools — claiming is per-bucket, but revenue attribution must stay per-token:
- *
- *  1. HARVEST (per token): `collectRewards(token)` sweeps the pool's fees into the
- *     FeeLocker, converted into that pool's PAIRED token (not always WETH — see
- *     lib/launch/clankerFees.ts). We read the realized amount straight from the tx
- *     (ClaimedRewards + FeesSwapped), parsed against the token's own numeraire, and
- *     accumulate it into that token's `lifetimeFeesWeth` — correct per-token revenue
- *     with no aggregate double-count.
- *  2. CLAIM (per distinct recipient × fee token): `claim(recipient, feeToken)`
- *     drains each bucket to the recipient's wallet once. The MINI-buyback
- *     recipient's WETH then feeds the existing WETH→MINI→burn worker.
- *
- * `lifetimeFeesWeth` is WETH-DENOMINATED wei. A non-WETH harvest is therefore
- * converted to its ETH equivalent before being added (see `creditForHarvest`) —
- * adding the raw amount would be a units bug, and dropping it, which is what
- * used to happen, made every non-WETH-paired coin report $0 revenue forever.
- * A harvest we cannot value safely is still skipped and reported as
- * `harvestedNonWethUnattributed`, never written as 0.
- *
- * Doppler tokens are handled by /api/cron/collect-fees. Schedule: every 4 hours.
+ *  1. HARVEST (per coin): `collectRewards(token)` sweeps the pool's fees into the FeeLocker as WETH. The realized
+ *     amount is read from the tx and added to that coin's `lifetimeFeesWeth`.
+ *  2. CLAIM (per recipient): `claim(recipient, WETH)` sends each bucket to its owner, the Safe's 60% and each
+ *     creator's 40%. Permissionless, so the gas wallet signs and the money lands in the owner's wallet.
  */
 
 const CRON_SECRET = process.env.CRON_SECRET;
 const GAS_WALLET_KEY = process.env.BUYBACK_WALLET_PRIVATE_KEY as Hex;
-const MINI_ADDRESS_LC = "0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07";
 const MIN_CLAIM_WEI = BigInt(process.env.CLANKER_MIN_CLAIM_WEI || "1000000000000000"); // 0.001 WETH
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -83,10 +64,19 @@ export async function GET(request: NextRequest) {
         marketDataUpdatedAt: deployedTokens.marketDataUpdatedAt,
       })
       .from(deployedTokens)
-      .where(and(eq(deployedTokens.isActive, true), eq(deployedTokens.protocol, "clanker")));
+      // EarnKit coins on Base only: old coins were retired from tokens.fun (v3), and harvesting them spent gas
+      // on dust (checked 2026-10-28).
+      .where(
+        and(
+          eq(deployedTokens.isActive, true),
+          eq(deployedTokens.protocol, "clanker"),
+          eq(deployedTokens.source, "earnkit"),
+          eq(deployedTokens.chainId, 8453),
+        ),
+      );
 
     if (tokens.length === 0) {
-      return NextResponse.json({ message: "No active Clanker tokens", harvested: 0, claimed: 0 });
+      return NextResponse.json({ message: "No active EarnKit coins", harvested: 0, claimed: 0 });
     }
 
     // Harvest gate: a token with fresh, ~zero 24h volume has no new fees to collect
@@ -97,7 +87,6 @@ export async function GET(request: NextRequest) {
     const MIN_VOLUME_USD = Number(process.env.CLANKER_HARVEST_MIN_VOLUME_USD) || 1;
     const MARKET_STALE_MS = 48 * 60 * 60 * 1000;
     const shouldHarvest = (t: (typeof tokens)[number]): boolean => {
-      if (t.tokenAddress.toLowerCase() === MINI_ADDRESS_LC) return false;
       // null/empty volume is UNKNOWN, not zero — must not read as negligible
       // (Number("") === 0), or we'd skip harvesting a token we have no data for.
       const vol = t.cachedVolume24h == null ? NaN : Number(t.cachedVolume24h);
@@ -123,25 +112,12 @@ export async function GET(request: NextRequest) {
     const unknownPairs: string[] = [];
     const errors: string[] = [];
 
-    // One work item per chain, each planned against ITS OWN numeraires. This used
-    // to run the whole fleet through Base's table, so every Robinhood token
-    // resolved to an unknown pair and was skipped — and on Robinhood this cron is
-    // the ONLY path that credits fees: Clanker's current locker no-ops the in-swap
-    // sweep that the pre-migration locker performed.
-    const work = planFeeCollectionByChain(
-      tokens.filter((t) => t.tokenAddress.toLowerCase() !== MINI_ADDRESS_LC),
-    );
+    const work = planFeeCollectionByChain(tokens);
 
     for (const chainWork of work) {
       if (Date.now() - startTime > TIME_BUDGET_MS) break;
       const chain = getChain(chainWork.chainId);
-      const rpcUrl =
-        chainWork.chainId === 8453
-          ? process.env.BASE_RPC_URL ||
-            (process.env.ALCHEMY_API_KEY
-              ? `https://base-mainnet.g.alchemy.com/v2/${process.env.ALCHEMY_API_KEY}`
-              : "https://base.publicnode.com")
-          : chain.rpcUrl;
+      const rpcUrl = chain.rpcUrl;
       const publicClient = createPublicClient({
         chain: chain.viemChain,
         transport: http(rpcUrl, { timeout: 30_000 }),
@@ -203,20 +179,14 @@ export async function GET(request: NextRequest) {
             hash: txHash,
             timeout: 30_000,
           });
-          const realizedThisHarvest = parseHarvestedFees(receipt, token, feeToken);
+          const realizedThisHarvest = parseHarvestedFees(receipt, token, feeToken, chainWork.chainId, locker as Address);
           harvested++;
           // `lifetimeFeesWeth` is WETH-DENOMINATED, so a non-WETH harvest is
           // converted to its ETH equivalent rather than dropped. Dropping it is
           // what made every non-WETH-paired coin report $0 revenue forever.
           // null means "could not value this safely" — skip the write and stay
           // counted as unattributed rather than record a wrong or zero number.
-          const creditWei = await creditForHarvest({
-            chainId: chainWork.chainId,
-            feeToken,
-            chainWethLc,
-            realizedRaw: realizedThisHarvest,
-            priceNumeraire: (n) => priceNumeraireChecked(n),
-          });
+          const creditWei = creditForHarvest({ feeToken, chainWethLc, realizedRaw: realizedThisHarvest });
           if (realizedThisHarvest > BigInt(0) && creditWei === null) {
             harvestedNonWethUnattributed++;
             console.log(

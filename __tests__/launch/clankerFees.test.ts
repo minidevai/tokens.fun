@@ -7,6 +7,7 @@ import {
   parseHarvestedWeth,
   CLANKER_BASE,
 } from "@/lib/launch/clankerFees";
+import { getChain } from "@/lib/chains/registry";
 
 const RECIPIENT = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" as const;
 // Token address > WETH (0x4200…), so WETH is currency0 → amount0 is the WETH side.
@@ -43,8 +44,10 @@ describe("clankerFees", () => {
     const writeContract = vi.fn().mockResolvedValue("0xbeef");
     await collectClankerRewards({ writeContract }, TOKEN);
     const call = writeContract.mock.calls[0][0];
-    expect(call.address).toBe(CLANKER_BASE.lpLockerFeeConversion);
+    expect(call.address).toBe(getChain(8453).clankerLocker);
     expect(call.functionName).toBe("collectRewards");
+    await collectClankerRewards({ writeContract }, TOKEN, 8453, CLANKER_BASE.lpLockerFeeConversion);
+    expect(writeContract.mock.calls[1][0].address).toBe(CLANKER_BASE.lpLockerFeeConversion);
   });
 
   it("parseHarvestedWeth sums the WETH side + converted (FeesSwapped) output", () => {
@@ -77,7 +80,9 @@ describe("clankerFees", () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any;
     // 1000 (WETH side) + 250 (token→WETH swap output) = 1250
-    expect(parseHarvestedWeth(receipt, TOKEN)).toBe(BigInt(1250));
+    // The legacy locker emitted these logs, so they count only when that locker is named.
+    expect(parseHarvestedWeth(receipt, TOKEN, 8453, CLANKER_BASE.lpLockerFeeConversion)).toBe(BigInt(1250));
+    expect(parseHarvestedWeth(receipt, TOKEN)).toBe(BigInt(0));
   });
 
   it("parseHarvestedWeth returns 0 for a no-op harvest (no matching logs)", () => {

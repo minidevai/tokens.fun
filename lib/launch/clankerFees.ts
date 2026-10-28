@@ -416,15 +416,17 @@ export function parseHarvestedFees(
   token: Address,
   feeToken: Address,
   chainId: number = 8453,
+  /** The locker the harvest went through (its logs are the only ones read). Defaults to the chain's current one. */
+  locker?: Address,
 ): bigint {
-  const chain = getChain(chainId);
+  const lockerLc = (locker ?? getChain(chainId).clankerLocker).toLowerCase();
   const tokenLc = token.toLowerCase();
   const feeTokenLc = feeToken.toLowerCase();
   const feeTokenIsCurrency0 = feeTokenLc < tokenLc; // Uniswap v4 sorts currencies ascending
   let realized = BigInt(0);
 
   for (const log of receipt.logs) {
-    if (log.address.toLowerCase() !== chain.clankerLocker.toLowerCase()) continue;
+    if (log.address.toLowerCase() !== lockerLc) continue;
     try {
       const d = decodeEventLog({ abi: [claimedRewardsEvent, feesSwappedEvent], data: log.data, topics: log.topics });
       if (d.eventName === "ClaimedRewards") {
@@ -449,6 +451,11 @@ export function parseHarvestedFees(
  * `ClaimedRewards` and drops the converted side entirely. Prefer
  * `parseHarvestedFees` with the token's paired token.
  */
-export function parseHarvestedWeth(receipt: TransactionReceipt, token: Address, chainId: number = 8453): bigint {
-  return parseHarvestedFees(receipt, token, getChain(chainId).weth, chainId);
+export function parseHarvestedWeth(
+  receipt: TransactionReceipt,
+  token: Address,
+  chainId: number = 8453,
+  locker?: Address,
+): bigint {
+  return parseHarvestedFees(receipt, token, getChain(chainId).weth, chainId, locker);
 }
