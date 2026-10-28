@@ -59,4 +59,54 @@ describe("leaderboard data", () => {
     expect(rows[0].photo).toBeNull();
     expect(rows[0].tradeUrl).toBe(`https://app.uniswap.org/swap?chain=base&outputCurrency=${A}`);
   });
+
+  it("hung fetches resolve to the fallback within the timeout", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const hang = ((_u: unknown, init?: RequestInit) =>
+      new Promise((_r, rej) => init?.signal?.addEventListener("abort", () => rej(new Error("aborted"))))) as typeof fetch;
+    const t0 = Date.now();
+    expect(await fetchBuilderTokens(hang, 50)).toEqual([]);
+    expect(await fetchMarket([A], hang, 50)).toEqual(new Map());
+    expect(Date.now() - t0).toBeLessThan(1500);
+    err.mockRestore();
+  });
+
+  it("a later DexScreener batch failing keeps earlier batches", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const addrs = Array.from({ length: 31 }, (_, i) => "0x" + i.toString(16).padStart(40, "0"));
+    let n = 0;
+    const m = await fetchMarket(addrs, (() =>
+      ++n === 1
+        ? json([{ baseToken: { address: addrs[0] }, volume: { h24: 4 }, liquidity: { usd: 1 } }])
+        : json({}, 500)) as typeof fetch);
+    expect(m.get(addrs[0])?.volume24h).toBe(4);
+    expect(m.has(addrs[30])).toBe(false);
+    err.mockRestore();
+  });
+
+  it("page origin is parsed, not prefix-matched", async () => {
+    const rows = await fetchBuilderTokens((() =>
+      json([tok({ page: "https://earnkit.com.evil.io/a" }), tok({ coin: B, page: "https://earnkit.com@evil.io/a" })])) as typeof fetch);
+    expect(rows).toEqual([]);
+  });
+});
+
+describe("leaderboard() keeps the last good data", () => {
+  it("success then failure returns the previous rows and market data", async () => {
+    vi.resetModules();
+    vi.doMock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const mod = await import("../leaderboard");
+    vi.stubGlobal("fetch", (url: string) =>
+      String(url).includes("dexscreener")
+        ? json([{ baseToken: { address: A }, volume: { h24: 9 }, liquidity: { usd: 1 } }])
+        : json([tok()]));
+    const first = await mod.leaderboard();
+    expect(first[0].volume24h).toBe(9);
+    vi.stubGlobal("fetch", () => json({}, 503));
+    expect(await mod.leaderboard()).toEqual(first);
+    vi.unstubAllGlobals();
+    vi.doUnmock("next/cache");
+    err.mockRestore();
+  });
 });

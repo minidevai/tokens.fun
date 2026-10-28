@@ -39,12 +39,26 @@ const earnkitOrigin = () => {
     return "https://earnkit.com";
   }
 };
+const pageOnEarnkit = (page: string): boolean => {
+  try {
+    const u = new URL(page);
+    return u.protocol === "https:" && (u.origin === "https://earnkit.com" || u.origin === earnkitOrigin());
+  } catch {
+    return false;
+  }
+};
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
-export async function fetchBuilderTokens(fetchFn: typeof fetch = fetch): Promise<BuilderTokenRow[]> {
-  try {
-    const res = await fetchFn(`${earnkitBase()}/api/builder-tokens`, { headers: { accept: "application/json" } });
+const TIMEOUT_MS = 4000;
+
+// Throws on any failure so the cache layer never stores an outage.
+async function loadBuilderTokens(fetchFn: typeof fetch, timeoutMs: number): Promise<BuilderTokenRow[]> {
+  {
+    const res = await fetchFn(`${earnkitBase()}/api/builder-tokens`, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     if (!res.ok) throw new Error(`EarnKit builder-tokens ${res.status}`);
     const data: unknown = await res.json();
     if (!Array.isArray(data)) throw new Error("EarnKit builder-tokens: not an array");
@@ -53,7 +67,7 @@ export async function fetchBuilderTokens(fetchFn: typeof fetch = fetch): Promise
       const coin = str(t?.coin).toLowerCase();
       const page = str(t?.page);
       if (!ADDR.test(coin)) continue;
-      if (!page.startsWith("https://earnkit.com/") && !page.startsWith(`${earnkitOrigin()}/`)) continue;
+      if (!pageOnEarnkit(page)) continue;
       const photo = str(t.photo);
       out.push({
         coin,
@@ -68,25 +82,35 @@ export async function fetchBuilderTokens(fetchFn: typeof fetch = fetch): Promise
       });
     }
     return out;
+  }
+}
+
+export async function fetchBuilderTokens(fetchFn: typeof fetch = fetch, timeoutMs = TIMEOUT_MS): Promise<BuilderTokenRow[]> {
+  try {
+    return await loadBuilderTokens(fetchFn, timeoutMs);
   } catch (e) {
     console.error("[leaderboard] EarnKit fetch failed:", e instanceof Error ? e.message : e);
     return [];
   }
 }
 
-export async function fetchMarket(addresses: string[], fetchFn: typeof fetch = fetch): Promise<Map<string, Market>> {
+async function loadMarket(addresses: string[], fetchFn: typeof fetch, timeoutMs: number) {
   const result = new Map<string, Market>();
   const addrs = [...new Set(addresses.map((a) => a.toLowerCase()).filter((a) => ADDR.test(a)))];
-  const bestLiq = new Map<string, number>();
-  try {
-    for (let i = 0; i < addrs.length; i += 30) {
-      const res = await fetchFn(`${DEX}${addrs.slice(i, i + 30).join(",")}`);
+  let batches = 0;
+  let okBatches = 0;
+  for (let i = 0; i < addrs.length; i += 30) {
+    const batch = addrs.slice(i, i + 30);
+    batches++;
+    try {
+      const res = await fetchFn(`${DEX}${batch.join(",")}`, { signal: AbortSignal.timeout(timeoutMs) });
       if (!res.ok) throw new Error(`DexScreener ${res.status}`);
       const pairs: unknown = await res.json();
       if (!Array.isArray(pairs)) throw new Error("DexScreener: not an array");
+      const bestLiq = new Map<string, number>();
       for (const p of pairs as Record<string, any>[]) {
         const a = str(p?.baseToken?.address).toLowerCase();
-        if (!addrs.includes(a)) continue;
+        if (!batch.includes(a)) continue;
         const liq = num(p?.liquidity?.usd) ?? 0;
         if (bestLiq.has(a) && (bestLiq.get(a) as number) >= liq) continue;
         bestLiq.set(a, liq);
@@ -96,12 +120,21 @@ export async function fetchMarket(addresses: string[], fetchFn: typeof fetch = f
           mcap: num(p?.marketCap) ?? num(p?.fdv),
         });
       }
+      okBatches++;
+    } catch (e) {
+      // A failed batch only leaves its own addresses without data.
+      console.error("[leaderboard] DexScreener fetch failed:", e instanceof Error ? e.message : e);
     }
-    return result;
-  } catch (e) {
-    console.error("[leaderboard] DexScreener fetch failed:", e instanceof Error ? e.message : e);
-    return new Map();
   }
+  return { result, batches, okBatches };
+}
+
+export async function fetchMarket(
+  addresses: string[],
+  fetchFn: typeof fetch = fetch,
+  timeoutMs = TIMEOUT_MS,
+): Promise<Map<string, Market>> {
+  return (await loadMarket(addresses, fetchFn, timeoutMs)).result;
 }
 
 export function sortRows(rows: Row[], by: "volume" | "mcap" | "shipping"): Row[] {
@@ -116,17 +149,48 @@ export function sortRows(rows: Row[], by: "volume" | "mcap" | "shipping"): Row[]
   });
 }
 
-const cachedTokens = unstable_cache(() => fetchBuilderTokens(), ["home-builder-tokens"], { revalidate: 60 });
+// The cached loaders throw on failure: unstable_cache does not store a throw.
+const cachedTokens = unstable_cache(
+  async () => {
+    try {
+      return await loadBuilderTokens(fetch, TIMEOUT_MS);
+    } catch (e) {
+      console.error("[leaderboard] EarnKit fetch failed:", e instanceof Error ? e.message : e);
+      throw e;
+    }
+  },
+  ["home-builder-tokens"],
+  { revalidate: 60 },
+);
 const cachedMarket = unstable_cache(
-  async (addrs: string[]) => [...(await fetchMarket(addrs)).entries()],
+  async (addrs: string[]) => {
+    const { result, batches, okBatches } = await loadMarket(addrs, fetch, TIMEOUT_MS);
+    if (batches > 0 && okBatches === 0) throw new Error("DexScreener unavailable");
+    return [...result.entries()];
+  },
   ["home-market"],
   { revalidate: 900 },
 );
 
+let lastGoodTokens: BuilderTokenRow[] = [];
+let lastGoodMarket = new Map<string, Market>();
+
 export async function leaderboard(): Promise<Row[]> {
-  const tokens = await cachedTokens();
+  let tokens = lastGoodTokens;
+  try {
+    tokens = await cachedTokens();
+    lastGoodTokens = tokens;
+  } catch {
+    // keep the last good list (empty only if there was never a success)
+  }
   if (tokens.length === 0) return [];
-  const market = new Map(await cachedMarket(tokens.map((t) => t.coin).sort()));
+  let market = lastGoodMarket;
+  try {
+    market = new Map(await cachedMarket(tokens.map((t) => t.coin).sort()));
+    lastGoodMarket = market;
+  } catch {
+    // keep the last good market data
+  }
   return tokens.map((t) => {
     const m = market.get(t.coin);
     return {
