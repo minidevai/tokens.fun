@@ -61,3 +61,5 @@ a {
 .btn-primary:hover { background: #e6ecfa !important; }
 .icon-btn:hover { border-color: rgba(255, 255, 255, 0.3) !important; }
 .link-dim:hover { color: #ffffff !important; }
+.lrow:hover { background: #1c2031; }
+.quiet:hover { background: #2a2f45 !important; }
