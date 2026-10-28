@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    include: ["**/*.test.ts"],
+    include: ["**/*.test.ts", "**/*.test.tsx"],
     // Exclude .claude/worktrees — stale git-worktree copies otherwise get globbed
     // and fail the run on divergent imports (they are not the source of truth).
     exclude: ["node_modules", ".next", "**/.claude/worktrees/**"],

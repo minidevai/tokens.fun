@@ -1,5 +1,5 @@
-import Navbar from "@/components/layout/NavBar";
-import Footer from "@/components/layout/Footer";
+import Nav from "@/components/site/Nav";
+import Footer from "@/components/site/Footer";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Navbar />
+      <Nav />
 
       <main className="max-w-4xl mx-auto px-4 py-16 md:py-24">
         {/* Header Section */}
