@@ -32,19 +32,59 @@ about, bot, x402, credits and top-up, sponsored and browser-signed launches, `/c
 sweep, referral, the swap UI and Uniswap SDKs, profiles, Privy, Cloudinary, Pinata, Moralis, Neynar, Supabase,
 Sentry, the Discord support route, analytics tables' writers, and the unused files.
 
-## EarnKit side
+## Decisions after the design round (2026-10-28)
 
-- `EARNKIT_SPLITS_BPS` accepts `[6000, 4000]`.
-- `CHAIN_IDS` for launches: Base only.
-- `bonus-ledger.ts`: no MINI claims.
-- Coin pages read the builder (name, X, avatar, score, streak, latest approved week, Highlights) from one EarnKit
-  public read.
+- Design approved (canvas v19): dark page, centered "Back builders who ship." (hero line still open), "Launch" and
+  "Launch yours via EarnKit", EarnKit-style leaderboard sortable by Volume / Mcap / Shipping, a pointer glow, no coins
+  or strips. A row opens the builder's EarnKit page; there is no coin page.
+- Coins are builder coins: one per builder, named after them, gated by proven shipping.
+- Pairing: WETH (not $EARN, not USDC). Fees become USDC after payout (Safe batch now, converter wallet later).
+- $EARN replaces MINI: its own Clanker v4 launch on Base, WETH-paired, 1-3% fees, 100% of the post-Clanker share to
+  the Safe, 65% circulating. Launched by a one-off script; only on the owner's go.
+- Claims: EarnKit's hourly ledger already harvests and claims (GitHub Actions, free); no Railway service ever ran
+  tokens.fun's claim route. The route goes; EarnKit owns claiming.
 
-## Order
+## The flow
 
-1. Design approval (owner).
-2. tokens.fun backend: 40/60 EarnKit-only deploy route; claim cron and indexer Base only; delete everything listed.
-3. EarnKit: accept 40/60, Base only, no MINI claims, the public builder read for coin pages.
-4. tokens.fun UI from the approved design.
-5. Deploy both; launch nothing real; verify pages, cron and indexer.
-6. Delete the three Railway services' jobs above.
+1. Builder adds EarnKit to their agent, connects, ships. EarnKit scores them weekly.
+2. At the first proven moment on any of their projects, the agent offers their coin once ("$HANDLE").
+3. Yes: EarnKit calls tokens.fun `POST /api/v1/deploy` (builder name, ticker from handle, proven wallet, X photo).
+   Clanker v4 on Base, WETH, Safe 60 / builder 40.
+4. The coin appears on tokens.fun's leaderboard; the row opens the builder's EarnKit page (token component: market cap,
+   fees earned, Trade).
+5. Every Monday the approved ship log becomes a one-tap X post whose card carries the coin and Shipping score.
+6. Traders tap Trade (Uniswap, WETH pair). EarnKit's hourly job claims WETH to the Safe and the builder.
+7. The Safe swaps WETH to USDC monthly and sends it to the bank.
+
+## Left to build
+
+tokens.fun
+- T1 the page from the design (server-rendered, cached 15 min; the glow is the only client code).
+- T2 leaderboard data: EarnKit coins from `deployed_tokens`, market data from DexScreener (free, cached), builder
+  data (name, handle, photo, Shipping, page URL) from one EarnKit public read.
+- T3 Trade = Uniswap link with the coin preselected.
+- T4 empty state for launch day (0 builder coins): the table shows an invite row, not an empty box.
+- T5 `/coin/<address>`: an EarnKit coin redirects to its builder's page; any other address goes home.
+- T6 legal pages restyled (EarnKit links two of them); OG image.
+- T7 delete the claim cron route; env cleanup (Privy, Sentry, Cloudinary, Pinata, Moralis, Supabase, minidev, Dune,
+  Twitter, buyback, sponsored-launch variables).
+
+EarnKit
+- E1 accept the 60/40 split; launches Base only; claims drop MINI and the bonus wallet.
+- E2 builder coins: one offer per builder (`coin_moments` keyed by builder), name and ticker from the builder,
+  delete `token_offers` / `token_declines` and their flows.
+- E3 token component on the builder page (market cap, fees earned, Trade).
+- E4 public read for tokens.fun (builders with coins: handle, name, photo, Shipping, page URL).
+- E5 the weekly post card shows the coin.
+- E6 "Launch yours" from tokens.fun attributed (`?ref=tokensfun`).
+
+$EARN
+- R1 launch script (dry run on Base Sepolia first), owner's go for mainnet.
+- R2 monthly Safe batch WETH to USDC (owner signs).
+
+After go-live
+- Delete the tokens.fun-X-bot and EarnKit buyback-cron services; drop Robinhood/Arbitrum variables from
+  revenue-cron-tokens; cancel Privy.
+
+Owner items: hero line; Resend domain verification; lawyer review (builder coins, $EARN airdrop); $EARN launch go;
+optional Arbitrum Safe (about $7 waiting).
