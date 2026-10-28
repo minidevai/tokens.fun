@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>tokens.fun home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:"Kaftan";src:url("/_blob/9d93e64ee04ecd86a91ea42ee162d070") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Funnel Sans";src:url("/_blob/58f7117a5be51891d95c2630631683df") format("woff2");font-weight:300 800;font-display:swap}
+body{margin:0;background:#06070E}
+a{color:#FFFFFF;text-decoration:none}
+.serif{font-family:"Kaftan",Georgia,serif;font-weight:400;font-size-adjust:0.36}
+.num{font-variant-numeric:tabular-nums}
+.world{position:relative;overflow:hidden;background-color:#06070E;background-image:radial-gradient(70% 55% at 50% -6%,rgba(45,107,224,0.5),rgba(45,107,224,0) 72%),url("/_blob/f0fb374aff8a450ae99df7dba1b2edcb");background-size:100% 1100px,24px 24px;background-repeat:no-repeat,repeat}
+@media (prefers-reduced-motion: reduce){.btn-primary:hover{background:#E6ECFA}
+.quiet:hover{background:#2A2F45}
+.icon-btn:hover{border-color:rgba(255,255,255,0.3)}
+.lrow:hover{background:#1C2031}
+.link-dim:hover{color:#FFFFFF}
+</style>
+</helmet>
+<div class="world" onPointerMove="{{move}}" onPointerLeave="{{leave}}" style="color: #FFFFFF; font-family: 'Funnel Sans', system-ui, sans-serif; font-size: 15px; min-height: 100vh;">
+
+<div aria-hidden="true" style="{{glowStyle}}"></div>
+
+<div style="position: relative;">
+<nav style="max-width: 1088px; margin: 0 auto; height: 72px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between;">
+<a href="#" aria-label="tokens.fun home" style="display: inline-flex;"><img src="/_blob/98d73c257856b7f8946985c14ed756d0" alt="tokens" style="height: 26px; width: auto; display: block;"></a>
+<div style="display: flex; align-items: center; gap: 10px;">
+<a class="icon-btn" href="#" aria-label="tokens.fun on X" style="width: 36px; height: 36px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); display: inline-flex; align-items: center; justify-content: center;">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M18.9 2H22l-7.6 8.7L23.3 22h-7l-5.5-7.2L4.6 22H1.5l8.1-9.3L1 2h7.2l5 6.6L18.9 2Zm-1.2 18h1.9L7.3 3.9H5.3L17.7 20Z"></path></svg>
+</a>
+<a class="btn-primary" href="#" style="height: 36px; padding: 0 16px; border-radius: 999px; background: #FFFFFF; color: #0B0C14; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center;">Launch</a>
+</div>
+</nav>
+
+<header style="display: flex; flex-direction: column; align-items: center; text-align: center; padding: 112px 24px 112px;">
+<h1 class="serif" style="margin: 0; font-size: clamp(56px, 9vw, 108px); line-height: 0.94; letter-spacing: -0.01em; max-width: 880px;">Believe in builders.</h1>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 40px;">
+<a class="btn-primary" href="#" style="height: 48px; padding: 0 26px; border-radius: 999px; background: #FFFFFF; color: #0B0C14; font-size: 16px; font-weight: 600; display: inline-flex; align-items: center;">Launch yours</a>
+<span style="display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: #8A92AD;">via <img src="/_blob/34a1646174ce6656b5f3d6951f088816" alt="EarnKit" style="height: 12px; width: auto; display: block; opacity: 0.85;"></span>
+</div>
+</header>
+
+<main style="max-width: 1088px; margin: 0 auto; padding: 0 24px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px;">
+<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding: 0 8px;">
+<h2 class="serif" style="margin: 0; font-size: clamp(40px, 5vw, 56px); line-height: 1;">Leaderboard</h2>
+<div role="tablist" aria-label="Sort by" style="display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: #161927;">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+<button role="tab" aria-selected="{{t.selected}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button>
+</sc-for>
+</div>
+</div>
+
+<section style="border-radius: 36px; background: #161927; padding: 12px; overflow-x: auto;">
+<ol style="list-style: none; margin: 0; padding: 0; min-width: 760px; display: flex; flex-direction: column; gap: 2px;">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+<li>
+<div class="lrow" style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 24px;">
+<span class="num" style="width: 36px; flex-shrink: 0; font-size: 15px; font-weight: 600; color: #A8B0CC;">#{{r.rank}}</span>
+<a href="#" style="display: flex; align-items: center; gap: 14px; flex-grow: 1; min-width: 0;">
+<span style="width: 40px; height: 40px; border-radius: 999px; background: {{r.tint}}; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; flex-shrink: 0;">{{r.initial}}</span>
+<span style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
+<span style="font-size: 16px; font-weight: 600;">{{r.name}}</span>
+<span style="display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #A8B0CC;"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="#A8B0CC"><path d="M18.9 2H22l-7.6 8.7L23.3 22h-7l-5.5-7.2L4.6 22H1.5l8.1-9.3L1 2h7.2l5 6.6L18.9 2Zm-1.2 18h1.9L7.3 3.9H5.3L17.7 20Z"></path></svg>{{r.handle}} · {{r.ticker}}</span>
+</span>
+</a>
+<span style="width: 84px; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4px;"><span class="num" style="font-size: 15px; font-weight: 600; color: {{r.changeColor}};">{{r.change}}</span><span style="font-size: 12px; color: #A8B0CC;">24h</span></span>
+<span style="width: 92px; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4px;"><span class="num" style="font-size: 15px; font-weight: 600;">{{r.volumeText}}</span><span style="font-size: 12px; color: #A8B0CC;">Volume</span></span>
+<span style="width: 92px; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4px;"><span class="num" style="font-size: 15px; font-weight: 600;">{{r.mcapText}}</span><span style="font-size: 12px; color: #A8B0CC;">Mcap</span></span>
+<span style="width: 72px; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4px;"><span class="serif num" style="font-size: 30px; line-height: 1; color: {{r.scoreColor}};">{{r.score}}</span><span style="font-size: 12px; color: #A8B0CC;">Shipping</span></span>
+<a class="quiet" href="#" style="flex-shrink: 0; height: 40px; padding: 0 18px; border-radius: 999px; background: #1F2336; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center;">Trade</a>
+</div>
+</li>
+</sc-for>
+</ol>
+</section>
+
+<footer style="display: flex; justify-content: center; gap: 20px; padding: 28px 0 8px; font-size: 13px;">
+<a class="link-dim" href="#" style="color: #8A92AD;">Terms</a><a class="link-dim" href="#" style="color: #8A92AD;">Risk</a>
+</footer>
+</main>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1150}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { sort: 'volume' }; }
+renderVals() {
+const list = [
+{ name: 'MealMate', ticker: '$MEAL', handle: '@maya', initial: 'M', tint: '#2D6BE0', change: '+12.4%', volume: 48200, mcap: 410000, score: 82 },
+{ name: 'Shipyard', ticker: '$SHIP', handle: '@sam', initial: 'S', tint: '#142159', change: '-3.1%', volume: 31900, mcap: 1180000, score: 74 },
+{ name: 'Ledgerly', ticker: '$LDGR', handle: '@dev', initial: 'L', tint: '#7A3517', change: '+41.0%', volume: 22700, mcap: 90000, score: 91 },
+{ name: 'Orbit', ticker: '$ORB', handle: '@nina', initial: 'O', tint: '#2A2F45', change: '+5.2%', volume: 14800, mcap: 520000, score: 37 },
+{ name: 'Rhea', ticker: '$RHEA', handle: '@rhea', initial: 'R', tint: '#142159', change: '+0.8%', volume: 9100, mcap: 270000, score: 58 },
+{ name: 'Kai Notes', ticker: '$KAI', handle: '@kai', initial: 'K', tint: '#2D6BE0', change: '-8.6%', volume: 2400, mcap: 30000, score: 66 }
+];
+const key = this.state.sort;
+const money = (n) => n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : '$' + Math.round(n / 1e3) + 'K';
+const band = (s) => s >= 70 ? '#4ADE80' : s >= 40 ? '#FDBA74' : '#FCA5A5';
+const rows = list.slice().sort((a, b) => b[key] - a[key]).map((c, i) => ({
+...c, rank: i + 1, changeColor: c.change.startsWith('-') ? '#FCA5A5' : '#4ADE80',
+volumeText: money(c.volume), mcapText: money(c.mcap), scoreColor: band(c.score)
+}));
+const st = this.state;
+// EarnKit's pointer light: a soft radial that follows the pointer and fades out (700ms) when it leaves.
+const glowStyle = 'position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; transition: opacity 700ms ease-out; opacity: ' + (st.lit ? 1 : 0) + '; background: radial-gradient(340px circle at ' + (st.gx || 0) + 'px ' + (st.gy || 0) + 'px, rgba(150,188,255,0.36) 0%, rgba(45,107,224,0.15) 45%, transparent 75%);';
+const move = (e) => { const r = e.currentTarget.getBoundingClientRect(); this.setState({ lit: true, gx: Math.round(e.clientX - r.left), gy: Math.round(e.clientY - r.top) }); };
+const leave = () => this.setState({ lit: false });
+const tab = (id, label) => {
+const on = this.state.sort === id;
+return { label, selected: on ? 'true' : 'false', pick: () => this.setState({ sort: id }),
+style: 'height: 36px; padding: 0 16px; border: 0; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; ' + (on ? 'background: #FFFFFF; color: #0B0C14;' : 'background: transparent; color: #A8B0CC;') };
+};
+return { rows, glowStyle, move, leave, tabs: [tab('volume', 'Volume'), tab('mcap', 'Mcap'), tab('score', 'Shipping')] };
+}
+}
+</script>
+</body>
+</html>
