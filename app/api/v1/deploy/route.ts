@@ -7,6 +7,7 @@ import { and, asc, count, eq, gte, sql } from "drizzle-orm";
 import { buildEarnKitRewardRecipients, EARNKIT_REWARD_BPS } from "@/lib/launch/clankerRewards";
 import { buildClankerConfig } from "@/lib/launch/clankerConfig";
 import { deployClankerToken } from "@/lib/launch/clankerDeploy";
+import { broadcastTxHash, isTimeoutError } from "@/lib/launch/deployErrors";
 import { readClankerPoolId } from "@/lib/server/clankerPool";
 import { resolveTokenPoolId } from "@/lib/launch/poolId";
 import { defaultNumeraire } from "@/lib/launch/numeraires";
@@ -45,6 +46,25 @@ interface DeployRequest {
   appUrl?: string;
 }
 
+/**
+ * Launches from this server run one at a time: the gas wallet has one nonce sequence, so the pending-tx check
+ * and the deploy must not interleave. A module-level promise chain; a failed launch never blocks the next.
+ */
+let launchQueue: Promise<unknown> = Promise.resolve();
+function oneLaunchAtATime<T>(fn: () => Promise<T>): Promise<T> {
+  const run = launchQueue.then(fn, fn);
+  launchQueue = run.catch(() => undefined);
+  return run;
+}
+
+/** 502 for a deploy whose outcome is unknown: it may have minted, so EarnKit must keep the claim (no minted:false). */
+function statusUnknown(message: string, txHash?: Hex | null) {
+  return NextResponse.json(
+    { error: "Deployment status unknown", message, ...(txHash ? { txHash } : {}) },
+    { status: 502 },
+  );
+}
+
 const fail = (status: number, error: string, extra: Record<string, unknown> = {}) =>
   NextResponse.json({ error, minted: false, ...extra }, { status });
 
@@ -81,6 +101,12 @@ export async function POST(request: NextRequest) {
   const gasKey = process.env.TOKENS_GAS_WALLET_PRIVATE_KEY as Hex | undefined;
   if (!gasKey) {
     return NextResponse.json({ error: "Server configuration error", message: "Gas wallet not configured." }, { status: 503 });
+  }
+  let account: ReturnType<typeof privateKeyToAccount>;
+  try {
+    account = privateKeyToAccount(gasKey);
+  } catch {
+    return NextResponse.json({ error: "Server configuration error", message: "Gas wallet key is invalid." }, { status: 503 });
   }
   // Checked before any read or mint, so a misconfiguration never spends a launch slot.
   const safe = process.env.EARNKIT_SAFE as Address | undefined;
@@ -143,24 +169,8 @@ export async function POST(request: NextRequest) {
 
     const chain = getChain(BASE_CHAIN_ID);
     const transport = chainTransport(BASE_CHAIN_ID);
-    const account = privateKeyToAccount(gasKey);
     const publicClient = createPublicClient({ chain: chain.viemChain, transport });
     const walletClient = createWalletClient({ account, chain: chain.viemChain, transport });
-
-    // One deploy at a time from the gas wallet: wait up to 30s for pending txs, then refuse.
-    const pending = async () => {
-      const [confirmed, withPending] = await Promise.all([
-        publicClient.getTransactionCount({ address: account.address }),
-        publicClient.getTransactionCount({ address: account.address, blockTag: "pending" }),
-      ]);
-      return withPending - confirmed;
-    };
-    for (let waited = 0; (await pending()) > 0; waited += 3000) {
-      if (waited >= 30000) {
-        return fail(503, "Pending transactions detected. Try again in a few minutes.");
-      }
-      await new Promise((r) => setTimeout(r, 3000));
-    }
 
     const creator = body.creatorWallet as Address;
     const rewardRecipients = buildEarnKitRewardRecipients({ safe, creator });
@@ -173,29 +183,55 @@ export async function POST(request: NextRequest) {
       description: body.description,
     });
 
-    // One attempt only: a deploy mints a new token every time it runs.
-    let tokenAddress: Address;
-    let txHash: Hex;
-    try {
-      ({ tokenAddress, txHash } = await deployClankerToken(config, { walletClient, publicClient }));
-    } catch (err) {
-      const msg = String(err);
-      if (msg.includes("timeout") || msg.includes("ETIMEDOUT")) {
-        // It may have mined; a retry could mint a second coin.
-        return NextResponse.json(
-          {
-            error: "Deployment status unknown",
-            message: "The deploy transaction timed out awaiting confirmation. It may still have succeeded. Check on-chain before retrying.",
-          },
-          { status: 502 },
-        );
+    // One launch at a time from this server, then wait up to 30s for the gas wallet's pending txs, then refuse.
+    const pending = async () => {
+      const [confirmed, withPending] = await Promise.all([
+        publicClient.getTransactionCount({ address: account.address }),
+        publicClient.getTransactionCount({ address: account.address, blockTag: "pending" }),
+      ]);
+      return withPending - confirmed;
+    };
+    type Launch = { refused: NextResponse } | { minted: Awaited<ReturnType<typeof deployClankerToken>> };
+    const launched = await oneLaunchAtATime(async (): Promise<Launch> => {
+      for (let waited = 0; (await pending()) > 0; waited += 3000) {
+        if (waited >= 30000) {
+          return { refused: fail(503, "Pending transactions detected. Try again in a few minutes.") };
+        }
+        await new Promise((r) => setTimeout(r, 3000));
       }
-      if (msg.includes("reverted")) {
-        console.error("[deploy] reverted:", msg);
-        return fail(500, "Deployment failed", { message: "Contract execution reverted." });
+      // One attempt only: a deploy mints a new token every time it runs.
+      try {
+        return { minted: await deployClankerToken(config, { walletClient, publicClient }) };
+      } catch (err) {
+        const sentHash = broadcastTxHash(err);
+        if (sentHash) {
+          // Broadcast, then failed (receipt timeout, RPC error, no address): it may still mint.
+          console.error("[deploy] failed after broadcast:", sentHash, err);
+          return {
+            refused: statusUnknown(
+              "The deploy transaction was sent but its outcome couldn't be confirmed. It may still have succeeded. Check the txHash on-chain before retrying.",
+              sentHash,
+            ),
+          };
+        }
+        if (isTimeoutError(err)) {
+          // A timed-out send may have reached the node; a retry could mint a second coin.
+          console.error("[deploy] timed out before a hash came back:", err);
+          return {
+            refused: statusUnknown(
+              "The deploy timed out before a transaction hash came back. It may still have been sent. Check the gas wallet on-chain before retrying.",
+            ),
+          };
+        }
+        if (String(err).includes("reverted")) {
+          console.error("[deploy] reverted:", String(err));
+          return { refused: fail(500, "Deployment failed", { message: "Contract execution reverted." }) };
+        }
+        throw err;
       }
-      throw err;
-    }
+    });
+    if ("refused" in launched) return launched.refused;
+    const { tokenAddress, txHash } = launched.minted;
 
     const weth = defaultNumeraire(BASE_CHAIN_ID).address;
     const poolId =

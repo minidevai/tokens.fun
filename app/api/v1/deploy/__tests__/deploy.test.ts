@@ -176,6 +176,86 @@ describe("POST /api/v1/deploy", () => {
     expect((await res.json()).error).toBe("Deployment status unknown");
   });
 
+  it("502s on viem's real timeout errors before broadcast (the send may still have landed)", async () => {
+    const { TimeoutError } = await vi.importActual<typeof import("viem")>("viem");
+    for (const err of [new TimeoutError({ body: {}, url: "https://rpc" }), new Error("wrapped", { cause: new TimeoutError({ body: {}, url: "https://rpc" }) })]) {
+      deploy.mockRejectedValueOnce(err);
+      const res = await post(body);
+      expect(res.status).toBe(502);
+      const data = await res.json();
+      expect(data.error).toBe("Deployment status unknown");
+      expect(data.minted).not.toBe(false);
+    }
+  });
+
+  it("502s with the txHash on any failure after broadcast, including a receipt timeout", async () => {
+    const { WaitForTransactionReceiptTimeoutError } = await vi.importActual<typeof import("viem")>("viem");
+    const { DeployAfterBroadcastError } = await import("@/lib/launch/deployErrors");
+    for (const cause of [new WaitForTransactionReceiptTimeoutError({ hash: TX }), new Error("execution reverted"), new Error("no token address")]) {
+      deploy.mockRejectedValueOnce(new DeployAfterBroadcastError(TX, cause));
+      const res = await post(body);
+      expect(res.status).toBe(502);
+      const data = await res.json();
+      expect(data).toMatchObject({ error: "Deployment status unknown", txHash: TX });
+      expect(data.minted).not.toBe(false);
+      expect(typeof data.message).toBe("string");
+    }
+    expect(inserts.mock.calls.some(([v]) => v && "tokenAddress" in v)).toBe(false);
+  });
+
+  it("still 500s a pre-broadcast revert, which mints nothing", async () => {
+    deploy.mockRejectedValueOnce(new Error("Clanker deploy failed: execution reverted"));
+    const res = await post(body);
+    expect(res.status).toBe(500);
+  });
+
+  it("runs launches from this server one at a time", async () => {
+    let release!: () => void;
+    const order: string[] = [];
+    deploy
+      .mockImplementationOnce(async () => {
+        order.push("deploy1:start");
+        await new Promise<void>((r) => (release = r));
+        order.push("deploy1:end");
+        return { tokenAddress: TOKEN, txHash: TX };
+      })
+      .mockImplementationOnce(async () => {
+        order.push("deploy2:start");
+        return { tokenAddress: TOKEN, txHash: TX };
+      });
+    await import("../route");
+    const a = post(body);
+    const b = post(body);
+    for (let i = 0; i < 50 && deploy.mock.calls.length === 0; i++) await new Promise((r) => setTimeout(r, 1));
+    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 1));
+    expect(deploy).toHaveBeenCalledTimes(1);
+    release();
+    const [ra, rb] = await Promise.all([a, b]);
+    expect([ra.status, rb.status]).toEqual([200, 200]);
+    expect(order).toEqual(["deploy1:start", "deploy1:end", "deploy2:start"]);
+  });
+
+  it("a failed launch doesn't block the next one", async () => {
+    deploy.mockRejectedValueOnce(new Error("Clanker deploy failed: execution reverted"));
+    expect((await post(body)).status).toBe(500);
+    expect((await post(body)).status).toBe(200);
+  });
+
+  it("503s a malformed gas wallet key before reading the body", async () => {
+    vi.stubEnv("TOKENS_GAS_WALLET_PRIVATE_KEY", "0xnot-a-key");
+    const { POST } = await import("../route");
+    const res = await POST(
+      new Request("https://tokens.fun/api/v1/deploy", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${KEY}` },
+        body: "not json",
+      }) as never,
+    );
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe("Server configuration error");
+    expect(deploy).not.toHaveBeenCalled();
+  });
+
   it("still answers success when the DB write fails after the mint", async () => {
     inserts.mockImplementation((v: Record<string, unknown>) => {
       if ("tokenAddress" in v) throw new Error("db down");
