@@ -36,4 +36,10 @@ describe("old /coin/<address> links", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("down"); }));
     toHome(await call(ADDR));
   });
+
+  it("goes to the public home even when the request arrives on the internal host", async () => {
+    earnkit([]);
+    const res = await GET(new Request(`https://localhost:8080/coin/${ADDR}`), { params: Promise.resolve({ id: ADDR }) });
+    expect(res.headers.get("location")).toBe("https://tokens.fun/");
+  });
 });
