@@ -3,8 +3,9 @@ import { fetchBuilderTokens } from "@/lib/home/leaderboard";
 
 const ADDR = /^0x[0-9a-fA-F]{40}$/;
 
-export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const home = new URL("/", req.url);
+// Behind Railway's proxy req.url is the internal host (localhost:8080), so home uses the public base URL.
+export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const home = new URL("/", process.env.NEXT_PUBLIC_BASE_URL || "https://tokens.fun");
   try {
     const { id } = await ctx.params;
     if (!ADDR.test(id)) return NextResponse.redirect(home, 307);
