@@ -1,5 +1,5 @@
-import Navbar from "@/components/layout/NavBar";
-import Footer from "@/components/layout/Footer";
+import Nav from "@/components/site/Nav";
+import Footer from "@/components/site/Footer";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -10,19 +10,19 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Privacy Policy | Tokens",
     description: `Learn how tokens.fun collects, uses, and protects your information while you interact with our platform.`,
-    images: ["https://tokens.fun/og-image.png"],
+    images: ["/og.png"],
   },
   twitter: {
     card: "summary_large_image",
     title: "Privacy Policy | Tokens",
-    images: ["https://tokens.fun/og-image.png"],
+    images: ["/og.png"],
   },
 };
 
 export default function PrivacyPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Navbar />
+      <Nav />
 
       <main className="max-w-4xl mx-auto px-4 py-16 md:py-24">
         {/* Header Section */}

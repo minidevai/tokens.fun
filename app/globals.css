@@ -1,200 +1,65 @@
 @import "tailwindcss";
 
+:root {
+  --page-bg: #06070e;
+  --page-text: #ffffff;
+  --page-dim: #8a92ad;
+  --page-glow: radial-gradient(70% 55% at 50% -6%, rgba(45, 107, 224, 0.5), transparent 72%);
+  --page-dots: radial-gradient(rgba(169, 194, 255, 0.09) 1px, transparent 1.3px);
+}
+
+/* Tokens used by the legal pages, mapped onto the dark page. */
+@theme {
+  --color-background: #06070e;
+  --color-foreground: #ffffff;
+  --color-muted-foreground: #8a92ad;
+  --color-subtle-foreground: #6b7390;
+  --color-primary: #2d6be0;
+  --color-secondary: #14182a;
+  --color-border: rgba(255, 255, 255, 0.1);
+  --color-position: #a9c2ff;
+  --font-title: var(--font-kaftan), Georgia, serif;
+  --font-funnel-display: var(--font-funnel), system-ui, sans-serif;
+}
+
 @layer base {
   *, ::after, ::before {
     border-color: var(--color-border);
   }
 }
 
-body.modal-open {
-  overflow: hidden;
-}
-
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.21 0.006 285.885);
-}
-
-@theme inline {
-  --font-sans: var(--font-funnel-display);
-  --font-serif: var(--font-instrument-serif);
-  --font-mono: var(--font-jetBrains-mono);
-  
-  /* Create an alias for your specific naming preference */
-  --font-funnel-display: var(--font-funnel-display);
-  --font-instrument-serif: var(--font-instrument-serif);
-
-  /* Backgrounds */
-  --color-background: oklch(1 0 0);
-  --color-foreground: oklch(0.21 0.006 285.885);
-
-  /* Cards & Popovers */
-  --color-card: oklch(1 0 0);
-  --color-card-foreground: oklch(0.21 0.006 285.885);
-  --color-popover: oklch(1 0 0);
-  --color-popover-foreground: oklch(0.21 0.006 285.885);
-
-  /* Borders */
-  --color-border: oklch(0.9275 0.0065 261.32);
-  --color-border-hover: oklch(0.7137 0.0192 261.32);
-  --color-input: oklch(0 0 0 / 10%);
-  --color-ring: oklch(0.7175 0.2419 150.98 / 70%);
-
-  /* Primary */
-  --color-primary: oklch(0.7175 0.2419 150.98);
-  --color-primary-foreground: oklch(1 0 0);
-
-  /* Secondary */
-  --color-secondary: oklch(0.9761 0 180);
-  --color-secondary-foreground: oklch(0.21 0.006 285.885);
-
-  /* Muted */
-  --color-muted: oklch(0 0 0 / 4%);
-  --color-muted-foreground: oklch(0.442 0.017 285.786);
-  --color-subtle-foreground: oklch(0.442 0.017 285.786 / 80%);
-
-  /* Accent */
-  --color-accent: oklch(0 0 0 / 4%);
-  --color-accent-foreground: oklch(0.21 0.006 285.885);
-
-  /* Semantic colors */
-  --color-destructive: oklch(0.58 0.22 27);
-  --color-success: oklch(0.55 0.18 145);
-  --color-warning: oklch(0.65 0.18 65);
-  --color-info: oklch(0.55 0.18 230);
-
-  /* Charts */
-  --color-chart-1: oklch(0.646 0.222 41.116);
-  --color-chart-2: oklch(0.6 0.118 184.704);
-  --color-chart-3: oklch(0.398 0.07 227.392);
-  --color-chart-4: oklch(0.828 0.189 84.429);
-  --color-chart-5: oklch(0.769 0.188 70.08);
-
-  /* Sidebar */
-  --color-sidebar: oklch(0.985 0 0);
-  --color-sidebar-foreground: oklch(0.21 0.006 285.885);
-  --color-sidebar-primary: oklch(0.274 0.006 286.033);
-  --color-sidebar-primary-foreground: oklch(0.985 0 0);
-  --color-sidebar-accent: oklch(0 0 0 / 4%);
-  --color-sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --color-sidebar-border: oklch(0 0 0 / 10%);
-  --color-sidebar-ring: oklch(0.705 0.015 286.067);
-
-  /* Success Colors */
-  --color-success-50: #f0fdf4;
-  --color-success-100: #dcfce7;
-  --color-success-500: #22c55e;
-  --color-success-600: #16a34a;
-  --color-success-700: #15803d;
-
-  /* Error Colors */
-  --color-error-50: #fef2f2;
-  --color-error-100: #fee2e2;
-  --color-error-500: #ef4444;
-  --color-error-600: #dc2626;
-  --color-error-700: #b91c1c;
-
-  /* Warning Colors */
-  --color-warning-50: #fffbeb;
-  --color-warning-100: #fef3c7;
-  --color-warning-500: #f59e0b;
-  --color-warning-600: #d97706;
-  --color-warning-700: #b45309;
-
-  /* Info Colors */
-  --color-info-50: #eff6ff;
-  --color-info-100: #dbeafe;
-  --color-info-500: #3b82f6;
-  --color-info-600: #2563eb;
-  --color-info-700: #1d4ed8;
+html {
+  background: var(--page-bg);
 }
 
 body {
-  background: var(--color-background);
-  color: var(--color-foreground);
-  font-family: var(--font-funnel-display), sans-serif;
-  border-color: var(--color-border);
+  margin: 0;
+  min-height: 100vh;
+  color: var(--page-text);
+  font-family: var(--font-funnel), system-ui, sans-serif;
+  background-color: var(--page-bg);
+  background-image: var(--page-glow), var(--page-dots);
+  background-size: 100% 1100px, 24px 24px;
+  background-repeat: no-repeat, repeat;
 }
 
-/* Custom Scrollbar Styles */
-.custom-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+a {
+  color: inherit;
+  text-decoration: none;
 }
 
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
+.serif {
+  font-family: var(--font-kaftan), Georgia, serif;
+  font-weight: 400;
+  font-size-adjust: 0.36;
 }
 
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-  /* Add margin here to stop the thumb from hitting the edges */
-  margin-block: 10px; 
+.num {
+  font-variant-numeric: tabular-nums;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 10px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-@keyframes ticker {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-
-.animate-ticker {
-  display: flex;
-  width: max-content;
-  animation: ticker 30s linear infinite;
-}
-
-.animate-ticker:hover {
-  animation-play-state: paused;
-}
-
-.app-container {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-image:
-    linear-gradient(color-mix(in oklch, var(--color-foreground) 4%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in oklch, var(--color-foreground) 4%, transparent) 1px, transparent 1px);
-  background-size: 12px 15px;
-  pointer-events: none;
-  z-index: 0;
-
-  /* The Mask Fade Effect */
-  -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
-  mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
-}
-
-@keyframes pill-glow {
-  0%, 100% { border-color: rgba(34, 197, 94, 0.4); box-shadow: 0 0 4px rgba(34, 197, 94, 0.2); }
-  50% { border-color: rgba(34, 197, 94, 1); box-shadow: 0 0 12px rgba(34, 197, 94, 0.5); }
-}
-.animate-pill-glow {
-  animation: pill-glow 2s infinite ease-in-out;
-}
-
-@keyframes move-dots {
-    from { background-position: 0 0; }
-    to { background-position: 45px 0; } /* Speed of flow */
-  }
-  .animate-dots {
-    animation: move-dots 2s infinite linear;
-  }
+.btn-primary:hover { background: #e6ecfa !important; }
+.icon-btn:hover { border-color: rgba(255, 255, 255, 0.3) !important; }
+.link-dim:hover { color: #ffffff !important; }
+.lrow:hover { background: #1c2031; }
+.quiet:hover { background: #2a2f45 !important; }

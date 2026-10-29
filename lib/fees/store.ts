@@ -18,7 +18,8 @@ export interface FeeStore {
   setDecimals(chainId: number, token: string, decimals: number): Promise<void>;
   recordReconciliation(r: { chainId: number; headBlock: bigint; feeOwner: string; feeToken: string; expected: bigint; onchain: bigint; ok: boolean }): Promise<void>;
   /** Returns fee events missing prices, excluding permanently-stale entries (fetched >24h ago with null price) */
-  listUnpricedKeys(limit: number): Promise<Array<{ chainId: number; token: string; day: string }>>;
+  /** Unpriced (chain, token, day) keys, newest day first; `chainIds` limits them to those chains. */
+  listUnpricedKeys(limit: number, chainIds?: number[]): Promise<Array<{ chainId: number; token: string; day: string }>>;
   getPrice(chainId: number, token: string, day: string): Promise<{ price: number | null; fetchedAt: Date } | undefined>;
   upsertPrice(chainId: number, token: string, day: string, price: number | null, source: string): Promise<void>;
   applyPrices(): Promise<number>;
@@ -106,11 +107,13 @@ export function createDbFeeStore(): FeeStore {
       await db.execute(sql`INSERT INTO fee_reconciliation_runs (chain_id, head_block, fee_owner, fee_token, expected_raw, onchain_raw, ok)
         VALUES (${x.chainId}, ${x.headBlock.toString()}, ${lc(x.feeOwner)}, ${lc(x.feeToken)}, ${x.expected.toString()}, ${x.onchain.toString()}, ${x.ok})`);
     },
-    async listUnpricedKeys(limit) {
+    async listUnpricedKeys(limit, chainIds) {
+      if (chainIds && chainIds.length === 0) return [];
+      const onChains = chainIds ? sql`AND e.chain_id IN (${sql.join(chainIds.map((c) => sql`${c}`), sql`, `)})` : sql``;
       const r = rows(await db.execute(sql`SELECT DISTINCT e.chain_id, e.fee_token, to_char((e.block_time AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD') AS day
         FROM fee_events e
         LEFT JOIN fee_token_prices p ON p.chain_id = e.chain_id AND p.token = e.fee_token AND p.day = (e.block_time AT TIME ZONE 'UTC')::date
-       WHERE e.price_usd IS NULL
+       WHERE e.price_usd IS NULL ${onChains}
          AND (p.day IS NULL OR (p.price_usd IS NULL AND p.fetched_at < now() - interval '24 hours'))
        ORDER BY day DESC
        LIMIT ${limit}`));

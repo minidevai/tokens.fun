@@ -1,76 +1,25 @@
-# Crystals - The Appcoin Launchpad
+# tokens.fun
 
-## Running the Project Locally
+tokens.fun is the market for EarnKit builder tokens on Base.
+Each builder who ships gets one token, named after them, launched on Clanker v4 and paired with WETH.
+Launches happen only through EarnKit, which calls `POST /api/v1/deploy` with its key; there is no launch form here.
+Fees after Clanker's 20% split 60 to the EarnKit Safe and 40 to the builder, and EarnKit's hourly ledger claims them.
+The site is a leaderboard of builder tokens (sort by Volume, Mcap or Shipping); a row opens the builder's EarnKit page.
 
-### Setup Instructions
+## Environment
 
-1. Clone the repository  
-   `git clone https://github.com/lamak-shahiwala/Crystals.git`
+Nine variables: the first seven for the web service, the last two for the fee indexer only.
 
-2. Open the project directory
+- `DATABASE_URL`: Postgres connection string (Neon) for tokens and the fee ledger.
+- `ALCHEMY_API_KEY`: Alchemy key, used to build the Base RPC URL when `BASE_RPC_URL` is not set.
+- `BASE_RPC_URL`: Base mainnet RPC URL for deploys and the fee indexer.
+- `TOKENS_GAS_WALLET_PRIVATE_KEY`: private key of the wallet that pays gas to deploy tokens.
+- `EARNKIT_DEPLOY_API_KEY`: shared secret EarnKit sends to call `/api/v1/deploy` and `/api/check-ticker`.
+- `EARNKIT_SAFE`: address of the EarnKit Safe that receives the platform share of fees.
+- `EARNKIT_URL`: base URL of EarnKit for builder pages and the public read (defaults to the production EarnKit site).
+- `ADMIN_WALLET_ADDRESS`: primary platform wallet address (fee indexer only).
+- `PLATFORM_WALLETS_EXTRA`: optional comma-separated extra platform wallets (fee indexer only).
 
-3. Install dependencies  
-   `npm install`
+## Develop
 
-4. Create an environment variables file  
-   `.env.local`
-
-5. Update the `.env.local` file with the required configuration values:
-   ```
-   # Privy Authentication
-   NEXT_PUBLIC_PRIVY_APP_ID=your_privy_app_id
-
-   # Database (Neon PostgreSQL)
-   DATABASE_URL=postgresql://user:password@host/database?sslmode=require
-
-   # Clanker Token Creation (Server-side only)
-   ADMIN_WALLET_ADDRESS=0x...  # Admin wallet for 60% rewards split
-   ADMIN_PRIVATE_KEY=0x...     # Admin private key for deploying tokens (KEEP SECRET!)
-
-   # Cloudinary (for token image uploads - server-side)
-   CLOUDINARY_CLOUD_NAME=your_cloud_name
-   CLOUDINARY_API_KEY=your_api_key
-   CLOUDINARY_API_SECRET=your_api_secret
-   ```
-
-6. Push the database schema to Neon:
-   ```bash
-   npm run db:push
-   ```
-
-7. Start the development server  
-   `npm run dev`
-
-8. Open the application in your browser  
-   `http://localhost:3000`
-
----
-
-## Features
-
-### Token Trading
-- **Uniswap Integration**: Swap ETH for any token on Base network
-- **Privy Wallet**: Connect wallet with Privy authentication
-- **Auto Network Switching**: Automatically switches to Base network when trading
-- **Real-time Quotes**: Get live swap quotes from Uniswap V3
-
-### Token Deployment
-- Deploy tokens using Clanker SDK on Base chain
-- Store deployed tokens in Neon PostgreSQL database
-- Track token creators with Privy authentication
-
-## Tech Choices
-
-### Technology and Tools
-
-- Next.js (App Router) - webpack
-- TypeScript
-- Tailwind CSS
-- Privy (Wallet Authentication)
-- Uniswap V3 (Token Swaps on Base)
-- Drizzle ORM + Neon PostgreSQL
-
-### Tooling
-
-- ESLint
-- Prettier
+`npm install`, then `npm run dev`. Tests: `npx vitest run`. Build: `npm run build`.

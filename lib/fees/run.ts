@@ -25,7 +25,7 @@ export interface RunReport {
  * and cap getLogs ranges, so silently falling back to one (as chainTransport does for launches) would
  * turn a missing env var into flaky or partial backfills; fail the chain with the env var's name instead.
  */
-const INDEXER_RPC_ENV: Record<number, string> = { 8453: "BASE_RPC_URL", 4663: "ROBINHOOD_RPC_URL", 42161: "ARBITRUM_RPC_URL" };
+const INDEXER_RPC_ENV: Record<number, string> = { 8453: "BASE_RPC_URL" };
 
 const defaultClient = (chainId: number) => {
   const env = INDEXER_RPC_ENV[chainId];
@@ -55,7 +55,9 @@ export async function runFeeIndex(deps: { store?: FeeStore; clientFor?: (chainId
   // A chain, FeeLocker or LP locker we launch on but don't index would otherwise read as zero revenue.
   // Reported (run fails) but the configured chains still index.
   try {
-    const gaps = findCoverageGaps({ registry: SUPPORTED_CHAIN_IDS.map((id) => getChain(id)), feeChains: CLANKER_FEE_CHAINS, deployedLockers: await store.listClankerLockers() });
+    const gaps = findCoverageGaps({ registry: SUPPORTED_CHAIN_IDS.map((id) => getChain(id)), feeChains: CLANKER_FEE_CHAINS, // Retired chains' coins stay in deployed_tokens but are out of scope.
+      deployedLockers: (await store.listClankerLockers()).filter((d) => (SUPPORTED_CHAIN_IDS as readonly number[]).includes(d.chainId)),
+    });
     if (gaps.length) {
       report.ok = false;
       report.coverageError = gaps.join("; ");

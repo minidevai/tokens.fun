@@ -12,8 +12,8 @@ describe("fee config", () => {
     else process.env.PLATFORM_WALLETS_EXTRA = savedExtra;
   });
 
-  it("covers base, robinhood, arbitrum with lowercase addresses", () => {
-    expect(CLANKER_FEE_CHAINS.map((c) => c.chainId).sort((a, b) => a - b)).toEqual([4663, 8453, 42161]);
+  it("covers Base only, with lowercase addresses", () => {
+    expect(CLANKER_FEE_CHAINS.map((c) => c.chainId)).toEqual([8453]);
     for (const c of CLANKER_FEE_CHAINS) {
       for (const a of [c.feeLocker, ...c.lockers]) expect(a).toMatch(/^0x[0-9a-f]{40}$/);
       expect(c.chunkSize <= BigInt(10000)).toBe(true);

@@ -163,6 +163,12 @@ describe("fee ledger on real Postgres (PGlite)", () => {
     expect(limited.every((k) => k.day === "2026-09-02")).toBe(true);
   });
 
+  it("listUnpricedKeys limits to the given chains", async () => {
+    expect(await store().listUnpricedKeys(100, [CHAIN + 1])).toEqual([]);
+    expect(await store().listUnpricedKeys(100, [])).toEqual([]);
+    expect((await store().listUnpricedKeys(100, [CHAIN])).length).toBe((await store().listUnpricedKeys(100)).length);
+  });
+
   it("price cache: null excluded for 24h, stale null retried, first real price is never overwritten", async () => {
     const s = store();
     expect(await s.getPrice(CHAIN, UNPRICED, "2026-09-01")).toBeUndefined();

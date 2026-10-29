@@ -1,26 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { deployCaller } from "../deployKey";
 
-describe("deployCaller", () => {
+describe("deployCaller (EarnKit only)", () => {
   afterEach(() => vi.unstubAllEnvs());
-  const load = async () => deployCaller;
 
-  it("tells the main key and the EarnKit key apart", async () => {
+  it("accepts EarnKit's key and nothing else, the retired main key included", () => {
     vi.stubEnv("DEPLOY_API_KEY", "main-key-123");
     vi.stubEnv("EARNKIT_DEPLOY_API_KEY", "earnkit-key-456");
-    const deployCaller = await load();
-    expect(deployCaller("Bearer main-key-123")).toBe("main");
     expect(deployCaller("Bearer earnkit-key-456")).toBe("earnkit");
+    expect(deployCaller("Bearer main-key-123")).toBeNull();
     expect(deployCaller("Bearer nope")).toBeNull();
     expect(deployCaller(null)).toBeNull();
-    expect(deployCaller("main-key-123")).toBeNull(); // no Bearer prefix
+    expect(deployCaller("earnkit-key-456")).toBeNull();
   });
 
-  it("an unset EarnKit key never matches (not even an empty bearer)", async () => {
-    vi.stubEnv("DEPLOY_API_KEY", "main-key-123");
+  it("an unset EarnKit key never matches, not even an empty bearer", () => {
     vi.stubEnv("EARNKIT_DEPLOY_API_KEY", "");
-    const deployCaller = await load();
     expect(deployCaller("Bearer ")).toBeNull();
-    expect(deployCaller("Bearer main-key-123")).toBe("main");
+    expect(deployCaller("Bearer x")).toBeNull();
   });
 });

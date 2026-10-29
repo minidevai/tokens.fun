@@ -1,14 +1,8 @@
 /**
  * ETH/USD, with a fallback.
  *
- * Lifted out of `lib/doppler-fee-revenue.ts` unchanged so the launch path can
- * use it without importing that module — which pulls in `@/db`, the Drizzle
- * schema and the revenue ledger. A deploy path has no business dragging the
- * database in to read one price, and the import cycle risk is real:
- * doppler-fee-revenue already imports `numerairePrice`.
- *
- * `doppler-fee-revenue` now re-exports this, so there is still exactly one
- * implementation and every existing caller is untouched.
+ * Kept free of `@/db` and the revenue ledger so a deploy path never drags the database in
+ * to read one price.
  *
  * COST: both sources are free and unmetered (CoinGecko's public simple/price,
  * Coinbase's public spot), and both are fetched with `next: { revalidate: 300 }`,
